@@ -12869,6 +12869,10 @@ export class Game {
     private stampWearFromEvents(events: readonly SimEvent[]): void {
         if (prefs().groundEffects === 'off') return;
         for (const e of events) {
+            if (e.kind === 'scorch') {
+                this.map.stampScorch(e.x, e.z, e.radius, e.strength);
+                continue;
+            }
             if (e.kind === 'impact' && e.y > 0.25) {
                 if (e.scar === false) {
                     // VFX-only hit (e.g. mortar stones) — no ground wear stamp

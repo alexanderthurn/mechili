@@ -6,7 +6,7 @@
 // Source parts (tripo_part_N): 1 body, 4 head, 3 tank, 5 / 9 pipes (right / left), 6 tail,
 // legs 7 front left, 0 front right, 8 hind left, 2 hind right. The source faces +Z with its
 // left side on +X; after the turn: head +X, feet at y = 0, left side on −Z.
-// Bones: Root (body), Neck, Head (with an AttackNode at the nostrils, for the flames), Tail1–3,
+// Bones: Root (body), Neck, Head (with an AttackNode at the mouth, for the flames), Tail1–3,
 // Tank, Pipe_L, Pipe_R, and Upper / Lower / Hoof per leg (FL, FR, HL, HR).
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { load } from './glb-sample.mjs';
@@ -136,9 +136,15 @@ const torso = centroid((i) => partOf[i] === BODY && P[i * 3] > -0.15 && P[i * 3]
 torso.z = 0;
 const neckBase = new Vector3(NECK_X, centroid((i) => partOf[i] === BODY && Math.abs(P[i * 3] - NECK_X) < 0.02).y, 0);
 const headBase = new Vector3(HEAD_X, centroid((i) => (partOf[i] === BODY || partOf[i] === HEAD) && Math.abs(P[i * 3] - HEAD_X) < 0.02).y, 0);
-// the nostrils: the front of the snout, low on the face, along the middle
+// the mouth: just above the chin (the lowest point of the muzzle, along the middle) — below
+// the nose, which is the front-most part of the head
 const headFront = extent(HEAD, 0, Math.max);
-const muzzle = centroid((i) => partOf[i] === HEAD && Math.abs(P[i * 3 + 2]) < 0.05 && P[i * 3] > headFront - 0.03);
+let chin = null;
+for (let i = 0; i < count; i++) {
+    if (partOf[i] !== HEAD || Math.abs(P[i * 3 + 2]) > 0.04 || P[i * 3] < headFront - 0.07) continue;
+    if (!chin || P[i * 3 + 1] < chin.y) chin = at(i);
+}
+const muzzle = new Vector3(chin.x + 0.01, chin.y + 0.025, 0);
 // tail: hangs from the rump; three bones along its surface
 const tailG = geodesic(TAIL, (p) => p.x > extent(TAIL, 0, Math.max) - 0.02);
 let tailLen = 0;
@@ -169,7 +175,7 @@ for (const [name, parent, p] of defs) {
     (parent ? joints.get(parent) : armature).addChild(node);
     joints.set(name, node);
 }
-// the nostrils: an AttackNode riding the head (not a joint) — the flames start here, and the
+// the mouth: an AttackNode riding the head (not a joint) — the flames start here, and the
 // engine follows it through every clip (instancedSkinAttackWorld) and measures the sim's muzzle
 joints.get('Head').addChild(doc.createNode('AttackNode').setTranslation(muzzle.clone().sub(headBase).toArray()));
 const names = defs.map((d) => d[0]);

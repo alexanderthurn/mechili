@@ -337,7 +337,7 @@ export class DragonFx {
 
     /**
      * Unit flamethrowers ({@link UnitType.flame}, the Brazen Bull): the dragon's breath, cut
-     * to size — one tube from the model's AttackNode (the nostrils, following the head through
+     * to size — one tube from the model's AttackNode (the mouth, following the head through
      * the fire clip and the head’s swivel) to the ground along the sim’s cone, its flame tongues in the
      * same pool, its sound the same breath loop. Returns where that loop should sit.
      */
@@ -393,7 +393,7 @@ export class DragonFx {
                     max: Math.min(BREATH_TONGUE_MAX, this.breathSamples.length + UNIT_FLAME_TONGUES),
                 });
             } else {
-                // lower settings: the dragon's tube, from the nostrils down onto the spot
+                // lower settings: the dragon's tube, from the mouth down onto the spot
                 used = this.placeUnitTube(used, _mouth, _hit, landR, from, to);
             }
             bed ??= { x: _mouth.x, z: _mouth.z, y: _mouth.y, volume: 1 };

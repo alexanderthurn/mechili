@@ -2,14 +2,15 @@
 // (scripts/glb-rig-bull.mjs: parts merged into one skinned mesh, body / neck / head /
 // three tail bones / tank / two pipes, three bones per leg; walk, idle, fire, death
 // keyframed, legs placed by IK) and GPU-skinned in the instance pools. Head along +X in
-// the GLB; an AttackNode on the head marks the nostrils, for the flames.
+// the GLB; an AttackNode on the head marks the mouth, for the flames.
 {
     "file": "models/units/brazenbull.glb",
     "instancedSkin": true,
     // the sim aims the head on its own (UnitType.flame.headArcDeg): it swivels about the Head joint
     "turret": { "bones": ["Head"] },
     // hooves print the ground where they come down; lift/down = sole heights in GLB units
-    "hoofprints": { "bones": ["HL_Hoof", "HR_Hoof", "FL_Hoof", "FR_Hoof"], "size": 0.12, "strength": 0.5, "lift": 0.03, "down": 0.01 },
+    // deep and heavy — bronze; the Komtur's are size 0.2 / strength 0.45 on a smaller hoof
+    "hoofprints": { "bones": ["HL_Hoof", "HR_Hoof", "FL_Hoof", "FR_Hoof"], "size": 0.15, "strength": 0.75, "lift": 0.03, "down": 0.01 },
     "animation": {
         // heavy four-beat walk; the planted hooves move 0.229 GLB units per loop, so the
         // engine plays it exactly with the ground at any speed and size

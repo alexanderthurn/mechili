@@ -11,6 +11,7 @@
     "footprint": { "cols": 4, "rows": 4 },
     "formation": { "cols": 1, "rows": 1 },
     "meshScale": 5.75, // a giant: ≈ 13.8 tall with the pipes (ogre stand-in height 2.4 × 5.75), ≈ 21 long
+    "hoofprints": true, // a bronze giant: each hoof prints the ground where it comes down (like the Komtur's)
     "burn": { "takenMult": 0 }, // a furnace on legs
     "targets": { "ground": true, "air": false }, // ground only
     "collisionRadius": 4.0, // a circle — his head and rump still reach past it (a test value)
@@ -21,19 +22,20 @@
         { "y": 1.8, "r": 0.7 },
     ],
     "hp": 2400,
-    "damage": 40, // per second to everything the flame touches — it is the area that kills
+    "damage": 50, // per second to everything the flame touches — it is the area that kills
     "range": 42, // centre to target: ≈ 31 past the snout
+    "minRange": 5, // a small dead zone: what gets right up under his head he can't pour onto
     "attackInterval": 1, // not used by the flame (it pours on while a foe is in reach) — damage is per second
     // the flamethrower (UnitType.flame): braces braceSec (the fire clip's hitAt), then pours on
     // while a foe is in reach; the head swivels onto it up to headArcDeg either side, the body turns after it slowly
     // halfAngleDeg: how wide the flame is where it comes down (half-width ≈ tan × distance), what it burns too
-    // headTurnRate: rad/s (1.2 ≈ 70°/s; the body turns at turnRate 0.3)
-    "flame": { "halfAngleDeg": 6.7, "headArcDeg": 50, "headTurnRate": 1.2, "braceSec": 0.3 },
+    // headTurnRate: rad/s (0.6 ≈ 34°/s; the body turns at turnRate 0.15)
+    "flame": { "halfAngleDeg": 6.7, "headArcDeg": 50, "headTurnRate": 0.6, "braceSec": 0.3 },
     // no fire of its own beyond the flame: Searing Flame sets what it touches burning, Scorched Earth the ground
     "splashRadius": 5, // the round splash where the flame comes down (flameShape) — full damage, less behind cover
     "buildingDamageMult": 0.5, // anti-swarm: stone and timber only scorch
     "speed": 2.5,
-    "turnRate": 0.3, // the body turns slowly (≈ 17°/s) after the target; the head is on it at once
+    "turnRate": 0.15, // the body turns slowly (≈ 9°/s) after the target; the head is on it first
     "turnMove": "pivot",
     "sandWeight": 1.6,
     // SFX idea: each blast starts with the bull's bellow through the pipes on its back

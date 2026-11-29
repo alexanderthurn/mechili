@@ -554,6 +554,8 @@ export interface Actor {
     flameSplash: number;
     /** ground-fire stamps this stream has laid so far (a talent's `fire.ground`) */
     flameStamps: number;
+    /** scorch marks this stream has left so far (render wear) */
+    flameScorches: number;
     /**
      * Attack windup: damage (melee) or volley (ranged) waiting to resolve
      * ({@link UnitType.meleeHitDelay}). 0 = none pending. Anim starts on
@@ -718,6 +720,7 @@ function newActor(init: {
         flameDist: 0,
         flameSplash: 0,
         flameStamps: 0,
+        flameScorches: 0,
         meleePendingDamage: 0,
         meleePendingAt: 0,
         meleePendingFocus: 0,
@@ -993,6 +996,8 @@ export type SimEvent =
           maxRadius: number;
       }
     | { kind: 'levelup'; x: number; y: number; z: number }
+    /** a flame licking the ground: a light scorch mark, nothing burns (render wear only) */
+    | { kind: 'scorch'; x: number; z: number; radius: number; strength: number }
     /** ground fire stamped / oil ignited — y is sim terrain height */
     | {
           kind: 'groundFire';
@@ -1519,6 +1524,13 @@ const SCRAPE_BRICKS_EVERY = 0.3;
 function shellBlastFields(type: UnitType): { fire?: true; heavy?: true; shockRing?: true; shake?: number; shell?: true } {
     return type.impactBlast ? { fire: true, heavy: true, shockRing: true, shake: 0.45, shell: true } : {};
 }
+
+/** a GPU-skinned unit turning on the spot walks as if its feet, this many collision radii out, travelled the arc */
+const TURN_STEP_REACH = 2;
+
+/** a flame's scorch marks on the ground where it comes down: one every this many seconds, this strong (a death's ash is 0.55) */
+const FLAME_SCORCH_EVERY = 0.2;
+const FLAME_SCORCH_STRENGTH = 0.15;
 
 /** a unit burned to death: slumps to this share of its height (and footprint), leaves this scorch */
 const CHARRED_CRUSH_Y = 0.12;
@@ -4963,7 +4975,10 @@ export class BattleSim {
                     skin,
                 );
             } else {
-                const speedRatio = nominal > 1e-6 ? stepDist / nominal : 0;
+                // turning on the spot steps too: its feet travel the turn's arc (about twice its
+                // collision radius out), so the legs walk instead of the body sliding round on them
+                const turnArc = Math.abs(wrapPi(a.facing - a.prevFacing)) * a.radius * TURN_STEP_REACH;
+                const speedRatio = nominal > 1e-6 ? (stepDist + turnArc) / nominal : 0;
                 driveGroundSkin(a.mesh, { dead, moving, speedRatio, airborne: a.altitude > 0, rate: skinWalkRate(skin, a.unit.type.speed, a.mesh.scale.x, walkRateAtFullSpeed(a.unit.type)) }, skin);
             }
         }
@@ -9022,7 +9037,7 @@ export class BattleSim {
             const arc = (fl.headArcDeg * Math.PI) / 180;
             caster.flameRange = stats.range;
             // the head: straight onto the nearest foe its arc reaches, else back to the front
-            const focus = this.flameFocus(caster, native, stats.range, arc);
+            const focus = this.flameFocus(caster, native, stats.range, arc, stats.minRange);
             let aimYaw = caster.facing;
             // the snout, out from the centre: the flame starts there and comes down past it
             const snout = this.flameSnout(caster);
@@ -9048,6 +9063,7 @@ export class BattleSim {
             if (caster.flameStart < 0) {
                 caster.flameStart = this.elapsed + fl.braceSec;
                 caster.flameStamps = 0;
+                caster.flameScorches = 0;
             }
             if (this.elapsed < caster.flameStart - 1e-9) continue; // still bracing
             const t = this.elapsed - caster.flameStart;
@@ -9099,6 +9115,22 @@ export class BattleSim {
                 this.applyBurn(target, profile);
             }
 
+            // the flame licks the ground where it comes down: light scorch marks (render only)
+            while (t >= caster.flameScorches * FLAME_SCORCH_EVERY - 1e-9) {
+                const k = caster.flameScorches++;
+                const ra = ((k * 5) % 7) / 6 - 0.5;
+                const rb = ((k * 3) % 5) / 4 - 0.5;
+                const r = caster.flameDist + ra * splashR;
+                const side = rb * splashR * 1.4;
+                this.events.push({
+                    kind: 'scorch',
+                    x: caster.x + fx * r - fz * side,
+                    z: caster.z + fz * r + fx * side,
+                    radius: splashR * 0.6,
+                    strength: FLAME_SCORCH_STRENGTH,
+                });
+            }
+
             // a ground-fire talent: burning ground where the flame runs along it
             const ground = profile?.ground;
             if (ground) {
@@ -9116,15 +9148,18 @@ export class BattleSim {
         }
     }
 
-    /** how far out from its centre a flamethrower's flame starts: its AttackNode (the nostrils) */
+    /** how far out from its centre a flamethrower's flame starts: its AttackNode (the mouth) */
     private flameSnout(caster: Actor): number {
         const t = caster.unit.type;
         const local = getUnitAttackNodeLocal(t.modelId ?? t.id);
         return local ? hypot(local.x, local.z) * t.meshScale : t.meshScale;
     }
 
-    /** a flamethrower's target: the nearest foe in reach its head can turn to, else the nearest in reach */
-    private flameFocus(caster: Actor, native: { ground: boolean; air: boolean }, range: number, arc: number): Actor | null {
+    /**
+     * A flamethrower's target: the nearest foe in reach its head can turn to, else the nearest in
+     * reach. Not one inside its dead zone (minRange, surface to surface — under its head).
+     */
+    private flameFocus(caster: Actor, native: { ground: boolean; air: boolean }, range: number, arc: number, minRange: number): Actor | null {
         let best: Actor | null = null;
         let bestD = Infinity;
         let bestInArc = false;
@@ -9135,6 +9170,7 @@ export class BattleSim {
             const dz = p.z - caster.z;
             const dist = hypot(dx, dz);
             if (dist > this.reachOf(caster, target, range)) continue;
+            if (minRange > 0 && dist < minRange + caster.radius + target.radius) continue;
             const inArc = Math.abs(wrapPi(detAtan2(-dx, -dz) - caster.facing)) <= arc + target.radius / Math.max(dist, target.radius, 1e-3);
             // one the head reaches beats any it doesn't; then the nearest (index breaks ties)
             if (
