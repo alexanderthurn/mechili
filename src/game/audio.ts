@@ -481,9 +481,10 @@ class AudioBus {
         const path = this.pickCuePath(cueId, cue);
         let buf = this.buffers.get(path);
         if (!buf) {
-            // New cues after boot / HMR — decode then play (same frame was silent).
+            // New cues after boot / HMR — decode then play (same frame was silent). Only once it
+            // really decoded: a file that fails to load would otherwise retry forever and hang the page
             void this.ensureCue(cueId).then((ok) => {
-                if (ok) this.play(cueId, worldX, worldZ, opts);
+                if (ok && this.buffers.has(path)) this.play(cueId, worldX, worldZ, opts);
             });
             return false;
         }

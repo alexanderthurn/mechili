@@ -53,8 +53,8 @@ type PuffLook = {
     smokeTo: number;
 };
 const FORGE_LOOK: PuffLook = { heat: true, embers: READY.emberCount, smoke: 5, smokeFrom: 0x080604, smokeTo: 0xd4d0c8 };
-/** a unit's chimney while it idles: a thin dark-grey plume — no embers, nothing bright */
-const STACK_IDLE_LOOK: PuffLook = { heat: false, embers: 0, smoke: 2, smokeFrom: 0x3a3632, smokeTo: 0x2a2623 };
+/** a unit's chimney while it idles: a wisp of dark grey now and then (a tenth of the firing plume's smoke) */
+const STACK_IDLE_LOOK: PuffLook = { heat: false, embers: 0, smoke: 1, smokeFrom: 0x3a3632, smokeTo: 0x2a2623 };
 /** while it pours fire: thick, nearly black all the way up */
 const STACK_FIRING_LOOK: PuffLook = { heat: false, embers: 0, smoke: 5, smokeFrom: 0x0c0a08, smokeTo: 0x16130f };
 
@@ -181,7 +181,7 @@ class ForgeChimney {
 }
 
 /** a unit's own chimneys (InstancedSkinData.smokes): seconds between puffs, idle and while it pours fire */
-const STACK_WAIT_IDLE: readonly [number, number] = [0.35, 0.55];
+const STACK_WAIT_IDLE: readonly [number, number] = [1.75, 2.75];
 const STACK_WAIT_FIRING: readonly [number, number] = [0.16, 0.26];
 const _stack = new Vector3();
 

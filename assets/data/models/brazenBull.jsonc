@@ -19,6 +19,7 @@
         // braces (hitAt = the first flame, UnitType.flame.braceSec), pours rumbling, settles into the
         // pouring pose — held while the stream lasts
         "fire": { "clip": "fire", "hitAt": 0.3 },
-        "death": { "clip": "death", "fallLocal": { "x": 0, "z": -1 } }, // knees, then rolls onto its left side (−Z)
+        // knees, then rolls onto its left side (−Z) where it stands — no turn toward the blow (a giant spun round)
+        "death": { "clip": "death", "fallLocal": { "x": 0, "z": -1 }, "turn": false },
     },
 }

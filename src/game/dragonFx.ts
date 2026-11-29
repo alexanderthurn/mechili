@@ -28,7 +28,7 @@ import {
 } from './crowWingFlap';
 import { prefs, type SceneryQuality } from './prefs';
 import type { BreathTongueSample } from './flameRenderer';
-import { FLAME_MOUTH_R, flameLandRadius, flameSplashRadius } from './flameShape';
+import { flameLandRadius, flameSplashRadius } from './flameShape';
 import { instancedSkinAttackWorld, instancedSkinTurretYaw } from './instancedSkin';
 import { instancedSkinOf } from './unitModels';
 import type { Actor } from './sim';
@@ -82,18 +82,17 @@ const TUBE_LENGTH_SCALE = 1.35;
 const BREATH_TONGUE_STEP = 0.4;
 const BREATH_TONGUE_MAX = 360;
 
-/** unit flamethrowers (UnitType.flame): the jet grows out of the mouth / dies back this long */
-const UNIT_FLAME_SPIT_SEC = 0.15;
-const UNIT_FLAME_TAIL_SEC = 0.25;
-/** the jet's flames sit this high where it comes down, and this share of them burn there in a splash */
+/** unit flamethrowers (UnitType.flame): the tongues burn this high above the ground where they come down */
 const UNIT_FLAME_LIFT = 0.4;
-const UNIT_FLAME_SPLASH = 0.3;
-/** a unit jet's flame tongues: at most this many each, this size vs the dragon's, flowing out this fast (jets / s) */
+/** a unit jet's flame tongues: at most this many each (its share of the shared pool), this size vs the dragon's */
 const UNIT_FLAME_TONGUES = 100;
 const UNIT_FLAME_TONGUE_SCALE = 0.4;
-const UNIT_FLAME_FLOW = 1.6;
-/** a lit flamethrower not pouring: this many small tongues at the mouth, this size vs the dragon's */
-const UNIT_FLAME_IDLE_TONGUES = 4;
+/** tongues out of the mouth per second while it pours (straight onto the spot); their speed (world / s); how long they burn on the ground */
+const UNIT_FLAME_RATE = 75;
+const UNIT_FLAME_SPEED = 32;
+const UNIT_FLAME_BURN_SEC = 0.45;
+/** a lit flamethrower not pouring: small licks out of the mouth per second, this size vs the dragon's */
+const UNIT_FLAME_IDLE_RATE = 7;
 const UNIT_FLAME_IDLE_SCALE = 0.16;
 
 function breathTonguesEnabled(quality: SceneryQuality = prefs().scenery): boolean {
@@ -133,8 +132,6 @@ const _dir = new Vector3();
 const _up = new Vector3(0, 1, 0);
 const _fallbackMouth = new Vector3();
 const _side = new Vector3();
-const _fwd = new Vector3();
-const _v = new Vector3();
 const _base = new Vector3();
 
 /**
@@ -153,6 +150,10 @@ export class DragonFx {
     private readonly breathSamples: BreathTongueSample[] = [];
     /** breath tubes for unit flamethrowers — same geometry, material and tongue budget as the dragon's */
     private readonly unitTubes: Mesh[] = [];
+    /** unit flamethrowers' own flame tongues, by actor index: each flies on its own once out of the mouth */
+    private readonly jets = new Map<number, Jet>();
+    /** battle time of the last unit-flame update (−1 = none yet) */
+    private jetClock = -1;
 
     constructor(scene: Scene) {
         scene.add(this.group);
@@ -179,6 +180,8 @@ export class DragonFx {
         this.active.length = 0;
         this.breathSamples.length = 0;
         for (const tube of this.unitTubes) tube.visible = false;
+        this.jets.clear();
+        this.jetClock = -1;
         audio.syncDragonLoops(null, null);
     }
 
@@ -349,62 +352,70 @@ export class DragonFx {
         renderElapsed: number,
         tonguesOn: boolean,
     ): { x: number; z: number; y: number; volume: number } | null {
+        // real frame time on the battle clock (stops with a pause, never jumps)
+        const dt = this.jetClock < 0 ? 0 : MathUtils.clamp(renderElapsed - this.jetClock, 0, 0.1);
+        this.jetClock = renderElapsed;
         let used = 0;
         let bed: { x: number; z: number; y: number; volume: number } | null = null;
+        const seen = new Set<number>();
         for (const a of actors) {
             const fl = a.unit.type.flame;
-            if (!fl || !a.alive || !a.mesh.visible) continue;
-            const skin = instancedSkinOf(a.unit.type.modelId ?? a.unit.type.id);
-            if (!skin || !instancedSkinAttackWorld(a.mesh, skin, _mouth)) continue;
-            // where the head looks: the body's turn plus the head's own (a turret, see stepFlames)
-            const yaw = a.mesh.rotation.y + instancedSkinTurretYaw(a.mesh);
-            const sx = -Math.sin(yaw);
-            const sz = -Math.cos(yaw);
-            // pouring (since flameStart), or a stream that just stopped dying back (since flameEndAt)
-            const pouring = a.flameStart >= 0;
-            const t = pouring ? renderElapsed - a.flameStart : renderElapsed - a.flameEndAt;
-            const streaming = pouring ? t >= 0 : a.flameEndAt >= 0 && t >= 0 && t <= UNIT_FLAME_TAIL_SEC;
-            if (!streaming) {
-                // not pouring: it is still "on" — a few small flames lick out of the mouth
-                if (tonguesOn) appendMouthFlicker(this.breathSamples, _mouth, sx, sz, renderElapsed, a.index);
-                continue;
+            if (!fl) continue;
+            let jet = this.jets.get(a.index);
+            const skin = a.alive && a.mesh.visible ? instancedSkinOf(a.unit.type.modelId ?? a.unit.type.id) : null;
+            const lit = !!skin && !!instancedSkinAttackWorld(a.mesh, skin, _mouth);
+            if (!lit && !jet) continue;
+            if (!jet) {
+                jet = { p: new Float32Array(UNIT_FLAME_TONGUES * JET_STRIDE), n: 0, emit: 0 };
+                this.jets.set(a.index, jet);
             }
-            // the proxy sits under its unit's own group: its world spot, not mesh.position
-            a.mesh.getWorldPosition(_base);
-            // straight down onto its target's spot (the sim's; a fresh blast with none yet: part way out)
-            const landD = a.flameDist > 0 ? a.flameDist : Math.max(a.flameRange, 1) * 0.6;
-            const lx = _base.x + sx * landD;
-            const lz = _base.z + sz * landD;
-            _hit.set(lx, groundHeightAt(lx, lz) + UNIT_FLAME_LIFT, lz);
-            // as wide as the sim burns (flameShape)
-            const landR = flameLandRadius(fl.halfAngleDeg, landD);
-            const splashR = a.flameSplash > 0 ? a.flameSplash : flameSplashRadius(a.unit.type.splashRadius ?? 0, landR);
+            seen.add(a.index);
 
-            // how much of the jet is out: grows from the mouth, dies back from the mouth
-            let from = 0;
-            let to = 1;
-            if (!pouring) from = MathUtils.clamp(t / UNIT_FLAME_TAIL_SEC, 0, 1) ** 2;
-            else if (t < UNIT_FLAME_SPIT_SEC) to = 1 - (1 - t / UNIT_FLAME_SPIT_SEC) ** 2;
-            if (to - from < 0.02) continue;
-
-            if (tonguesOn) {
-                appendJetSamples(this.breathSamples, {
-                    mouth: _mouth,
-                    land: _hit,
-                    landR,
-                    splashR,
-                    from,
-                    to,
-                    time: renderElapsed,
-                    seed: a.index,
-                    max: Math.min(BREATH_TONGUE_MAX, this.breathSamples.length + UNIT_FLAME_TONGUES),
-                });
+            const pouring = lit && a.flameStart >= 0 && renderElapsed >= a.flameStart;
+            if (lit) {
+                // where the head looks: the body's turn plus the head's own (a turret, see stepFlames)
+                const yaw = a.mesh.rotation.y + instancedSkinTurretYaw(a.mesh);
+                const sx = -Math.sin(yaw);
+                const sz = -Math.cos(yaw);
+                if (pouring) {
+                    // the proxy sits under its unit's own group: its world spot, not mesh.position
+                    a.mesh.getWorldPosition(_base);
+                    // onto its target's spot (the sim's; none yet: part way out)
+                    const landD = a.flameDist > 0 ? a.flameDist : Math.max(a.flameRange, 1) * 0.6;
+                    const lx = _base.x + sx * landD;
+                    const lz = _base.z + sz * landD;
+                    _hit.set(lx, groundHeightAt(lx, lz) + UNIT_FLAME_LIFT, lz);
+                    // as wide as the sim burns (flameShape)
+                    const landR = flameLandRadius(fl.halfAngleDeg, landD);
+                    const splashR = a.flameSplash > 0 ? a.flameSplash : flameSplashRadius(a.unit.type.splashRadius ?? 0, landR);
+                    // new tongues leave the mouth toward the spot as it is now; those already out fly on.
+                    // No more per second than its budget holds over a tongue's whole life (flight +
+                    // burn) — a full jet drops its oldest, the ones about to land, and stops short
+                    const flight = Math.hypot(_hit.x - _mouth.x, _hit.z - _mouth.z) / UNIT_FLAME_SPEED;
+                    const rate = Math.min(UNIT_FLAME_RATE, (UNIT_FLAME_TONGUES * 0.9) / (flight + UNIT_FLAME_BURN_SEC * 1.4));
+                    jet.emit += dt * rate;
+                    while (jet.emit >= 1) {
+                        jet.emit -= 1;
+                        emitJetTongue(jet, _mouth, _hit, sx, sz, landR, splashR);
+                    }
+                    if (!tonguesOn) used = this.placeUnitTube(used, _mouth, _hit, landR, 0, 1);
+                    bed ??= { x: _mouth.x, z: _mouth.z, y: _mouth.y, volume: 1 };
+                } else {
+                    // not pouring: it is still "on" — small tongues curl out of the mouth and rise
+                    jet.emit += dt * UNIT_FLAME_IDLE_RATE;
+                    while (jet.emit >= 1) {
+                        jet.emit -= 1;
+                        emitIdleTongue(jet, _mouth, sx, sz);
+                    }
+                }
             } else {
-                // lower settings: the dragon's tube, from the mouth down onto the spot
-                used = this.placeUnitTube(used, _mouth, _hit, landR, from, to);
+                jet.emit = 0;
             }
-            bed ??= { x: _mouth.x, z: _mouth.z, y: _mouth.y, volume: 1 };
+            stepJet(jet, dt);
+            if (tonguesOn && a.mesh.visible) appendJet(this.breathSamples, jet);
         }
+        // gone, or dead with its last tongues out
+        for (const [key, jet] of this.jets) if (!seen.has(key) || (jet.n === 0 && jet.emit === 0)) this.jets.delete(key);
         for (let i = used; i < this.unitTubes.length; i++) this.unitTubes[i]!.visible = false;
         return bed;
     }
@@ -661,71 +672,111 @@ function makeFlameTexture(): CanvasTexture {
 }
 
 /**
- * Flame-tongue anchors for a unit's jet: mouth → `land` through the air, widening to `landR`,
- * and a burning splash of radius `splashR` around `land` where it comes down (the last UNIT_FLAME_SPLASH share of
- * the tongues). Each tongue has a fixed slot — its own offset and phase from `seed` — and
- * flows outward with time, so the jet streams instead of re-scattering every frame as the
- * head turns. Only the `from`…`to` share of the jet shows.
+ * A unit flamethrower's flame tongues (UNIT_FLAME_TONGUES at most): x y z, velocity, age,
+ * life, size and a phase (0 = flying, 1 = burning on the ground, 2 = an idle lick). Each moves
+ * on its own once it leaves the mouth — a turning head bends the stream, it doesn't swing it.
  */
-function appendJetSamples(
-    out: BreathTongueSample[],
-    j: { mouth: Vector3; land: Vector3; landR: number; splashR: number; from: number; to: number; time: number; seed: number; max: number },
-): void {
-    if (j.mouth.distanceTo(j.land) < 0.2) return;
-    _dir.copy(j.land).sub(j.mouth);
-    _side.set(-_dir.z, 0, _dir.x);
-    if (_side.lengthSq() < 1e-8) _side.set(1, 0, 0);
-    _side.normalize();
-    // along the ground, away from the unit: the splash runs a little further than it is wide
-    _fwd.set(_dir.x, 0, _dir.z);
-    if (_fwd.lengthSq() < 1e-8) _fwd.set(0, 0, 1);
-    _fwd.normalize();
-    const air = 1 - UNIT_FLAME_SPLASH;
-    const n = Math.max(0, j.max - out.length);
-    for (let i = 0; i < n; i++) {
-        const h1 = Math.abs(Math.sin((j.seed + 1) * 12.9898 + i * 78.233) * 43758.5453) % 1;
-        const h2 = Math.abs(Math.sin((j.seed + 1) * 39.346 + i * 11.135) * 24634.6345) % 1;
-        const h3 = Math.abs(Math.sin((j.seed + 1) * 93.989 + i * 67.345) * 31421.7285) % 1;
-        // where along the jet this tongue is now: its own phase, streaming outward
-        const u = (i / n + h2 * 0.5 + j.time * UNIT_FLAME_FLOW) % 1;
-        if (u < j.from * air || u > j.to) continue;
-        if (u < air) {
-            const k = u / air;
-            _v.copy(j.mouth).lerp(j.land, k);
-            const lateral = (h1 * 2 - 1) * (FLAME_MOUTH_R + (j.landR - FLAME_MOUTH_R) * k);
-            out.push({ x: _v.x + _side.x * lateral, y: _v.y, z: _v.z + _side.z * lateral, scale: UNIT_FLAME_TONGUE_SCALE });
-        } else {
-            // the splash: tongues spread over the round spot the sim burns around the landing, and stay there
-            const ang = h1 * Math.PI * 2;
-            const rr = Math.sqrt(h3) * j.splashR;
-            const lateral = Math.cos(ang) * rr;
-            const along = Math.sin(ang) * rr;
-            out.push({
-                x: j.land.x + _side.x * lateral + _fwd.x * along,
-                y: j.land.y,
-                z: j.land.z + _side.z * lateral + _fwd.z * along,
-                scale: UNIT_FLAME_TONGUE_SCALE,
-            });
-        }
+type Jet = { p: Float32Array; n: number; emit: number };
+const JET_STRIDE = 10;
+const J_X = 0, J_Y = 1, J_Z = 2, J_VX = 3, J_VY = 4, J_VZ = 5, J_AGE = 6, J_LIFE = 7, J_SIZE = 8, J_KIND = 9;
+
+function jetSlot(jet: Jet): number {
+    // full: the oldest makes room
+    if (jet.n * JET_STRIDE >= jet.p.length) {
+        jet.p.copyWithin(0, JET_STRIDE, jet.n * JET_STRIDE);
+        jet.n--;
     }
+    return jet.n++ * JET_STRIDE;
 }
 
-/**
- * A lit flamethrower between streams: a few small flame tongues curl out of the mouth and up,
- * each on its own short loop. Same flame pool as the jet; high / ultra settings only.
- */
-function appendMouthFlicker(out: BreathTongueSample[], mouth: Vector3, fx: number, fz: number, time: number, seed: number): void {
-    for (let i = 0; i < UNIT_FLAME_IDLE_TONGUES && out.length < BREATH_TONGUE_MAX; i++) {
-        const h = Math.abs(Math.sin((seed + 1) * 17.31 + i * 41.7) * 24634.6345) % 1;
-        // 0 → 1 over the tongue's life: out of the mouth, forward and rising, shrinking
-        const u = (time * (0.9 + h * 0.6) + h) % 1;
-        const side = (h - 0.5) * 0.5;
-        const along = 0.15 + u * 0.9;
-        out.push({
-            x: mouth.x + fx * along - fz * side,
-            y: mouth.y - 0.1 + u * 0.7,
-            z: mouth.z + fz * along + fx * side,
-            scale: UNIT_FLAME_IDLE_SCALE * (1 - 0.6 * u),
-        });
+/** a tongue out of the mouth, arcing down onto a random point of the landing spot */
+function emitJetTongue(jet: Jet, mouth: Vector3, land: Vector3, sx: number, sz: number, landR: number, splashR: number): void {
+    const o = jetSlot(jet);
+    const side = (Math.random() * 2 - 1) * landR;
+    const along = (Math.random() * 2 - 1) * landR * 0.4;
+    const tx = land.x + sx * along - sz * side;
+    const tz = land.z + sz * along + sx * side;
+    const flight = Math.max(0.15, Math.hypot(tx - mouth.x, tz - mouth.z) / UNIT_FLAME_SPEED);
+    const p = jet.p;
+    p[o + J_X] = mouth.x;
+    p[o + J_Y] = mouth.y;
+    p[o + J_Z] = mouth.z;
+    p[o + J_VX] = (tx - mouth.x) / flight;
+    p[o + J_VZ] = (tz - mouth.z) / flight;
+    // straight from the mouth onto the spot, like the strip the sim burns
+    p[o + J_VY] = (land.y - mouth.y) / flight;
+    p[o + J_AGE] = 0;
+    p[o + J_LIFE] = flight + UNIT_FLAME_BURN_SEC * (0.6 + Math.random() * 0.8);
+    // where it lands it spreads over the splash a little (kept for the landing)
+    p[o + J_SIZE] = splashR;
+    p[o + J_KIND] = 0;
+}
+
+/** a small lick out of the mouth that rises and fades (lit, not pouring) */
+function emitIdleTongue(jet: Jet, mouth: Vector3, sx: number, sz: number): void {
+    const o = jetSlot(jet);
+    const p = jet.p;
+    const side = (Math.random() - 0.5) * 0.6;
+    p[o + J_X] = mouth.x - sz * side;
+    p[o + J_Y] = mouth.y - 0.1;
+    p[o + J_Z] = mouth.z + sx * side;
+    p[o + J_VX] = sx * (0.8 + Math.random() * 0.8);
+    p[o + J_VZ] = sz * (0.8 + Math.random() * 0.8);
+    p[o + J_VY] = 0.8 + Math.random() * 0.7;
+    p[o + J_AGE] = 0;
+    p[o + J_LIFE] = 0.45 + Math.random() * 0.35;
+    p[o + J_SIZE] = 0;
+    p[o + J_KIND] = 2;
+}
+
+/** move every tongue on: flying ones fall onto the ground and burn there a moment, then go out */
+function stepJet(jet: Jet, dt: number): void {
+    const p = jet.p;
+    let w = 0;
+    for (let r = 0; r < jet.n; r++) {
+        const o = r * JET_STRIDE;
+        const age = p[o + J_AGE]! + dt;
+        if (age >= p[o + J_LIFE]!) continue;
+        p[o + J_AGE] = age;
+        const kind = p[o + J_KIND]!;
+        if (kind !== 1) {
+            p[o + J_X]! += p[o + J_VX]! * dt;
+            p[o + J_Y]! += p[o + J_VY]! * dt;
+            p[o + J_Z]! += p[o + J_VZ]! * dt;
+            if (kind === 0) {
+                const ground = groundHeightAt(p[o + J_X]!, p[o + J_Z]!) + UNIT_FLAME_LIFT;
+                if (p[o + J_Y]! <= ground) {
+                    // down: it splashes out a bit over the spot and burns there
+                    const splash = p[o + J_SIZE]! * 0.5 * Math.sqrt(Math.random());
+                    const ang = Math.random() * Math.PI * 2;
+                    p[o + J_X]! += Math.cos(ang) * splash;
+                    p[o + J_Z]! += Math.sin(ang) * splash;
+                    p[o + J_Y] = groundHeightAt(p[o + J_X]!, p[o + J_Z]!) + UNIT_FLAME_LIFT;
+                    p[o + J_KIND] = 1;
+                    // its time on the ground starts now
+                    p[o + J_LIFE] = age + UNIT_FLAME_BURN_SEC * (0.6 + Math.random() * 0.8);
+                }
+            }
+        }
+        if (w !== r) p.copyWithin(w * JET_STRIDE, o, o + JET_STRIDE);
+        w++;
+    }
+    jet.n = w;
+}
+
+/** the tongues as flame anchors: growing as they fly, dying down on the ground */
+function appendJet(out: BreathTongueSample[], jet: Jet): void {
+    const p = jet.p;
+    for (let r = 0; r < jet.n && out.length < BREATH_TONGUE_MAX; r++) {
+        const o = r * JET_STRIDE;
+        const kind = p[o + J_KIND]!;
+        const u = p[o + J_AGE]! / Math.max(p[o + J_LIFE]!, 1e-3);
+        const scale =
+            kind === 2
+                ? UNIT_FLAME_IDLE_SCALE * (1 - 0.6 * u)
+                : kind === 0
+                  ? UNIT_FLAME_TONGUE_SCALE * (0.45 + 0.55 * Math.min(1, p[o + J_AGE]! * 2.5))
+                  : UNIT_FLAME_TONGUE_SCALE * (1 - 0.7 * u);
+        out.push({ x: p[o + J_X]!, y: p[o + J_Y]!, z: p[o + J_Z]!, scale });
     }
 }
