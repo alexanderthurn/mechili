@@ -15,6 +15,14 @@
     "name": "Api",
     "description": "Serangan meninggalkan api singkat di tanah dan membakar — cukup untuk menyulut genangan minyak."
   },
+  "searingFlame": {
+    "name": "Api Membara",
+    "description": "Musuh yang tersentuh api akan terbakar selama 3 dtk."
+  },
+  "scorchedEarth": {
+    "name": "Bumi Hangus",
+    "description": "Api membakar tanah selama 6 dtk — membakar kawan dan lawan serta menyulut minyak."
+  },
   "armor": {
     "name": "Lapis Besi",
     "description": "+50% HP."

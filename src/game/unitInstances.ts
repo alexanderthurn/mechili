@@ -83,6 +83,9 @@ interface PoolMeta {
  * instead of multiplying by nine levels. Battle FX tints multiply on top of
  * the level hue in the same channel — see {@link UnitInstanceRenderer.setTint}.
  */
+/** how dark a unit burned to death is drawn (× its colour) */
+const CHARRED_SHADE = 0.12;
+
 export class UnitInstanceRenderer {
     private readonly pools = new Map<PoolKey, Pool>();
     private readonly ownerPool = new WeakMap<Group, PoolMeta>();
@@ -121,6 +124,7 @@ export class UnitInstanceRenderer {
 
     /** Round reset: wreck → living formation again. */
     setAlive(proxy: Group): void {
+        delete proxy.userData.charred;
         const meta = this.ownerPool.get(proxy);
         if (!meta || meta.life === 'alive') return;
         this.removeFromPool(proxy, meta);
@@ -253,6 +257,8 @@ export class UnitInstanceRenderer {
      */
     private writeLevelColor(proxy: Group, pool: Pool, index: number): void {
         levelTintMultiplier(_color, levelOf(proxy));
+        // burned to death (BattleSim.kill): a black husk
+        if (proxy.userData.charred) _color.multiplyScalar(CHARRED_SHADE);
         for (const mesh of pool.parts) {
             mesh.setColorAt(index, _color);
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

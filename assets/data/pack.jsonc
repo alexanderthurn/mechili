@@ -17,6 +17,7 @@
         "mortar",
         "prismCannon",
         "teutonicTank",
+        "brazenBull", // new: flamethrower giant, still being tuned
         "ballista",
         "shield",
         "rocket",
@@ -45,7 +46,6 @@
         "balloonBomber",
         "duelist",
         "warMammoth",
-        "brazenBull",
         "hordeKnight",
         "hordeFarmerAlive",
         // archer model + stats as placeholders; voices and names are in place

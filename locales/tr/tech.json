@@ -15,6 +15,14 @@
     "name": "Ateş",
     "description": "Saldırılar kısa süreli yer ateşi bırakır ve yakar — yağ birikintilerini tutuşturmaya yeter."
   },
+  "searingFlame": {
+    "name": "Kavurucu Alev",
+    "description": "Alevlerin değdiği düşmanlar tutuşur ve 3 sn boyunca yanar."
+  },
+  "scorchedEarth": {
+    "name": "Kavrulmuş Toprak",
+    "description": "Alevler zemini 6 sn boyunca tutuşturur — dost düşman herkesi yakar ve yağı ateşler."
+  },
   "armor": {
     "name": "Demir zırh",
     "description": "+50% CP."

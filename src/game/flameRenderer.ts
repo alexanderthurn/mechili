@@ -41,7 +41,7 @@ export type BreathTongueSample = {
     x: number;
     y: number;
     z: number;
-    /** tip size vs base (ballista larger) */
+    /** tongue size vs base (ballista tips larger, a unit's breath smaller) */
     scale?: number;
     /** unit −velocity; omitted for upright breath anchors */
     dx?: number;
@@ -210,6 +210,8 @@ export class FlameRenderer {
     private readonly breathX = new Float32Array(BREATH_ANCHOR_MAX);
     private readonly breathY = new Float32Array(BREATH_ANCHOR_MAX);
     private readonly breathZ = new Float32Array(BREATH_ANCHOR_MAX);
+    /** tongue size per anchor (a unit's jet runs smaller than the dragon's) */
+    private readonly breathScale = new Float32Array(BREATH_ANCHOR_MAX);
     private tipCount = 0;
     private readonly tipX = new Float32Array(TIP_MAX);
     private readonly tipY = new Float32Array(TIP_MAX);
@@ -336,6 +338,7 @@ export class FlameRenderer {
             this.breathX[i] = s.x;
             this.breathY[i] = s.y;
             this.breathZ[i] = s.z;
+            this.breathScale[i] = s.scale ?? 1;
         }
     }
 
@@ -489,7 +492,7 @@ export class FlameRenderer {
                 const h =
                     Math.abs(Math.sin(x * 12.9898 + z * 78.233 + y * 3.1 + t * 19.19) * 43758.5453) %
                     1;
-                const size = (1.7 + h * 1.2) * sizeScale * BREATH_SIZE_MUL;
+                const size = (1.7 + h * 1.2) * sizeScale * BREATH_SIZE_MUL * this.breathScale[i]!;
                 const width = size * 0.72;
                 const height = size * 0.38;
                 // Tiny local scatter so stacked billboards don’t form a hard sheet.

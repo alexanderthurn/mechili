@@ -15,6 +15,14 @@
     "name": "Oheň",
     "description": "Útoky zanechají krátký oheň na zemi a pálí — dost na zapálení olejových louží."
   },
+  "searingFlame": {
+    "name": "Spalující plamen",
+    "description": "Nepřátelé zasažení plameny chytnou a hoří 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Spálená země",
+    "description": "Plameny zapálí zem na 6 s — pálí přátele i nepřátele a zapaluje olej."
+  },
   "armor": {
     "name": "Železné pláty",
     "description": "+50% HP."

@@ -15,6 +15,14 @@
     "name": "Fuoco",
     "description": "Gli attacchi lasciano un breve fuoco a terra e bruciano: abbastanza da incendiare le pozze d’olio."
   },
+  "searingFlame": {
+    "name": "Fiamma rovente",
+    "description": "I nemici toccati dalle fiamme prendono fuoco e bruciano per 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Terra bruciata",
+    "description": "Le fiamme incendiano il terreno per 6 s: brucia amici e nemici e accende l'olio."
+  },
   "armor": {
     "name": "Piastre di ferro",
     "description": "+50% PS."

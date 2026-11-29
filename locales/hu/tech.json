@@ -15,6 +15,14 @@
     "name": "Tűz",
     "description": "A támadások rövid ideig tüzet hagynak a földön és égetnek — elég az olajtócsák meggyújtásához."
   },
+  "searingFlame": {
+    "name": "Perzselő láng",
+    "description": "A lángok által ért ellenségek lángra kapnak, és 3 mp-ig égnek."
+  },
+  "scorchedEarth": {
+    "name": "Felperzselt föld",
+    "description": "A lángok 6 mp-re lángra lobbantják a talajt — barátot és ellenséget egyaránt éget, és meggyújtja az olajat."
+  },
   "armor": {
     "name": "Vaslemezek",
     "description": "+50% HP."

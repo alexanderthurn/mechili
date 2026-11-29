@@ -15,6 +15,14 @@
     "name": "Fuego",
     "description": "Los ataques dejan fuego breve en el suelo y queman: suficiente para prender charcos de aceite."
   },
+  "searingFlame": {
+    "name": "Llama abrasadora",
+    "description": "Los enemigos que tocan las llamas se prenden fuego y arden durante 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Tierra quemada",
+    "description": "Las llamas incendian el suelo durante 6 s: quema a aliados y enemigos y prende el aceite."
+  },
   "armor": {
     "name": "Placas de hierro",
     "description": "+50% de PV."

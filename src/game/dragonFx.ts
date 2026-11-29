@@ -28,6 +28,10 @@ import {
 } from './crowWingFlap';
 import { prefs, type SceneryQuality } from './prefs';
 import type { BreathTongueSample } from './flameRenderer';
+import { FLAME_MOUTH_R, flameLandRadius, flameSplashRadius } from './flameShape';
+import { instancedSkinAttackWorld, instancedSkinTurretYaw } from './instancedSkin';
+import { instancedSkinOf } from './unitModels';
+import type { Actor } from './sim';
 import { DRAGON_APPROACH_SEC, DRAGON_POUR_DURATION_SEC, DRAGON_ID } from './tactics';
 import { audio } from './audio';
 
@@ -78,6 +82,17 @@ const TUBE_LENGTH_SCALE = 1.35;
 const BREATH_TONGUE_STEP = 0.4;
 const BREATH_TONGUE_MAX = 360;
 
+/** unit flamethrowers (UnitType.flame): the jet grows out of the mouth / dies back this long */
+const UNIT_FLAME_SPIT_SEC = 0.15;
+const UNIT_FLAME_TAIL_SEC = 0.25;
+/** the jet's flames sit this high where it comes down, and this share of them burn there in a splash */
+const UNIT_FLAME_LIFT = 0.4;
+const UNIT_FLAME_SPLASH = 0.3;
+/** a unit jet's flame tongues: at most this many each, this size vs the dragon's, flowing out this fast (jets / s) */
+const UNIT_FLAME_TONGUES = 100;
+const UNIT_FLAME_TONGUE_SCALE = 0.4;
+const UNIT_FLAME_FLOW = 1.6;
+
 function breathTonguesEnabled(quality: SceneryQuality = prefs().scenery): boolean {
     return quality === 'high' || quality === 'ultra';
 }
@@ -115,6 +130,9 @@ const _dir = new Vector3();
 const _up = new Vector3(0, 1, 0);
 const _fallbackMouth = new Vector3();
 const _side = new Vector3();
+const _fwd = new Vector3();
+const _v = new Vector3();
+const _base = new Vector3();
 
 /**
  * Constant-speed flight along the capsule axis. Fire tube aims from
@@ -130,6 +148,8 @@ export class DragonFx {
     private readonly loadPromise: Promise<void>;
     /** Flame-tongue anchors for FireFx / FlameRenderer this frame. */
     private readonly breathSamples: BreathTongueSample[] = [];
+    /** breath tubes for unit flamethrowers — same geometry, material and tongue budget as the dragon's */
+    private readonly unitTubes: Mesh[] = [];
 
     constructor(scene: Scene) {
         scene.add(this.group);
@@ -155,10 +175,12 @@ export class DragonFx {
         }
         this.active.length = 0;
         this.breathSamples.length = 0;
+        for (const tube of this.unitTubes) tube.visible = false;
         audio.syncDragonLoops(null, null);
     }
 
-    update(simElapsed: number): void {
+    /** `actors`: the battle's units — flamethrowers among them breathe the dragon's fire */
+    update(simElapsed: number, actors: readonly Actor[] = []): void {
         const t = performance.now() * 0.001;
         this.flameTex.offset.y = (t * 2.6) % 1;
         this.breathSamples.length = 0;
@@ -286,7 +308,98 @@ export class DragonFx {
             }
         }
 
-        audio.syncDragonLoops(approachBed, breathBed);
+        const unitBed = this.updateUnitFlames(actors, simElapsed, tonguesOn);
+        audio.syncDragonLoops(approachBed, breathBed ?? unitBed);
+    }
+
+    /** one piece of a unit jet as the dragon's tube (lower settings), `from`…`to` of it shown */
+    private placeUnitTube(used: number, p0: Vector3, p1: Vector3, endR: number, from: number, to: number): number {
+        _dir.copy(p1).sub(p0);
+        const full = _dir.length();
+        if (full < 0.2) return used;
+        _dir.multiplyScalar(1 / full);
+        let tube = this.unitTubes[used];
+        if (!tube) {
+            tube = new Mesh(this.tubeGeo, this.tubeMat);
+            tube.renderOrder = 2;
+            tube.frustumCulled = false;
+            this.group.add(tube);
+            this.unitTubes.push(tube);
+        }
+        tube.position.copy(p0).addScaledVector(_dir, full * from);
+        const width = Math.max(endR, 0.3) / TUBE_RADIUS_GROUND;
+        tube.scale.set(width, Math.max(full * (to - from), 0.05), width);
+        tube.quaternion.setFromUnitVectors(_up, _dir);
+        tube.visible = true;
+        (tube.material as MeshBasicMaterial).opacity = 0.95;
+        return used + 1;
+    }
+
+    /**
+     * Unit flamethrowers ({@link UnitType.flame}, the Brazen Bull): the dragon's breath, cut
+     * to size — one tube from the model's AttackNode (the nostrils, following the head through
+     * the fire clip and the head’s swivel) to the ground along the sim’s cone, its flame tongues in the
+     * same pool, its sound the same breath loop. Returns where that loop should sit.
+     */
+    private updateUnitFlames(
+        actors: readonly Actor[],
+        renderElapsed: number,
+        tonguesOn: boolean,
+    ): { x: number; z: number; y: number; volume: number } | null {
+        let used = 0;
+        let bed: { x: number; z: number; y: number; volume: number } | null = null;
+        for (const a of actors) {
+            const fl = a.unit.type.flame;
+            if (!fl || !a.alive || !a.mesh.visible) continue;
+            // pouring (since flameStart), or a stream that just stopped dying back (since flameEndAt)
+            const pouring = a.flameStart >= 0;
+            const t = pouring ? renderElapsed - a.flameStart : renderElapsed - a.flameEndAt;
+            if (pouring ? t < 0 : a.flameEndAt < 0 || t < 0 || t > UNIT_FLAME_TAIL_SEC) continue;
+            const skin = instancedSkinOf(a.unit.type.modelId ?? a.unit.type.id);
+            if (!skin || !instancedSkinAttackWorld(a.mesh, skin, _mouth)) continue;
+
+            // where the head looks: the body's turn plus the head's own (a turret, see stepFlames)
+            const yaw = a.mesh.rotation.y + instancedSkinTurretYaw(a.mesh);
+            const sx = -Math.sin(yaw);
+            const sz = -Math.cos(yaw);
+            // the proxy sits under its unit's own group: its world spot, not mesh.position
+            a.mesh.getWorldPosition(_base);
+            // straight down onto its target's spot (the sim's; a fresh blast with none yet: part way out)
+            const landD = a.flameDist > 0 ? a.flameDist : Math.max(a.flameRange, 1) * 0.6;
+            const lx = _base.x + sx * landD;
+            const lz = _base.z + sz * landD;
+            _hit.set(lx, groundHeightAt(lx, lz) + UNIT_FLAME_LIFT, lz);
+            // as wide as the sim burns (flameShape)
+            const landR = flameLandRadius(fl.halfAngleDeg, landD);
+            const splashR = a.flameSplash > 0 ? a.flameSplash : flameSplashRadius(a.unit.type.splashRadius ?? 0, landR);
+
+            // how much of the jet is out: grows from the mouth, dies back from the mouth
+            let from = 0;
+            let to = 1;
+            if (!pouring) from = MathUtils.clamp(t / UNIT_FLAME_TAIL_SEC, 0, 1) ** 2;
+            else if (t < UNIT_FLAME_SPIT_SEC) to = 1 - (1 - t / UNIT_FLAME_SPIT_SEC) ** 2;
+            if (to - from < 0.02) continue;
+
+            if (tonguesOn) {
+                appendJetSamples(this.breathSamples, {
+                    mouth: _mouth,
+                    land: _hit,
+                    landR,
+                    splashR,
+                    from,
+                    to,
+                    time: renderElapsed,
+                    seed: a.index,
+                    max: Math.min(BREATH_TONGUE_MAX, this.breathSamples.length + UNIT_FLAME_TONGUES),
+                });
+            } else {
+                // lower settings: the dragon's tube, from the nostrils down onto the spot
+                used = this.placeUnitTube(used, _mouth, _hit, landR, from, to);
+            }
+            bed ??= { x: _mouth.x, z: _mouth.z, y: _mouth.y, volume: 1 };
+        }
+        for (let i = used; i < this.unitTubes.length; i++) this.unitTubes[i]!.visible = false;
+        return bed;
     }
 
     dispose(): void {
@@ -538,4 +651,54 @@ function makeFlameTexture(): CanvasTexture {
     tex.repeat.set(2.2, 1);
     tex.needsUpdate = true;
     return tex;
+}
+
+/**
+ * Flame-tongue anchors for a unit's jet: mouth → `land` through the air, widening to `landR`,
+ * and a burning splash of radius `splashR` around `land` where it comes down (the last UNIT_FLAME_SPLASH share of
+ * the tongues). Each tongue has a fixed slot — its own offset and phase from `seed` — and
+ * flows outward with time, so the jet streams instead of re-scattering every frame as the
+ * head turns. Only the `from`…`to` share of the jet shows.
+ */
+function appendJetSamples(
+    out: BreathTongueSample[],
+    j: { mouth: Vector3; land: Vector3; landR: number; splashR: number; from: number; to: number; time: number; seed: number; max: number },
+): void {
+    if (j.mouth.distanceTo(j.land) < 0.2) return;
+    _dir.copy(j.land).sub(j.mouth);
+    _side.set(-_dir.z, 0, _dir.x);
+    if (_side.lengthSq() < 1e-8) _side.set(1, 0, 0);
+    _side.normalize();
+    // along the ground, away from the unit: the splash runs a little further than it is wide
+    _fwd.set(_dir.x, 0, _dir.z);
+    if (_fwd.lengthSq() < 1e-8) _fwd.set(0, 0, 1);
+    _fwd.normalize();
+    const air = 1 - UNIT_FLAME_SPLASH;
+    const n = Math.max(0, j.max - out.length);
+    for (let i = 0; i < n; i++) {
+        const h1 = Math.abs(Math.sin((j.seed + 1) * 12.9898 + i * 78.233) * 43758.5453) % 1;
+        const h2 = Math.abs(Math.sin((j.seed + 1) * 39.346 + i * 11.135) * 24634.6345) % 1;
+        const h3 = Math.abs(Math.sin((j.seed + 1) * 93.989 + i * 67.345) * 31421.7285) % 1;
+        // where along the jet this tongue is now: its own phase, streaming outward
+        const u = (i / n + h2 * 0.5 + j.time * UNIT_FLAME_FLOW) % 1;
+        if (u < j.from * air || u > j.to) continue;
+        if (u < air) {
+            const k = u / air;
+            _v.copy(j.mouth).lerp(j.land, k);
+            const lateral = (h1 * 2 - 1) * (FLAME_MOUTH_R + (j.landR - FLAME_MOUTH_R) * k);
+            out.push({ x: _v.x + _side.x * lateral, y: _v.y, z: _v.z + _side.z * lateral, scale: UNIT_FLAME_TONGUE_SCALE });
+        } else {
+            // the splash: tongues spread over the round spot the sim burns around the landing, and stay there
+            const ang = h1 * Math.PI * 2;
+            const rr = Math.sqrt(h3) * j.splashR;
+            const lateral = Math.cos(ang) * rr;
+            const along = Math.sin(ang) * rr;
+            out.push({
+                x: j.land.x + _side.x * lateral + _fwd.x * along,
+                y: j.land.y,
+                z: j.land.z + _side.z * lateral + _fwd.z * along,
+                scale: UNIT_FLAME_TONGUE_SCALE,
+            });
+        }
+    }
 }

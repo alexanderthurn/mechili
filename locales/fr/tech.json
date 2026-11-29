@@ -15,6 +15,14 @@
     "name": "Feu",
     "description": "Les attaques laissent un bref feu au sol et brûlent — assez pour enflammer les flaques d’huile."
   },
+  "searingFlame": {
+    "name": "Flamme ardente",
+    "description": "Les ennemis touchés par les flammes prennent feu et brûlent pendant 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Terre brûlée",
+    "description": "Les flammes embrasent le sol pendant 6 s — il brûle alliés comme ennemis et enflamme l'huile."
+  },
   "armor": {
     "name": "Plaques de fer",
     "description": "+50% de PV."

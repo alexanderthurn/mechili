@@ -21,6 +21,7 @@ import {
 } from './fire';
 import type { SeatId } from './seats';
 import { detAtan2, detCos, detPow2, detSin, hypot, wrapPi } from './detMath';
+import { flameLandRadius, flameSplashRadius, inFlame } from './flameShape';
 import { mulberry32, simGroundHeightAt, simGroundSupportAt, worldHeightAt } from './map';
 import { GROUND_UNIT_Y } from './groundQuality';
 import {
@@ -538,6 +539,21 @@ export interface Actor {
     rampBeamTarget: Actor | null;
     /** where each {@link rampBeamTargets} / {@link convertTargets} entry is hit, x y z per entry (a wall: its nearest stretch) — for the render */
     beamAims: number[];
+    /** flamethrower ({@link UnitType.flame}): battle time the current stream's flame begins (after the brace), −1 = not pouring */
+    flameStart: number;
+    /** battle time the last stream stopped — the render lets its jet die back */
+    flameEndAt: number;
+    /** true this step while the flame pours out; {@link flameYaw} is then the cone's centre (sim yaw) */
+    flameActive: boolean;
+    flameYaw: number;
+    /** the blast's reach this battle (range with talents) — for the render's flame jet */
+    flameRange: number;
+    /** how far out the head's target is (centre to its near side, capped at the reach): where the flame comes down */
+    flameDist: number;
+    /** the round splash around the landing spot (flameShape) — for the render */
+    flameSplash: number;
+    /** ground-fire stamps this stream has laid so far (a talent's `fire.ground`) */
+    flameStamps: number;
     /**
      * Attack windup: damage (melee) or volley (ranged) waiting to resolve
      * ({@link UnitType.meleeHitDelay}). 0 = none pending. Anim starts on
@@ -694,6 +710,14 @@ function newActor(init: {
         rampBeamLockTs: [],
         rampBeamTarget: null,
         beamAims: [],
+        flameStart: -1,
+        flameEndAt: -1,
+        flameActive: false,
+        flameYaw: 0,
+        flameRange: 0,
+        flameDist: 0,
+        flameSplash: 0,
+        flameStamps: 0,
         meleePendingDamage: 0,
         meleePendingAt: 0,
         meleePendingFocus: 0,
@@ -949,6 +973,8 @@ export type SimEvent =
            * nowhere to go under the hull, so it bursts out sideways, up and ahead — a big splatter.
            */
           squash?: { dx: number; dz: number };
+          /** burned to death (flame, burn, ground fire): soot and embers instead of gore, a small scorch */
+          charred?: boolean;
       }
     /**
      * A Stronghold has come down in `lifeline` and its collapse is rolling
@@ -1494,6 +1520,23 @@ function shellBlastFields(type: UnitType): { fire?: true; heavy?: true; shockRin
     return type.impactBlast ? { fire: true, heavy: true, shockRing: true, shake: 0.45, shell: true } : {};
 }
 
+/** a unit burned to death: slumps to this share of its height (and footprint), leaves this scorch */
+const CHARRED_CRUSH_Y = 0.12;
+const CHARRED_CRUSH_XZ = 1.05;
+const CHARRED_SCORCH = { radius: 1.6, strength: 0.4 };
+
+/**
+ * Ground fire a flame lays where it comes down (a talent’s `fire.ground`): a stamp every this
+ * many seconds while it pours, taking turns nearer / on / further than the landing spot (× half its radius)
+ */
+const FLAME_GROUND_EVERY = 0.13;
+const FLAME_GROUND_REACH = [-1, 0, 1];
+
+/** shots, rays, beams and flame: a unit that holds at range instead of closing to melee */
+function rangedWeapon(t: UnitType): boolean {
+    return !!(t.projectileSpeed || t.convertRay || t.rampBeam || t.flame);
+}
+
 export class BattleSim {
     private static readonly STEP = 1 / SIM_HZ;
 
@@ -1691,6 +1734,8 @@ export class BattleSim {
     }[] = [];
     /** when true, kills from applyBurnDamage use hammer pancake death */
     private crushingHammer = false;
+    /** set while fire deals damage (a flamethrower's flame, burn, ground fire) — its kills char (see kill) */
+    private burningKill = false;
     /** scratch points for pushApart's hull spines */
     private readonly spineA = { x: 0, z: 0 };
     private readonly spineB = { x: 0, z: 0 };
@@ -2596,7 +2641,7 @@ export class BattleSim {
         tdz: number,
         tDist: number,
     ): boolean {
-        if (a.unit.type.projectileSpeed || a.unit.type.convertRay || a.unit.type.rampBeam) return false;
+        if (rangedWeapon(a.unit.type)) return false;
         if (this.wallBlocksMelee(a, target)) return false;
         const reach = this.reachOf(a, target, stats.range);
         const commit = reach + (a.unit.type.meleeLunge ?? 0);
@@ -3152,7 +3197,11 @@ export class BattleSim {
         target.hp -= amount;
         target.hurtTimer = HURT_BAR_SECONDS;
         if (target.spawnUntil > this.elapsed + 1e-9) target.spawnDamaged = true;
-        if (target.hp <= 0) this.kill(target, null, amount, knockDir);
+        if (target.hp <= 0) {
+            this.burningKill = true;
+            this.kill(target, null, amount, knockDir);
+            this.burningKill = false;
+        }
     }
 
     /**
@@ -4728,6 +4777,10 @@ export class BattleSim {
         if (skin && (a.unit.type.convertRay || a.unit.type.rampBeam)) {
             holdInstancedSkinBeam(a.mesh, skin, a.alive && a.convertRayActive);
         }
+        // a flamethrower pours on: brace into the fire clip's flame, hold it while it pours
+        if (skin && a.unit.type.flame) {
+            holdInstancedSkinBeam(a.mesh, skin, a.alive && a.flameStart >= 0, Math.max(0, a.flameStart - this.elapsed));
+        }
         const hitDelay = a.unit.type.meleeHitDelay ?? 0;
         if (a.cooldown < prevCd - 1e-6) a.skinCountingDown = true;
         if (
@@ -5041,7 +5094,9 @@ export class BattleSim {
         target.alive = false;
         this.applyOnDeathTalents(target);
         const t = target.unit.type;
-        const wear = resolveDeathWear(t);
+        // burned to death on the ground: no gore — it chars and slumps flat (see the crush branch)
+        const charred = this.burningKill && !t.structure && !t.flying && target.altitude <= 0;
+        const wear = charred ? 'ash' : resolveDeathWear(t);
         // normalize the killing-blow direction so death gore jets along it
         const klen = knockDir ? hypot(knockDir.x, knockDir.z) : 0;
         const modelKey = t.modelId ?? t.id;
@@ -5062,7 +5117,8 @@ export class BattleSim {
             structureHeight,
             structureRadius: t.structure ? target.radius : undefined,
             blood: wear === 'blood' ? bloodColorOf(t) : undefined,
-            ashScorch: wear === 'ash' ? t.deathAshScorch : undefined,
+            ashScorch: charred ? CHARRED_SCORCH : wear === 'ash' ? t.deathAshScorch : undefined,
+            ...(charred ? { charred: true } : {}),
             dx: klen > 1e-6 ? knockDir!.x / klen : undefined,
             dz: klen > 1e-6 ? knockDir!.z / klen : undefined,
             bloodScale:
@@ -5100,7 +5156,7 @@ export class BattleSim {
                     level: target.unit.level,
                 });
             }
-        } else if (this.crushingHammer || this.crushedByKiller(target, killer)) {
+        } else if (this.crushingHammer || this.crushedByKiller(target, killer) || charred) {
             // Hammer: pancake flat — no tip / crash tumble. A crushOnKill killer
             // (the ogre's club) presses straight down instead: no tumble, top face up.
             // Seat ON the lawn (HAMMER_CRUSH_SEAT_Y), not GROUND_UNIT_Y — 4% flats vanish if sunk
@@ -5113,14 +5169,16 @@ export class BattleSim {
             beginHammerCrush(target.mesh, {
                 groundY,
                 spin: this.crushingHammer ? hammerCrushSpin(target.index + 17) : undefined,
-                // the club squashes, the hammer pancakes
-                thin: this.crushingHammer ? undefined : CLUB_CRUSH_Y,
-                wide: this.crushingHammer ? undefined : CLUB_CRUSH_XZ,
+                // the club squashes, the hammer pancakes, fire slumps it to a charred husk
+                thin: this.crushingHammer ? undefined : charred ? CHARRED_CRUSH_Y : CLUB_CRUSH_Y,
+                wide: this.crushingHammer ? undefined : charred ? CHARRED_CRUSH_XZ : CLUB_CRUSH_XZ,
                 endTipX: tip.tipX,
                 endTipZ: tip.tipZ,
             });
             target.mesh.userData.dead = true;
             clearBattleTint(target.mesh);
+            // black husk: the dead pool draws it charred (UnitInstanceRenderer) until the round resets
+            if (charred) target.mesh.userData.charred = true;
             if (usesWingFlapModel(t.modelId ?? t.id)) setCrowWingRateOnProxy(target.mesh, 0);
             // setDead after crush flag so pancakes stay visible even if wrecks are hidden
             getUnitInstanceRenderer()?.setDead(target.mesh);
@@ -5337,7 +5395,7 @@ export class BattleSim {
             if (onPath && a.pathDestX !== null && a.pathDestZ !== null) {
                 const destX = a.pathDestX;
                 const destZ = a.pathDestZ;
-                const isMelee = !a.unit.type.projectileSpeed && !a.unit.type.convertRay && !a.unit.type.rampBeam;
+                const isMelee = !rangedWeapon(a.unit.type);
 
                 if (a.unit.type.freeFlight) {
                     // A pass already underway finishes — its heading is locked —
@@ -5471,7 +5529,7 @@ export class BattleSim {
 
             // a ranged unit only stands and shoots when the shot clears the relief
             const lineBlocked =
-                (!!a.unit.type.projectileSpeed || !!a.unit.type.convertRay || !!a.unit.type.rampBeam) &&
+                rangedWeapon(a.unit.type) &&
                 tDist <= reach &&
                 !this.attackLineOpen(a, target);
             if (lineBlocked) a.terrainHinderedAt = this.elapsed;
@@ -5498,6 +5556,7 @@ export class BattleSim {
                     }
                 }
                 // convert-ray handled elsewhere; melee already returned above
+                // (a flamethrower's head is already on the foe — the body still turns after it, at its own pace)
                 faceToward(a, detAtan2(-tdx, -tdz), dt);
                 continue;
             }
@@ -5524,6 +5583,7 @@ export class BattleSim {
         mark();
         this.stepConversionRays(dt);
         this.stepRampBeams(dt);
+        this.stepFlames(dt);
         add('convert');
 
         this.stepWheelSlip(dt);
@@ -8265,7 +8325,7 @@ export class BattleSim {
             } else {
                 a.mesh.rotation.y = lerpAngle(a.prevFacing, a.facing, alpha);
             }
-            if (a.unit.type.vehicle) {
+            if (a.unit.type.vehicle || a.unit.type.flame) {
                 const turret = lerpAngle(a.prevTurretYaw, a.turretYaw, alpha);
                 setInstancedSkinTurret(a.mesh, deltaAngle(a.mesh.rotation.y, turret));
             }
@@ -8933,6 +8993,163 @@ export class BattleSim {
     }
 
     /**
+     * Flamethrowers ({@link UnitType.flame}): the head ({@link Actor.turretYaw}) snaps onto the
+     * nearest foe in reach — within its arc of the facing first; the body turns after it in the
+     * move step. With a foe in reach it braces `braceSec`, then pours without a break until no
+     * foe is left in reach: every step, everything hostile on the ground inside the cone around
+     * the head's aim takes damage per second and catches the unit's burn. No friendly fire —
+     * only a ground-fire talent's burning ground hurts both sides. Walls don't stop the flame
+     * (it rolls over them) but are burned like buildings ({@link UnitType.buildingDamageMult});
+     * a ward in the way soaks it.
+     */
+    private stepFlames(dt: number): void {
+        const d = this.config.towers.debuffPerLostTower;
+        for (const caster of this.actors) {
+            const fl = caster.unit.type.flame;
+            if (!fl) continue;
+            caster.flameActive = false;
+            if (!caster.alive || caster.unit.type.structure) {
+                if (caster.flameStart >= 0) caster.flameEndAt = this.elapsed;
+                caster.flameStart = -1;
+                continue;
+            }
+            if (this.isSpawning(caster) || caster.unit.marchIn) {
+                caster.turretYaw = caster.facing;
+                continue;
+            }
+            const native = this.nativeTargets(caster);
+            const stats = this.statsOf(caster);
+            const arc = (fl.headArcDeg * Math.PI) / 180;
+            caster.flameRange = stats.range;
+            // the head: straight onto the nearest foe its arc reaches, else back to the front
+            const focus = this.flameFocus(caster, native, stats.range, arc);
+            let aimYaw = caster.facing;
+            // the snout, out from the centre: the flame starts there and comes down past it
+            const snout = this.flameSnout(caster);
+            if (focus) {
+                const p = this.aimAt(focus, caster.x, caster.z);
+                aimYaw = detAtan2(-(p.x - caster.x), -(p.z - caster.z));
+                caster.flameDist = Math.max(snout + 1, Math.min(stats.range, hypot(p.x - caster.x, p.z - caster.z)));
+            }
+            // it swings over at headTurnRate (the flame sweeps along with it), never past its arc
+            const want = wrapPi(caster.facing + Math.max(-arc, Math.min(arc, wrapPi(aimYaw - caster.facing))));
+            const swing = wrapPi(want - caster.turretYaw);
+            const maxSwing = fl.headTurnRate * dt;
+            const head = Math.abs(swing) <= maxSwing ? want : caster.turretYaw + Math.sign(swing) * maxSwing;
+            const rel = wrapPi(head - caster.facing);
+            caster.turretYaw = wrapPi(caster.facing + Math.max(-arc, Math.min(arc, rel)));
+
+            if (!focus) {
+                // nothing left in reach: the stream stops (a brace in progress too)
+                if (caster.flameStart >= 0) caster.flameEndAt = this.elapsed;
+                caster.flameStart = -1;
+                continue;
+            }
+            if (caster.flameStart < 0) {
+                caster.flameStart = this.elapsed + fl.braceSec;
+                caster.flameStamps = 0;
+            }
+            if (this.elapsed < caster.flameStart - 1e-9) continue; // still bracing
+            const t = this.elapsed - caster.flameStart;
+            const yaw = caster.turretYaw;
+            caster.flameActive = true;
+            caster.flameYaw = yaw;
+            this.hitSeq++;
+
+            const team = actorTeam(caster);
+            const from = this.beamRayOrigin(caster);
+            const profile = this.fireProfileOf(caster.unit);
+            const soaked = new Set<unknown>();
+            // exactly what the flames touch (flameShape, shared with the render's jet)
+            const fx = -detSin(yaw);
+            const fz = -detCos(yaw);
+            const landR = flameLandRadius(fl.halfAngleDeg, caster.flameDist);
+            const splashR = flameSplashRadius(this.resolved.get(caster.unit)?.splashRadius ?? caster.unit.type.splashRadius ?? 0, landR);
+            caster.flameSplash = splashR;
+            for (const target of this.actors) {
+                if (!this.foeFor(caster, target, native)) continue;
+                if (this.airborne(target)) continue;
+                const p = this.aimAt(target, caster.x, caster.z);
+                const dx = p.x - caster.x;
+                const dz = p.z - caster.z;
+                const along = dx * fx + dz * fz;
+                const across = Math.abs(dx * fz - dz * fx);
+                const where = inFlame(along, across, target.radius, snout, caster.flameDist, landR, splashR);
+                if (!where) continue;
+                const aim = this.beamAim(caster, target);
+                const block = this.enemyShieldHitOnSegment(from.x, from.y, from.z, aim.x - from.x, aim.y - from.y, aim.z - from.z, team);
+                const amount = this.hitDamage(caster, target, stats.damage, d.attackMult) * dt;
+                if (block) {
+                    // a ward soaks the flame — once per dome per step, however many it covers
+                    if (soaked.has(block.shield)) continue;
+                    soaked.add(block.shield);
+                    block.shield.hp -= amount;
+                    block.shield.hurtTimer = HURT_BAR_SECONDS;
+                    this.emitWardImpact(block.shield, block.x, block.y, block.z);
+                    if (block.shield.hp <= 0) this.breakShield(block.shield);
+                    continue;
+                }
+                // the splash takes cover into account, like any blast; the jet itself does not
+                const dealt = amount * this.damageTakenMult(target) * (where === 'splash' ? this.coverMult(target, 'splash') : 1);
+                if (dealt > 0) {
+                    this.burningKill = true;
+                    this.applyDamage(caster.unit, target, dealt, { x: dx, z: dz }, 'direct');
+                    this.burningKill = false;
+                }
+                this.applyBurn(target, profile);
+            }
+
+            // a ground-fire talent: burning ground where the flame runs along it
+            const ground = profile?.ground;
+            if (ground) {
+                while (t >= caster.flameStamps * FLAME_GROUND_EVERY - 1e-9) {
+                    const k = caster.flameStamps;
+                    caster.flameStamps++;
+                    // around where the flame comes down, inside its splash: a little nearer / further, to the sides
+                    const r = caster.flameDist + FLAME_GROUND_REACH[k % FLAME_GROUND_REACH.length]! * splashR * 0.5;
+                    const side = (((k * 7) % 5) / 2 - 1) * splashR * 0.5;
+                    const x = caster.x + fx * r - fz * side;
+                    const z = caster.z + fz * r + fx * side;
+                    this.applyFireAt(caster.unit, x, z, 0, { ground });
+                }
+            }
+        }
+    }
+
+    /** how far out from its centre a flamethrower's flame starts: its AttackNode (the nostrils) */
+    private flameSnout(caster: Actor): number {
+        const t = caster.unit.type;
+        const local = getUnitAttackNodeLocal(t.modelId ?? t.id);
+        return local ? hypot(local.x, local.z) * t.meshScale : t.meshScale;
+    }
+
+    /** a flamethrower's target: the nearest foe in reach its head can turn to, else the nearest in reach */
+    private flameFocus(caster: Actor, native: { ground: boolean; air: boolean }, range: number, arc: number): Actor | null {
+        let best: Actor | null = null;
+        let bestD = Infinity;
+        let bestInArc = false;
+        for (const target of this.actors) {
+            if (!this.foeFor(caster, target, native) || this.airborne(target)) continue;
+            const p = this.aimAt(target, caster.x, caster.z);
+            const dx = p.x - caster.x;
+            const dz = p.z - caster.z;
+            const dist = hypot(dx, dz);
+            if (dist > this.reachOf(caster, target, range)) continue;
+            const inArc = Math.abs(wrapPi(detAtan2(-dx, -dz) - caster.facing)) <= arc + target.radius / Math.max(dist, target.radius, 1e-3);
+            // one the head reaches beats any it doesn't; then the nearest (index breaks ties)
+            if (
+                (inArc && !bestInArc) ||
+                (inArc === bestInArc && (dist < bestD || (dist === bestD && best !== null && target.index < best.index)))
+            ) {
+                best = target;
+                bestD = dist;
+                bestInArc = inArc;
+            }
+        }
+        return best;
+    }
+
+    /**
      * Convert-ray / ramp-beam muzzle: unit `muzzleLocal`, else GLB `AttackNode`,
      * else chest-height fallback. Uses sim xz + sim facing (never the render-interpolated mesh yaw).
      */
@@ -9263,7 +9480,7 @@ export class BattleSim {
         // foes we'd only fall back on: in range but behind terrain, or one we got stuck on
         let bestAside: Actor | null = null;
         let bestAsideD = Infinity;
-        const ranged = !!from.unit.type.projectileSpeed || !!from.unit.type.convertRay || !!from.unit.type.rampBeam;
+        const ranged = rangedWeapon(from.unit.type);
 
         this.scanFoes(
             from,

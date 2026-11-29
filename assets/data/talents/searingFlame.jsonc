@@ -1,0 +1,13 @@
+// Brazen Bull: what its flame touches catches fire and burns on (UnitType.flame applies the
+// burn to every enemy in the cone, refreshed while it stays in the flame).
+{
+    "id": "searingFlame",
+    "name": "Searing Flame",
+    "cost": 200,
+    "mods": {},
+    "fire": {
+        "burn": { "dps": 15, "duration": 3 },
+    },
+    "icon": "tech-fire-arrows", // stand-in until it has its own
+    "description": "Enemies the flames touch catch fire and burn for 3s.",
+}

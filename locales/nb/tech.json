@@ -15,6 +15,14 @@
     "name": "Ild",
     "description": "Angrep etterlater kort ild på bakken og brenner — nok til å tenne oljepytter."
   },
+  "searingFlame": {
+    "name": "Brennende flamme",
+    "description": "Fiender som flammene treffer, tar fyr og brenner i 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Brent jord",
+    "description": "Flammene setter bakken i brann i 6 s — den brenner venn og fiende og tenner olje."
+  },
   "armor": {
     "name": "Jernplater",
     "description": "+50% HP."

@@ -969,6 +969,27 @@ export interface UnitType {
         fireYawHalfDeg?: number;
     };
     /**
+     * A flamethrower (the Brazen Bull): no shots — it braces for `braceSec`, then pours flame
+     * onto its target for as long as a foe is in reach ({@link attackInterval} is not used).
+     * The head aims on its own, as a turret (ModelSpec.turret), up to `headArcDeg` either side
+     * of the facing, while the body turns after the target at its own {@link turnRate}. The
+     * flame runs from the snout down onto the target's spot and splashes there (flameShape —
+     * the same shape the render draws); every step it pours, each enemy on the ground it
+     * touches takes {@link damage} per second (and a fire talent's burn); buildings and walls
+     * take {@link buildingDamageMult} of it. Walls don't block it (the flame rolls over them),
+     * wards do. A ground-fire talent (a tech `fire.ground`) sets the landing spot alight.
+     */
+    flame?: {
+        /** how wide the flame is where it comes down: half-width = tan(this) × the distance out */
+        halfAngleDeg: number;
+        /** how far the head turns either side of the facing, degrees */
+        headArcDeg: number;
+        /** how fast the head swings onto a target (rad/s) — the flame sweeps along with it */
+        headTurnRate: number;
+        /** seconds from a foe coming into reach to the first flame (the fire clip's hitAt) */
+        braceSec: number;
+    };
+    /**
      * Ground wear strength when walking/standing (1 ≈ typical infantry).
      * Omit = derive from cost + bulk via {@link sandStampWeight}.
      */

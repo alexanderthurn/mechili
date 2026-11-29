@@ -15,6 +15,14 @@
     "name": "Fire",
     "description": "Attacks leave brief ground fire and burn — enough to ignite oil puddles."
   },
+  "searingFlame": {
+    "name": "Searing Flame",
+    "description": "Enemies the flames touch catch fire and burn for 3s."
+  },
+  "scorchedEarth": {
+    "name": "Scorched Earth",
+    "description": "The flames set the ground alight for 6s — it burns friend and foe, and ignites oil."
+  },
   "empArrows": {
     "name": "Hexing",
     "description": "Hits hex the target: its talents shut off and it moves 40% slower for 3.5s. Golden Aura / Sunstone shrug it off."

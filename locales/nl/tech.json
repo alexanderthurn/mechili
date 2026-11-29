@@ -15,6 +15,14 @@
     "name": "Vuur",
     "description": "Aanvallen laten kort grondvuur achter en branden — genoeg om olieplassen aan te steken."
   },
+  "searingFlame": {
+    "name": "Schroeiende vlam",
+    "description": "Vijanden die de vlammen raken vatten vlam en branden 3 s lang."
+  },
+  "scorchedEarth": {
+    "name": "Verschroeide aarde",
+    "description": "De vlammen zetten de grond 6 s in brand — die verbrandt vriend en vijand en ontsteekt olie."
+  },
   "armor": {
     "name": "IJzeren platen",
     "description": "+50% HP."

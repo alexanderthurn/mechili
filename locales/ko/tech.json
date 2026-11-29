@@ -15,6 +15,14 @@
     "name": "화염",
     "description": "공격이 잠시 땅에 불을 남기고 태웁니다 — 기름 웅덩이에 불을 붙이기에 충분합니다."
   },
+  "searingFlame": {
+    "name": "작열하는 불꽃",
+    "description": "불꽃에 닿은 적은 불이 붙어 3초 동안 탑니다."
+  },
+  "scorchedEarth": {
+    "name": "초토화",
+    "description": "불길이 6초 동안 땅을 불태웁니다. 아군과 적 모두를 태우고 기름에 불을 붙입니다."
+  },
   "armor": {
     "name": "철판 장갑",
     "description": "HP +50%."

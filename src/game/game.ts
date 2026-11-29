@@ -12435,7 +12435,7 @@ export class Game {
                 updateInstancedSkins(gameDt);
                 this.stuckBolts.sync();
                 this.projectileRenderer.update(this.sim.projectiles, this.sim.alpha, gameDt);
-                this.dragonFx.update(this.sim.renderElapsed);
+                this.dragonFx.update(this.sim.renderElapsed, this.sim.actors);
                 this.fireFx.setBreathTongues(this.dragonFx.getBreathTongueSamples());
                 this.fireFx.syncProjectileTips(this.sim.projectiles, this.sim.alpha);
                 this.fireFx.update(gameDt, this.sim.hazards, this.sim.elapsed);

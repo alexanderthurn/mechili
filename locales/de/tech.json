@@ -15,6 +15,14 @@
     "name": "Feuer",
     "description": "Angriffe hinterlassen kurz Bodenfeuer und Brand — genug, um Ölpfützen zu entzünden."
   },
+  "searingFlame": {
+    "name": "Sengende Flamme",
+    "description": "Gegner, die die Flammen treffen, fangen Feuer und brennen 3 s lang."
+  },
+  "scorchedEarth": {
+    "name": "Verbrannte Erde",
+    "description": "Die Flammen setzen den Boden 6 s in Brand — er verbrennt Freund und Feind und entzündet Öl."
+  },
   "armor": {
     "name": "Eisenpanzer",
     "description": "+50% HP."

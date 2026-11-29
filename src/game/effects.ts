@@ -1033,6 +1033,10 @@ export class Particles {
                                 duration: 0.55,
                                 frequency: 36,
                             });
+                        } else if (e.charred) {
+                            // burned to death: a puff of soot and a few last embers
+                            this.burst(e.x, e.y, e.z, { count: e.big ? 18 : 9, color: 0x2a2420, speed: 4, life: 1.0, up: 4, blood: true });
+                            this.burst(e.x, e.y + 0.3, e.z, { count: e.big ? 10 : 5, color: 0xff7a1e, speed: 3, life: 0.55, up: 6, blood: true });
                         } else {
                             // dark ash / debris — not blood
                             this.burst(e.x, e.y, e.z, {

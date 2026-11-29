@@ -1,0 +1,23 @@
+// The Brazen Bull — a static Tripo mesh (10 parts) rigged by script
+// (scripts/glb-rig-bull.mjs: parts merged into one skinned mesh, body / neck / head /
+// three tail bones / tank / two pipes, three bones per leg; walk, idle, fire, death
+// keyframed, legs placed by IK) and GPU-skinned in the instance pools. Head along +X in
+// the GLB; an AttackNode on the head marks the nostrils, for the flames.
+{
+    "file": "models/units/brazenbull.glb",
+    "instancedSkin": true,
+    // the sim aims the head on its own (UnitType.flame.headArcDeg): it swivels about the Head joint
+    "turret": { "bones": ["Head"] },
+    // hooves print the ground where they come down; lift/down = sole heights in GLB units
+    "hoofprints": { "bones": ["HL_Hoof", "HR_Hoof", "FL_Hoof", "FR_Hoof"], "size": 0.12, "strength": 0.5, "lift": 0.03, "down": 0.01 },
+    "animation": {
+        // heavy four-beat walk; the planted hooves move 0.229 GLB units per loop, so the
+        // engine plays it exactly with the ground at any speed and size
+        "walk": { "clip": "walk", "stride": 0.2286 },
+        "idle": { "clip": "idle" }, // breathes, looks left and right, snorts, paws the ground twice
+        // braces (hitAt = the first flame, UnitType.flame.braceSec), pours rumbling, settles into the
+        // pouring pose — held while the stream lasts
+        "fire": { "clip": "fire", "hitAt": 0.3 },
+        "death": { "clip": "death", "fallLocal": { "x": 0, "z": -1 } }, // knees, then rolls onto its left side (−Z)
+    },
+}

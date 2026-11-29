@@ -15,6 +15,14 @@
     "name": "Foc",
     "description": "Atacurile lasă pentru scurt timp foc pe sol și ard — destul cât să aprindă bălțile de ulei."
   },
+  "searingFlame": {
+    "name": "Flacără arzătoare",
+    "description": "Inamicii atinși de flăcări iau foc și ard timp de 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Pământ pârjolit",
+    "description": "Flăcările aprind pământul timp de 6 s — arde prieteni și dușmani și aprinde uleiul."
+  },
   "armor": {
     "name": "Plăci de fier",
     "description": "+50% PV."

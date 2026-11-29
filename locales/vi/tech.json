@@ -15,6 +15,14 @@
     "name": "Lửa",
     "description": "Đòn đánh để lại lửa ngắn trên mặt đất và thiêu đốt — đủ để châm các vũng dầu."
   },
+  "searingFlame": {
+    "name": "Lửa thiêu đốt",
+    "description": "Kẻ địch chạm phải ngọn lửa sẽ bốc cháy và cháy trong 3 giây."
+  },
+  "scorchedEarth": {
+    "name": "Tiêu thổ",
+    "description": "Ngọn lửa đốt cháy mặt đất trong 6 giây — thiêu cả ta lẫn địch và làm dầu bốc cháy."
+  },
   "armor": {
     "name": "Giáp sắt",
     "description": "+50% HP."

@@ -15,6 +15,14 @@
     "name": "Fogo",
     "description": "Os ataques deixam fogo breve no chão e queimam — o suficiente para incendiar poças de óleo."
   },
+  "searingFlame": {
+    "name": "Chama abrasadora",
+    "description": "Os inimigos atingidos pelas chamas pegam fogo e queimam por 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Terra arrasada",
+    "description": "As chamas incendeiam o chão por 6 s — queima aliados e inimigos e acende o óleo."
+  },
   "armor": {
     "name": "Placas de ferro",
     "description": "+50% de PV."

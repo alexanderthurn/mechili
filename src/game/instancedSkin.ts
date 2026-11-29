@@ -757,16 +757,17 @@ export function playInstancedSkinFire(proxy: Object3D, skin: InstancedSkinData, 
 }
 
 /**
- * A held beam (conversion ray, prism beam): when it switches on, play the fire clip from
+ * A held beam (conversion ray, prism beam, a flamethrower's stream): when it switches on, play the fire clip from
  * its cast moment and keep its last pose for as long as the beam lasts; when it ends,
  * walk / idle take over again. No-op without a fire clip.
  */
-export function holdInstancedSkinBeam(proxy: Object3D, skin: InstancedSkinData, active: boolean): void {
+export function holdInstancedSkinBeam(proxy: Object3D, skin: InstancedSkinData, active: boolean, secondsUntilHit = 0): void {
     if (!proxy.userData.instancedSkin || !skin.clips.fire) return;
     const s = stateOf(proxy);
     if (active === s.holding) return;
     if (active) {
-        playInstancedSkinFire(proxy, skin, 0);
+        // `secondsUntilHit` > 0 (a flamethrower's brace): from the wind-up, timed to its hitAt
+        playInstancedSkinFire(proxy, skin, secondsUntilHit);
         s.holding = true;
     } else {
         s.holding = false;
@@ -861,8 +862,8 @@ const FADE_ATTR = 'aSkinFade';
 const TURRET_ATTR = 'aSkinTurret';
 
 /**
- * Turn a vehicle's turret (ModelSpec.turret) by `yaw` rad relative to its hull, on top of
- * whatever clip plays — the sim aims it on its own (UnitType.vehicle). Render-only.
+ * Turn a turret (ModelSpec.turret: a vehicle's, the bull's head) by `yaw` rad relative to its
+ * hull, on top of whatever clip plays — the sim aims it on its own. Render-only.
  */
 export function setInstancedSkinTurret(proxy: Object3D, yaw: number): void {
     if (!proxy.userData.instancedSkin) return;
@@ -1084,6 +1085,14 @@ export function instancedSkinBoneAt(
 }
 
 const _attack = new Matrix4();
+const _turretT = new Matrix4();
+const _turretR = new Matrix4();
+const _turretM = new Matrix4();
+
+/** the turret's current turn relative to the hull (rad; see setInstancedSkinTurret) */
+export function instancedSkinTurretYaw(proxy: Object3D): number {
+    return proxy.userData.instancedSkin ? stateOf(proxy).turret : 0;
+}
 
 /**
  * Where a GPU-skinned mech's AttackNode is right now (world) — follows the bone
@@ -1092,7 +1101,19 @@ const _attack = new Matrix4();
  */
 export function instancedSkinAttackWorld(proxy: Object3D, skin: InstancedSkinData, out: Vector3): Vector3 | null {
     if (!skin.attack || !proxy.userData.instancedSkin) return null;
-    boneNow(skin, stateOf(proxy), skin.attack.bone, _attack);
+    const s = stateOf(proxy);
+    boneNow(skin, s, skin.attack.bone, _attack);
+    // riding a turret (the bull's head): turned with it, as the shader turns its vertices
+    if (skin.turret && s.turret !== 0 && ((skin.turret.mask >> skin.attack.bone) & 1) === 1) {
+        boneNow(skin, s, skin.turret.bone, _turretT);
+        _turretR
+            .copy(_turretT)
+            .multiply(_turretM.makeTranslation(skin.turret.pivot.x, skin.turret.pivot.y, skin.turret.pivot.z))
+            .multiply(_turretM.makeRotationY(s.turret))
+            .multiply(_turretM.makeTranslation(-skin.turret.pivot.x, -skin.turret.pivot.y, -skin.turret.pivot.z))
+            .multiply(_turretM.copy(_turretT).invert());
+        _attack.premultiply(_turretR);
+    }
     proxy.updateWorldMatrix(true, false);
     return out.copy(skin.attack.point).applyMatrix4(_attack).applyMatrix4(proxy.matrixWorld);
 }

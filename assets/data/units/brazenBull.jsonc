@@ -1,38 +1,44 @@
 {
-    // DRAFT — listed in pack.jsonc "drafts", so not loaded by the game yet. Stats are placeholders.
-    // Human giant, anti-swarm: the Brazen Bull — a giant bronze bull on wheels with a furnace in its
-    // belly (crew-stoked, nobody inside). Flames roar from its nostrils in a sweeping cone and leave
-    // the ground burning; every blast bellows through the pipes in its head like a bull.
+    // Human giant, anti-swarm: the Brazen Bull — a giant bronze bull with a furnace in its belly and a
+    // fuel tank on its back (crew-stoked, nobody inside). Flames roar from its nostrils in a cone
+    // poured onto its target (the head swivels to it); every blast bellows through the pipes on its back.
     // Melts packs of dwarves, goblins and zombies; medium units walk through, giants shrug it off.
+    // Stats are first numbers, still to tune.
     "id": "brazenBull",
     "name": "Brazen Bull",
     "cost": 400,
     "unlockCost": 200,
     "footprint": { "cols": 4, "rows": 4 },
     "formation": { "cols": 1, "rows": 1 },
-    "meshScale": 5.0,
+    "meshScale": 5.75, // a giant: ≈ 13.8 tall with the pipes (ogre stand-in height 2.4 × 5.75), ≈ 21 long
     "burn": { "takenMult": 0 }, // a furnace on legs
     "targets": { "ground": true, "air": false }, // ground only
-    "collisionRadius": 2.6,
+    "collisionRadius": 4.0, // a circle — his head and rump still reach past it (a test value)
     "soundSize": "large",
+    // × meshScale, like every unit's: body ≈ r 6.3 at 6.9 high, tank and head ≈ r 4 at 10.4 high (world)
     "colliders": [
-        { "y": 1.6, "r": 1.9 },
-        { "y": 3.0, "r": 1.3 },
+        { "y": 1.2, "r": 1.1 },
+        { "y": 1.8, "r": 0.7 },
     ],
     "hp": 2400,
-    "damage": 18, // low per tick — it is the area that kills
-    "range": 14, // short: it has to roll close
-    "attackInterval": 0.25,
+    "damage": 40, // per second to everything the flame touches — it is the area that kills
+    "range": 42, // centre to target: ≈ 31 past the snout
+    "attackInterval": 1, // not used by the flame (it pours on while a foe is in reach) — damage is per second
+    // the flamethrower (UnitType.flame): braces braceSec (the fire clip's hitAt), then pours on
+    // while a foe is in reach; the head swivels onto it up to headArcDeg either side, the body turns after it slowly
+    // halfAngleDeg: how wide the flame is where it comes down (half-width ≈ tan × distance), what it burns too
+    // headTurnRate: rad/s (1.2 ≈ 70°/s; the body turns at turnRate 0.3)
+    "flame": { "halfAngleDeg": 6.7, "headArcDeg": 50, "headTurnRate": 1.2, "braceSec": 0.3 },
+    // no fire of its own beyond the flame: Searing Flame sets what it touches burning, Scorched Earth the ground
+    "splashRadius": 5, // the round splash where the flame comes down (flameShape) — full damage, less behind cover
+    "buildingDamageMult": 0.5, // anti-swarm: stone and timber only scorch
     "speed": 2.5,
-    "turnRate": 0.8,
+    "turnRate": 0.3, // the body turns slowly (≈ 17°/s) after the target; the head is on it at once
     "turnMove": "pivot",
     "sandWeight": 1.6,
-    // PLANNED mechanics (not in the sim yet): a fire cone that hits everything inside it, and burning
-    // ground where it sweeps (the burn / ground-fire systems already exist for spells)
-    // "flameCone": { "halfAngleDeg": 25, "range": 14 },
-    // "groundFire": { "seconds": 4, "dps": 8 },
-    // SFX idea: each blast starts with the bull's bellow through the head pipes
-    "proceduralModel": "brazenBull",
+    // SFX idea: each blast starts with the bull's bellow through the pipes on its back
+    "proceduralModel": "ogre", // stand-in mesh until the GLB has loaded
+    "talents": ["barrel", "searingFlame", "scorchedEarth", "ap"],
     "talentSlots": 4,
     "voice": {
         "externalIds": [

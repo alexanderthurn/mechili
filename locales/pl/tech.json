@@ -15,6 +15,14 @@
     "name": "Ogień",
     "description": "Ataki zostawiają krótki ogień na ziemi i podpalają — wystarczająco, by zapalić kałuże oleju."
   },
+  "searingFlame": {
+    "name": "Palący płomień",
+    "description": "Wrogowie dotknięci płomieniami zajmują się ogniem i płoną przez 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Spalona ziemia",
+    "description": "Płomienie podpalają ziemię na 6 s — pali przyjaciół i wrogów oraz zapala olej."
+  },
   "armor": {
     "name": "Żelazne płyty",
     "description": "+50% PŻ."

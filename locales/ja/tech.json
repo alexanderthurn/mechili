@@ -15,6 +15,14 @@
     "name": "炎",
     "description": "攻撃が短時間地面に炎を残して燃やす — 油溜まりに火をつけるには十分。"
   },
+  "searingFlame": {
+    "name": "灼熱の炎",
+    "description": "炎に触れた敵は発火し、3秒間燃え続ける。"
+  },
+  "scorchedEarth": {
+    "name": "焦土",
+    "description": "炎が地面を6秒間燃え上がらせる。敵味方を問わず焼き、油に引火する。"
+  },
   "armor": {
     "name": "鉄板装甲",
     "description": "HP+50%。"

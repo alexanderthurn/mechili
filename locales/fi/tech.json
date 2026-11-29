@@ -15,6 +15,14 @@
     "name": "Tuli",
     "description": "Hyökkäykset jättävät hetkeksi tulta maahan ja polttavat — riittää sytyttämään öljylätäköt."
   },
+  "searingFlame": {
+    "name": "Kärventävä liekki",
+    "description": "Viholliset, joihin liekit osuvat, syttyvät tuleen ja palavat 3 s."
+  },
+  "scorchedEarth": {
+    "name": "Poltettu maa",
+    "description": "Liekit sytyttävät maan palamaan 6 s ajaksi — se polttaa ystävät ja viholliset ja sytyttää öljyn."
+  },
   "armor": {
     "name": "Rautalevyt",
     "description": "+50% HP."

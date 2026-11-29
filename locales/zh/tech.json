@@ -15,6 +15,14 @@
     "name": "火焰",
     "description": "攻击会在地面短暂留下火焰并灼烧 — 足以点燃油池。"
   },
+  "searingFlame": {
+    "name": "灼烧烈焰",
+    "description": "被火焰触及的敌人会着火，燃烧3秒。"
+  },
+  "scorchedEarth": {
+    "name": "焦土",
+    "description": "火焰点燃地面6秒——敌我皆伤，并会引燃油。"
+  },
   "armor": {
     "name": "铁甲",
     "description": "生命值 +50%。"
