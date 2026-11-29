@@ -2,8 +2,10 @@
  * Visual-only Stronghold forge chimney — layered white heat, yellow embers,
  * and charcoal smoke from the GLB `Flag` socket ({@link strongholdFlagAnchorWorld}).
  */
-import { AdditiveBlending, NormalBlending, type Scene } from 'three';
+import { AdditiveBlending, NormalBlending, Vector3, type Object3D, type Scene } from 'three';
 import { SoftParticlePool } from './effects';
+import { instancedSkinSmokeWorld } from './instancedSkin';
+import { instancedSkinOf } from './unitModels';
 import { strongholdFlagAnchorWorld } from './strongholdFlags';
 import { hasAbility, type Unit } from './units';
 
@@ -35,6 +37,26 @@ const READY: ChimneyPreset = {
     waitMin: 0.28,
     waitMax: 0.48,
 };
+
+/**
+ * How a puff looks. The Stronghold's forge: white-hot core, embers, smoke from black to pale.
+ * A unit's own chimneys pass their own (no hot core, darker smoke — see the STACK looks).
+ */
+type PuffLook = {
+    /** white-hot air at the mouth */
+    heat: boolean;
+    /** ember flecks per puff (plus a brighter pair when > 0) */
+    embers: number;
+    /** smoke billows per puff, and their colour at birth → aloft */
+    smoke: number;
+    smokeFrom: number;
+    smokeTo: number;
+};
+const FORGE_LOOK: PuffLook = { heat: true, embers: READY.emberCount, smoke: 5, smokeFrom: 0x080604, smokeTo: 0xd4d0c8 };
+/** a unit's chimney while it idles: a thin dark-grey plume — no embers, nothing bright */
+const STACK_IDLE_LOOK: PuffLook = { heat: false, embers: 0, smoke: 2, smokeFrom: 0x3a3632, smokeTo: 0x2a2623 };
+/** while it pours fire: thick, nearly black all the way up */
+const STACK_FIRING_LOOK: PuffLook = { heat: false, embers: 0, smoke: 5, smokeFrom: 0x0c0a08, smokeTo: 0x16130f };
 
 /** Three-layer chimney plume — no gravity, soft sprites only. */
 class ForgeChimney {
@@ -90,12 +112,12 @@ class ForgeChimney {
         });
     }
 
-    puff(x: number, y: number, z: number): void {
+    puff(x: number, y: number, z: number, look: PuffLook = FORGE_LOOK): void {
         const p = READY;
         const up = p.up;
 
         // white / cream heat column — tight, short-lived
-        this.heat.burst(x, y, z, {
+        if (look.heat) this.heat.burst(x, y, z, {
             count: p.heatCount,
             color: 0xfff6ea,
             speed: 0.28,
@@ -103,7 +125,7 @@ class ForgeChimney {
             up: up * 1.05,
             spread: 0.2,
         });
-        this.heat.burst(x, y, z, {
+        if (look.heat) this.heat.burst(x, y, z, {
             count: 1,
             color: 0xffffff,
             speed: 0.18,
@@ -113,15 +135,15 @@ class ForgeChimney {
         });
 
         // yellow-orange embers, with a brighter second burst on top
-        this.embers.burst(x, y, z, {
-            count: p.emberCount,
+        if (look.embers > 0) this.embers.burst(x, y, z, {
+            count: look.embers,
             color: 0xffd040,
             speed: 0.55,
             life: 2.4,
             up: up * 1.15,
             spread: 0.38,
         });
-        this.embers.burst(x, y, z, {
+        if (look.embers > 0) this.embers.burst(x, y, z, {
             count: 2,
             color: 0xffee88,
             speed: 0.35,
@@ -132,15 +154,15 @@ class ForgeChimney {
 
         // smoke — pinhole at mouth → full column → wide gray billow → dissolve aloft
         this.smoke.burst(x, y, z, {
-            count: 5,
-            color: 0x080604,
-            colorEnd: 0xd4d0c8,
+            count: look.smoke,
+            color: look.smokeFrom,
+            colorEnd: look.smokeTo,
             speed: 0.14,
             life: 8.5,
             up,
             spread: 0.04,
         });
-        this.smoke.burst(x, y, z, {
+        if (look.heat) this.smoke.burst(x, y, z, {
             count: 2,
             color: 0x141210,
             colorEnd: 0xe8e4dc,
@@ -158,8 +180,15 @@ class ForgeChimney {
     }
 }
 
+/** a unit's own chimneys (InstancedSkinData.smokes): seconds between puffs, idle and while it pours fire */
+const STACK_WAIT_IDLE: readonly [number, number] = [0.35, 0.55];
+const STACK_WAIT_FIRING: readonly [number, number] = [0.16, 0.26];
+const _stack = new Vector3();
+
 export class ForgeFx {
     private readonly puffWait = new Map<number, number>();
+    /** per unit chimney: seconds to its next puff */
+    private readonly stackWait = new Map<string, number>();
     private chimney: ForgeChimney | null = null;
 
     ensure(scene: Scene): void {
@@ -205,5 +234,42 @@ export class ForgeFx {
         }
 
         chimney.update(dt);
+    }
+
+    /**
+     * Units with chimneys on their model (`Smoke…` nodes — the Brazen Bull's pipes) puff the
+     * Stronghold's chimney smoke from the same pools: a lazy plume all the time (it is "on"),
+     * thick and fast while it pours fire. `stacks`: the live ones this frame (battle: the sim's
+     * actors; deployment: the visible units' members), each with a stable key. Call before
+     * {@link update} (which ages the particles) each frame.
+     */
+    updateUnitStacks(
+        dt: number,
+        stacks: readonly { key: string; mesh: Object3D; typeId: string; firing: boolean }[],
+        scene: Scene,
+    ): void {
+        this.ensure(scene);
+        const chimney = this.chimney!;
+        const seen = new Set<string>();
+        for (const u of stacks) {
+            if (!u.mesh.visible) continue;
+            const skin = instancedSkinOf(u.typeId);
+            const n = skin?.smokes?.length ?? 0;
+            if (!skin || n === 0) continue;
+            const [lo, hi] = u.firing ? STACK_WAIT_FIRING : STACK_WAIT_IDLE;
+            for (let i = 0; i < n; i++) {
+                const key = `${u.key}:${i}`;
+                seen.add(key);
+                let wait = (this.stackWait.get(key) ?? Math.random() * hi) - dt;
+                // firing starts: don't sit out a long idle wait
+                if (wait > hi) wait = Math.random() * hi;
+                if (wait <= 0 && instancedSkinSmokeWorld(u.mesh, skin, i, _stack)) {
+                    chimney.puff(_stack.x, _stack.y, _stack.z, u.firing ? STACK_FIRING_LOOK : STACK_IDLE_LOOK);
+                    wait = lo + Math.random() * (hi - lo);
+                }
+                this.stackWait.set(key, wait);
+            }
+        }
+        for (const key of [...this.stackWait.keys()]) if (!seen.has(key)) this.stackWait.delete(key);
     }
 }

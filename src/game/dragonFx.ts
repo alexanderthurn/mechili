@@ -92,6 +92,9 @@ const UNIT_FLAME_SPLASH = 0.3;
 const UNIT_FLAME_TONGUES = 100;
 const UNIT_FLAME_TONGUE_SCALE = 0.4;
 const UNIT_FLAME_FLOW = 1.6;
+/** a lit flamethrower not pouring: this many small tongues at the mouth, this size vs the dragon's */
+const UNIT_FLAME_IDLE_TONGUES = 4;
+const UNIT_FLAME_IDLE_SCALE = 0.16;
 
 function breathTonguesEnabled(quality: SceneryQuality = prefs().scenery): boolean {
     return quality === 'high' || quality === 'ultra';
@@ -351,17 +354,21 @@ export class DragonFx {
         for (const a of actors) {
             const fl = a.unit.type.flame;
             if (!fl || !a.alive || !a.mesh.visible) continue;
-            // pouring (since flameStart), or a stream that just stopped dying back (since flameEndAt)
-            const pouring = a.flameStart >= 0;
-            const t = pouring ? renderElapsed - a.flameStart : renderElapsed - a.flameEndAt;
-            if (pouring ? t < 0 : a.flameEndAt < 0 || t < 0 || t > UNIT_FLAME_TAIL_SEC) continue;
             const skin = instancedSkinOf(a.unit.type.modelId ?? a.unit.type.id);
             if (!skin || !instancedSkinAttackWorld(a.mesh, skin, _mouth)) continue;
-
             // where the head looks: the body's turn plus the head's own (a turret, see stepFlames)
             const yaw = a.mesh.rotation.y + instancedSkinTurretYaw(a.mesh);
             const sx = -Math.sin(yaw);
             const sz = -Math.cos(yaw);
+            // pouring (since flameStart), or a stream that just stopped dying back (since flameEndAt)
+            const pouring = a.flameStart >= 0;
+            const t = pouring ? renderElapsed - a.flameStart : renderElapsed - a.flameEndAt;
+            const streaming = pouring ? t >= 0 : a.flameEndAt >= 0 && t >= 0 && t <= UNIT_FLAME_TAIL_SEC;
+            if (!streaming) {
+                // not pouring: it is still "on" — a few small flames lick out of the mouth
+                if (tonguesOn) appendMouthFlicker(this.breathSamples, _mouth, sx, sz, renderElapsed, a.index);
+                continue;
+            }
             // the proxy sits under its unit's own group: its world spot, not mesh.position
             a.mesh.getWorldPosition(_base);
             // straight down onto its target's spot (the sim's; a fresh blast with none yet: part way out)
@@ -700,5 +707,25 @@ function appendJetSamples(
                 scale: UNIT_FLAME_TONGUE_SCALE,
             });
         }
+    }
+}
+
+/**
+ * A lit flamethrower between streams: a few small flame tongues curl out of the mouth and up,
+ * each on its own short loop. Same flame pool as the jet; high / ultra settings only.
+ */
+function appendMouthFlicker(out: BreathTongueSample[], mouth: Vector3, fx: number, fz: number, time: number, seed: number): void {
+    for (let i = 0; i < UNIT_FLAME_IDLE_TONGUES && out.length < BREATH_TONGUE_MAX; i++) {
+        const h = Math.abs(Math.sin((seed + 1) * 17.31 + i * 41.7) * 24634.6345) % 1;
+        // 0 → 1 over the tongue's life: out of the mouth, forward and rising, shrinking
+        const u = (time * (0.9 + h * 0.6) + h) % 1;
+        const side = (h - 0.5) * 0.5;
+        const along = 0.15 + u * 0.9;
+        out.push({
+            x: mouth.x + fx * along - fz * side,
+            y: mouth.y - 0.1 + u * 0.7,
+            z: mouth.z + fz * along + fx * side,
+            scale: UNIT_FLAME_IDLE_SCALE * (1 - 0.6 * u),
+        });
     }
 }

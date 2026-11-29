@@ -80,6 +80,8 @@ export interface InstancedSkinData {
     geometry: BufferGeometry;
     /** AttackNode riding a bone: which bone, and the point in bind (geometry) space — live beam starts */
     attack?: { bone: number; point: Vector3 };
+    /** chimneys: nodes named `Smoke…` riding a bone (the bull's pipes) — smoke puffs from there (ForgeFx) */
+    smokes?: { bone: number; point: Vector3 }[];
     /**
      * A turret turned per instance on top of the clips (ModelSpec.turret, a vehicle's): its bones
      * as a bit mask, the bone it turns about, and that bone's joint in bind (geometry) space.
@@ -376,6 +378,15 @@ export function bakeInstancedSkin(
         }
     }
 
+    // chimneys: `Smoke…` nodes under bones move with them too
+    const smokes: { bone: number; point: Vector3 }[] = [];
+    root.traverse((o) => {
+        if (!o.name.startsWith('Smoke') || !o.parent) return;
+        const bone = mesh.skeleton.bones.indexOf(o.parent as Bone);
+        if (bone < 0) return;
+        smokes.push({ bone, point: o.getWorldPosition(new Vector3()).applyMatrix4(mesh.matrixWorld.clone().invert()) });
+    });
+    if (smokes.length) out.smokes = smokes;
     // an AttackNode under a bone moves with it — keep it for live (render-only) muzzles
     const attackNode = root.getObjectByName('AttackNode');
     const attackBone = attackNode?.parent ? mesh.skeleton.bones.indexOf(attackNode.parent as Bone) : -1;
@@ -1088,6 +1099,15 @@ const _attack = new Matrix4();
 const _turretT = new Matrix4();
 const _turretR = new Matrix4();
 const _turretM = new Matrix4();
+
+/** Chimney `i` (InstancedSkinData.smokes) in its live pose, world. Render-only. */
+export function instancedSkinSmokeWorld(proxy: Object3D, skin: InstancedSkinData, i: number, out: Vector3): Vector3 | null {
+    const smoke = skin.smokes?.[i];
+    if (!smoke || !proxy.userData.instancedSkin) return null;
+    boneNow(skin, stateOf(proxy), smoke.bone, _attack);
+    proxy.updateWorldMatrix(true, false);
+    return out.copy(smoke.point).applyMatrix4(_attack).applyMatrix4(proxy.matrixWorld);
+}
 
 /** the turret's current turn relative to the hull (rad; see setInstancedSkinTurret) */
 export function instancedSkinTurretYaw(proxy: Object3D): number {

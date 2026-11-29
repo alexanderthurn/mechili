@@ -178,6 +178,13 @@ for (const [name, parent, p] of defs) {
 // the mouth: an AttackNode riding the head (not a joint) — the flames start here, and the
 // engine follows it through every clip (instancedSkinAttackWorld) and measures the sim's muzzle
 joints.get('Head').addChild(doc.createNode('AttackNode').setTranslation(muzzle.clone().sub(headBase).toArray()));
+// the pipes' mouths: `Smoke…` nodes riding the pipe bones — the game puffs chimney smoke there (ForgeFx)
+for (const [bone, part] of Object.entries(PIPES)) {
+    const top = extent(part, 1, Math.max);
+    const mouth = centroid((i) => partOf[i] === part && P[i * 3 + 1] > top - 0.015);
+    joints.get(bone).addChild(doc.createNode(`Smoke_${bone.slice(5)}`).setTranslation(mouth.clone().sub(pipeBase[bone]).toArray()));
+    console.log(`smoke ${bone}: (${mouth.toArray().map((v) => v.toFixed(3)).join(' ')})`);
+}
 const names = defs.map((d) => d[0]);
 const J = new Uint16Array(count * 4);
 const Wt = new Float32Array(count * 4);

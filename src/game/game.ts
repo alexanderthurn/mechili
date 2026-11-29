@@ -9839,6 +9839,29 @@ export class Game {
     }
 
     /**
+     * Units with their own chimneys this frame (ForgeFx.updateUnitStacks): in battle the
+     * living actors, otherwise the placed units' members — not an enemy the intel fog hides.
+     */
+    private unitStacks(): { key: string; mesh: Object3D; typeId: string; firing: boolean }[] {
+        const out: { key: string; mesh: Object3D; typeId: string; firing: boolean }[] = [];
+        const chimneyed = (typeId: string): boolean => (instancedSkinOf(typeId)?.smokes?.length ?? 0) > 0;
+        if (this.phase === 'battle' && this.sim) {
+            for (const a of this.sim.actors) {
+                const typeId = a.unit.type.modelId ?? a.unit.type.id;
+                if (!a.alive || !chimneyed(typeId)) continue;
+                out.push({ key: `a${a.index}`, mesh: a.mesh, typeId, firing: a.flameStart >= 0 });
+            }
+            return out;
+        }
+        for (const unit of this.placement.allUnits()) {
+            const typeId = unit.type.modelId ?? unit.type.id;
+            if (unit.destroyed || !chimneyed(typeId) || this.placement.isIntelFogged(unit)) continue;
+            unit.members.forEach((m, i) => out.push({ key: `u${unit.id}.${i}`, mesh: m.mesh, typeId, firing: false }));
+        }
+        return out;
+    }
+
+    /**
      * Chimney sparks while an oven holds runes (denser when a recipe will bake).
      * Respects intel fog so enemy oven state isn't leaked.
      */
@@ -12487,6 +12510,8 @@ export class Game {
             gameDt,
             this.phase === 'battle' && this.sim ? this.sim.hazards : this.oilField,
         );
+        // units' own chimneys (the Brazen Bull's pipes) share the Stronghold's smoke pools
+        this.forgeFx.updateUnitStacks(gameDt, this.unitStacks(), this.scene);
         this.updateForgeFx(gameDt);
         this.reseatStrongholdArchers();
         this.updateStrongholdFlags();
