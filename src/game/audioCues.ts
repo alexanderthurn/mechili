@@ -2174,6 +2174,24 @@ export const CUES: Record<string, CueDef> = {
         // asset is quieter than acid_loop — matched by ear to acid's presence
         gain: 0.72,
     },
+    /** Brazen Bull's flame while it pours: the ground-fire crackle, by how near the jets are (like fire_loop). */
+    flame_jet_loop: {
+        paths: ['audio/fire_loop_1.ogg'],
+        group: 'sfx',
+        maxVoices: 1,
+        gain: 0.72,
+    },
+    /** Brazen Bull: the dragon's breath, once when a fresh pour starts (not looped). */
+    flame_jet_start: {
+        paths: ['audio/spell_dragon_breath_1.ogg'],
+        group: 'sfx',
+        maxVoices: 3,
+        spatial: true,
+        refDistance: SPATIAL_REF,
+        maxDistance: SPATIAL_MAX,
+        rolloff: SPATIAL_ROLLOFF,
+        gain: 1.1,
+    },
     ground_fire: {
         paths: [
             'audio/ground_fire_1.ogg',

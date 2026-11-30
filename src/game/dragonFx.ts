@@ -113,6 +113,8 @@ const PUFF_FLIGHT_END = 7.2;
 const PUFF_GROUND = 1;
 /** each puff sits this far off the jet's line (× its size), on its own side — so they merge, not bead */
 const PUFF_WOBBLE = 0.2;
+/** a pour that starts within this many seconds of the last one is the same attack: no new start sound */
+const JET_START_SOUND_GAP = 1.5;
 /** how far from the jet's line a puff aims, × the landing width — tight, so the flight reads as one stream */
 const JET_AIM_SPREAD = 0.45;
 const UNIT_FLAME_TONGUE_SCALE = 0.4;
@@ -184,6 +186,8 @@ export class DragonFx {
     private readonly jets = new Map<number, Jet>();
     /** battle time of the last unit-flame update (−1 = none yet) */
     private jetClock = -1;
+    /** x, z pairs along every pouring jet this frame — where the crackle bed is heard from */
+    private readonly jetSoundPoints: number[] = [];
     /** the new fire look's puffs (all unit jets share them) */
     private readonly puffs: FlamePuffs;
     /** ultra: one flickering light where a jet comes down (made up front on ultra — a new light recompiles) */
@@ -225,6 +229,7 @@ export class DragonFx {
         this.puffs.end();
         if (this.jetLight) this.jetLight.intensity = 0;
         audio.syncDragonLoops(null, null);
+        audio.syncFlameJetLoop([]);
     }
 
     /** `actors`: the battle's units — flamethrowers among them breathe the dragon's fire */
@@ -356,8 +361,9 @@ export class DragonFx {
             }
         }
 
-        const unitBed = this.updateUnitFlames(actors, simElapsed, tonguesOn);
-        audio.syncDragonLoops(approachBed, breathBed ?? unitBed);
+        this.updateUnitFlames(actors, simElapsed, tonguesOn);
+        audio.syncDragonLoops(approachBed, breathBed);
+        audio.syncFlameJetLoop(this.jetSoundPoints);
     }
 
     /** ultra: a flickering orange light over where a jet comes down (the first pouring one) */
@@ -407,18 +413,15 @@ export class DragonFx {
      * Unit flamethrowers ({@link UnitType.flame}, the Brazen Bull): the dragon's breath, cut
      * to size — one tube from the model's AttackNode (the mouth, following the head through
      * the fire clip and the head’s swivel) to the ground along the sim’s cone, its flame tongues in the
-     * same pool, its sound the same breath loop. Returns where that loop should sit.
+     * same pool. Sound: the dragon's breath once when a fresh pour starts, then the ground-fire
+     * crackle while it pours ({@link jetSoundPoints}).
      */
-    private updateUnitFlames(
-        actors: readonly Actor[],
-        renderElapsed: number,
-        tonguesOn: boolean,
-    ): { x: number; z: number; y: number; volume: number } | null {
+    private updateUnitFlames(actors: readonly Actor[], renderElapsed: number, tonguesOn: boolean): void {
         // real frame time on the battle clock (stops with a pause, never jumps)
         const dt = this.jetClock < 0 ? 0 : MathUtils.clamp(renderElapsed - this.jetClock, 0, 0.1);
         this.jetClock = renderElapsed;
         let used = 0;
-        let bed: { x: number; z: number; y: number; volume: number } | null = null;
+        this.jetSoundPoints.length = 0;
         const seen = new Set<number>();
         // the new look on medium and up; off / low draw the old tongues or tube
         const tier = JET_TIER[prefs().fireVfx] ?? null;
@@ -433,7 +436,7 @@ export class DragonFx {
             const lit = !!skin && !!instancedSkinAttackWorld(a.mesh, skin, _mouth);
             if (!lit && !jet) continue;
             if (!jet) {
-                jet = { p: new Float32Array(JET_MAX * JET_STRIDE), n: 0, emit: 0, cap: budget, s: new Float32Array(SPARK_MAX * SPARK_STRIDE), sn: 0, sparkEmit: 0, landSparks: 0 };
+                jet = { p: new Float32Array(JET_MAX * JET_STRIDE), n: 0, emit: 0, cap: budget, s: new Float32Array(SPARK_MAX * SPARK_STRIDE), sn: 0, sparkEmit: 0, landSparks: 0, pouring: false, pourEnd: -Infinity };
                 this.jets.set(a.index, jet);
             }
             seen.add(a.index);
@@ -444,6 +447,7 @@ export class DragonFx {
             stepJet(jet, dt);
 
             const pouring = lit && a.flameStart >= 0 && renderElapsed >= a.flameStart;
+            if (!pouring) jet.pouring = false;
             if (lit) {
                 // where the head looks: the body's turn plus the head's own (a turret, see stepFlames)
                 const yaw = a.mesh.rotation.y + instancedSkinTurretYaw(a.mesh);
@@ -480,7 +484,14 @@ export class DragonFx {
                     }
                     if (!tier && !tonguesOn) used = this.placeUnitTube(used, _mouth, _hit, landR, 0, 1);
                     light ??= { x: _hit.x, y: _hit.y + 2.5, z: _hit.z };
-                    bed ??= { x: _mouth.x, z: _mouth.z, y: _mouth.y, volume: 1 };
+                    // a fresh attack (not a moment's pause between targets): the breath, once
+                    if (!jet.pouring && renderElapsed - jet.pourEnd > JET_START_SOUND_GAP) {
+                        audio.play('flame_jet_start', _mouth.x, _mouth.z);
+                    }
+                    jet.pouring = true;
+                    jet.pourEnd = renderElapsed;
+                    // the crackle bed: mouth, middle and where it comes down count like burning cells
+                    this.jetSoundPoints.push(_mouth.x, _mouth.z, (_mouth.x + _hit.x) * 0.5, (_mouth.z + _hit.z) * 0.5, _hit.x, _hit.z);
                 } else {
                     // not pouring: it is still "on" — small tongues curl out of the mouth and rise
                     jet.emit += dt * UNIT_FLAME_IDLE_RATE;
@@ -502,7 +513,6 @@ export class DragonFx {
         // gone, or dead with its last tongues out
         for (const [key, jet] of this.jets) if (!seen.has(key) || (jet.n === 0 && jet.emit === 0)) this.jets.delete(key);
         for (let i = used; i < this.unitTubes.length; i++) this.unitTubes[i]!.visible = false;
-        return bed;
     }
 
     dispose(): void {
@@ -774,6 +784,9 @@ type Jet = {
     sparkEmit: number;
     /** chance a tongue that comes down throws up a spark (this frame's tier) */
     landSparks: number;
+    /** pouring last frame, and the battle time it last poured (for the start sound) */
+    pouring: boolean;
+    pourEnd: number;
 };
 const SPARK_STRIDE = 8;
 const JET_STRIDE = 13;

@@ -250,6 +250,8 @@ class AudioBus {
     /** Last path played per cue — avoid immediate repeats when a cue has variants. */
     private lastCuePath = new Map<string, string>();
     private listenerX = 0;
+    /** camera height from the last hazard sync — quiets beds from high up */
+    private hazardCamY = 40;
     private listenerZ = 0;
     /** Camera height above ground — used to duck close-cam-only cues (hurt/death). */
     private listenerCamAlt = 0;
@@ -1269,6 +1271,7 @@ class AudioBus {
             this.setLoop('acid_loop', false, 0, 0, 0);
             return;
         }
+        this.hazardCamY = cameraY;
         const lx = this.listenerX;
         const lz = this.listenerZ;
         const heightMul = hazardAltitudeGain(cameraY);
@@ -1339,6 +1342,7 @@ class AudioBus {
         this.setLoop('collapse_thunder', false, 0, 0, 0);
         this.setLoop('spell_dragon_approach', false, 0, 0, 0);
         this.setLoop('spell_dragon_breath', false, 0, 0, 0);
+        this.setLoop('flame_jet_loop', false, 0, 0, 0);
     }
 
     /**
@@ -1376,6 +1380,26 @@ class AudioBus {
         } else {
             this.setLoop('spell_dragon_breath', false, 0, 0, 0);
         }
+    }
+
+    /**
+     * Unit flamethrowers pouring (the Brazen Bull): the ground-fire crackle as a bed, loud by how
+     * near the camera is to the jets (points along each, like fire cells) and quiet from high up.
+     */
+    syncFlameJetLoop(points: readonly number[]): void {
+        this.ensureLoopReady('flame_jet_loop');
+        const heightMul = hazardAltitudeGain(this.hazardCamY);
+        if (points.length === 0 || heightMul < 0.02) {
+            this.setLoop('flame_jet_loop', false, 0, 0, 0);
+            return;
+        }
+        const lx = this.listenerX;
+        const lz = this.listenerZ;
+        let energy = 0;
+        for (let i = 0; i + 1 < points.length; i += 2) {
+            energy += hazardCellFalloff(distXZ(points[i]!, points[i + 1]!, lx, lz), FIRE_LOOP_MAX_DIST);
+        }
+        this.setLoop('flame_jet_loop', true, lx, lz, hazardMassGain(energy) * heightMul);
     }
 
     /** Decode a loop cue if the buffer is not yet ready (first flyover after boot). */
