@@ -7,7 +7,7 @@
     "cooldownRounds": 1,
     "radius": 16, // 4 cells
     "strongholdCost": 100,
-    "fireCapsule": { "burnSeconds": 12, "intensity": 21 },
+    "fireCapsule": { "burnSeconds": 21, "intensity": 21 },
     "marker": {
         "glow": "rgba(48, 20, 8, 0.55)",
         "capsule": { "fill": "#3a140a", "line": "#e0762e" },
