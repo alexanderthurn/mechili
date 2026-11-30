@@ -84,6 +84,8 @@ const TUBE_LENGTH_SCALE = 1.35;
 const BREATH_TONGUE_STEP = 0.4;
 const BREATH_TONGUE_MAX = 360;
 
+/** the breath starts this far in front of the mouth, along the way to the ground (clear of the head) */
+const DRAGON_MOUTH_AHEAD = 3;
 /** how fast its puffs fly from the mouth (they fall from high up, so a bit faster than a unit's) */
 const DRAGON_PUFF_SPEED = 160;
 /** the stream in the air: how far its puffs scatter around the point they aim at (a narrow jet) */
@@ -219,6 +221,7 @@ const _side = new Vector3();
 const _base = new Vector3();
 const _land = new Vector3();
 const _from = new Vector3();
+const _ahead = new Vector3();
 const _spark = new Vector3();
 
 /**
@@ -318,6 +321,7 @@ export class DragonFx {
             if (simElapsed >= tDone && a.jet && a.jet.n > 0) {
                 a.root.visible = false;
                 a.tube.visible = false;
+                a.jet.mouthOn = false;
                 stepJet(a.jet, dt);
                 drawDragonPuffs(this.puffs, a.jet);
                 continue;
@@ -464,6 +468,11 @@ export class DragonFx {
         jet.dirX = a.ux;
         jet.dirZ = a.uz;
         stepJet(jet, dt);
+        // the stream starts a little out in front of the mouth, along the way the fire goes, so it
+        // isn't hidden behind the head
+        _ahead.subVectors(_hit, _mouth);
+        const aheadLen = _ahead.length();
+        if (aheadLen > 1e-3) _mouth.addScaledVector(_ahead, Math.min(DRAGON_MOUTH_AHEAD, aheadLen * 0.5) / aheadLen);
         // the mouth moves fast with the dragon: no jump from last frame's spot (a first frame, a long gap)
         if (!Number.isFinite(a.prevMouth.x) || a.prevMouth.distanceToSquared(_mouth) > 400) a.prevMouth.copy(_mouth);
         if (mode === 'spit' || mode === 'full') {
@@ -497,6 +506,10 @@ export class DragonFx {
             jet.emit = 0;
         }
         a.prevMouth.copy(_mouth);
+        jet.mouthOn = mode === 'spit' || mode === 'full';
+        jet.mouthX = _mouth.x;
+        jet.mouthY = _mouth.y;
+        jet.mouthZ = _mouth.z;
         // no ground light for the dragon: over its wide patch it only blows the bloom out
         drawDragonPuffs(this.puffs, jet);
         return light;
@@ -935,6 +948,11 @@ type Jet = {
     dragon: boolean;
     dirX: number;
     dirZ: number;
+    /** the dragon's mouth while it pours: a flame burns there, so the stream visibly starts at it */
+    mouthOn: boolean;
+    mouthX: number;
+    mouthY: number;
+    mouthZ: number;
 };
 const SPARK_STRIDE = 8;
 
@@ -957,6 +975,10 @@ function newJet(cap: number): Jet {
         dragon: false,
         dirX: 0,
         dirZ: 1,
+        mouthOn: false,
+        mouthX: 0,
+        mouthY: 0,
+        mouthZ: 0,
     };
 }
 const JET_STRIDE = 13;
@@ -1157,6 +1179,13 @@ function appendJet(out: BreathTongueSample[], jet: Jet): void {
  * ground and fade to nothing there. No core glow (hundreds of them over its patch blow the bloom out).
  */
 function drawDragonPuffs(puffs: FlamePuffs, jet: Jet): void {
+    if (jet.mouthOn) {
+        // the flame in its mouth: where the stream leaves, a bright core and its glow
+        const t = performance.now() * 0.001;
+        const fl = 0.85 + 0.15 * Math.sin(t * 23);
+        puffs.fire(jet.mouthX, jet.mouthY, jet.mouthZ, 6.5 * fl, 0.18, 0.95, t * 3.1);
+        puffs.glow(jet.mouthX, jet.mouthY, jet.mouthZ, 7 * fl, 1, 0.62, 0.22, 0.7, t * 2.3);
+    }
     const q = jet.s;
     for (let r = 0; r < jet.sn; r++) {
         const o = r * SPARK_STRIDE;
@@ -1176,7 +1205,8 @@ function drawDragonPuffs(puffs: FlamePuffs, jet: Jet): void {
             const u = Math.min(1, age / Math.max(p[o + J_FLIGHT]!, 1e-3));
             // mouth size, twice by a fifth of the way, on to full size by three quarters — then it
             // bursts wide over the last stretch, as wide as the fire's patch where it hits
-            const m = PUFF_MOUTH * DRAGON_PUFF_SCALE;
+            // bigger at the mouth than a unit's, so the stream is seen leaving it (not appearing mid-air)
+            const m = PUFF_MOUTH * DRAGON_PUFF_SCALE * 1.6;
             const w = u < 0.75 ? 0 : (u - 0.75) / 0.25;
             const size =
                 (u < 0.2
@@ -1185,7 +1215,7 @@ function drawDragonPuffs(puffs: FlamePuffs, jet: Jet): void {
                       ? 2 * m + (DRAGON_PUFF_END - 2 * m) * ((u - 0.2) / 0.55)
                       : DRAGON_PUFF_END + (DRAGON_PUFF_WIDE - DRAGON_PUFF_END) * w * w) * jitter;
             // bright: yellow most of the way, orange only near the ground
-            const heat = Math.min(0.42, Math.max(0, (u < 0.5 ? u * 0.3 : 0.15 + (u - 0.5) * 0.5) + flick * Math.min(1, u * 5)));
+            const heat = Math.min(0.42, Math.max(0.2, (u < 0.5 ? 0.2 + u * 0.1 : 0.25 + (u - 0.5) * 0.34) + flick * Math.min(1, u * 5)));
             // the wide burst is thinner, so it doesn't paint a solid sheet
             puffs.fire(x, y, z, size, heat, 1 - 0.4 * w, spin);
             continue;
