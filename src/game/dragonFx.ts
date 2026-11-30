@@ -84,6 +84,28 @@ const TUBE_LENGTH_SCALE = 1.35;
 const BREATH_TONGUE_STEP = 0.4;
 const BREATH_TONGUE_MAX = 360;
 
+/** how fast its puffs fly from the mouth (they fall from high up, so a bit faster than a unit's) */
+const DRAGON_PUFF_SPEED = 160;
+/** the stream in the air: how far its puffs scatter around the point they aim at (a narrow jet) */
+const DRAGON_STREAM_R = 3;
+/** how far a landed one splashes out at once (small: the spread comes from sliding, below) */
+const DRAGON_PUFF_SPLASH = 3;
+/** on the ground they slide out left and right across the path up to about this far (≈ the spell's radius) */
+const DRAGON_SPREAD = DRAGON_FIRE_R * 0.85;
+/** how fast that slide dies down (1/s): a puff slides speed / this far */
+const DRAGON_SPREAD_DRAG = 5;
+/** and on along the path a little, as the flame's own push */
+const DRAGON_SPREAD_FORWARD = 0.25;
+/** how long one burns on the ground (× 0.7…1.3) */
+const DRAGON_GROUND_SEC = 0.45;
+/** its puffs vs the bull's: bigger, so fewer make a full stream */
+const DRAGON_PUFF_SCALE = 1.5;
+/** their size where they come down (and on the ground, growing a little) */
+const DRAGON_PUFF_END = 11;
+/** and the burst right where it hits: about the fire's patch across (the spell's radius) */
+const DRAGON_PUFF_WIDE = DRAGON_FIRE_R * 2.8;
+/** what a landed one draws in to as it slides out */
+const DRAGON_PUFF_GROUND = 22;
 /** unit flamethrowers (UnitType.flame): the tongues burn this high above the ground where they come down */
 const UNIT_FLAME_LIFT = 0.4;
 /** a unit jet's flame tongues: at most this many each (its share of the shared pool), this size vs the dragon's */
@@ -94,19 +116,31 @@ const UNIT_FLAME_TONGUES = 100;
  * orange core glow. Every level uses the puffs, so what is drawn keeps pace with the damage
  * (the old tongues / tube remain only as a fallback for a setting not listed here).
  */
-const JET_TIER: Partial<Record<FireVfxQuality, { budget: number; rate: number; light: boolean; sparks: number; landSparks: number; glow: boolean }>> = {
-    off: { budget: 5, rate: 1, light: false, sparks: 0, landSparks: 0, glow: false },
-    low: { budget: 25, rate: 10, light: false, sparks: 0, landSparks: 0, glow: false },
-    medium: { budget: 70, rate: 30, light: false, sparks: 0, landSparks: 0, glow: true },
-    high: { budget: 175, rate: 80, light: false, sparks: 12, landSparks: 0.06, glow: true },
-    ultra: { budget: 260, rate: 120, light: true, sparks: 30, landSparks: 0.12, glow: true },
+type JetTier = {
+    budget: number;
+    rate: number;
+    light: boolean;
+    sparks: number;
+    landSparks: number;
+    glow: boolean;
+    /** the dragon's breath: puffs per second, at most this many alive (it spreads over a far wider patch) */
+    dragonRate: number;
+    dragonBudget: number;
+};
+type JetLightSpot = { x: number; y: number; z: number };
+const JET_TIER: Partial<Record<FireVfxQuality, JetTier>> = {
+    off: { budget: 5, rate: 1, light: false, sparks: 0, landSparks: 0, glow: false, dragonRate: 2.5, dragonBudget: 6 },
+    low: { budget: 25, rate: 10, light: false, sparks: 0, landSparks: 0, glow: false, dragonRate: 20, dragonBudget: 32 },
+    medium: { budget: 70, rate: 30, light: false, sparks: 0, landSparks: 0, glow: true, dragonRate: 60, dragonBudget: 90 },
+    high: { budget: 175, rate: 80, light: false, sparks: 12, landSparks: 0.06, glow: true, dragonRate: 130, dragonBudget: 190 },
+    ultra: { budget: 260, rate: 120, light: true, sparks: 30, landSparks: 0.12, glow: true, dragonRate: 200, dragonBudget: 280 },
 };
 /** sparks: at most this many per jet; their pull down; how far they scatter off the jet (world / s) */
 const SPARK_MAX = 90;
 const SPARK_GRAVITY = 14;
 const SPARK_SCATTER = 4;
 /** the most tongues any tier keeps per jet — the buffer size */
-const JET_MAX = 520;
+const JET_MAX = 800;
 /**
  * puff sizes: out of the mouth, at the end of the flight (+ the landing width), on the ground.
  * Point-sprite units (flamePuffs scales by screen height): about twice what shows in world units.
@@ -167,6 +201,10 @@ type Active = {
     ux: number;
     uz: number;
     done: boolean;
+    /** its breath as flame puffs (every fire level — see JET_TIER), like a unit flamethrower's */
+    jet: Jet | null;
+    /** the mouth last frame (−∞ x: none yet) — new puffs leave from along the way it moved since */
+    prevMouth: Vector3;
 };
 
 type TubeMode = 'hidden' | 'spit' | 'full' | 'shrink';
@@ -178,6 +216,8 @@ const _up = new Vector3(0, 1, 0);
 const _fallbackMouth = new Vector3();
 const _side = new Vector3();
 const _base = new Vector3();
+const _land = new Vector3();
+const _from = new Vector3();
 const _spark = new Vector3();
 
 /**
@@ -252,6 +292,12 @@ export class DragonFx {
         this.flameTex.offset.y = (t * 2.6) % 1;
         this.breathSamples.length = 0;
         const tonguesOn = breathTonguesEnabled();
+        // real frame time on the battle clock (stops with a pause, never jumps)
+        const dt = this.jetClock < 0 ? 0 : MathUtils.clamp(simElapsed - this.jetClock, 0, 0.1);
+        this.jetClock = simElapsed;
+        const tier = JET_TIER[prefs().fireVfx] ?? null;
+        this.puffs.begin();
+        let light: JetLightSpot | null = null;
 
         let approachBed: { x: number; z: number; y: number; volume: number } | null = null;
         let breathBed: { x: number; z: number; y: number; volume: number } | null = null;
@@ -267,6 +313,14 @@ export class DragonFx {
             const hitDist = speed * (simElapsed - tPath0);
             const tDone = tPath1 + SHRINK_SEC + EXIT_SEC;
 
+            // the tail of its breath still in the air when it has gone: let it come down first
+            if (simElapsed >= tDone && a.jet && a.jet.n > 0) {
+                a.root.visible = false;
+                a.tube.visible = false;
+                stepJet(a.jet, dt);
+                drawDragonPuffs(this.puffs, a.jet);
+                continue;
+            }
             if (simElapsed >= tDone) {
                 this.group.remove(a.root);
                 this.group.remove(a.tube);
@@ -355,7 +409,12 @@ export class DragonFx {
                 fade = 1 - exitU * exitU;
             }
             setSpellOpacity(a.materials, fade);
-            if (fade <= 0.02) {
+            if (tier) {
+                // the bull's flame, bigger: puffs out of the mouth that fly onto the path and burn there
+                a.tube.visible = false;
+                if (fade <= 0.02) a.root.visible = false;
+                light = this.updateDragonPuffs(a, tier, mode, dt, speed, hitDist, light);
+            } else if (fade <= 0.02) {
                 a.root.visible = false;
                 a.tube.visible = false;
             } else if (tonguesOn) {
@@ -375,9 +434,71 @@ export class DragonFx {
             }
         }
 
-        this.updateUnitFlames(actors, simElapsed, tonguesOn);
+        light = this.updateUnitFlames(actors, simElapsed, tonguesOn, dt, tier, light);
+        this.puffs.end();
+        this.updateJetLight(tier?.light ? light : null, simElapsed);
         audio.syncDragonLoops(approachBed, breathBed);
         audio.syncFlameJetLoop(this.jetSoundPoints);
+    }
+
+    /**
+     * The dragon's breath as flame puffs: while it spits and pours, puffs leave the mouth (high up)
+     * and fly straight onto the path — aimed where the path's fire will be when they get there, so
+     * they come down on it as it sweeps on. Shrinking: no new ones, the last of them come down.
+     */
+    private updateDragonPuffs(
+        a: Active,
+        tier: JetTier,
+        mode: TubeMode,
+        dt: number,
+        pathSpeed: number,
+        hitDist: number,
+        light: JetLightSpot | null,
+    ): JetLightSpot | null {
+        const cap = Math.min(JET_MAX, tier.dragonBudget);
+        const jet = (a.jet ??= newJet(cap));
+        jet.cap = cap;
+        jet.landSparks = tier.landSparks;
+        jet.dragon = true;
+        jet.dirX = a.ux;
+        jet.dirZ = a.uz;
+        stepJet(jet, dt);
+        // the mouth moves fast with the dragon: no jump from last frame's spot (a first frame, a long gap)
+        if (!Number.isFinite(a.prevMouth.x) || a.prevMouth.distanceToSquared(_mouth) > 400) a.prevMouth.copy(_mouth);
+        if (mode === 'spit' || mode === 'full') {
+            const flight = Math.max(0.15, _mouth.distanceTo(_hit) / DRAGON_PUFF_SPEED);
+            // a narrow stream onto where the path's fire will be when they land (not past its end);
+            // it spreads over the fire's width on the ground (stepJet)
+            // the fire's patch runs a radius past both ends of the path: the stream sweeps all of it,
+            // from its near edge (the first flames hit where the patch begins) to its far one
+            const at = hitDist + pathSpeed * flight;
+            const lead = at <= 0 ? -DRAGON_FIRE_R : -DRAGON_FIRE_R + Math.min(1, at / Math.max(a.len, 1e-3)) * (a.len + 2 * DRAGON_FIRE_R);
+            const cx = a.cue.x + a.ux * lead;
+            const cz = a.cue.z + a.uz * lead;
+            _land.set(cx, groundHeightAt(cx, cz) + UNIT_FLAME_LIFT, cz);
+            const rate = Math.min(tier.dragonRate, (cap * 0.9) / (flight + DRAGON_GROUND_SEC * 1.3));
+            jet.emit += dt * rate;
+            const due = Math.floor(jet.emit);
+            for (let k = 0; k < due; k++) {
+                // left the mouth `ago` back within this frame — from where the mouth was then
+                const f = (k + 0.5) / due;
+                _from.copy(_mouth).lerp(a.prevMouth, f);
+                emitJetTongue(jet, _from, _land, a.ux, a.uz, DRAGON_STREAM_R, DRAGON_PUFF_SPLASH, dt * f, DRAGON_PUFF_SPEED);
+            }
+            jet.emit -= due;
+            jet.sparkEmit += dt * tier.sparks;
+            while (jet.sparkEmit >= 1) {
+                jet.sparkEmit -= 1;
+                const k = 0.75 + Math.random() * 0.35;
+                emitSpark(jet, _mouth, ((_land.x - _mouth.x) / flight) * k, ((_land.y - _mouth.y) / flight) * k + 3, ((_land.z - _mouth.z) / flight) * k);
+            }
+        } else {
+            jet.emit = 0;
+        }
+        a.prevMouth.copy(_mouth);
+        // no ground light for the dragon: over its wide patch it only blows the bloom out
+        drawDragonPuffs(this.puffs, jet);
+        return light;
     }
 
     /** ultra: a flickering orange light over where a jet comes down (the first pouring one) */
@@ -430,18 +551,18 @@ export class DragonFx {
      * same pool. Sound: the dragon's breath once when a fresh pour starts, then the ground-fire
      * crackle while it pours ({@link jetSoundPoints}).
      */
-    private updateUnitFlames(actors: readonly Actor[], renderElapsed: number, tonguesOn: boolean): void {
-        // real frame time on the battle clock (stops with a pause, never jumps)
-        const dt = this.jetClock < 0 ? 0 : MathUtils.clamp(renderElapsed - this.jetClock, 0, 0.1);
-        this.jetClock = renderElapsed;
+    private updateUnitFlames(
+        actors: readonly Actor[],
+        renderElapsed: number,
+        tonguesOn: boolean,
+        dt: number,
+        tier: JetTier | null,
+        light: JetLightSpot | null,
+    ): JetLightSpot | null {
         let used = 0;
         this.jetSoundPoints.length = 0;
         const seen = new Set<number>();
-        // the new look on medium and up; off / low draw the old tongues or tube
-        const tier = JET_TIER[prefs().fireVfx] ?? null;
         const budget = tier?.budget ?? UNIT_FLAME_TONGUES;
-        this.puffs.begin();
-        let light: { x: number; y: number; z: number } | null = null;
         for (const a of actors) {
             const fl = a.unit.type.flame;
             if (!fl) continue;
@@ -450,7 +571,7 @@ export class DragonFx {
             const lit = !!skin && !!instancedSkinAttackWorld(a.mesh, skin, _mouth);
             if (!lit && !jet) continue;
             if (!jet) {
-                jet = { p: new Float32Array(JET_MAX * JET_STRIDE), n: 0, emit: 0, cap: budget, s: new Float32Array(SPARK_MAX * SPARK_STRIDE), sn: 0, sparkEmit: 0, landSparks: 0, pouring: false, pourEnd: -Infinity, landX: 0, landY: 0, landZ: 0, landAge: Infinity };
+                jet = newJet(budget);
                 this.jets.set(a.index, jet);
             }
             seen.add(a.index);
@@ -524,11 +645,10 @@ export class DragonFx {
                 else if (tonguesOn) appendJet(this.breathSamples, jet);
             }
         }
-        this.puffs.end();
-        this.updateJetLight(tier?.light ? light : null, renderElapsed);
         // gone, or dead with its last tongues out
         for (const [key, jet] of this.jets) if (!seen.has(key) || (jet.n === 0 && jet.emit === 0)) this.jets.delete(key);
         for (let i = used; i < this.unitTubes.length; i++) this.unitTubes[i]!.visible = false;
+        return light;
     }
 
     dispose(): void {
@@ -580,6 +700,8 @@ export class DragonFx {
             ux,
             uz,
             done: false,
+            jet: null,
+            prevMouth: new Vector3(-Infinity, 0, 0),
         });
     }
 
@@ -808,8 +930,34 @@ type Jet = {
     landY: number;
     landZ: number;
     landAge: number;
+    /** the dragon's breath: its tongues spread out left and right across the path (dirX, dirZ) where they come down */
+    dragon: boolean;
+    dirX: number;
+    dirZ: number;
 };
 const SPARK_STRIDE = 8;
+
+function newJet(cap: number): Jet {
+    return {
+        p: new Float32Array(JET_MAX * JET_STRIDE),
+        n: 0,
+        emit: 0,
+        cap,
+        s: new Float32Array(SPARK_MAX * SPARK_STRIDE),
+        sn: 0,
+        sparkEmit: 0,
+        landSparks: 0,
+        pouring: false,
+        pourEnd: -Infinity,
+        landX: 0,
+        landY: 0,
+        landZ: 0,
+        landAge: Infinity,
+        dragon: false,
+        dirX: 0,
+        dirZ: 1,
+    };
+}
 const JET_STRIDE = 13;
 const J_X = 0, J_Y = 1, J_Z = 2, J_VX = 3, J_VY = 4, J_VZ = 5, J_AGE = 6, J_LIFE = 7, J_SIZE = 8, J_KIND = 9;
 /** its flight time, the age it came down at, and a fixed random 0…1 (sprite spin, size jitter) */
@@ -825,14 +973,17 @@ function jetSlot(jet: Jet): number {
 }
 
 /** a tongue out of the mouth, arcing down onto a random point of the landing spot */
-function emitJetTongue(jet: Jet, mouth: Vector3, land: Vector3, sx: number, sz: number, landR: number, splashR: number, ago = 0): void {
+function emitJetTongue(jet: Jet, mouth: Vector3, land: Vector3, sx: number, sz: number, landR: number, splashR: number, ago = 0, speed3d = 0): void {
     const o = jetSlot(jet);
     // around the jet's line (a triangle distribution: most close to it)
     const side = (Math.random() - Math.random()) * landR * JET_AIM_SPREAD;
     const along = (Math.random() - Math.random()) * landR * 0.3;
     const tx = land.x + sx * along - sz * side;
     const tz = land.z + sz * along + sx * side;
-    const flight = Math.max(0.15, Math.hypot(tx - mouth.x, tz - mouth.z) / UNIT_FLAME_SPEED);
+    // a unit's: by the ground it covers; the dragon's (speed3d): by the whole way down from the sky
+    const flight = speed3d > 0
+        ? Math.max(0.15, Math.hypot(tx - mouth.x, land.y - mouth.y, tz - mouth.z) / speed3d)
+        : Math.max(0.15, Math.hypot(tx - mouth.x, tz - mouth.z) / UNIT_FLAME_SPEED);
     const p = jet.p;
     p[o + J_X] = mouth.x;
     p[o + J_Y] = mouth.y;
@@ -889,7 +1040,15 @@ function stepJet(jet: Jet, dt: number): void {
         if (age >= p[o + J_LIFE]!) continue;
         p[o + J_AGE] = age;
         const kind = p[o + J_KIND]!;
-        if (kind !== 1) {
+        if (kind === 3) {
+            // a dragon puff sliding out over the ground, slowing down
+            const drag = Math.exp(-DRAGON_SPREAD_DRAG * dt);
+            p[o + J_VX]! *= drag;
+            p[o + J_VZ]! *= drag;
+            p[o + J_X]! += p[o + J_VX]! * dt;
+            p[o + J_Z]! += p[o + J_VZ]! * dt;
+            p[o + J_Y] = groundHeightAt(p[o + J_X]!, p[o + J_Z]!) + UNIT_FLAME_LIFT;
+        } else if (kind !== 1) {
             p[o + J_X]! += p[o + J_VX]! * dt;
             p[o + J_Y]! += p[o + J_VY]! * dt;
             p[o + J_Z]! += p[o + J_VZ]! * dt;
@@ -902,8 +1061,15 @@ function stepJet(jet: Jet, dt: number): void {
                     p[o + J_X]! += Math.cos(ang) * splash;
                     p[o + J_Z]! += Math.sin(ang) * splash;
                     p[o + J_Y] = groundHeightAt(p[o + J_X]!, p[o + J_Z]!) + UNIT_FLAME_LIFT;
-                    p[o + J_KIND] = 1;
+                    p[o + J_KIND] = jet.dragon ? 3 : 1;
                     p[o + J_GROUNDED] = age;
+                    if (jet.dragon) {
+                        // off to the left or right across the path (spread evenly over its width), a little on along it
+                        const side = (Math.random() * 2 - 1) * DRAGON_SPREAD * DRAGON_SPREAD_DRAG;
+                        const fwd = Math.random() * DRAGON_SPREAD * DRAGON_SPREAD_FORWARD * DRAGON_SPREAD_DRAG;
+                        p[o + J_VX] = -jet.dirZ * side + jet.dirX * fwd;
+                        p[o + J_VZ] = jet.dirX * side + jet.dirZ * fwd;
+                    }
                     // the glow follows where the flames really come down (a fresh landing spot: straight there)
                     const k = jet.landAge > 0.3 ? 1 : 0.12;
                     jet.landX += (p[o + J_X]! - jet.landX) * k;
@@ -915,7 +1081,9 @@ function stepJet(jet: Jet, dt: number): void {
                         emitSpark(jet, _spark, 0, 6 + Math.random() * 5, 0);
                     }
                     // its time on the ground starts now
-                    p[o + J_LIFE] = age + (lingers(p[o + J_RAND]!) ? UNIT_FLAME_BURN_SEC * (0.6 + Math.random() * 0.8) : UNIT_FLAME_QUICK_SEC);
+                    p[o + J_LIFE] = age + (jet.dragon
+                        ? DRAGON_GROUND_SEC * (0.7 + Math.random() * 0.6)
+                        : lingers(p[o + J_RAND]!) ? UNIT_FLAME_BURN_SEC * (0.6 + Math.random() * 0.8) : UNIT_FLAME_QUICK_SEC);
                 }
             }
         }
@@ -982,6 +1150,55 @@ function appendJet(out: BreathTongueSample[], jet: Jet): void {
  * puff at the mouth to a big orange one, cooling as it goes; down on the ground it billows on
  * as deep orange-red fire and turns into dark smoke that rises and fades.
  */
+/**
+ * The dragon's breath: bigger puffs than a unit jet's, hot all the way — yellow most of the way,
+ * orange near and on the ground, never dark — that burst wide where they hit, slide out over the
+ * ground and fade to nothing there. No core glow (hundreds of them over its patch blow the bloom out).
+ */
+function drawDragonPuffs(puffs: FlamePuffs, jet: Jet): void {
+    const q = jet.s;
+    for (let r = 0; r < jet.sn; r++) {
+        const o = r * SPARK_STRIDE;
+        const u = q[o + 6]! / Math.max(q[o + 7]!, 1e-3);
+        puffs.glow(q[o]!, q[o + 1]!, q[o + 2]!, 0.5 * (1 - 0.5 * u), 1, 0.7, 0.28, 1 - u, r * 1.7);
+    }
+    const p = jet.p;
+    for (let r = 0; r < jet.n; r++) {
+        const o = r * JET_STRIDE;
+        const age = p[o + J_AGE]!;
+        const rnd = p[o + J_RAND]!;
+        const spin = rnd * 6.283;
+        const jitter = 0.85 + rnd * 0.3;
+        const x = p[o + J_X]!, y = p[o + J_Y]!, z = p[o + J_Z]!;
+        const flick = ((rnd * 13.7) % 1 - 0.5) * 0.2 + Math.sin(age * 17 + rnd * 40) * 0.07;
+        if (p[o + J_KIND]! === 0) {
+            const u = Math.min(1, age / Math.max(p[o + J_FLIGHT]!, 1e-3));
+            // mouth size, twice by a fifth of the way, on to full size by three quarters — then it
+            // bursts wide over the last stretch, as wide as the fire's patch where it hits
+            const m = PUFF_MOUTH * DRAGON_PUFF_SCALE;
+            const w = u < 0.75 ? 0 : (u - 0.75) / 0.25;
+            const size =
+                (u < 0.2
+                    ? m + m * (u / 0.2)
+                    : u < 0.75
+                      ? 2 * m + (DRAGON_PUFF_END - 2 * m) * ((u - 0.2) / 0.55)
+                      : DRAGON_PUFF_END + (DRAGON_PUFF_WIDE - DRAGON_PUFF_END) * w * w) * jitter;
+            // bright: yellow most of the way, orange only near the ground
+            const heat = Math.min(0.42, Math.max(0, (u < 0.5 ? u * 0.3 : 0.15 + (u - 0.5) * 0.5) + flick * Math.min(1, u * 5)));
+            // the wide burst is thinner, so it doesn't paint a solid sheet
+            puffs.fire(x, y, z, size, heat, 1 - 0.4 * w, spin);
+            continue;
+        }
+        // on the ground: sliding out, still orange, fading away (no soot)
+        const g = p[o + J_GROUNDED]!;
+        const b = Math.min(1, (age - g) / Math.max(p[o + J_LIFE]! - g, 1e-3));
+        // from the wide burst it draws in as it slides out (the slide covers the patch now)
+        const size = (DRAGON_PUFF_WIDE + (DRAGON_PUFF_GROUND - DRAGON_PUFF_WIDE) * Math.min(1, b * 1.5)) * jitter;
+        const heat = Math.min(0.5, Math.max(0, 0.3 + 0.15 * b + flick));
+        puffs.fire(x, y + b * 1.5, z, size, heat, 0.6 * (1 - b) * (1 - b), spin);
+    }
+}
+
 function drawJetPuffs(puffs: FlamePuffs, jet: Jet, glow: boolean): void {
     const q = jet.s;
     for (let r = 0; r < jet.sn; r++) {

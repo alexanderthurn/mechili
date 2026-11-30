@@ -2179,7 +2179,7 @@ export const CUES: Record<string, CueDef> = {
         paths: ['audio/fire_loop_1.ogg'],
         group: 'sfx',
         maxVoices: 1,
-        gain: 0.72,
+        gain: 1.0,
     },
     /** Brazen Bull: the dragon's breath, once when a fresh pour starts (not looped). */
     flame_jet_start: {

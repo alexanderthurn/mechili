@@ -23,6 +23,8 @@ export const DRAGON_ID = 'dragonAttack';
 export const DRAGON_APPROACH_SEC = 0.38;
 /** start→end breath / ground-fire pour while strafing */
 export const DRAGON_POUR_DURATION_SEC = 1.55;
+/** the ground fire (and the breath's hit) runs this far behind the breath's flames: lit once they have come down */
+export const DRAGON_GROUND_LAG_SEC = 0.3;
 
 /**
  * Max center-to-center distance per leg for two-/three-point tactics

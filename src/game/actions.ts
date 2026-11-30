@@ -23,6 +23,7 @@ import {
 } from './forgeRecipes';
 import { isTechSelectedForUnit } from './techCatalog';
 import {
+    DRAGON_GROUND_LAG_SEC,
     DRAGON_POUR_DURATION_SEC,
     OIL_SPILL_ID,
     RALLY_ROUTE_ID,
@@ -2350,7 +2351,7 @@ export function prepareHazardPours(
             x2: s.endX!,
             z2: s.endZ!,
             radius: tactic.radius ?? FIRE_SPILL_RADIUS,
-            delaySeconds: spell.delaySeconds,
+            delaySeconds: spell.delaySeconds + DRAGON_GROUND_LAG_SEC,
             durationSeconds: DRAGON_POUR_DURATION_SEC,
             expiresRound: 0,
             burnSeconds: ignite.burnSeconds,
