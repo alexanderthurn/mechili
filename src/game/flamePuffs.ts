@@ -308,7 +308,7 @@ export class FlamePuffs {
 
     /** A smoke puff: `shade` 0 black … 1 mid grey; `alpha` 0…1. */
     smoke(x: number, y: number, z: number, size: number, shade: number, alpha: number, spin: number): void {
-        const v = 0.05 + 0.25 * Math.min(1, Math.max(0, shade));
+        const v = 0.02 + 0.28 * Math.min(1, Math.max(0, shade));
         this.smokeLayer.push(x, y, z, v, v * 0.92, v * 0.85, size, alpha, spin);
     }
 

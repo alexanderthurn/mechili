@@ -9,6 +9,12 @@ import { detCos, detSin } from './detMath';
  */
 export const FLAME_MOUTH_R = 0.3;
 
+/**
+ * How fast the flame runs out from the mouth (world units/s along the ground): the render's
+ * puffs fly at it, and the sim burns each spot with what left the mouth that long ago.
+ */
+export const FLAME_JET_SPEED = 32;
+
 /** how wide (half-width) the flame is where it comes down, `dist` out from the unit's centre */
 export function flameLandRadius(halfAngleDeg: number, dist: number): number {
     const a = (halfAngleDeg * Math.PI) / 180;

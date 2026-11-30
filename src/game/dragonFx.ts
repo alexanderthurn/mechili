@@ -30,7 +30,7 @@ import {
 import { prefs, type FireVfxQuality, type SceneryQuality } from './prefs';
 import type { BreathTongueSample } from './flameRenderer';
 import { FlamePuffs } from './flamePuffs';
-import { flameLandRadius, flameSplashRadius } from './flameShape';
+import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius } from './flameShape';
 import { instancedSkinAttackWorld, instancedSkinTurretYaw } from './instancedSkin';
 import { instancedSkinOf } from './unitModels';
 import type { Actor } from './sim';
@@ -95,8 +95,8 @@ const UNIT_FLAME_TONGUES = 100;
  */
 const JET_TIER: Partial<Record<FireVfxQuality, { budget: number; rate: number; light: boolean; sparks: number; landSparks: number }>> = {
     medium: { budget: 240, rate: 160, light: false, sparks: 0, landSparks: 0 },
-    high: { budget: 360, rate: 220, light: false, sparks: 12, landSparks: 0.06 },
-    ultra: { budget: 260, rate: 160, light: true, sparks: 30, landSparks: 0.12 },
+    high: { budget: 260, rate: 120, light: false, sparks: 12, landSparks: 0.06 },
+    ultra: { budget: 340, rate: 160, light: true, sparks: 30, landSparks: 0.12 },
 };
 /** sparks: at most this many per jet; their pull down; how far they scatter off the jet (world / s) */
 const SPARK_MAX = 90;
@@ -113,6 +113,8 @@ const PUFF_FLIGHT_END = 7.2;
 const PUFF_GROUND = 1;
 /** each puff sits this far off the jet's line (× its size), on its own side — so they merge, not bead */
 const PUFF_WOBBLE = 0.2;
+/** how much of its opacity a tongue has lost by the time it comes down (it fades from 70% of the way) */
+const PUFF_LAND_FADE = 0.5;
 /** a pour that starts within this many seconds of the last one is the same attack: no new start sound */
 const JET_START_SOUND_GAP = 1.5;
 /** how far from the jet's line a puff aims, × the landing width — tight, so the flight reads as one stream */
@@ -120,8 +122,17 @@ const JET_AIM_SPREAD = 0.45;
 const UNIT_FLAME_TONGUE_SCALE = 0.4;
 /** tongues out of the mouth per second while it pours (straight onto the spot); their speed (world / s); how long they burn on the ground */
 const UNIT_FLAME_RATE = 75;
-const UNIT_FLAME_SPEED = 32;
-const UNIT_FLAME_BURN_SEC = 0.2;
+const UNIT_FLAME_SPEED = FLAME_JET_SPEED;
+/** a tongue that stays on the ground (1 in PUFF_LINGER_SHARE's share): this long, rising and fading */
+const UNIT_FLAME_BURN_SEC = 1.2;
+/** the others go out this fast where they come down, so they never pile up into one solid patch */
+const UNIT_FLAME_QUICK_SEC = 0.15;
+/** the share of tongues that stay a while on the ground */
+const PUFF_LINGER_SHARE = 0.25;
+/** whether this tongue (its fixed random) is one that stays on the ground */
+const lingers = (rnd: number): boolean => (rnd * 31.7) % 1 < PUFF_LINGER_SHARE;
+/** how long a tongue lives after it comes down, on average and at most — for the budget */
+const UNIT_FLAME_GROUND_AVG = PUFF_LINGER_SHARE * UNIT_FLAME_BURN_SEC * 1.4 + (1 - PUFF_LINGER_SHARE) * UNIT_FLAME_QUICK_SEC;
 /** a lit flamethrower not pouring: small licks out of the mouth per second, this size vs the dragon's */
 const UNIT_FLAME_IDLE_RATE = 7;
 const UNIT_FLAME_IDLE_SCALE = 0.16;
@@ -436,7 +447,7 @@ export class DragonFx {
             const lit = !!skin && !!instancedSkinAttackWorld(a.mesh, skin, _mouth);
             if (!lit && !jet) continue;
             if (!jet) {
-                jet = { p: new Float32Array(JET_MAX * JET_STRIDE), n: 0, emit: 0, cap: budget, s: new Float32Array(SPARK_MAX * SPARK_STRIDE), sn: 0, sparkEmit: 0, landSparks: 0, pouring: false, pourEnd: -Infinity };
+                jet = { p: new Float32Array(JET_MAX * JET_STRIDE), n: 0, emit: 0, cap: budget, s: new Float32Array(SPARK_MAX * SPARK_STRIDE), sn: 0, sparkEmit: 0, landSparks: 0, pouring: false, pourEnd: -Infinity, landX: 0, landY: 0, landZ: 0, landAge: Infinity };
                 this.jets.set(a.index, jet);
             }
             seen.add(a.index);
@@ -468,7 +479,7 @@ export class DragonFx {
                     // No more per second than its budget holds over a tongue's whole life (flight +
                     // burn) — a full jet drops its oldest, the ones about to land, and stops short
                     const flight = Math.hypot(_hit.x - _mouth.x, _hit.z - _mouth.z) / UNIT_FLAME_SPEED;
-                    const rate = Math.min(tier?.rate ?? UNIT_FLAME_RATE, (budget * 0.9) / (flight + UNIT_FLAME_BURN_SEC * 1.4));
+                    const rate = Math.min(tier?.rate ?? UNIT_FLAME_RATE, (budget * 0.9) / (flight + UNIT_FLAME_GROUND_AVG));
                     // spread over the frame: each tongue left the mouth at its own moment within it, so
                     // they sit evenly along the jet instead of in one clump per frame (beads)
                     jet.emit += dt * rate;
@@ -483,7 +494,7 @@ export class DragonFx {
                         emitSpark(jet, _mouth, ((_hit.x - _mouth.x) / flight) * k, ((_hit.y - _mouth.y) / flight) * k + 3, ((_hit.z - _mouth.z) / flight) * k);
                     }
                     if (!tier && !tonguesOn) used = this.placeUnitTube(used, _mouth, _hit, landR, 0, 1);
-                    light ??= { x: _hit.x, y: _hit.y + 2.5, z: _hit.z };
+
                     // a fresh attack (not a moment's pause between targets): the breath, once
                     if (!jet.pouring && renderElapsed - jet.pourEnd > JET_START_SOUND_GAP) {
                         audio.play('flame_jet_start', _mouth.x, _mouth.z);
@@ -503,6 +514,8 @@ export class DragonFx {
             } else {
                 jet.emit = 0;
             }
+            // the glow on the ground where the flames are coming down right now
+            if (jet.landAge < 0.25) light ??= { x: jet.landX, y: jet.landY + 2.5, z: jet.landZ };
             if (a.mesh.visible) {
                 if (tier) drawJetPuffs(this.puffs, jet);
                 else if (tonguesOn) appendJet(this.breathSamples, jet);
@@ -787,6 +800,11 @@ type Jet = {
     /** pouring last frame, and the battle time it last poured (for the start sound) */
     pouring: boolean;
     pourEnd: number;
+    /** where its tongues have been coming down (smoothed), and seconds since the last one did — the Ultra glow sits there */
+    landX: number;
+    landY: number;
+    landZ: number;
+    landAge: number;
 };
 const SPARK_STRIDE = 8;
 const JET_STRIDE = 13;
@@ -821,7 +839,7 @@ function emitJetTongue(jet: Jet, mouth: Vector3, land: Vector3, sx: number, sz: 
     // straight from the mouth onto the spot, like the strip the sim burns
     p[o + J_VY] = (land.y - mouth.y) / flight;
     p[o + J_AGE] = 0;
-    p[o + J_LIFE] = flight + UNIT_FLAME_BURN_SEC * (0.6 + Math.random() * 0.8);
+    p[o + J_LIFE] = flight + UNIT_FLAME_QUICK_SEC;
     // where it lands it spreads over the splash a little (kept for the landing)
     p[o + J_SIZE] = splashR;
     p[o + J_KIND] = 0;
@@ -861,6 +879,7 @@ function emitIdleTongue(jet: Jet, mouth: Vector3, sx: number, sz: number): void 
 function stepJet(jet: Jet, dt: number): void {
     const p = jet.p;
     let w = 0;
+    jet.landAge += dt;
     for (let r = 0; r < jet.n; r++) {
         const o = r * JET_STRIDE;
         const age = p[o + J_AGE]! + dt;
@@ -882,12 +901,18 @@ function stepJet(jet: Jet, dt: number): void {
                     p[o + J_Y] = groundHeightAt(p[o + J_X]!, p[o + J_Z]!) + UNIT_FLAME_LIFT;
                     p[o + J_KIND] = 1;
                     p[o + J_GROUNDED] = age;
+                    // the glow follows where the flames really come down (a fresh landing spot: straight there)
+                    const k = jet.landAge > 0.3 ? 1 : 0.12;
+                    jet.landX += (p[o + J_X]! - jet.landX) * k;
+                    jet.landY += (p[o + J_Y]! - jet.landY) * k;
+                    jet.landZ += (p[o + J_Z]! - jet.landZ) * k;
+                    jet.landAge = 0;
                     if (Math.random() < jet.landSparks) {
                         _spark.set(p[o + J_X]!, p[o + J_Y]!, p[o + J_Z]!);
                         emitSpark(jet, _spark, 0, 6 + Math.random() * 5, 0);
                     }
                     // its time on the ground starts now
-                    p[o + J_LIFE] = age + UNIT_FLAME_BURN_SEC * (0.6 + Math.random() * 0.8);
+                    p[o + J_LIFE] = age + (lingers(p[o + J_RAND]!) ? UNIT_FLAME_BURN_SEC * (0.6 + Math.random() * 0.8) : UNIT_FLAME_QUICK_SEC);
                 }
             }
         }
@@ -998,7 +1023,10 @@ function drawJetPuffs(puffs: FlamePuffs, jet: Jet): void {
             const zone = u < 0.2 ? u / 0.2 : u < 0.8 ? 1 : Math.max(0, (0.95 - u) / 0.15);
             const flick = ((rnd * 13.7) % 1 - 0.5) * 0.24 + Math.sin(age * 17 + rnd * 40) * 0.08;
             const heat = Math.min(1, Math.max(0, baseHeat + flick * zone));
-            puffs.fire(x - (vz / vl) * off, y + lift, z + (vx / vl) * off, size, heat, 1, spin);
+            // the last 30% of the way it starts to thin out, arriving half see-through (then fades on the ground)
+            const fu = u < 0.7 ? 0 : (u - 0.7) / 0.3;
+            const alpha = 1 - PUFF_LAND_FADE * fu * fu * (3 - 2 * fu);
+            puffs.fire(x - (vz / vl) * off, y + lift, z + (vx / vl) * off, size, heat, alpha, spin);
             // the orange core along the jet's line: glowing while it is orange, gone where it turns dark
             if (u < 0.8) puffs.glow(x, y, z, size * 0.75, 1, 0.55, 0.15, 0.2 * (1 - u / 0.8), spin + 2.1);
             continue;
@@ -1007,10 +1035,20 @@ function drawJetPuffs(puffs: FlamePuffs, jet: Jet): void {
         const g = p[o + J_GROUNDED]!;
         const b = Math.min(1, (age - g) / Math.max(p[o + J_LIFE]! - g, 1e-3));
         const groundSize = flightEnd * PUFF_GROUND * (1 + 0.4 * b) * jitter;
-        puffs.fire(x, y + b * 1.2, z, groundSize, 0.82 + 0.16 * b, 1 - b * b, spin);
+        const fade = (1 - PUFF_LAND_FADE) * (1 - b) * (1 - b) * (1 - b);
+        if (!lingers(rnd)) {
+            // most go out where they come down
+            puffs.fire(x, y, z, groundSize, 0.82 + 0.16 * b, fade, spin);
+            continue;
+        }
+        // the few that stay rise and drift off as they fade, thinning out instead of piling up
+        const drift = b * 2.5;
+        const dx = Math.cos(rnd * 40) * drift;
+        const dz = Math.sin(rnd * 40) * drift;
+        puffs.fire(x + dx, y + b * 4, z + dz, groundSize, 0.82 + 0.16 * b, fade, spin);
         if (b > 0.35) {
             const s = (b - 0.35) / 0.65;
-            puffs.smoke(x, y + 1 + s * 3.5, z, groundSize * (1 + 0.8 * s), 0.12, 0.45 * Math.sin(s * Math.PI), spin + 1.7);
+            puffs.smoke(x + dx, y + 1 + s * 5, z + dz, groundSize * (1 + 0.8 * s), 0, 0.3 * Math.sin(s * Math.PI), spin + 1.7);
         }
     }
 }

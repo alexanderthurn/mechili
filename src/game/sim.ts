@@ -21,7 +21,7 @@ import {
 } from './fire';
 import type { SeatId } from './seats';
 import { detAtan2, detCos, detPow2, detSin, hypot, wrapPi } from './detMath';
-import { flameLandRadius, flameSplashRadius, inFlame } from './flameShape';
+import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius, inFlame } from './flameShape';
 import { mulberry32, simGroundHeightAt, simGroundSupportAt, worldHeightAt } from './map';
 import { GROUND_UNIT_Y } from './groundQuality';
 import {
@@ -556,6 +556,13 @@ export interface Actor {
     flameStamps: number;
     /** scorch marks this stream has left so far (render wear) */
     flameScorches: number;
+    /** seconds the flame has been coming down (paces the scorch marks and ground-fire stamps) */
+    flameLandT: number;
+    /** battle time it last poured (−1 never) — its flame is still out there until it has come down */
+    flameLastOn: number;
+    /** ring of what left the mouth each step: on (1/0), yaw, landing distance — see recordFlame */
+    flameHist: number[];
+    flameHistAt: number;
     /**
      * Attack windup: damage (melee) or volley (ranged) waiting to resolve
      * ({@link UnitType.meleeHitDelay}). 0 = none pending. Anim starts on
@@ -721,6 +728,10 @@ function newActor(init: {
         flameSplash: 0,
         flameStamps: 0,
         flameScorches: 0,
+        flameLandT: 0,
+        flameLastOn: -1,
+        flameHist: [],
+        flameHistAt: 0,
         meleePendingDamage: 0,
         meleePendingAt: 0,
         meleePendingFocus: 0,
@@ -1543,6 +1554,9 @@ const CHARRED_SCORCH = { radius: 1.6, strength: 0.4 };
  */
 const FLAME_GROUND_EVERY = 0.13;
 const FLAME_GROUND_REACH = [-1, 0, 1];
+/** how long a flamethrower's flame can be in the air (well past range / FLAME_JET_SPEED) */
+const FLAME_HIST_SEC = 2.5;
+const FLAME_HIST_STEPS = Math.ceil(FLAME_HIST_SEC * SIM_HZ) + 1;
 
 /** shots, rays, beams and flame: a unit that holds at range instead of closing to melee */
 function rangedWeapon(t: UnitType): boolean {
@@ -9058,39 +9072,61 @@ export class BattleSim {
                 // nothing left in reach: the stream stops (a brace in progress too)
                 if (caster.flameStart >= 0) caster.flameEndAt = this.elapsed;
                 caster.flameStart = -1;
-                continue;
-            }
-            if (caster.flameStart < 0) {
+            } else if (caster.flameStart < 0) {
                 caster.flameStart = this.elapsed + fl.braceSec;
-                caster.flameStamps = 0;
-                caster.flameScorches = 0;
             }
-            if (this.elapsed < caster.flameStart - 1e-9) continue; // still bracing
-            const t = this.elapsed - caster.flameStart;
-            const yaw = caster.turretYaw;
-            caster.flameActive = true;
-            caster.flameYaw = yaw;
+            const pouring = caster.flameStart >= 0 && this.elapsed >= caster.flameStart - 1e-9;
+            caster.flameActive = pouring;
+            if (pouring) caster.flameYaw = caster.turretYaw;
+            // what leaves the mouth this step (aim, how far out it comes down) — it takes its time to
+            // get there (FLAME_JET_SPEED), so what burns where is what left the mouth that long ago
+            this.recordFlame(caster, pouring);
+            if (pouring) caster.flameLastOn = this.elapsed;
+            // nothing out there any more: the last of the stream has come down
+            if (caster.flameLastOn < 0 || this.elapsed - caster.flameLastOn > FLAME_HIST_SEC) continue;
             this.hitSeq++;
 
             const team = actorTeam(caster);
             const from = this.beamRayOrigin(caster);
             const profile = this.fireProfileOf(caster.unit);
             const soaked = new Set<unknown>();
+            const splashBase = this.resolved.get(caster.unit)?.splashRadius ?? caster.unit.type.splashRadius ?? 0;
+            // where the flame comes down now: what left the mouth one flight ago (refined once by its own distance)
+            const land0 = this.flameAgo(caster, (caster.flameDist - snout) / FLAME_JET_SPEED);
+            const land = land0 ? this.flameAgo(caster, (land0.dist - snout) / FLAME_JET_SPEED) : null;
+            let landX = 0, landZ = 0, splashR = 0;
+            if (land) {
+                const landR = flameLandRadius(fl.halfAngleDeg, land.dist);
+                splashR = flameSplashRadius(splashBase, landR);
+                landX = caster.x - detSin(land.yaw) * land.dist;
+                landZ = caster.z - detCos(land.yaw) * land.dist;
+                caster.flameSplash = splashR;
+            }
             // exactly what the flames touch (flameShape, shared with the render's jet)
-            const fx = -detSin(yaw);
-            const fz = -detCos(yaw);
-            const landR = flameLandRadius(fl.halfAngleDeg, caster.flameDist);
-            const splashR = flameSplashRadius(this.resolved.get(caster.unit)?.splashRadius ?? caster.unit.type.splashRadius ?? 0, landR);
-            caster.flameSplash = splashR;
             for (const target of this.actors) {
                 if (!this.foeFor(caster, target, native)) continue;
                 if (this.airborne(target)) continue;
                 const p = this.aimAt(target, caster.x, caster.z);
                 const dx = p.x - caster.x;
                 const dz = p.z - caster.z;
-                const along = dx * fx + dz * fz;
-                const across = Math.abs(dx * fz - dz * fx);
-                const where = inFlame(along, across, target.radius, snout, caster.flameDist, landR, splashR);
+                let where: 'strip' | 'splash' | null = null;
+                // the round splash where it comes down now
+                if (land) {
+                    const lx = p.x - landX;
+                    const lz = p.z - landZ;
+                    const rr = splashR + target.radius;
+                    if (lx * lx + lz * lz <= rr * rr) where = 'splash';
+                }
+                // the jet itself, as it was aimed when the flame now this far out left the mouth
+                const out = this.flameAgo(caster, Math.max(0, hypot(dx, dz) - snout) / FLAME_JET_SPEED);
+                if (out) {
+                    const fx = -detSin(out.yaw);
+                    const fz = -detCos(out.yaw);
+                    const along = dx * fx + dz * fz;
+                    const across = Math.abs(dx * fz - dz * fx);
+                    const landR = flameLandRadius(fl.halfAngleDeg, out.dist);
+                    if (inFlame(along, across, target.radius, snout, out.dist, landR, 0) === 'strip') where = 'strip';
+                }
                 if (!where) continue;
                 const aim = this.beamAim(caster, target);
                 const block = this.enemyShieldHitOnSegment(from.x, from.y, from.z, aim.x - from.x, aim.y - from.y, aim.z - from.z, team);
@@ -9114,13 +9150,19 @@ export class BattleSim {
                 }
                 this.applyBurn(target, profile);
             }
+            if (!land) continue;
 
+            // time the flame has been coming down (scorch marks and ground fire keep pace with it)
+            caster.flameLandT += dt;
+            const t = caster.flameLandT;
+            const fx = -detSin(land.yaw);
+            const fz = -detCos(land.yaw);
             // the flame licks the ground where it comes down: light scorch marks (render only)
             while (t >= caster.flameScorches * FLAME_SCORCH_EVERY - 1e-9) {
                 const k = caster.flameScorches++;
                 const ra = ((k * 5) % 7) / 6 - 0.5;
                 const rb = ((k * 3) % 5) / 4 - 0.5;
-                const r = caster.flameDist + ra * splashR;
+                const r = land.dist + ra * splashR;
                 const side = rb * splashR * 1.4;
                 this.events.push({
                     kind: 'scorch',
@@ -9138,7 +9180,7 @@ export class BattleSim {
                     const k = caster.flameStamps;
                     caster.flameStamps++;
                     // around where the flame comes down, inside its splash: a little nearer / further, to the sides
-                    const r = caster.flameDist + FLAME_GROUND_REACH[k % FLAME_GROUND_REACH.length]! * splashR * 0.5;
+                    const r = land.dist + FLAME_GROUND_REACH[k % FLAME_GROUND_REACH.length]! * splashR * 0.5;
                     const side = (((k * 7) % 5) / 2 - 1) * splashR * 0.5;
                     const x = caster.x + fx * r - fz * side;
                     const z = caster.z + fz * r + fx * side;
@@ -9146,6 +9188,28 @@ export class BattleSim {
                 }
             }
         }
+    }
+
+    /** a flamethrower's step into its history ring: aim, how far out, pouring or not (newest last) */
+    private recordFlame(caster: Actor, pouring: boolean): void {
+        const n = FLAME_HIST_STEPS;
+        if (caster.flameHist.length !== n * 3) caster.flameHist = new Array<number>(n * 3).fill(0);
+        const i = caster.flameHistAt;
+        caster.flameHist[i * 3] = pouring ? 1 : 0;
+        caster.flameHist[i * 3 + 1] = caster.turretYaw;
+        caster.flameHist[i * 3 + 2] = caster.flameDist;
+        caster.flameHistAt = (i + 1) % n;
+    }
+
+    /** what left a flamethrower's mouth `ago` seconds back (null: nothing was pouring then) */
+    private flameAgo(caster: Actor, ago: number): { yaw: number; dist: number } | null {
+        const n = FLAME_HIST_STEPS;
+        if (caster.flameHist.length !== n * 3) return null;
+        const back = Math.round(ago / BattleSim.STEP);
+        if (back >= n) return null;
+        const i = (((caster.flameHistAt - 1 - back) % n) + n) % n;
+        if (caster.flameHist[i * 3] !== 1) return null;
+        return { yaw: caster.flameHist[i * 3 + 1]!, dist: caster.flameHist[i * 3 + 2]! };
     }
 
     /** how far out from its centre a flamethrower's flame starts: its AttackNode (the mouth) */
