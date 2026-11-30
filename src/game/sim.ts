@@ -489,6 +489,11 @@ export interface Actor {
     /** burn damage per second while burnUntil > elapsed */
     burnDps: number;
     /**
+     * Seconds stood in ground fire (0 … {@link FIRE_RAMP_SECONDS}): the fire's burn ramps up with
+     * it, so a unit just passing through barely gets hurt. Counts back down outside the fire.
+     */
+    fireExposure: number;
+    /**
      * Hex / EMP: researched talents stop applying until this sim time.
      * Innate talents and item runes still work. 0 = not hexed.
      */
@@ -699,6 +704,7 @@ function newActor(init: {
         shunUntil: 0,
         burnUntil: 0,
         burnDps: 0,
+        fireExposure: 0,
         empUntil: 0,
         empSpeedMult: 1,
         corrodedUntil: 0,
@@ -1542,6 +1548,11 @@ const TURN_STEP_REACH = 2;
 /** a flame's scorch marks on the ground where it comes down: one every this many seconds, this strong (a death's ash is 0.55) */
 const FLAME_SCORCH_EVERY = 0.2;
 const FLAME_SCORCH_STRENGTH = 0.15;
+
+/** ground fire's ramp-up: its burn starts at this share of full strength … */
+const FIRE_RAMP_MIN = 0.01;
+/** … and reaches full strength after this many seconds standing in it */
+const FIRE_RAMP_SECONDS = 2;
 
 /**
  * A unit burned to death: a black husk fallen on its side, burned thin — this share of its
@@ -3177,11 +3188,17 @@ export class BattleSim {
             // standing in fire refreshes burn from cell intensity
             const cellDps = this.hazards.fireDpsAt(a.x, a.z, this.elapsed);
             if (cellDps > 0) {
+                // ramp-up: the fire's burn starts at FIRE_RAMP_MIN of its strength and reaches
+                // full strength after FIRE_RAMP_SECONDS in it
+                a.fireExposure = Math.min(FIRE_RAMP_SECONDS, a.fireExposure + dt);
+                const ramp = Math.max(FIRE_RAMP_MIN, a.fireExposure / FIRE_RAMP_SECONDS);
                 const aff = a.unit.type.burn;
                 const taken = aff?.takenMult ?? 1;
                 if (taken > 0) {
-                    applyBurnStatus(a, this.elapsed, cellDps * taken, 0.4);
+                    applyBurnStatus(a, this.elapsed, cellDps * taken * ramp, 0.4);
                 }
+            } else {
+                a.fireExposure = Math.max(0, a.fireExposure - dt);
             }
 
             if (a.burnUntil > this.elapsed + 1e-9 && a.burnDps > 0) {
