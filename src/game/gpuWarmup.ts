@@ -5,6 +5,7 @@
  * Shader programs are per GL context, so the warmed renderer must be the one
  * Game uses — stash it here and {@link takePrewarmedRenderer} during construction.
  */
+import { FlamePuffs } from './flamePuffs';
 import {
     ACESFilmicToneMapping,
     BoxGeometry,
@@ -123,6 +124,14 @@ export async function prewarmGpu(
     const projectiles = new ProjectileRenderer(scene);
     projectiles.primeForCompile();
 
+    // the new fire look (a flamethrower's jet): fire, glow and smoke layers
+    const puffs = new FlamePuffs(scene);
+    puffs.begin();
+    puffs.fire(0, 1, 0, 2, 0.3, 1, 0);
+    puffs.smoke(0, 2, 0, 2, 0.2, 0.5, 0);
+    puffs.glow(0, 1.5, 0, 1, 1, 0.8, 0.4, 0.5, 0);
+    puffs.end();
+
     const blobs = new BlobShadows(scene);
     blobs.setEnabled(true);
     blobs.sync([{ x: 0, z: 0, radius: 1.5 }]);
@@ -141,6 +150,7 @@ export async function prewarmGpu(
     renderer.clear();
 
     flames.dispose();
+    puffs.dispose();
     acid.dispose();
     blobs.dispose();
     projectiles.dispose();

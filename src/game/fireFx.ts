@@ -11,13 +11,13 @@ import type { Actor, Projectile, SimEvent } from './sim';
 export type { BreathTongueSample };
 
 function usesTongues(q: FireVfxQuality): boolean {
-    return q === 'medium' || q === 'high';
+    return q === 'medium' || q === 'high' || q === 'ultra';
 }
 
 /** Tongue / fire-light HDR scale when bloom is active (1 = authored look). */
 function bloomFireGain(bloom: BloomQuality): number {
-    if (bloom === 'high') return 0.4;
-    if (bloom === 'ultra') return 0.34;
+    if (bloom === 'high') return 0.32;
+    if (bloom === 'ultra') return 0.27;
     return 1;
 }
 
@@ -282,13 +282,13 @@ export class FireFx {
         this.fireLight.color.copy(LIGHT_ORANGE).lerp(LIGHT_AZURE, dragon / total);
         this.fireLight.position.set(bestX, groundSupportAt(bestX, bestZ) + 2.4, bestZ);
         this.fireLight.intensity =
-            (this.quality === 'high' ? 260 : 170) * size * flicker * this.bloomGain;
+            ((this.quality === 'high' || this.quality === 'ultra') ? 260 : 170) * size * flicker * this.bloomGain;
         this.fireLight.distance = 30 + 26 * size;
     }
 
     spawnFromEvents(events: readonly SimEvent[]): void {
         if (this.quality === 'off') return;
-        const maxTier = this.quality === 'high';
+        const maxTier = (this.quality === 'high' || this.quality === 'ultra');
         const rich = usesTongues(this.quality);
         for (const e of events) {
             if (e.kind !== 'groundFire') continue;
@@ -328,7 +328,7 @@ export class FireFx {
     updateBurningActors(dt: number, actors: readonly Actor[], now: number): void {
         if (this.quality === 'off') return;
         this.burnAcc += dt;
-        const maxTier = this.quality === 'high';
+        const maxTier = (this.quality === 'high' || this.quality === 'ultra');
         const period = maxTier ? 0.12 : 0.2;
         if (this.burnAcc < period) return;
         this.burnAcc = 0;
@@ -370,7 +370,7 @@ export class FireFx {
         }
         this.updateFireLight(dt, field, now);
 
-        const maxTier = this.quality === 'high';
+        const maxTier = (this.quality === 'high' || this.quality === 'ultra');
         const rich = usesTongues(this.quality);
 
         if (rich) {

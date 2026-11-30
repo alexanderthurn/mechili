@@ -147,6 +147,7 @@ export class CloudFx {
             case 'medium':
                 return { cloud: true, flickers: 1, secondCloudChance: 0 };
             case 'high':
+            case 'ultra':
                 return { cloud: true, flickers: 1 + Math.floor(Math.random() * 2), secondCloudChance: 0.35 };
         }
     }

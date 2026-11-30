@@ -9,6 +9,7 @@ import {
     Mesh,
     MeshBasicMaterial,
     Object3D,
+    PointLight,
     RepeatWrapping,
     SRGBColorSpace,
     Vector3,
@@ -26,8 +27,9 @@ import {
 import {
     attachDragonWingFlap,
 } from './crowWingFlap';
-import { prefs, type SceneryQuality } from './prefs';
+import { prefs, type FireVfxQuality, type SceneryQuality } from './prefs';
 import type { BreathTongueSample } from './flameRenderer';
+import { FlamePuffs } from './flamePuffs';
 import { flameLandRadius, flameSplashRadius } from './flameShape';
 import { instancedSkinAttackWorld, instancedSkinTurretYaw } from './instancedSkin';
 import { instancedSkinOf } from './unitModels';
@@ -86,11 +88,38 @@ const BREATH_TONGUE_MAX = 360;
 const UNIT_FLAME_LIFT = 0.4;
 /** a unit jet's flame tongues: at most this many each (its share of the shared pool), this size vs the dragon's */
 const UNIT_FLAME_TONGUES = 100;
+/**
+ * The new fire look (flamePuffs) by fire-effects setting: tongues per jet at most, how many
+ * leave the mouth per second at most, and whether its landing lights the ground. Off / low
+ * keep the old cheap look (the dragon's tongues on high scenery, else its tube).
+ */
+const JET_TIER: Partial<Record<FireVfxQuality, { budget: number; rate: number; light: boolean; sparks: number; landSparks: number }>> = {
+    medium: { budget: 240, rate: 160, light: false, sparks: 0, landSparks: 0 },
+    high: { budget: 360, rate: 220, light: false, sparks: 12, landSparks: 0.06 },
+    ultra: { budget: 260, rate: 160, light: true, sparks: 30, landSparks: 0.12 },
+};
+/** sparks: at most this many per jet; their pull down; how far they scatter off the jet (world / s) */
+const SPARK_MAX = 90;
+const SPARK_GRAVITY = 14;
+const SPARK_SCATTER = 4;
+/** the most tongues any tier keeps per jet — the buffer size */
+const JET_MAX = 520;
+/**
+ * puff sizes: out of the mouth, at the end of the flight (+ the landing width), on the ground.
+ * Point-sprite units (flamePuffs scales by screen height): about twice what shows in world units.
+ */
+const PUFF_MOUTH = 2.5;
+const PUFF_FLIGHT_END = 7.2;
+const PUFF_GROUND = 1;
+/** each puff sits this far off the jet's line (× its size), on its own side — so they merge, not bead */
+const PUFF_WOBBLE = 0.2;
+/** how far from the jet's line a puff aims, × the landing width — tight, so the flight reads as one stream */
+const JET_AIM_SPREAD = 0.45;
 const UNIT_FLAME_TONGUE_SCALE = 0.4;
 /** tongues out of the mouth per second while it pours (straight onto the spot); their speed (world / s); how long they burn on the ground */
 const UNIT_FLAME_RATE = 75;
 const UNIT_FLAME_SPEED = 32;
-const UNIT_FLAME_BURN_SEC = 0.45;
+const UNIT_FLAME_BURN_SEC = 0.2;
 /** a lit flamethrower not pouring: small licks out of the mouth per second, this size vs the dragon's */
 const UNIT_FLAME_IDLE_RATE = 7;
 const UNIT_FLAME_IDLE_SCALE = 0.16;
@@ -133,6 +162,7 @@ const _up = new Vector3(0, 1, 0);
 const _fallbackMouth = new Vector3();
 const _side = new Vector3();
 const _base = new Vector3();
+const _spark = new Vector3();
 
 /**
  * Constant-speed flight along the capsule axis. Fire tube aims from
@@ -154,8 +184,17 @@ export class DragonFx {
     private readonly jets = new Map<number, Jet>();
     /** battle time of the last unit-flame update (−1 = none yet) */
     private jetClock = -1;
+    /** the new fire look's puffs (all unit jets share them) */
+    private readonly puffs: FlamePuffs;
+    /** ultra: one flickering light where a jet comes down (made up front on ultra — a new light recompiles) */
+    private jetLight: PointLight | null = null;
+    private readonly scene: Scene;
 
     constructor(scene: Scene) {
+        this.scene = scene;
+        this.puffs = new FlamePuffs(scene);
+        // a light added to a running scene recompiles every lit material: made up front on ultra
+        if (JET_TIER[prefs().fireVfx]?.light) this.ensureJetLight();
         scene.add(this.group);
         this.loadPromise = this.load();
     }
@@ -182,6 +221,9 @@ export class DragonFx {
         for (const tube of this.unitTubes) tube.visible = false;
         this.jets.clear();
         this.jetClock = -1;
+        this.puffs.begin();
+        this.puffs.end();
+        if (this.jetLight) this.jetLight.intensity = 0;
         audio.syncDragonLoops(null, null);
     }
 
@@ -318,6 +360,26 @@ export class DragonFx {
         audio.syncDragonLoops(approachBed, breathBed ?? unitBed);
     }
 
+    /** ultra: a flickering orange light over where a jet comes down (the first pouring one) */
+    private updateJetLight(at: { x: number; y: number; z: number } | null, time: number): void {
+        if (!at) {
+            if (this.jetLight) this.jetLight.intensity = 0;
+            return;
+        }
+        const lamp = this.ensureJetLight();
+        const flicker = 0.75 + 0.25 * Math.sin(time * 23) * Math.sin(time * 7.3 + 1.1);
+        lamp.position.set(at.x, at.y, at.z);
+        lamp.intensity = 90 * flicker;
+    }
+
+    private ensureJetLight(): PointLight {
+        if (!this.jetLight) {
+            this.jetLight = new PointLight(0xff7a2a, 0, 26, 1.6);
+            this.scene.add(this.jetLight);
+        }
+        return this.jetLight;
+    }
+
     /** one piece of a unit jet as the dragon's tube (lower settings), `from`…`to` of it shown */
     private placeUnitTube(used: number, p0: Vector3, p1: Vector3, endR: number, from: number, to: number): number {
         _dir.copy(p1).sub(p0);
@@ -358,6 +420,11 @@ export class DragonFx {
         let used = 0;
         let bed: { x: number; z: number; y: number; volume: number } | null = null;
         const seen = new Set<number>();
+        // the new look on medium and up; off / low draw the old tongues or tube
+        const tier = JET_TIER[prefs().fireVfx] ?? null;
+        const budget = tier?.budget ?? UNIT_FLAME_TONGUES;
+        this.puffs.begin();
+        let light: { x: number; y: number; z: number } | null = null;
         for (const a of actors) {
             const fl = a.unit.type.flame;
             if (!fl) continue;
@@ -366,10 +433,15 @@ export class DragonFx {
             const lit = !!skin && !!instancedSkinAttackWorld(a.mesh, skin, _mouth);
             if (!lit && !jet) continue;
             if (!jet) {
-                jet = { p: new Float32Array(UNIT_FLAME_TONGUES * JET_STRIDE), n: 0, emit: 0 };
+                jet = { p: new Float32Array(JET_MAX * JET_STRIDE), n: 0, emit: 0, cap: budget, s: new Float32Array(SPARK_MAX * SPARK_STRIDE), sn: 0, sparkEmit: 0, landSparks: 0 };
                 this.jets.set(a.index, jet);
             }
             seen.add(a.index);
+            jet.cap = budget;
+            jet.landSparks = tier?.landSparks ?? 0;
+            // move what is already out first: this frame's new tongues carry their own share of the
+            // frame (`ago`) — stepped after, they'd get the frame twice and clump wherever it varies
+            stepJet(jet, dt);
 
             const pouring = lit && a.flameStart >= 0 && renderElapsed >= a.flameStart;
             if (lit) {
@@ -392,13 +464,22 @@ export class DragonFx {
                     // No more per second than its budget holds over a tongue's whole life (flight +
                     // burn) — a full jet drops its oldest, the ones about to land, and stops short
                     const flight = Math.hypot(_hit.x - _mouth.x, _hit.z - _mouth.z) / UNIT_FLAME_SPEED;
-                    const rate = Math.min(UNIT_FLAME_RATE, (UNIT_FLAME_TONGUES * 0.9) / (flight + UNIT_FLAME_BURN_SEC * 1.4));
+                    const rate = Math.min(tier?.rate ?? UNIT_FLAME_RATE, (budget * 0.9) / (flight + UNIT_FLAME_BURN_SEC * 1.4));
+                    // spread over the frame: each tongue left the mouth at its own moment within it, so
+                    // they sit evenly along the jet instead of in one clump per frame (beads)
                     jet.emit += dt * rate;
-                    while (jet.emit >= 1) {
-                        jet.emit -= 1;
-                        emitJetTongue(jet, _mouth, _hit, sx, sz, landR, splashR);
+                    const due = Math.floor(jet.emit);
+                    for (let k = 0; k < due; k++) emitJetTongue(jet, _mouth, _hit, sx, sz, landR, splashR, (dt * (k + 0.5)) / due);
+                    jet.emit -= due;
+                    // sparks thrown along the jet
+                    jet.sparkEmit += dt * (tier?.sparks ?? 0);
+                    while (jet.sparkEmit >= 1) {
+                        jet.sparkEmit -= 1;
+                        const k = 0.75 + Math.random() * 0.35;
+                        emitSpark(jet, _mouth, ((_hit.x - _mouth.x) / flight) * k, ((_hit.y - _mouth.y) / flight) * k + 3, ((_hit.z - _mouth.z) / flight) * k);
                     }
-                    if (!tonguesOn) used = this.placeUnitTube(used, _mouth, _hit, landR, 0, 1);
+                    if (!tier && !tonguesOn) used = this.placeUnitTube(used, _mouth, _hit, landR, 0, 1);
+                    light ??= { x: _hit.x, y: _hit.y + 2.5, z: _hit.z };
                     bed ??= { x: _mouth.x, z: _mouth.z, y: _mouth.y, volume: 1 };
                 } else {
                     // not pouring: it is still "on" — small tongues curl out of the mouth and rise
@@ -411,9 +492,13 @@ export class DragonFx {
             } else {
                 jet.emit = 0;
             }
-            stepJet(jet, dt);
-            if (tonguesOn && a.mesh.visible) appendJet(this.breathSamples, jet);
+            if (a.mesh.visible) {
+                if (tier) drawJetPuffs(this.puffs, jet);
+                else if (tonguesOn) appendJet(this.breathSamples, jet);
+            }
         }
+        this.puffs.end();
+        this.updateJetLight(tier?.light ? light : null, renderElapsed);
         // gone, or dead with its last tongues out
         for (const [key, jet] of this.jets) if (!seen.has(key) || (jet.n === 0 && jet.emit === 0)) this.jets.delete(key);
         for (let i = used; i < this.unitTubes.length; i++) this.unitTubes[i]!.visible = false;
@@ -422,6 +507,8 @@ export class DragonFx {
 
     dispose(): void {
         this.clear();
+        this.puffs.dispose();
+        this.jetLight?.removeFromParent();
         this.tubeGeo.dispose();
         this.tubeMat.dispose();
         this.flameTex.dispose();
@@ -676,13 +763,27 @@ function makeFlameTexture(): CanvasTexture {
  * life, size and a phase (0 = flying, 1 = burning on the ground, 2 = an idle lick). Each moves
  * on its own once it leaves the mouth — a turning head bends the stream, it doesn't swing it.
  */
-type Jet = { p: Float32Array; n: number; emit: number };
-const JET_STRIDE = 10;
+type Jet = {
+    p: Float32Array;
+    n: number;
+    emit: number;
+    cap: number;
+    /** sparks: x y z, velocity, age, life (SPARK_STRIDE each), their count, and emission carry */
+    s: Float32Array;
+    sn: number;
+    sparkEmit: number;
+    /** chance a tongue that comes down throws up a spark (this frame's tier) */
+    landSparks: number;
+};
+const SPARK_STRIDE = 8;
+const JET_STRIDE = 13;
 const J_X = 0, J_Y = 1, J_Z = 2, J_VX = 3, J_VY = 4, J_VZ = 5, J_AGE = 6, J_LIFE = 7, J_SIZE = 8, J_KIND = 9;
+/** its flight time, the age it came down at, and a fixed random 0…1 (sprite spin, size jitter) */
+const J_FLIGHT = 10, J_GROUNDED = 11, J_RAND = 12;
 
 function jetSlot(jet: Jet): number {
     // full: the oldest makes room
-    if (jet.n * JET_STRIDE >= jet.p.length) {
+    if (jet.n >= jet.cap || jet.n * JET_STRIDE >= jet.p.length) {
         jet.p.copyWithin(0, JET_STRIDE, jet.n * JET_STRIDE);
         jet.n--;
     }
@@ -690,10 +791,11 @@ function jetSlot(jet: Jet): number {
 }
 
 /** a tongue out of the mouth, arcing down onto a random point of the landing spot */
-function emitJetTongue(jet: Jet, mouth: Vector3, land: Vector3, sx: number, sz: number, landR: number, splashR: number): void {
+function emitJetTongue(jet: Jet, mouth: Vector3, land: Vector3, sx: number, sz: number, landR: number, splashR: number, ago = 0): void {
     const o = jetSlot(jet);
-    const side = (Math.random() * 2 - 1) * landR;
-    const along = (Math.random() * 2 - 1) * landR * 0.4;
+    // around the jet's line (a triangle distribution: most close to it)
+    const side = (Math.random() - Math.random()) * landR * JET_AIM_SPREAD;
+    const along = (Math.random() - Math.random()) * landR * 0.3;
     const tx = land.x + sx * along - sz * side;
     const tz = land.z + sz * along + sx * side;
     const flight = Math.max(0.15, Math.hypot(tx - mouth.x, tz - mouth.z) / UNIT_FLAME_SPEED);
@@ -710,6 +812,16 @@ function emitJetTongue(jet: Jet, mouth: Vector3, land: Vector3, sx: number, sz: 
     // where it lands it spreads over the splash a little (kept for the landing)
     p[o + J_SIZE] = splashR;
     p[o + J_KIND] = 0;
+    p[o + J_FLIGHT] = flight;
+    p[o + J_GROUNDED] = -1;
+    p[o + J_RAND] = Math.random();
+    // left the mouth `ago` seconds back: already that far along
+    if (ago > 0) {
+        p[o + J_X]! += p[o + J_VX]! * ago;
+        p[o + J_Y]! += p[o + J_VY]! * ago;
+        p[o + J_Z]! += p[o + J_VZ]! * ago;
+        p[o + J_AGE] = ago;
+    }
 }
 
 /** a small lick out of the mouth that rises and fades (lit, not pouring) */
@@ -727,6 +839,9 @@ function emitIdleTongue(jet: Jet, mouth: Vector3, sx: number, sz: number): void 
     p[o + J_LIFE] = 0.45 + Math.random() * 0.35;
     p[o + J_SIZE] = 0;
     p[o + J_KIND] = 2;
+    p[o + J_FLIGHT] = 0;
+    p[o + J_GROUNDED] = -1;
+    p[o + J_RAND] = Math.random();
 }
 
 /** move every tongue on: flying ones fall onto the ground and burn there a moment, then go out */
@@ -753,6 +868,11 @@ function stepJet(jet: Jet, dt: number): void {
                     p[o + J_Z]! += Math.sin(ang) * splash;
                     p[o + J_Y] = groundHeightAt(p[o + J_X]!, p[o + J_Z]!) + UNIT_FLAME_LIFT;
                     p[o + J_KIND] = 1;
+                    p[o + J_GROUNDED] = age;
+                    if (Math.random() < jet.landSparks) {
+                        _spark.set(p[o + J_X]!, p[o + J_Y]!, p[o + J_Z]!);
+                        emitSpark(jet, _spark, 0, 6 + Math.random() * 5, 0);
+                    }
                     // its time on the ground starts now
                     p[o + J_LIFE] = age + UNIT_FLAME_BURN_SEC * (0.6 + Math.random() * 0.8);
                 }
@@ -762,6 +882,41 @@ function stepJet(jet: Jet, dt: number): void {
         w++;
     }
     jet.n = w;
+    // sparks: fly, fall, go out on the ground
+    const q = jet.s;
+    let ws = 0;
+    for (let r = 0; r < jet.sn; r++) {
+        const o = r * SPARK_STRIDE;
+        const age = q[o + 6]! + dt;
+        if (age >= q[o + 7]!) continue;
+        q[o + 6] = age;
+        q[o + 4]! -= SPARK_GRAVITY * dt;
+        q[o]! += q[o + 3]! * dt;
+        q[o + 1]! += q[o + 4]! * dt;
+        q[o + 2]! += q[o + 5]! * dt;
+        if (q[o + 1]! < groundHeightAt(q[o]!, q[o + 2]!)) continue;
+        if (ws !== r) q.copyWithin(ws * SPARK_STRIDE, o, o + SPARK_STRIDE);
+        ws++;
+    }
+    jet.sn = ws;
+}
+
+/** a spark from `at` with a velocity, scattered a little (full: the oldest makes room) */
+function emitSpark(jet: Jet, at: Vector3, vx: number, vy: number, vz: number): void {
+    const q = jet.s;
+    if (jet.sn * SPARK_STRIDE >= q.length) {
+        q.copyWithin(0, SPARK_STRIDE, jet.sn * SPARK_STRIDE);
+        jet.sn--;
+    }
+    const o = jet.sn++ * SPARK_STRIDE;
+    q[o] = at.x;
+    q[o + 1] = at.y;
+    q[o + 2] = at.z;
+    q[o + 3] = vx + (Math.random() * 2 - 1) * SPARK_SCATTER;
+    q[o + 4] = vy + (Math.random() * 2 - 1) * SPARK_SCATTER * 0.5;
+    q[o + 5] = vz + (Math.random() * 2 - 1) * SPARK_SCATTER;
+    q[o + 6] = 0;
+    q[o + 7] = 0.45 + Math.random() * 0.5;
 }
 
 /** the tongues as flame anchors: growing as they fly, dying down on the ground */
@@ -778,5 +933,71 @@ function appendJet(out: BreathTongueSample[], jet: Jet): void {
                   ? UNIT_FLAME_TONGUE_SCALE * (0.45 + 0.55 * Math.min(1, p[o + J_AGE]! * 2.5))
                   : UNIT_FLAME_TONGUE_SCALE * (1 - 0.7 * u);
         out.push({ x: p[o + J_X]!, y: p[o + J_Y]!, z: p[o + J_Z]!, scale });
+    }
+}
+
+/**
+ * The new fire look for a jet (flamePuffs): in flight a tongue swells from a small white-yellow
+ * puff at the mouth to a big orange one, cooling as it goes; down on the ground it billows on
+ * as deep orange-red fire and turns into dark smoke that rises and fades.
+ */
+function drawJetPuffs(puffs: FlamePuffs, jet: Jet): void {
+    const q = jet.s;
+    for (let r = 0; r < jet.sn; r++) {
+        const o = r * SPARK_STRIDE;
+        const u = q[o + 6]! / Math.max(q[o + 7]!, 1e-3);
+        puffs.glow(q[o]!, q[o + 1]!, q[o + 2]!, 0.5 * (1 - 0.5 * u), 1, 0.7, 0.28, 1 - u, r * 1.7);
+    }
+    const p = jet.p;
+    for (let r = 0; r < jet.n; r++) {
+        const o = r * JET_STRIDE;
+        const kind = p[o + J_KIND]!;
+        const age = p[o + J_AGE]!;
+        const rnd = p[o + J_RAND]!;
+        const spin = rnd * 6.283;
+        const jitter = 0.85 + rnd * 0.3;
+        const x = p[o + J_X]!, y = p[o + J_Y]!, z = p[o + J_Z]!;
+        if (kind === 2) {
+            // an idle lick: small, rising, fading
+            const u = age / Math.max(p[o + J_LIFE]!, 1e-3);
+            puffs.fire(x, y, z, 0.7 * (1 - 0.5 * u) * jitter, 0.15 + 0.6 * u, 1 - u, spin);
+            continue;
+        }
+        const landWidth = p[o + J_SIZE]!;
+        const flightEnd = PUFF_FLIGHT_END + landWidth * 0.6;
+        if (kind === 0) {
+            const u = Math.min(1, age / Math.max(p[o + J_FLIGHT]!, 1e-3));
+            // mouth size, twice as big by a fifth of the way, held to halfway, swells to full size by 80% and holds it to the ground
+            const mid = PUFF_MOUTH * 2;
+            const base = u < 0.2 ? PUFF_MOUTH + (mid - PUFF_MOUTH) * (u / 0.2) : mid;
+            const f = u < 0.5 ? 0 : Math.min(1, (u - 0.5) / 0.3);
+            const flare = f * f * (3 - 2 * f);
+            const size = (base + Math.max(0, flightEnd - mid) * flare) * jitter;
+            // off the line on its own side (fixed per puff), more as it swells
+            const off = (rnd - 0.5) * 2 * size * PUFF_WOBBLE;
+            const vx = p[o + J_VX]!, vz = p[o + J_VZ]!;
+            const vl = Math.hypot(vx, vz) || 1;
+            const lift = ((rnd * 7.13) % 1 - 0.5) * size * PUFF_WOBBLE;
+            // a fifth bright yellow, orange most of the way, dark only in the last stretch
+            const baseHeat = u < 0.2 ? u * 1.25 : u < 0.85 ? 0.25 + (u - 0.2) * 0.6 : 0.64 + (u - 0.85) * 1.6;
+            // the orange stretch flickers: each puff hotter or cooler than its neighbours (fixed), and
+            // pulsing as it flies — yellow flares and deep-orange licks mixed in, none at the mouth or the end
+            const zone = u < 0.2 ? u / 0.2 : u < 0.8 ? 1 : Math.max(0, (0.95 - u) / 0.15);
+            const flick = ((rnd * 13.7) % 1 - 0.5) * 0.24 + Math.sin(age * 17 + rnd * 40) * 0.08;
+            const heat = Math.min(1, Math.max(0, baseHeat + flick * zone));
+            puffs.fire(x - (vz / vl) * off, y + lift, z + (vx / vl) * off, size, heat, 1, spin);
+            // the orange core along the jet's line: glowing while it is orange, gone where it turns dark
+            if (u < 0.8) puffs.glow(x, y, z, size * 0.75, 1, 0.55, 0.15, 0.2 * (1 - u / 0.8), spin + 2.1);
+            continue;
+        }
+        // on the ground: fire that cools to dark red and black, smoke taking over
+        const g = p[o + J_GROUNDED]!;
+        const b = Math.min(1, (age - g) / Math.max(p[o + J_LIFE]! - g, 1e-3));
+        const groundSize = flightEnd * PUFF_GROUND * (1 + 0.4 * b) * jitter;
+        puffs.fire(x, y + b * 1.2, z, groundSize, 0.82 + 0.16 * b, 1 - b * b, spin);
+        if (b > 0.35) {
+            const s = (b - 0.35) / 0.65;
+            puffs.smoke(x, y + 1 + s * 3.5, z, groundSize * (1 + 0.8 * s), 0.12, 0.45 * Math.sin(s * Math.PI), spin + 1.7);
+        }
     }
 }

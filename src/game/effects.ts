@@ -2519,6 +2519,7 @@ export class ProjectileRenderer {
      */
     private trailTier(): { puffs: number; pool: number; every: number } | null {
         switch (this.trailQuality) {
+            case 'ultra':
             case 'high':
                 return { puffs: 4, pool: 20480, every: 0.016 };
             case 'medium':

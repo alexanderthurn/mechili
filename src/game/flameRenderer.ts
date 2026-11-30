@@ -302,7 +302,9 @@ export class FlameRenderer {
         scene.add(this.breathMesh);
     }
 
-    setQuality(q: FireVfxQuality): void {
+    setQuality(quality: FireVfxQuality): void {
+        // ultra draws the ground's tongues like high (its extra is the bull's / new fire look)
+        const q = quality === 'ultra' ? 'high' : quality;
         if (q === 'high' || q === 'medium') {
             this.tier = TIER[q];
             this.mesh.visible = true;

@@ -18,7 +18,7 @@ export type SceneryQuality = 'ultra' | 'high' | 'medium' | 'low' | 'off';
 /** Battlefield ground texture + sand / blood / scorch wear. */
 export type GroundEffectsQuality = 'high' | 'medium' | 'low' | 'off';
 /** Combat fire VFX density (visual only — never affects sim). */
-export type FireVfxQuality = 'high' | 'medium' | 'low' | 'off';
+export type FireVfxQuality = 'ultra' | 'high' | 'medium' | 'low' | 'off';
 /** Blood spray / gib particle volume (visual only; ground stains are groundEffects). */
 export type BloodFxQuality = 'off' | 'low' | 'medium' | 'high' | 'ultra';
 /** Stuck arrow / ballista shafts left in units & dirt after hits (visual only). */
@@ -291,7 +291,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
     ultra: {
         scenery: 'ultra',
         groundEffects: 'high',
-        fireVfx: 'high',
+        fireVfx: 'ultra',
         bloodFx: 'ultra',
         stuckProjectiles: 'high',
         renderScale: 1,
@@ -404,8 +404,7 @@ function migrateGroundEffects(raw: unknown): GroundEffectsQuality {
 }
 
 function migrateFireVfx(raw: unknown): FireVfxQuality {
-    if (raw === 'high' || raw === 'medium' || raw === 'low' || raw === 'off') return raw;
-    if (raw === 'ultra') return 'high'; // former top tier name
+    if (raw === 'ultra' || raw === 'high' || raw === 'medium' || raw === 'low' || raw === 'off') return raw;
     return DEFAULTS.fireVfx;
 }
 
@@ -468,6 +467,7 @@ function normalizePrefs(p: Prefs & { unitShadows?: unknown }): Prefs {
     p.shadows = migrateShadowQuality(p.shadows);
     delete p.unitShadows;
     if (
+        p.fireVfx !== 'ultra' &&
         p.fireVfx !== 'high' &&
         p.fireVfx !== 'medium' &&
         p.fireVfx !== 'low' &&
@@ -770,7 +770,7 @@ const SANITIZERS: Partial<Record<keyof Prefs, Sanitizer>> = {
     uiScale: asNearest([0.25, 0.5, 0.75, 1, 1.25, 1.5, 2]),
     scenery: asWord(['ultra', 'high', 'medium', 'low', 'off']),
     groundEffects: asWord(QUALITY_4),
-    fireVfx: asWord(QUALITY_4),
+    fireVfx: asWord(QUALITY_5),
     bloodFx: asWord(QUALITY_5),
     stuckProjectiles: asWord(['off', 'low', 'medium', 'high', 'ultra']),
     shadows: asWord(QUALITY_5),

@@ -305,6 +305,7 @@ export function openSettings(parent: HTMLElement): void {
         `<option value="off"></option>` +
         `</select> <span class="s-hint s-ground-hint"></span></label>` +
         `<label class="s-row"><span class="s-fire-label"></span> <select class="s-fire">` +
+        `<option value="ultra"></option>` +
         `<option value="high"></option>` +
         `<option value="medium"></option>` +
         `<option value="low"></option>` +
