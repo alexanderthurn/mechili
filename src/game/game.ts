@@ -142,7 +142,7 @@ import { StrongholdCollapseFx } from './strongholdCollapseFx';
 import { TowerDebuffFx } from './towerDebuffFx';
 import { itemSlotLimit } from './items';
 import { parseElementalId, RUNE_MAX_LEVEL } from './runeMix';
-import { BASE_ANCHORS, BattleMap, CELL, type GroundBenchFeature, groundHeightAt, mulberry32, registerOuterHeight, simGroundSupportAt, worldHeightAt } from './map';
+import { BASE_ANCHORS, BattleMap, CELL, fireLiveUniform, type GroundBenchFeature, groundHeightAt, mulberry32, registerOuterHeight, simGroundSupportAt, worldHeightAt } from './map';
 import { OilVisuals } from './oilVisuals';
 import { inputMode, noteGamepadActivity, onInputModeChange, touchFirstDevice } from './inputCapabilities';
 import {
@@ -2016,7 +2016,7 @@ export class Game {
         this.acidFx = new AcidFx(this.scene);
         this.acidFx.setQuality(prefs().fireVfx);
         this.map.setFireCharcoalGround(fireUsesTongues(prefs().fireVfx));
-        this.map.setFirePatches(true, fireGroundPatchesFine(prefs().fireVfx));
+        this.map.setFirePatches(true, fireGroundPatchesFine(prefs().fireVfx), prefs().fireVfx === 'ultra');
         this.towerDebuffFx = new TowerDebuffFx(this.scene, this.particles, this.map.halfW, this.map.halfH);
         this.collapseFx = new StrongholdCollapseFx(this.scene, this.particles);
         this.hammerFx = new HammerFx(this.scene);
@@ -3186,7 +3186,7 @@ export class Game {
         this.acidFx.setQuality(prefs().fireVfx);
         this.projectileRenderer.setQuality(prefs().fireVfx);
         this.map.setFireCharcoalGround(fireUsesTongues(prefs().fireVfx));
-        this.map.setFirePatches(true, fireGroundPatchesFine(prefs().fireVfx));
+        this.map.setFirePatches(true, fireGroundPatchesFine(prefs().fireVfx), prefs().fireVfx === 'ultra');
         if (this.sim && this.phase === 'battle') {
             this.fireFx.update(0, this.sim.hazards, this.sim.elapsed);
             this.acidFx.update(0, this.sim.hazards);
@@ -3426,7 +3426,7 @@ export class Game {
             this.acidFx.setQuality(fireVfx);
             this.projectileRenderer.setQuality(fireVfx);
             this.map.setFireCharcoalGround(fireUsesTongues(fireVfx));
-            this.map.setFirePatches(true, fireGroundPatchesFine(fireVfx));
+            this.map.setFirePatches(true, fireGroundPatchesFine(fireVfx), fireVfx === 'ultra');
         }
     }
 
@@ -3819,8 +3819,12 @@ export class Game {
         this.renderer.info.reset();
         // ultra water: the mirrored view has to exist before the frame that shows it
         this.scenery.renderWaterReflection(this.renderer, this.scene, this.rig.camera);
-        if (this.postFx.enabled) this.postFx.render();
-        else this.renderer.render(this.scene, this.rig.camera);
+        if (this.postFx.enabled) {
+            // ultra fire: heat shimmer over burning ground
+            const haze = prefs().fireVfx === 'ultra' && fireLiveUniform.value > 0.5 ? this.map.hazardTexture() : null;
+            this.postFx.setHeatHaze(haze, this.map.halfW, this.map.halfH, performance.now() * 0.001);
+            this.postFx.render();
+        } else this.renderer.render(this.scene, this.rig.camera);
     }
 
     /** Vignette / bloom in combat; AO also in build so placement stays readable. */

@@ -52,6 +52,8 @@ export const fireLiveUniform = { value: 0 };
  * no layer under the fire), 0 = the orange burning sheet
  */
 export const firePatchesUniform = { value: 0 };
+/** 1 = ultra fire: the patches glow up from under a crust (depth) and cool into thinning cracks */
+export const firePatchUltraUniform = { value: 0 };
 /** the baked fire patch texture (firePatchTexture.ts); a placeholder until patches are on */
 const firePatchTexUniform: { value: import('three').Texture } = { value: firePatchPlaceholder() };
 
@@ -434,6 +436,8 @@ const FIRE_PATCHES_GLSL =
     // full of specks, toward its rim only single specks are left.
     '\t\t\tfloat density = smoothstep( 0.0, 1.0, patchV ) * patchArea;\n' +
     '\t\t\tfloat cut = 0.86 - 0.5 * density;\n' +
+    // ultra: dying down, the glow draws back into fewer, thinner cracks in a cooling crust
+    '\t\t\tcut += uFirePatchUltra * ( 1.0 - fireHeat ) * 0.16;\n' +
     '\t\t\tfloat inPatch = smoothstep( cut, cut + 0.07, detail ) * ( 0.4 + 0.6 * density );\n' +
     // the hottest specks: where the grain peaks high above the cut
     '\t\t\tfloat hotSpeck = smoothstep( cut + 0.1, cut + 0.2, detail );\n' +
@@ -460,6 +464,15 @@ const FIRE_PATCHES_GLSL =
     '\t\t\tfloat bloomBoost = 1.0 + 1.4 * smoothstep( 0.5, 0.95, heatC ) * hotSpeck;\n' +
     // overall the fire glows at 80% of that, so it never goes too bright (the hottest veins still reach bloom)
     '\t\t\tfirePatchEmit = ( patchCol * burnV * 1.2 * bloomBoost + vec3( 0.26, 0.025, 0.0 ) * density * lava * ( 0.4 + 0.6 * core ) * 0.55 ) * 0.8;\n' +
+    // ultra: depth — a soft deeper glow under the crust, read a little along the view ray, so
+    // the embers seem to lie down in the cracks (it shifts against the veins as the camera moves)
+    '\t\t\tif ( uFirePatchUltra > 0.5 ) {\n' +
+    '\t\t\t\tvec3 fireVd = normalize( cameraPosition - vGroundWorld );\n' +
+    '\t\t\t\tvec2 firePar = -fireVd.xz / max( fireVd.y, 0.35 ) * 0.4;\n' +
+    `\t\t\t\tfloat fireDeep = texture2D( uFirePatchTex, ( vBoardXZ + firePar ) * ${(1 / FIRE_PATCH_TILE).toFixed(6)}, 2.5 ).r;\n` +
+    '\t\t\t\tfloat fireUnder = smoothstep( 0.35, 0.75, fireDeep ) * density * ( 1.0 - burnV ) * ( 0.4 + 0.6 * fireHeat );\n' +
+    '\t\t\t\tfirePatchEmit += vec3( 0.42, 0.05, 0.0 ) * fireUnder * lava * 0.5;\n' +
+    '\t\t\t}\n' +
     '\t\t\torangeM = burnV;\n' +
     '\t\t}\n' +
     '\t}\n';
@@ -2030,10 +2043,18 @@ export class BattleMap {
         fireCharcoalGroundUniform.value = on ? 1 : 0;
     }
 
-    /** how strongly burning ground is painted under its flames (1 = full) */
-    /** `fine`: the full-resolution patch texture (medium and up); low / off use a quarter of its memory */
-    setFirePatches(on: boolean, fine = true): void {
+    /** the hazard mask the ground reads (R oil, G fire, B acid), for effects that follow it (heat shimmer) */
+    hazardTexture(): import('three').Texture | null {
+        return this.hazardMask;
+    }
+
+    /**
+     * The fire patches on burning ground. `fine`: the full-resolution patch texture (medium and
+     * up; low / off use a quarter of its memory). `ultra`: the patches' depth glow and cooling crust.
+     */
+    setFirePatches(on: boolean, fine = true, ultra = false): void {
         firePatchesUniform.value = on ? 1 : 0;
+        firePatchUltraUniform.value = on && ultra ? 1 : 0;
         // baked on first use (a moment's work), then shared
         if (on) firePatchTexUniform.value = firePatchTexture(fine ? 1024 : 512);
     }
@@ -2292,6 +2313,7 @@ export class BattleMap {
             shader.uniforms.uFireCharcoalGround = fireCharcoalGroundUniform;
             shader.uniforms.uFireLive = fireLiveUniform;
             shader.uniforms.uFirePatches = firePatchesUniform;
+            shader.uniforms.uFirePatchUltra = firePatchUltraUniform;
             shader.uniforms.uFirePatchTex = firePatchTexUniform;
             shader.uniforms.uBoardHalf = { value: new Vector2(this.halfW, this.halfH) };
             if (useDetail) {
@@ -2324,7 +2346,7 @@ export class BattleMap {
             if (rockNormalTex) shader.uniforms.uSlopeRockNormal = { value: slopeRockNormal };
             let inject = '';
             let extraUniforms =
-                'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireCharcoalGround;\nuniform float uFireLive;\nuniform float uFirePatches;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
+                'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireCharcoalGround;\nuniform float uFireLive;\nuniform float uFirePatches;\nuniform float uFirePatchUltra;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
                 closeTileUniformDecls(profile);
             if (richHazards) extraUniforms += HAZARD_NOISE_GLSL;
             extraUniforms += FIRE_PATCH_TEX_GLSL;
@@ -2595,7 +2617,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v93${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v94${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }

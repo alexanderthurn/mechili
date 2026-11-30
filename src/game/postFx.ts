@@ -4,7 +4,7 @@
  * On → RenderPass → [AO] → [bloom] → [vignette] → OutputPass
  * so ACES / sRGB stay correct (tone map only on the final blit).
  */
-import { Vector2, type Camera, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three';
+import { Matrix4, Vector2, Vector3, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -140,6 +140,8 @@ export class PostFx {
     private aoPass: GTAOPass | null = null;
     private bloomPass: UnrealBloomPass | null = null;
     private vignettePass: ShaderPass | null = null;
+    /** ultra fire: heat shimmer over burning ground (see HEAT_HAZE_SHADER) — off unless something burns */
+    private hazePass: ShaderPass | null = null;
     private vignette: VignetteQuality = 'off';
     private bloom: BloomQuality = 'off';
     private ao: AoQuality = 'off';
@@ -221,6 +223,26 @@ export class PostFx {
 
     render(): void {
         this.composer?.render();
+    }
+
+    /**
+     * Heat shimmer over burning ground (ultra fire): `mask` is the board's hazard mask (G =
+     * fire), laid over the board (`halfW` × `halfH`). Off: `mask` null. Call every frame before
+     * {@link render} (it follows the camera).
+     */
+    setHeatHaze(mask: Texture | null, halfW: number, halfH: number, time: number): void {
+        const pass = this.hazePass;
+        if (!pass) return;
+        pass.enabled = mask !== null;
+        if (!mask) return;
+        const u = pass.uniforms;
+        u.uMask!.value = mask;
+        (u.uHalf!.value as Vector2).set(halfW, halfH);
+        u.uTime!.value = time;
+        this.camera.updateMatrixWorld();
+        (u.uInvProj!.value as Matrix4).copy((this.camera as Camera & { projectionMatrixInverse: Matrix4 }).projectionMatrixInverse);
+        (u.uCamWorld!.value as Matrix4).copy(this.camera.matrixWorld);
+        (u.uCamPos!.value as Vector3).setFromMatrixPosition(this.camera.matrixWorld);
     }
 
     dispose(): void {
@@ -321,6 +343,12 @@ export class PostFx {
             this.aoPass = null;
         }
 
+        // heat shimmer (ultra fire), before the bloom so the glow shimmers too; off until a fire burns
+        const haze = new ShaderPass(HEAT_HAZE_SHADER);
+        haze.enabled = false;
+        composer.addPass(haze);
+        this.hazePass = haze;
+
         if (this.bloom !== 'off') {
             const bloom = new UnrealBloomPass(this.resolution.clone(), 0.5, 0.4, 0.85);
             composer.addPass(bloom);
@@ -348,5 +376,63 @@ export class PostFx {
         this.aoPass = null;
         this.bloomPass = null;
         this.vignettePass = null;
+        this.hazePass = null;
     }
 }
+
+/**
+ * Heat shimmer: each pixel's view ray is followed down to the ground plane, the fire mask read
+ * there; over burning ground the picture is pushed about by a small, rising, wavering offset
+ * (the hot air above it bending the light). Nothing else is touched.
+ */
+const HEAT_HAZE_SHADER = {
+    uniforms: {
+        tDiffuse: { value: null },
+        uMask: { value: null },
+        uHalf: { value: new Vector2(1, 1) },
+        uTime: { value: 0 },
+        uInvProj: { value: new Matrix4() },
+        uCamWorld: { value: new Matrix4() },
+        uCamPos: { value: new Vector3() },
+        uStrength: { value: 0.0022 },
+    },
+    vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+    `,
+    fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        uniform sampler2D uMask;
+        uniform vec2 uHalf;
+        uniform float uTime;
+        uniform mat4 uInvProj;
+        uniform mat4 uCamWorld;
+        uniform vec3 uCamPos;
+        uniform float uStrength;
+        varying vec2 vUv;
+        void main() {
+            vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+            vec3 dir = normalize((uCamWorld * vec4(v.xyz / v.w, 0.0)).xyz);
+            float m = 0.0;
+            vec3 hit = vec3(0.0);
+            if (dir.y < -1e-3) {
+                hit = uCamPos + dir * (-uCamPos.y / dir.y);
+                vec2 muv = vec2((hit.x + uHalf.x) / (2.0 * uHalf.x), (uHalf.y - hit.z) / (2.0 * uHalf.y));
+                if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) {
+                    m = smoothstep(0.12, 0.45, texture2D(uMask, muv).g);
+                }
+            }
+            vec2 off = vec2(0.0);
+            if (m > 0.001) {
+                // wavering, and drifting upward on screen like rising air
+                float a = sin(hit.x * 1.7 + uTime * 3.1 + sin(hit.z * 2.3 + uTime * 1.9) * 1.5);
+                float b = sin(hit.z * 1.9 - uTime * 3.7 + sin(hit.x * 1.3 - uTime * 2.3) * 1.5);
+                off = vec2(a * 0.6, b) * uStrength * m;
+            }
+            gl_FragColor = texture2D(tDiffuse, vUv + off);
+        }
+    `,
+};

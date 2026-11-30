@@ -57,6 +57,13 @@ const SMOKE_TIER: Partial<Record<FireVfxQuality, { perCell: number; maxRate: num
     ultra: { perCell: 0.1, maxRate: 24 },
 };
 const SMOKE_MAX = 320;
+/** ultra: extra fire lights on the fire's other big patches (see FireFx.placeUltraLights) */
+const ULTRA_FIRE_LIGHTS = 4;
+const ULTRA_LIGHT_COLOR = 0xff5c1c;
+/** burning cells are gathered into squares this wide to find the big patches */
+const ULTRA_LIGHT_CELL = 12;
+/** no two fire lights closer than this */
+const ULTRA_LIGHT_GAP = 16;
 /**
  * High / ultra: the sparks over burning ground and the bursts where fire lands, drawn as
  * little flying flames (the flame tongues' look) instead of round dots. Per tier: rising
@@ -94,6 +101,14 @@ export class FireFx {
     private readonly flameSparkDraw = new Float32Array(FLAME_SPARK_MAX * 5);
     /** ONE shared flickering light on the biggest blaze (medium/high tiers) */
     private readonly fireLight: PointLight;
+    /**
+     * Ultra: more lights low over the fire's other big patches, so it lights up everything
+     * around it (units in and near it, trees, buildings, the ground) from below in a flickering
+     * orange — not just one blaze. Made only on ultra (each light costs every lit pixel a little).
+     */
+    private ultraLights: PointLight[] = [];
+    private readonly lightBuckets = new Map<number, { n: number; x: number; z: number }>();
+    private readonly scene: Scene;
     private lightTime = 0;
     private readonly tipScratch: BreathTongueSample[] = [];
     /**
@@ -135,9 +150,11 @@ export class FireFx {
         // Keep visible always (intensity 0 when idle): toggling visibility mid-
         // battle forces every MeshStandardMaterial to recompile for the new
         // point-light count — a multi-hundred-ms hitch on first blaze.
+        this.scene = scene;
         this.fireLight = new PointLight(0xff7a28, 0, 46, 1.6);
         this.fireLight.visible = true;
         scene.add(this.fireLight);
+        this.setUltraLights(this.quality === 'ultra');
     }
 
     setQuality(q: FireVfxQuality): void {
@@ -148,6 +165,24 @@ export class FireFx {
         }
         this.flames.setQuality(q);
         if (!usesTongues(q)) this.fireLight.intensity = 0;
+        this.setUltraLights(q === 'ultra');
+    }
+
+    /** add / drop the ultra fire lights (a settings change: lit materials recompile once) */
+    private setUltraLights(on: boolean): void {
+        if (on && this.ultraLights.length === 0) {
+            for (let i = 0; i < ULTRA_FIRE_LIGHTS; i++) {
+                const l = new PointLight(ULTRA_LIGHT_COLOR, 0, 26, 1.6);
+                this.scene.add(l);
+                this.ultraLights.push(l);
+            }
+        } else if (!on && this.ultraLights.length > 0) {
+            for (const l of this.ultraLights) {
+                l.removeFromParent();
+                l.dispose();
+            }
+            this.ultraLights = [];
+        }
     }
 
     /** Keep fire readable under selective bloom (tongues + shared point light). */
@@ -211,6 +246,7 @@ export class FireFx {
         this.flames.setSparks(this.flameSparkDraw, 0);
         this.emitAcc = 0;
         this.fireLight.intensity = 0;
+        for (const l of this.ultraLights) l.intensity = 0;
     }
 
     /** Dragon breath column samples for this frame (scenery high/ultra). */
@@ -315,6 +351,7 @@ export class FireFx {
         });
         if (total === 0) {
             this.fireLight.intensity = 0;
+            for (const l of this.ultraLights) l.intensity = 0;
             return;
         }
         cx /= total;
@@ -340,6 +377,47 @@ export class FireFx {
         this.fireLight.intensity =
             ((this.quality === 'high' || this.quality === 'ultra') ? 260 : 170) * size * flicker * this.bloomGain;
         this.fireLight.distance = 30 + 26 * size;
+        if (this.ultraLights.length > 0) this.placeUltraLights(field, now, bestX, bestZ);
+    }
+
+    /**
+     * Ultra: the extra lights on the fire's biggest other patches — burning cells gathered into
+     * squares of ULTRA_LIGHT_CELL, the fullest ones taken first, none too near one already lit
+     * (or the main light). Low over the ground, so they light things from below.
+     */
+    private placeUltraLights(field: HazardField, now: number, mainX: number, mainZ: number): void {
+        const buckets = this.lightBuckets;
+        buckets.clear();
+        field.forEachFireCell(now, (x, z) => {
+            const key = Math.floor(x / ULTRA_LIGHT_CELL) * 4096 + Math.floor(z / ULTRA_LIGHT_CELL);
+            let b = buckets.get(key);
+            if (!b) {
+                b = { n: 0, x: 0, z: 0 };
+                buckets.set(key, b);
+            }
+            b.n++;
+            b.x += x;
+            b.z += z;
+        });
+        const list = [...buckets.values()].sort((a, b) => b.n - a.n);
+        const taken: { x: number; z: number }[] = [{ x: mainX, z: mainZ }];
+        const t = this.lightTime;
+        let li = 0;
+        for (const b of list) {
+            if (li >= this.ultraLights.length) break;
+            const x = b.x / b.n;
+            const z = b.z / b.n;
+            if (taken.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < ULTRA_LIGHT_GAP * ULTRA_LIGHT_GAP)) continue;
+            taken.push({ x, z });
+            const l = this.ultraLights[li]!;
+            const flicker = 0.78 + 0.14 * Math.sin(t * (9.1 + li * 1.7) + li * 2.3) + 0.08 * Math.sin(t * (23.3 + li * 3.1));
+            const size = Math.min(1, b.n / 10);
+            l.position.set(x, groundSupportAt(x, z) + 1.3, z);
+            l.intensity = 190 * size * flicker * this.bloomGain;
+            l.distance = 18 + 14 * size;
+            li++;
+        }
+        for (; li < this.ultraLights.length; li++) this.ultraLights[li]!.intensity = 0;
     }
 
     spawnFromEvents(events: readonly SimEvent[]): void {
@@ -539,6 +617,7 @@ export class FireFx {
         if (usesTongues(this.quality)) this.flames.update(dt);
         if (!field || this.quality === 'off') {
             this.fireLight.intensity = 0;
+            for (const l of this.ultraLights) l.intensity = 0;
             this.updateFlameSparks(dt, null, now);
             this.updateSmoke(dt, null, now);
             return;
