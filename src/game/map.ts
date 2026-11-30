@@ -695,14 +695,10 @@ export class BattleMap {
     private sandH = 0;
     private sandDirty = false;
     private sandFlushAt = 0;
-    /**
-     * Hazard cells charcoal growth: step count (0..max) while fire is live.
-     * Last sim-time we grew each cell (parallel array).
-     */
+    /** hazard cells whose burning has already left its scar this round (see stampScorchUnderFire) */
     private fireScorchCells: Uint8Array | null = null;
     /** hazard cells whose acid has already been stained into the wear layer (see stampAcidStain) */
     private acidStained = new Set<number>();
-    private fireScorchAt: Float32Array | null = null;
 
     /**
      * Oil / active-fire mask (separate from wear RGB): R = oil, G = fire.
@@ -1784,10 +1780,11 @@ export class BattleMap {
     }
 
     /**
-     * Burnt ground under live ground fire — grows while burning, patchy (not a
-     * solid oil-like fill). Stops when the flame dies; the scar stays, drawn as
-     * burnt earth (see the wear pass), and fades a little each round like every
-     * other mark on the field. In snow it shows through as bare burnt ground.
+     * The scar burning ground leaves: while it burns the ground stays as it is (the fire patches
+     * lie on it), and as each spot goes out — in its last second — it leaves a light, patchy
+     * singe of burnt earth (see the wear pass), once per spot per round. Neighbouring spots
+     * overlap, so a big fire leaves one scorched area. It fades a little each round like every
+     * other mark on the field; in snow it shows through as bare burnt ground.
      */
     stampScorchUnderFire(
         field: {
@@ -1803,54 +1800,29 @@ export class BattleMap {
         },
         now: number,
     ): void {
-        // (The tongues tier also draws live charcoal from the hazard mask while it
-        // burns; that clears with the fire and this scar is what remains.)
         if (!this.wearEnabled()) return;
-        // fire patches (high / ultra): no dark burn mark under the fire
-        if (firePatchesUniform.value > 0.5) return;
         const n = field.cellCols * field.cellRows;
-        if (!this.fireScorchCells || this.fireScorchCells.length !== n) {
-            this.fireScorchCells = new Uint8Array(n);
-            this.fireScorchAt = new Float32Array(n);
-            this.fireScorchAt.fill(-1e6);
-        }
-        const steps = this.fireScorchCells;
-        const lastAt = this.fireScorchAt!;
-        const GROW_DT = 0.32;
-        // A scar, not a burn-out: fewer, gentler layers than the black char it replaced
-        const MAX_STEPS = 6;
-        const STEP = 0.05;
+        if (!this.fireScorchCells || this.fireScorchCells.length !== n) this.fireScorchCells = new Uint8Array(n);
+        const scarred = this.fireScorchCells;
+        /** seconds before a spot goes out that it leaves its scar */
+        const SCAR_AT = 1;
+        /** how strong: a light singe (brown, dulled grass), not the dark burnt-out char */
+        const SCAR = 0.12;
         // wide enough that neighbouring cells overlap, so a big fire is one patch
         const r = field.cellSize * 1.7;
-        field.forEachFireCell(now, (x, z, _dps, _until, tint) => {
+        field.forEachFireCell(now, (x, z, _dps, until, tint) => {
             // tint 2 = FIRE_TINT_NOSCAR (meteor shower) — live fire only, no wear bake
             if (tint === 2) return;
+            if (until - now > SCAR_AT) return;
             const { cx, cz } = field.worldToCell(x, z);
             if (cx < 0 || cz < 0 || cx >= field.cellCols || cz >= field.cellRows) return;
             const i = field.index(cx, cz);
-            if (steps[i]! >= MAX_STEPS) return;
-            if (now - lastAt[i]! < GROW_DT) return;
-            // (no green pockets any more: with burnt earth instead of black char they
-            // read as holes in a large fire, so every cell takes its scar)
-            const cellRoll = fractHash(i * 7919 + 104729);
-            const layerRoll = fractHash(i * 7919 + (steps[i]! + 1) * 104729);
-            if (layerRoll > 0.88) {
-                lastAt[i] = now;
-                return;
-            }
-            lastAt[i] = now;
-            steps[i]!++;
+            if (scarred[i]) return;
+            scarred[i] = 1;
+            const roll = fractHash(i * 7919 + 104729);
             const jx = (fractHash(i * 1103515245 + 12345) - 0.5) * field.cellSize * 0.45;
             const jz = (fractHash(i * 1664525 + 1013904223) - 0.5) * field.cellSize * 0.45;
-            const layer = steps[i]!;
-            const strength = STEP * (0.45 + 0.55 * (layer / MAX_STEPS));
-            this.stampScorchPatchy(
-                x + jx,
-                z + jz,
-                r * (0.9 + cellRoll * 0.2),
-                strength,
-                i + layer * 97,
-            );
+            this.stampScorchPatchy(x + jx, z + jz, r * (0.9 + roll * 0.2), SCAR * (0.75 + 0.5 * roll), i);
         });
     }
 
@@ -2701,7 +2673,6 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
         this.sandFlushAt = performance.now();
         this.fireScorchCells = null;
         this.acidStained.clear();
-        this.fireScorchAt = null;
     }
 
     /** Wipe unit wear (new match). Base mud patches stay on their own layer. */
@@ -2721,7 +2692,6 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
         this.sandFlushAt = performance.now();
         this.fireScorchCells = null;
         this.acidStained.clear();
-        this.fireScorchAt = null;
     }
 
     /** Radius for a pack courtyard stamp from its tile footprint. */
@@ -2808,8 +2778,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             this.bloodTintCtx = null;
             this.fireScorchCells = null;
         this.acidStained.clear();
-            this.fireScorchAt = null;
-        }
+            }
         const hazardMask = this.ensureHazardMask();
 
         const n = profile.normalScale;
