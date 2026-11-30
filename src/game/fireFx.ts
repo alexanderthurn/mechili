@@ -5,6 +5,8 @@ import { prefs, type BloomQuality, type FireVfxQuality } from './prefs';
 import type { Particles } from './effects';
 import { boltTipWorldOffset } from './effects';
 import { FlameRenderer, type BreathTongueSample } from './flameRenderer';
+import { FlamePuffs } from './flamePuffs';
+import { fireHeatLeft } from './map';
 import type { Actor, Projectile, SimEvent } from './sim';
 
 export type { BreathTongueSample };
@@ -41,6 +43,28 @@ const ORANGE_SPARK = 0xff5510;
 const LIGHT_ORANGE = new Color(0xff7a28);
 
 /**
+ * Smoke over burning ground (flame-puff smoke: dark, see-through, rolling up and drifting):
+ * per burning cell per second, no more than `maxRate` for the whole blaze (a big fire smokes
+ * more, not cell for cell), at most `max` clouds at once. Off: none.
+ */
+const SMOKE_TIER: Partial<Record<FireVfxQuality, { perCell: number; maxRate: number; max: number }>> = {
+    low: { perCell: 0.06, maxRate: 8, max: 40 },
+    medium: { perCell: 0.15, maxRate: 22, max: 100 },
+    high: { perCell: 0.25, maxRate: 40, max: 180 },
+    ultra: { perCell: 0.35, maxRate: 60, max: 260 },
+};
+const SMOKE_MAX = 260;
+const SMOKE_LIFE = 3;
+const SMOKE_RISE = 2.4;
+const SMOKE_SIZE_LOW = 3.5;
+const SMOKE_SIZE_TOP = 11;
+/** a slow wind it drifts on */
+const SMOKE_WIND_X = 0.7;
+const SMOKE_WIND_Z = 0.35;
+/** x y z, velocity, age, life, scale, shade, random */
+const SM_STRIDE = 11;
+
+/**
  * Fire VFX — visual only (may use Math.random). Anchors flames at terrain height.
  * high/medium = instanced tongues + embers + smoke; low = particle bursts only.
  */
@@ -48,9 +72,13 @@ export class FireFx {
     private quality: FireVfxQuality = prefs().fireVfx;
     private bloomGain = 1;
     private emitAcc = 0;
-    private smokeAcc = 0;
     private burnAcc = 0;
     private readonly flames: FlameRenderer;
+    /** smoke over burning ground (SMOKE_TIER) */
+    private readonly smokePuffs: FlamePuffs;
+    private readonly smoke = new Float32Array(SMOKE_MAX * SM_STRIDE);
+    private smokeN = 0;
+    private smokeEmit = 0;
     /** ONE shared flickering light on the biggest blaze (medium/high tiers) */
     private readonly fireLight: PointLight;
     private lightTime = 0;
@@ -72,6 +100,7 @@ export class FireFx {
     ) {
         this.flames = new FlameRenderer(scene);
         this.flames.setQuality(this.quality);
+        this.smokePuffs = new FlamePuffs(scene, 1, 1, SMOKE_MAX);
         // castShadow stays off: a shadow-casting point light re-renders the
         // scene 6× (cube map) — not worth it for a top-down view.
         // Keep visible always (intensity 0 when idle): toggling visibility mid-
@@ -143,8 +172,11 @@ export class FireFx {
     clear(): void {
         this.flashes.length = 0;
         this.flames.clear();
+        this.smokeN = 0;
+        this.smokeEmit = 0;
+        this.smokePuffs.begin();
+        this.smokePuffs.end();
         this.emitAcc = 0;
-        this.smokeAcc = 0;
         this.fireLight.intensity = 0;
     }
 
@@ -351,11 +383,95 @@ export class FireFx {
         }
     }
 
+    /**
+     * Smoke rolling up off burning ground: dark, see-through clouds from random burning cells —
+     * more from those dying down (smouldering, a little greyer) — growing as they rise and drift.
+     */
+    private updateSmoke(dt: number, field: HazardField | null, now: number): void {
+        const p = this.smoke;
+        let w = 0;
+        for (let r = 0; r < this.smokeN; r++) {
+            const o = r * SM_STRIDE;
+            const age = p[o + 6]! + dt;
+            if (age >= p[o + 7]!) continue;
+            p[o + 6] = age;
+            p[o]! += p[o + 3]! * dt;
+            p[o + 1]! += p[o + 4]! * dt;
+            p[o + 2]! += p[o + 5]! * dt;
+            if (w !== r) p.copyWithin(w * SM_STRIDE, o, o + SM_STRIDE);
+            w++;
+        }
+        this.smokeN = w;
+        const tier = SMOKE_TIER[this.quality];
+        if (tier && field) {
+            let total = 0;
+            field.forEachFireCell(now, () => total++);
+            const rate = Math.min(total * tier.perCell, tier.maxRate, tier.max / (SMOKE_LIFE * 1.2));
+            this.smokeEmit += dt * rate;
+            const due = Math.floor(this.smokeEmit);
+            this.smokeEmit -= due;
+            if (due > 0 && total > 0) {
+                // which cells: `due` random picks in one pass over the burning ones
+                const picks: number[] = [];
+                for (let k = 0; k < due; k++) picks.push(Math.floor(Math.random() * total));
+                picks.sort((x, y) => x - y);
+                let i = 0;
+                let k = 0;
+                field.forEachFireCell(now, (x, z, _dps, until) => {
+                    while (k < picks.length && picks[k] === i) {
+                        k++;
+                        const left = fireHeatLeft(until, now);
+                        // a cell going out smoulders: it smokes more (skip some of the full-blaze picks)
+                        if (Math.random() > 0.55 + 0.45 * (1 - left)) continue;
+                        this.emitSmoke(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, left, tier.max);
+                    }
+                    i++;
+                });
+            }
+
+        } else {
+            this.smokeEmit = 0;
+        }
+        const puffs = this.smokePuffs;
+        puffs.begin();
+        for (let r = 0; r < this.smokeN; r++) {
+            const o = r * SM_STRIDE;
+            const u = p[o + 6]! / p[o + 7]!;
+            const rnd = p[o + 10]!;
+            const size = (SMOKE_SIZE_LOW + (SMOKE_SIZE_TOP - SMOKE_SIZE_LOW) * Math.sqrt(u)) * p[o + 8]!;
+            const alpha = 0.24 * Math.min(1, u * 6) * (1 - u) * (1 - u) * 1.6;
+            puffs.smoke(p[o]!, p[o + 1]!, p[o + 2]!, size, p[o + 9]!, alpha, rnd * 6.283 + u * 0.8);
+        }
+        puffs.end();
+    }
+
+    private emitSmoke(x: number, z: number, left: number, cap: number): void {
+        if (this.smokeN >= cap) {
+            this.smoke.copyWithin(0, SM_STRIDE, this.smokeN * SM_STRIDE);
+            this.smokeN--;
+        }
+        const o = this.smokeN++ * SM_STRIDE;
+        const p = this.smoke;
+        p[o] = x;
+        p[o + 1] = groundSupportAt(x, z) + 1.6;
+        p[o + 2] = z;
+        p[o + 3] = SMOKE_WIND_X * (0.6 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.6;
+        p[o + 4] = SMOKE_RISE * (0.75 + Math.random() * 0.5);
+        p[o + 5] = SMOKE_WIND_Z * (0.6 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.6;
+        p[o + 6] = 0;
+        p[o + 7] = SMOKE_LIFE * (0.8 + Math.random() * 0.4);
+        p[o + 8] = 0.8 + Math.random() * 0.4;
+        // black over a full blaze, a little greyer where it smoulders
+        p[o + 9] = 0.05 + 0.3 * (1 - left);
+        p[o + 10] = Math.random();
+    }
+
     /** continuous fire visuals on active cells (throttled; visual-only) */
     update(dt: number, field: HazardField | null, now: number): void {
         if (usesTongues(this.quality)) this.flames.update(dt, field, now);
         if (!field || this.quality === 'off') {
             this.fireLight.intensity = 0;
+            this.updateSmoke(dt, null, now);
             return;
         }
         this.updateFireLight(dt, field, now);
@@ -363,33 +479,7 @@ export class FireFx {
         const maxTier = (this.quality === 'high' || this.quality === 'ultra');
         const rich = usesTongues(this.quality);
 
-        if (rich) {
-            this.smokeAcc += dt;
-            const smokePeriod = maxTier ? 0.16 : 0.28;
-            if (this.smokeAcc >= smokePeriod) {
-                this.smokeAcc = 0;
-                let total = 0;
-                field.forEachFireCell(now, () => total++);
-                if (total > 0) {
-                    const picks = maxTier ? Math.min(3, total) : 1;
-                    for (let p = 0; p < picks; p++) {
-                        const pick = Math.floor(Math.random() * total);
-                        let i = 0;
-                        field.forEachFireCell(now, (x, z) => {
-                            if (i++ !== pick) return;
-                            this.particles.burst(x, groundSupportAt(x, z) + 2.6, z, {
-                                count: maxTier ? 3 : 2,
-                                color: 0x2c2824,
-                                speed: 0.9,
-                                life: 1.7,
-                                up: 2.6,
-                                blood: true,
-                            });
-                        });
-                    }
-                }
-            }
-        }
+        this.updateSmoke(dt, field, now);
 
         this.emitAcc += dt;
         const period = maxTier ? 0.14 : rich ? 0.22 : 0.35;

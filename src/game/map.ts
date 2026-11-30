@@ -308,6 +308,49 @@ const PAD_BLEND = 10;
 const HIGHLAND_HEIGHT = 10;
 const HIGHLAND_RADIUS = 20;
 
+/** a burning cell dies down (smaller flames, embers on its ground) over its last this-many seconds */
+export const FIRE_DYING_SEC = 3;
+
+/** how hard a burning cell still burns, 1 = full blaze … 0 = going out ({@link FIRE_DYING_SEC}) */
+export function fireHeatLeft(until: number, now: number): number {
+    return Math.min(1, Math.max(0, (until - now) / FIRE_DYING_SEC));
+}
+
+function hotHash(ix: number, iz: number): number {
+    let h = (ix * 374761393 + iz * 668265263) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function hotNoise(x: number, z: number): number {
+    const ix = Math.floor(x);
+    const iz = Math.floor(z);
+    let fx = x - ix;
+    let fz = z - iz;
+    fx = fx * fx * (3 - 2 * fx);
+    fz = fz * fz * (3 - 2 * fz);
+    const a = hotHash(ix, iz) + (hotHash(ix + 1, iz) - hotHash(ix, iz)) * fx;
+    const b = hotHash(ix, iz + 1) + (hotHash(ix + 1, iz + 1) - hotHash(ix, iz + 1)) * fx;
+    return a + (b - a) * fz;
+}
+
+/**
+ * Where a blaze burns hottest right now (0…1): big patches flaring and dying down in place, so a large
+ * fire is not one even sheet. Shared by the ground glow (via the hazard mask) and the flame
+ * tongues, so the tall flames stand where the ground glows brightest. Visual only.
+ */
+export function fireHotspot(x: number, z: number, t: number): number {
+    // the patches flare up and die down where they are (two patterns cross-fading), never slide
+    const u = x * 0.085;
+    const v = z * 0.085;
+    const a = 0.5 + 0.5 * Math.sin(t * 0.55);
+    const n =
+        (hotNoise(u, v) * (1 - a) + hotNoise(u + 17.3, v + 5.9) * a) * 0.65 +
+        hotNoise(u * 2.13 + 7.1, v * 2.13 + 3.3 + Math.sin(t * 0.8) * 0.15) * 0.35;
+    const k = Math.min(1, Math.max(0, (n - 0.3) / 0.42));
+    return k * k * (3 - 2 * k);
+}
+
 /** Cheap hash/fbm for high/ultra ground hazards (declared once at shader top). */
 const HAZARD_NOISE_GLSL =
     'float hazHash( vec2 p ) {\n' +
@@ -339,6 +382,8 @@ function groundHazardColorGlsl(rich: boolean): string {
             ? '\tfloat oilM = 0.0;\n'
             : '\tfloat oilM = smoothstep(0.04, 0.28, haz.r);\n') +
         '\tfloat fireG = smoothstep(0.14, 0.5, haz.g);\n' +
+        // how hard it burns (the mask's green: full blaze high, dying down to embers low — syncHazardFromField)
+        '\tfloat fireHeat = smoothstep(0.52, 0.84, haz.g);\n' +
         '\tfloat fireB = smoothstep(0.12, 0.48, haz.b);\n' +
         '\tfloat orangeM = fireG * (1.0 - fireB * 0.85);\n' +
         '\tfloat acidM = fireB * (1.0 - fireG * 0.85);\n' +
@@ -365,6 +410,8 @@ function groundHazardColorGlsl(rich: boolean): string {
             '\tvec3 orangeCol = mix(vec3(0.18, 0.03, 0.0), vec3(1.0, 0.32, 0.04), flicker);\n' +
             '\tvec3 tongueGround = mix(vec3(0.75, 0.12, 0.02), vec3(1.0, 0.5, 0.07), flicker);\n' +
             '\tvec3 liveFireCol = mix( orangeCol, tongueGround, uFireCharcoalGround );\n' +
+            // dying down: glowing embers on charcoal
+            '\tliveFireCol *= mix( 0.82, 1.18, fireHeat );\n' +
             '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
             '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
             '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
@@ -397,17 +444,29 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tvec3 oilCol = mix( vec3( 0.0012, 0.0012, 0.0012 ), vec3( 0.28, 0.29, 0.3 ), oilFilm * 0.35 );\n' +
         '\tdiffuseColor.rgb = mix( diffuseColor.rgb, oilCol, oilM * 0.995 );\n' +
         oilFootAfter +
-        // Fire: upward ember flow + hot sparks (more active than a sine puddle).
-        '\tfloat fireFlow = hazFbm( vBoardXZ * 0.48 + vec2( uHazardTime * 0.22, -uHazardTime * 1.35 ) );\n' +
-        '\tfloat firePop = hazNoise( vBoardXZ * 1.55 + vec2( -uHazardTime * 1.1, uHazardTime * 2.4 ) );\n' +
+        // Fire: glowing ember flow (more alive than a flat sine puddle).
+        // in place, not scrolling: two patterns cross-fade (the glow swells and sinks where it is),
+        // with only a small wobble
+        '\tvec2 fireWob = vec2( sin( uHazardTime * 0.9 ), cos( uHazardTime * 0.7 ) ) * 0.25;\n' +
+        '\tfloat fireFlow = mix( hazFbm( vBoardXZ * 0.48 + fireWob ), hazFbm( vBoardXZ * 0.48 + vec2( 13.1, 7.7 ) - fireWob ), 0.5 + 0.5 * sin( uHazardTime * 1.3 ) );\n' +
         '\tfloat embers = pow( clamp( fireFlow, 0.0, 1.0 ), 1.75 );\n' +
-        '\tfloat sparks = smoothstep( 0.78, 0.94, firePop );\n' +
         '\tfloat flicker = 0.38 + 0.62 * embers;\n' +
         '\tvec3 orangeCol = mix( vec3( 0.12, 0.02, 0.0 ), vec3( 1.0, 0.38, 0.05 ), flicker );\n' +
-        '\torangeCol = mix( orangeCol, vec3( 1.0, 0.84, 0.3 ), sparks * 0.7 );\n' +
         '\tvec3 tongueGround = mix( vec3( 0.48, 0.07, 0.012 ), vec3( 1.0, 0.52, 0.08 ), embers );\n' +
-        '\ttongueGround = mix( tongueGround, vec3( 1.0, 0.9, 0.42 ), sparks * 0.55 );\n' +
         '\tvec3 liveFireCol = mix( orangeCol, tongueGround, uFireCharcoalGround );\n' +
+        // A blaze is not one flat sheet: its heat (hot spots flaring in place, fireHotspot, and
+        // dying down at the end) makes it brighter or duller. At its edge (the mask's soft falloff
+        // around the burning cells) it fades to black, and the black fades out into the ground.
+        '\tfloat gw = haz.g;\n' +
+        // the edge: the fire fades to black (fireLit), and the black then fades out into the
+        // ground (fireIn = how much of the fire layer covers it)
+        '\tfloat fireIn = smoothstep( 0.04, 0.3, gw ) * ( 1.0 - fireB * 0.85 );\n' +
+        '\tfloat fireLit = smoothstep( 0.26, 0.5, gw );\n' +
+        // brighter in the hot spots, a little duller where it cools — the same fire right out to
+        // the edge (the mask is low there because it is the edge, not because it cools)
+        '\torangeM = fireIn;\n' +
+        '\tliveFireCol *= mix( 0.82, 1.18, fireHeat );\n' +
+        '\tliveFireCol = mix( vec3( 0.015, 0.012, 0.01 ), liveFireCol, fireLit );\n' +
         '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
         '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
         '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
@@ -1738,6 +1797,33 @@ export class BattleMap {
     }
 
     /**
+     * A burning cell on the hazard mask: green = its heat (`value`), its disc fading out at the
+     * rim. Unlike the other stamps the value is in the colour, not the opacity, so overlapping
+     * discs settle on their heat instead of all adding up to full green.
+     */
+    private stampFireHeat(x: number, z: number, radius: number, value: number): void {
+        const ctx = this.hazardCtx;
+        if (!ctx || !this.hazardMask) return;
+        const cx = ((x + this.halfW) / this.width) * this.hazardW;
+        const cy = ((z + this.halfH) / this.height) * this.hazardH;
+        const g = Math.round(Math.min(1, Math.max(0, value)) * 255);
+        for (const [r, a] of [
+            [Math.max(0.5, radius) * (this.hazardW / this.width), 0.85],
+            [Math.max(0.5, radius * 1.2) * (this.hazardW / this.width), 0.25],
+        ] as const) {
+            if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            grad.addColorStop(0, `rgba(0,${g},0,${a})`);
+            grad.addColorStop(1, `rgba(0,${g},0,0)`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        this.hazardDirty = true;
+    }
+
+    /**
      * Rebuild oil (R) + fire (G) from the sim hazard field. Optional draft
      * stamps the same capsule silhouette as a real oil spill (visual only),
      * skipping cells inside ward-stone discs.
@@ -1779,7 +1865,8 @@ export class BattleMap {
         // instead of a visible square lattice of tiny stamps.
         const puddleR = field.cellSize * 1.55;
         // Orange (low VFX): tight under sparks. Tongues: slightly fuller ember pool.
-        const fireR = field.cellSize * (this.fireCharcoalGround ? 1.05 : 0.72);
+        // wide soft discs: neighbours melt into one patch with a smooth outline, not the cell steps
+        const fireR = field.cellSize * (this.fireCharcoalGround ? 1.5 : 1.1);
         const stampPuddle = (
             x: number,
             z: number,
@@ -1792,9 +1879,12 @@ export class BattleMap {
         };
         field.forEachOilCell((x, z) => stampPuddle(x, z, 'r', 0.92));
         let anyFire = false;
-        field.forEachFireCell(now, (x, z) => {
+        field.forEachFireCell(now, (x, z, _dps, until) => {
             anyFire = true;
-            stampPuddle(x, z, 'g', 0.78, fireR);
+            // a hot spot of a full blaze stamps strong green, the rest and a dying cell weaker —
+            // the ground shader reads that as its heat
+            const heat = fireHeatLeft(until, now) * (0.55 + 0.45 * fireHotspot(x, z, now));
+            this.stampFireHeat(x, z, fireR, 0.5 + 0.36 * heat);
         });
         fireLiveUniform.value = anyFire ? 1 : 0;
         field.forEachAcidCell((x, z) => stampPuddle(x, z, 'b', 0.65));

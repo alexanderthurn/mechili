@@ -8,7 +8,7 @@ import {
     type Scene,
 } from 'three';
 import type { HazardField } from './fire';
-import { groundSupportAt } from './map';
+import { fireHeatLeft, fireHotspot, groundSupportAt } from './map';
 import type { FireVfxQuality } from './prefs';
 
 /** allocate once at the high-tier ceiling so tier switches don't rebuild the mesh */
@@ -377,26 +377,41 @@ export class FlameRenderer {
                 }
                 const fillBoost = stride > 1 ? stride * 1.15 : 1;
                 let i = 0;
+                // A big blaze is not a lattice of one tongue per cell: only some cells carry a
+                // flame (more of them in its hot spots), set off the grid and bigger, so it reads
+                // as fewer, larger flames. Cells dying down carry none — their ground smoulders.
+                const big = total > lushCellCap;
                 field.forEachFireCell(now, (x, z, dps, until) => {
                     if (n >= maxTongues) return;
                     if (i++ % stride !== 0) return;
-                    const dying = Math.min(1, (until - now) / 1.2);
-                    for (let t = 0; t < tonguesPerCell && n < maxTongues; t++) {
+                    const left = fireHeatLeft(until, now);
+                    if (left < 0.3) return;
+                    const hot = fireHotspot(x, z, now);
+                    const heat = left * (0.35 + 0.65 * hot);
+                    const pick = Math.abs(Math.sin(x * 4.898 + z * 7.233) * 24634.6345) % 1;
+                    if (big && pick > 0.12 + 0.38 * hot) return;
+                    const perCell = big ? 1 : tonguesPerCell;
+                    const spread = big ? 2.6 : 1.5;
+                    const grow = big ? 1.75 : 1;
+                    for (let t = 0; t < perCell && n < maxTongues; t++) {
                         const h =
                             Math.abs(Math.sin(x * 12.9898 + z * 78.233 + t * 19.19) * 43758.5453) %
                             1;
+                        // now and then a tall flare out of a hot spot
+                        const flare = hot > 0.6 && h > 0.8 ? 1.45 : 1;
                         const size =
-                            (1.85 + h * 1.35 + Math.min(1, dps / 20) * 0.85) *
-                            dying *
+                            (1.6 + h * 1.35 + Math.min(1, dps / 20) * 0.85) *
+                            (0.35 + 0.8 * heat) *
+                            grow *
+                            flare *
                             sizeScale *
-                            fillBoost;
-                        const width = size * 0.85 * (stride > 1 ? 1.25 : 1);
-                        const height = size * 0.3;
-                        this.dummy.position.set(
-                            x + (h - 0.5) * 1.5,
-                            groundSupportAt(x, z) + 0.05,
-                            z + ((((h * 7 + t * 3) % 1) - 0.5) * 1.5),
-                        );
+                            (big ? 1 : fillBoost);
+                        const width = size * 0.8 * (stride > 1 ? 1.25 : 1);
+                        // taller the hotter: a hot spot's flames stand up, the rest stay low
+                        const height = size * (0.3 + 0.35 * heat) * flare;
+                        const jx = (((h * 13.7) % 1) - 0.5) * spread;
+                        const jz = ((((h * 7 + t * 3) % 1) - 0.5)) * spread;
+                        this.dummy.position.set(x + jx, groundSupportAt(x + jx, z + jz) + 0.05, z + jz);
                         this.dummy.scale.set(width, height, 1);
                         this.dummy.updateMatrix();
                         this.mesh.setMatrixAt(n, this.dummy.matrix);
