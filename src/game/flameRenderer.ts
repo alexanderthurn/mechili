@@ -82,7 +82,14 @@ const FLAME_VERT = /* glsl */ `
         vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 world = origin.xyz + camRight * position.x * sx + camUp * position.y * sy;
-        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+        // The quad faces the camera, so on a tilted view its lower half reaches into the ground
+        // and the depth test cut it off in a hard line. Slide each vertex along its own view
+        // ray toward the camera (same spot on screen, only nearer) by about the flame's size,
+        // so the ground no longer cuts it.
+        vec4 mv = viewMatrix * vec4(world, 1.0);
+        float pull = min(max(sx, sy) * 0.6, 2.5);
+        mv.xyz += normalize(-mv.xyz) * pull;
+        gl_Position = projectionMatrix * mv;
     }
 `;
 
@@ -179,6 +186,8 @@ export class FlameRenderer {
     private readonly dummy = new Object3D();
     private time = 0;
     private tier: FlameTier = TIER.medium;
+    private sparkData: Float32Array | null = null;
+    private sparkN = 0;
     private bloomGain = 1;
     private breathCount = 0;
     private readonly breathX = new Float32Array(BREATH_ANCHOR_MAX);
@@ -301,6 +310,15 @@ export class FlameRenderer {
     }
 
     /** Dragon breath column anchors for this frame (cleared when empty). */
+    /**
+     * Small flying flame sparks to draw with the ground's tongues (same flame look): `n`
+     * entries of x, y, z, size, rnd in `data`. Read on the next {@link update}.
+     */
+    setSparks(data: Float32Array, n: number): void {
+        this.sparkData = data;
+        this.sparkN = n;
+    }
+
     setBreathTongues(samples: readonly BreathTongueSample[]): void {
         const n = Math.min(samples.length, BREATH_ANCHOR_MAX);
         this.breathCount = n;
@@ -352,7 +370,7 @@ export class FlameRenderer {
         const { maxTongues, perCell, sizeScale } = this.tier;
         let n = 0;
 
-        if (field && maxTongues > 0) {
+        if (field && maxTongues > 0 && perCell > 0) {
             let total = 0;
             field.forEachFireCell(now, () => total++);
             if (total > 0) {
@@ -381,7 +399,7 @@ export class FlameRenderer {
                         // each flame its own width, so a blaze is no grid of equal cones
                         const width = size * (0.6 + 0.45 * ((h * 31.7) % 1));
                         // burning ground keeps its flames low; a little taller the hotter
-                        const height = size * (0.15 + 0.175 * heat);
+                        const height = size * (0.09 + 0.1 * heat);
                         const jx = (((h * 13.7) % 1) - 0.5) * 2.6;
                         const jz = ((((h * 7 + t * 3) % 1) - 0.5)) * 2.6;
                         this.dummy.position.set(x + jx, groundSupportAt(x + jx, z + jz) + 0.05, z + jz);
@@ -394,6 +412,20 @@ export class FlameRenderer {
                     }
                 });
             }
+        }
+
+        // flying flame sparks: little tongues, a narrow flame each
+        const sp = this.sparkData;
+        for (let i = 0; sp && i < this.sparkN && n < POOL_MAX; i++) {
+            const o = i * 5;
+            const size = sp[o + 3]!;
+            this.dummy.position.set(sp[o]!, sp[o + 1]!, sp[o + 2]!);
+            this.dummy.scale.set(size * 0.5, size, 1);
+            this.dummy.updateMatrix();
+            this.mesh.setMatrixAt(n, this.dummy.matrix);
+            this.phases.setX(n, sp[o + 4]! * 10);
+            this.speeds.setX(n, 1.6);
+            n++;
         }
 
         this.mesh.count = n;

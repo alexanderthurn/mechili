@@ -459,7 +459,8 @@ const FIRE_PATCHES_GLSL =
     // the hottest veins of a hot centre glow well past the bloom threshold (~0.9), so they shine
     // out on screen; the rest stays below it, so the fire doesn't bloom into a sheet
     '\t\t\tfloat bloomBoost = 1.0 + 1.4 * smoothstep( 0.5, 0.95, heatC ) * hotSpeck;\n' +
-    '\t\t\tfirePatchEmit = patchCol * burnV * 1.2 * bloomBoost + vec3( 0.26, 0.025, 0.0 ) * density * lava * ( 0.4 + 0.6 * core ) * 0.55;\n' +
+    // overall the fire glows at 80% of that, so it never goes too bright (the hottest veins still reach bloom)
+    '\t\t\tfirePatchEmit = ( patchCol * burnV * 1.2 * bloomBoost + vec3( 0.26, 0.025, 0.0 ) * density * lava * ( 0.4 + 0.6 * core ) * 0.55 ) * 0.8;\n' +
     '\t\t\torangeM = burnV;\n' +
     '\t\t}\n' +
     '\t}\n';
@@ -2618,7 +2619,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v90${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v92${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }
