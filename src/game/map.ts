@@ -1806,8 +1806,8 @@ export class BattleMap {
         const scarred = this.fireScorchCells;
         /** seconds before a spot goes out that it leaves its scar */
         const SCAR_AT = 1;
-        /** how strong: a light singe (brown, dulled grass), not the dark burnt-out char */
-        const SCAR = 0.12;
+        /** how strong: burnt earth, and the grass on it black and short (the darkest char needs more) */
+        const SCAR = 0.3;
         // wide enough that neighbouring cells overlap, so a big fire is one patch
         const r = field.cellSize * 1.7;
         field.forEachFireCell(now, (x, z, _dps, until, tint) => {

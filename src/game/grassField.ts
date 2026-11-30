@@ -223,9 +223,11 @@ float boardHeight(vec2 p) {
         // pressed flat under the deployment plates (green pack plates, tutorial pads), so the
         // plate reads as a clean shape on the ground
         squash = max(squash, textureLod(uClear, buv, 0.0).r * 0.94);
-        // with fire patches the blades keep standing and green while it burns, only a faint glow
+        // a faint glow of the fire on the blades it burns (the patches on the ground carry the fire)
         fire = liveFire * (1.0 - 0.75 * uFirePatches);
-        burn = max(scorch, liveFire * (1.0 - uFirePatches));
+        // the blades burn black and short while the fire is on them (the ground under it stays
+        // as it is: the fire patches lie on it)
+        burn = max(scorch, liveFire);
         // the board's snow thaws under fire, oil and acid, and on burnt ground
         melt = max(max(liveFire, oil), max(acidLive, scorch));
     }
@@ -324,7 +326,7 @@ varying float vSnow;
     nonPerturbedNormal = normal;`,
                     );
         };
-        mat.customProgramCacheKey = () => `grass-field-v12-plates-${WIND_CACHE_KEY}`;
+        mat.customProgramCacheKey = () => `grass-field-v13-plates-${WIND_CACHE_KEY}`;
         return mat;
     }
 
