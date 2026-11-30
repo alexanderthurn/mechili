@@ -233,7 +233,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
     minimal: {
         scenery: 'low',
         groundEffects: 'off',
-        fireVfx: 'low',
+        fireVfx: 'off',
         bloodFx: 'off',
         stuckProjectiles: 'off',
         renderScale: 0.5,
@@ -276,7 +276,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
     high: {
         scenery: 'high',
         groundEffects: 'high',
-        fireVfx: 'medium',
+        fireVfx: 'high',
         bloodFx: 'high',
         stuckProjectiles: 'medium',
         renderScale: 1,

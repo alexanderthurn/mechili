@@ -157,8 +157,10 @@ const SAMPLE = /* glsl */ `
     varying float vAlpha;
     varying vec2 vSpin;
     varying vec2 vCell;
-    float sprite() {
+    // squash: 0 round … 1 squashed to a flat, wide ellipse on screen (a flame lying on the ground)
+    float sprite(float squash) {
         vec2 c = gl_PointCoord - 0.5;
+        c.y /= 1.0 - 0.6 * squash;
         vec2 uv = vec2(c.x * vSpin.x - c.y * vSpin.y, c.x * vSpin.y + c.y * vSpin.x) + 0.5;
         return texture2D(uMap, vCell + clamp(uv, 0.0, 1.0) * 0.5).a;
     }
@@ -201,7 +203,7 @@ class PuffLayer {
                     ${RAMP_GLSL}
                     uniform float uLight;
                     void main() {
-                        float t = sprite();
+                        float t = sprite(vColor.z);
                         if (t < 0.01) discard;
                         // hotter in the middle of the puff, cooler at its rim
                         float h = clamp(vColor.x + (1.0 - t) * ${EDGE_COOL.toFixed(3)}, 0.0, 1.0);
@@ -212,7 +214,7 @@ class PuffLayer {
                 : /* glsl */ `
                     ${SAMPLE}
                     void main() {
-                        float t = sprite();
+                        float t = sprite(0.0);
                         if (t < 0.01) discard;
                         gl_FragColor = vec4(vColor, t * vAlpha);
                     }`;
@@ -297,12 +299,13 @@ export class FlamePuffs {
     /**
      * A fire puff. `heat`: its age on the hot → cool ramp (0 white-yellow … 1 black; its rim is
      * drawn cooler than its middle); `size` in point-sprite units; `alpha` 0…1; `spin` turns
-     * the sprite and picks its texture variant (any value, fixed per puff).
+     * the sprite and picks its texture variant (any value, fixed per puff); `flat` 0 round … 1
+     * squashed flat and wide on screen, so it reads as flame lying on the ground.
      */
-    fire(x: number, y: number, z: number, size: number, heat: number, alpha: number, spin: number): void {
+    fire(x: number, y: number, z: number, size: number, heat: number, alpha: number, spin: number, flat = 0): void {
         // a little flicker per puff, so the stream isn't flat
         const flick = 0.85 + 0.3 * (Math.abs(Math.sin(spin * 12.9898)) % 1);
-        this.fireLayer.push(x, y, z, Math.min(1, Math.max(0, heat)), flick, 0, size, alpha, spin);
+        this.fireLayer.push(x, y, z, Math.min(1, Math.max(0, heat)), flick, Math.min(1, Math.max(0, flat)), size, alpha, spin);
     }
 
     /** A glowing puff (additive): a jet's core, a spark. `r g b` 0…1 at full strength. */
