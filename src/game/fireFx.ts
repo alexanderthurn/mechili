@@ -27,6 +27,11 @@ export function fireUsesTongues(q: FireVfxQuality = prefs().fireVfx): boolean {
     return usesTongues(q);
 }
 
+/** how strongly burning ground is painted: high / ultra keep it faint, their flames carry the fire */
+export function fireGroundAlpha(q: FireVfxQuality = prefs().fireVfx): number {
+    return q === 'high' || q === 'ultra' ? 0.3 : 1;
+}
+
 /** How long a muzzle flame burns (s) — a flash, not a torch. */
 const MUZZLE_FLAME_S = 0.09;
 /** Flame size on a burning stone, per unit of the stone's own mesh scale. */

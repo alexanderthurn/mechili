@@ -121,7 +121,7 @@ import { HazardField, HAZARD_POUR_DELAY_SEC, livingShieldDisks, OIL_SPILL_DURATI
 import { OilDripFx } from './oilDripFx';
 import { BlobShadows, type BlobShadowSource } from './blobShadows';
 import { AcidFx } from './acidFx';
-import { FireFx, fireUsesTongues } from './fireFx';
+import { FireFx, fireGroundAlpha, fireUsesTongues } from './fireFx';
 import { clearWardDomes, updateWardDomes, wardDomeSpawnFromEvents } from './wardDomeFx';
 import { ForgeFx, forgeGlowMode } from './forgeFx';
 import { GarrisonFx } from './garrisonFx';
@@ -2016,6 +2016,7 @@ export class Game {
         this.acidFx = new AcidFx(this.scene);
         this.acidFx.setQuality(prefs().fireVfx);
         this.map.setFireCharcoalGround(fireUsesTongues(prefs().fireVfx));
+        this.map.setFireGroundAlpha(fireGroundAlpha(prefs().fireVfx));
         this.towerDebuffFx = new TowerDebuffFx(this.scene, this.particles, this.map.halfW, this.map.halfH);
         this.collapseFx = new StrongholdCollapseFx(this.scene, this.particles);
         this.hammerFx = new HammerFx(this.scene);
@@ -3185,6 +3186,7 @@ export class Game {
         this.acidFx.setQuality(prefs().fireVfx);
         this.projectileRenderer.setQuality(prefs().fireVfx);
         this.map.setFireCharcoalGround(fireUsesTongues(prefs().fireVfx));
+        this.map.setFireGroundAlpha(fireGroundAlpha(prefs().fireVfx));
         if (this.sim && this.phase === 'battle') {
             this.fireFx.update(0, this.sim.hazards, this.sim.elapsed);
             this.acidFx.update(0, this.sim.hazards);
@@ -3424,6 +3426,7 @@ export class Game {
             this.acidFx.setQuality(fireVfx);
             this.projectileRenderer.setQuality(fireVfx);
             this.map.setFireCharcoalGround(fireUsesTongues(fireVfx));
+            this.map.setFireGroundAlpha(fireGroundAlpha(fireVfx));
         }
     }
 

@@ -44,6 +44,8 @@ export const summerDryUniform = { value: 0 };
 export const fireCharcoalGroundUniform = { value: 0 };
 /** 1 while any ground fire is live, so the ground shader only reads the fire mask's neighbourhood then */
 export const fireLiveUniform = { value: 0 };
+/** how strongly burning ground is painted (high / ultra keep it faint and let the flames carry it) */
+export const fireGroundAlphaUniform = { value: 1 };
 
 /** Shared battle time for fire flicker — ground + high/ultra vegetation hazard tint. */
 export const hazardTimeShared = { value: 0 };
@@ -414,7 +416,8 @@ function groundHazardColorGlsl(rich: boolean): string {
             '\tliveFireCol *= mix( 0.82, 1.18, fireHeat );\n' +
             '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
             '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
-            '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
+            '\tliveFireAmt *= uFireGroundAlpha;\n' +
+        '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
             '\tfloat bubble = 0.7 + 0.3 * sin(uHazardTime * 3.0 + vMacroUv.x * 60.0 - vMacroUv.y * 50.0);\n' +
             '\tvec3 acidCol = mix(vec3(0.04, 0.14, 0.02), vec3(0.38, 0.92, 0.12), bubble);\n' +
             acidFoot +
@@ -460,7 +463,7 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tfloat gw = haz.g;\n' +
         // the edge: the fire fades to black (fireLit), and the black then fades out into the
         // ground (fireIn = how much of the fire layer covers it)
-        '\tfloat fireIn = smoothstep( 0.04, 0.3, gw ) * ( 1.0 - fireB * 0.85 );\n' +
+        '\tfloat fireIn = smoothstep( 0.02, 0.3, gw ) * ( 1.0 - fireB * 0.85 );\n' +
         '\tfloat fireLit = smoothstep( 0.26, 0.5, gw );\n' +
         // brighter in the hot spots, a little duller where it cools — the same fire right out to
         // the edge (the mask is low there because it is the edge, not because it cools)
@@ -469,6 +472,9 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tliveFireCol = mix( vec3( 0.015, 0.012, 0.01 ), liveFireCol, fireLit );\n' +
         '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
         '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
+        // the black border is see-through and thins out gradually into the ground
+        '\tliveFireAmt = mix( fireIn * 0.6, liveFireAmt, fireLit );\n' +
+        '\tliveFireAmt *= uFireGroundAlpha;\n' +
         '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
         // Acid: pulsing cells + lime rings (not oil-slow, not fire-flicker).
         '\tvec2 acidCell = floor( vBoardXZ * 0.52 );\n' +
@@ -1809,7 +1815,8 @@ export class BattleMap {
         const g = Math.round(Math.min(1, Math.max(0, value)) * 255);
         for (const [r, a] of [
             [Math.max(0.5, radius) * (this.hazardW / this.width), 0.85],
-            [Math.max(0.5, radius * 1.2) * (this.hazardW / this.width), 0.25],
+            // the wide, faint outer ring is the black border around the fire
+            [Math.max(0.5, radius * 1.7) * (this.hazardW / this.width), 0.4],
         ] as const) {
             if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
             const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
@@ -1950,6 +1957,11 @@ export class BattleMap {
     setFireCharcoalGround(on: boolean): void {
         this.fireCharcoalGround = on;
         fireCharcoalGroundUniform.value = on ? 1 : 0;
+    }
+
+    /** how strongly burning ground is painted under its flames (1 = full) */
+    setFireGroundAlpha(alpha: number): void {
+        fireGroundAlphaUniform.value = alpha;
     }
 
     /** Weather-driven snow wash on the board (visual only, melts under fire/oil/acid). */
@@ -2198,6 +2210,7 @@ export class BattleMap {
             shader.uniforms.uDryGrass = summerDryUniform;
             shader.uniforms.uFireCharcoalGround = fireCharcoalGroundUniform;
             shader.uniforms.uFireLive = fireLiveUniform;
+            shader.uniforms.uFireGroundAlpha = fireGroundAlphaUniform;
             shader.uniforms.uBoardHalf = { value: new Vector2(this.halfW, this.halfH) };
             if (useDetail) {
                 shader.uniforms.uDetailScale = { value: profile.detailScale };
@@ -2229,7 +2242,7 @@ export class BattleMap {
             if (slopeRock && slopeRockNormal) shader.uniforms.uSlopeRockNormal = { value: slopeRockNormal };
             let inject = '';
             let extraUniforms =
-                'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireCharcoalGround;\nuniform float uFireLive;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
+                'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireCharcoalGround;\nuniform float uFireLive;\nuniform float uFireGroundAlpha;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
                 closeTileUniformDecls(profile);
             if (richHazards) extraUniforms += HAZARD_NOISE_GLSL;
             if (hex) extraUniforms += HEX_TILE_UNIFORM_DECL + HEX_TILE_FNS;
@@ -2493,7 +2506,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v68${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v69${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }

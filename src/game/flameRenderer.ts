@@ -59,22 +59,38 @@ type FlameTier = {
     denseTongues: number;
     /** world-scale multiplier for tongue width/height (visual only) */
     sizeScale: number;
+    /** in a big blaze, the share of cells carrying a flame: base + extra in hot spots */
+    bigPick: number;
+    bigPickHot: number;
 };
 
-const TIER: Record<'high' | 'medium', FlameTier> = {
+const TIER: Record<'ultra' | 'high' | 'medium', FlameTier> = {
     medium: {
         maxTongues: 1024,
         lushCellCap: 56,
         lushTongues: 3,
         denseTongues: 2,
         sizeScale: 1.35,
+        bigPick: 0.12,
+        bigPickHot: 0.38,
     },
     high: {
         maxTongues: 2048,
         lushCellCap: 96,
-        lushTongues: 4,
+        lushTongues: 5,
         denseTongues: 2,
         sizeScale: 1.55,
+        bigPick: 0.28,
+        bigPickHot: 0.42,
+    },
+    ultra: {
+        maxTongues: 2048,
+        lushCellCap: 140,
+        lushTongues: 7,
+        denseTongues: 3,
+        sizeScale: 1.55,
+        bigPick: 0.5,
+        bigPickHot: 0.45,
     },
 };
 
@@ -283,9 +299,8 @@ export class FlameRenderer {
     }
 
     setQuality(quality: FireVfxQuality): void {
-        // ultra draws the ground's tongues like high (its extra is the bull's / new fire look)
-        const q = quality === 'ultra' ? 'high' : quality;
-        if (q === 'high' || q === 'medium') {
+        const q = quality;
+        if (q === 'ultra' || q === 'high' || q === 'medium') {
             this.tier = TIER[q];
             this.mesh.visible = true;
             this.tipMesh.visible = true;
@@ -360,7 +375,7 @@ export class FlameRenderer {
             return;
         }
 
-        const { maxTongues, lushCellCap, lushTongues, denseTongues, sizeScale } = this.tier;
+        const { maxTongues, lushCellCap, lushTongues, denseTongues, sizeScale, bigPick, bigPickHot } = this.tier;
         let n = 0;
 
         if (field && maxTongues > 0) {
@@ -389,7 +404,7 @@ export class FlameRenderer {
                     const hot = fireHotspot(x, z, now);
                     const heat = left * (0.35 + 0.65 * hot);
                     const pick = Math.abs(Math.sin(x * 4.898 + z * 7.233) * 24634.6345) % 1;
-                    if (big && pick > 0.12 + 0.38 * hot) return;
+                    if (big && pick > bigPick + bigPickHot * hot) return;
                     const perCell = big ? 1 : tonguesPerCell;
                     const spread = big ? 2.6 : 1.5;
                     const grow = big ? 1.75 : 1;
@@ -397,18 +412,15 @@ export class FlameRenderer {
                         const h =
                             Math.abs(Math.sin(x * 12.9898 + z * 78.233 + t * 19.19) * 43758.5453) %
                             1;
-                        // now and then a tall flare out of a hot spot
-                        const flare = hot > 0.6 && h > 0.8 ? 1.45 : 1;
                         const size =
                             (1.6 + h * 1.35 + Math.min(1, dps / 20) * 0.85) *
                             (0.35 + 0.8 * heat) *
                             grow *
-                            flare *
                             sizeScale *
                             (big ? 1 : fillBoost);
                         const width = size * 0.8 * (stride > 1 ? 1.25 : 1);
-                        // taller the hotter: a hot spot's flames stand up, the rest stay low
-                        const height = size * (0.3 + 0.35 * heat) * flare;
+                        // burning ground keeps its flames low; a little taller the hotter
+                        const height = size * (0.15 + 0.175 * heat);
                         const jx = (((h * 13.7) % 1) - 0.5) * spread;
                         const jz = ((((h * 7 + t * 3) % 1) - 0.5)) * spread;
                         this.dummy.position.set(x + jx, groundSupportAt(x + jx, z + jz) + 0.05, z + jz);
