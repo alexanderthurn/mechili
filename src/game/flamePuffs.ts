@@ -141,6 +141,11 @@ const VERTEX = /* glsl */ `
         vCell = vec2(mod(v, 2.0), floor(v / 2.0)) * 0.5;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = aSize * (uScale / -mv.z);
+        // a sprite has one depth, its centre's: the ground nearer the camera than that cuts its lower
+        // half off in a hard line. Test it at its front instead — slid toward the camera along its own
+        // view ray by half its size, so it stays exactly where (and as big as) it is on screen
+        float len = length(mv.xyz);
+        mv.xyz *= max(len - aSize * 0.5, len * 0.2) / len;
         gl_Position = projectionMatrix * mv;
     }
 `;
