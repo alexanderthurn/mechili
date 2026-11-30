@@ -7,8 +7,6 @@ import {
     ShaderMaterial,
     type Scene,
 } from 'three';
-import type { HazardField } from './fire';
-import { fireHeatLeft, fireHotspot, groundSupportAt } from './map';
 import type { FireVfxQuality } from './prefs';
 
 /** allocate once at the high-tier ceiling so tier switches don't rebuild the mesh */
@@ -20,9 +18,9 @@ const BREATH_TONGUES_PER = 3;
 const BREATH_POOL = BREATH_ANCHOR_MAX * BREATH_TONGUES_PER;
 /** Fire-arrow / lit-ballista tip flames (one tongue each). */
 const TIP_MAX = 96;
-/** Breath tongue billboard size vs ground tongues */
+/** Breath tongue billboard size vs the base flame size */
 const BREATH_SIZE_MUL = 2.1;
-/** Tip flame size vs ground tongues */
+/** Tip flame size vs the base flame size */
 const TIP_SIZE_MUL = 1.1;
 /**
  * Lean from camera-up toward −velocity in the billboard plane.
@@ -49,20 +47,16 @@ export type BreathTongueSample = {
 };
 
 type FlameTier = {
-    /** hard cap on active tongue instances this frame */
-    maxTongues: number;
-    /** flames per burning cell on average (per area: the same density in a small or big fire) */
-    perCell: number;
     /** world-scale multiplier for tongue width/height (visual only) */
     sizeScale: number;
-    /** brightness of the ground's tongues (high / ultra stand out of glowing patches: dimmer, so they stay orange) */
+    /** brightness of the flame sparks (the ground's glowing patches beside them: dimmer, so they stay orange) */
     gain: number;
 };
 
 const TIER: Record<'ultra' | 'high' | 'medium', FlameTier> = {
-    medium: { maxTongues: 1024, perCell: 0.3, sizeScale: 1.35, gain: 1 },
-    high: { maxTongues: 2048, perCell: 0, sizeScale: 1.55, gain: 0.5 },
-    ultra: { maxTongues: 2048, perCell: 0, sizeScale: 1.55, gain: 0.5 },
+    medium: { sizeScale: 1.35, gain: 1 },
+    high: { sizeScale: 1.55, gain: 0.5 },
+    ultra: { sizeScale: 1.55, gain: 0.5 },
 };
 
 const FLAME_VERT = /* glsl */ `
@@ -93,7 +87,7 @@ const FLAME_VERT = /* glsl */ `
     }
 `;
 
-/** Tip streaks: same camera-facing billboard as ground fire, but lean `up`
+/** Tip streaks: same camera-facing billboard as the flame sparks, but lean `up`
  *  toward −velocity projected into the camera plane (keeps tips visible in
  *  top-down view — world-Y stretch was edge-on and vanished). */
 const TIP_FLAME_VERT = /* glsl */ `
@@ -163,7 +157,8 @@ const FLAME_FRAG_ADDITIVE = /* glsl */ `
 `;
 
 /**
- * AAA ground fire + dragon-breath tongue pools (additive billboards).
+ * Flame billboards (additive): the flame sparks over burning ground (high / ultra) and the
+ * dragon-breath tongues. The burning ground itself is the ground shader's fire patches.
  * Lit projectile tips use a separate lean pool (depth-test off).
  */
 export class FlameRenderer {
@@ -311,7 +306,7 @@ export class FlameRenderer {
 
     /** Dragon breath column anchors for this frame (cleared when empty). */
     /**
-     * Small flying flame sparks to draw with the ground's tongues (same flame look): `n`
+     * Small flying flame sparks (the flame look, one narrow flame each): `n`
      * entries of x, y, z, size, rnd in `data`. Read on the next {@link update}.
      */
     setSparks(data: Float32Array, n: number): void {
@@ -355,7 +350,7 @@ export class FlameRenderer {
         this.tipCount = 0;
     }
 
-    update(dt: number, field: HazardField | null, now: number): void {
+    update(dt: number): void {
         this.time += dt;
         this.material.uniforms.uTime!.value = this.time;
         this.tipMaterial.uniforms.uTime!.value = this.time;
@@ -367,52 +362,8 @@ export class FlameRenderer {
             return;
         }
 
-        const { maxTongues, perCell, sizeScale } = this.tier;
+        const { sizeScale } = this.tier;
         let n = 0;
-
-        if (field && maxTongues > 0 && perCell > 0) {
-            let total = 0;
-            field.forEachFireCell(now, () => total++);
-            if (total > 0) {
-                // Flames per area, not per fire: every burning cell carries `perCell` flames on
-                // average (more in its hot spots, none where it is dying down), however big the
-                // blaze. Only past the hard cap does a huge blaze thin out evenly.
-                const thin = Math.min(1, maxTongues / (total * perCell));
-                field.forEachFireCell(now, (x, z, dps, until) => {
-                    if (n >= maxTongues) return;
-                    const left = fireHeatLeft(until, now);
-                    if (left < 0.3) return;
-                    const hot = fireHotspot(x, z, now);
-                    const heat = left * (0.35 + 0.65 * hot);
-                    const pick = Math.abs(Math.sin(x * 4.898 + z * 7.233) * 24634.6345) % 1;
-                    const want = perCell * (0.3 + 1.4 * hot) * thin;
-                    const count = Math.floor(want) + (pick < want - Math.floor(want) ? 1 : 0);
-                    for (let t = 0; t < count && n < maxTongues; t++) {
-                        const h =
-                            Math.abs(Math.sin(x * 12.9898 + z * 78.233 + t * 19.19) * 43758.5453) %
-                            1;
-                        const size =
-                            (1.6 + h * 1.35 + Math.min(1, dps / 20) * 0.85) *
-                            (0.35 + 0.8 * heat) *
-                            1.75 *
-                            sizeScale;
-                        // each flame its own width, so a blaze is no grid of equal cones
-                        const width = size * (0.6 + 0.45 * ((h * 31.7) % 1));
-                        // burning ground keeps its flames low; a little taller the hotter
-                        const height = size * (0.09 + 0.1 * heat);
-                        const jx = (((h * 13.7) % 1) - 0.5) * 2.6;
-                        const jz = ((((h * 7 + t * 3) % 1) - 0.5)) * 2.6;
-                        this.dummy.position.set(x + jx, groundSupportAt(x + jx, z + jz) + 0.05, z + jz);
-                        this.dummy.scale.set(width, height, 1);
-                        this.dummy.updateMatrix();
-                        this.mesh.setMatrixAt(n, this.dummy.matrix);
-                        this.phases.setX(n, h * 10 + t);
-                        this.speeds.setX(n, 1);
-                        n++;
-                    }
-                });
-            }
-        }
 
         // flying flame sparks: little tongues, a narrow flame each
         const sp = this.sparkData;

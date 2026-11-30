@@ -380,12 +380,11 @@ const HAZARD_NOISE_GLSL =
     '}\n';
 
 /**
- * High / ultra burning ground: no sheet under the fire — the ground stays as it is, and the
- * fire is many small flat patches lying on it, each flaring up and dying down on its own
- * timeline (some burn while others are out), grained by the ground's own texture (the fire
- * catches on its bright blades and stones) and glowing red → orange → yellow. The flame
- * tongues stand up out of them. Expects the rich-path fire locals (gw, fireB, fireHeat,
- * liveFireAmt, orangeM, firePatchEmit) in scope.
+ * Burning ground (every ground tier and fire level): no sheet under the fire — the ground
+ * stays as it is, and the fire is many small flat patches lying on it, each flaring up and
+ * dying down on its own timeline (some burn while others are out), made of a glowing vein
+ * network and ember cells, crimson at a patch's rim to orange in its hot centre. Expects the
+ * fire locals (gw, fireB, fireHeat, liveFireAmt, orangeM, firePatchEmit) in scope.
  */
 /**
  * Helpers for {@link FIRE_PATCHES_GLSL} (outside main): the baked patch texture
@@ -508,12 +507,14 @@ function groundHazardColorGlsl(rich: boolean): string {
             '\tvec3 orangeCol = mix(vec3(0.18, 0.03, 0.0), vec3(1.0, 0.32, 0.04), flicker);\n' +
             '\tvec3 tongueGround = mix(vec3(0.75, 0.12, 0.02), vec3(1.0, 0.5, 0.07), flicker);\n' +
             '\tvec3 liveFireCol = mix( orangeCol, tongueGround, uFireCharcoalGround );\n' +
-            // high / ultra: charred dark ground, glowing only a little — the flames carry the fire
             // dying down: glowing embers on charcoal
             '\tliveFireCol *= mix( 0.82, 1.18, fireHeat );\n' +
             '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
             '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
-        '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
+            // the fire patches (baked texture: no noise needed here)
+            '\tfloat gw = haz.g;\n' +
+            FIRE_PATCHES_GLSL +
+            '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
             '\tfloat bubble = 0.7 + 0.3 * sin(uHazardTime * 3.0 + vMacroUv.x * 60.0 - vMacroUv.y * 50.0);\n' +
             '\tvec3 acidCol = mix(vec3(0.04, 0.14, 0.02), vec3(0.38, 0.92, 0.12), bubble);\n' +
             acidFoot +
@@ -2058,10 +2059,11 @@ export class BattleMap {
     }
 
     /** how strongly burning ground is painted under its flames (1 = full) */
-    setFirePatches(on: boolean): void {
+    /** `fine`: the full-resolution patch texture (medium and up); low / off use a quarter of its memory */
+    setFirePatches(on: boolean, fine = true): void {
         firePatchesUniform.value = on ? 1 : 0;
         // baked on first use (a moment's work), then shared
-        if (on) firePatchTexUniform.value = firePatchTexture();
+        if (on) firePatchTexUniform.value = firePatchTexture(fine ? 1024 : 512);
     }
 
     /** Weather-driven snow wash on the board (visual only, melts under fire/oil/acid). */
@@ -2299,10 +2301,11 @@ export class BattleMap {
         const useCloseTile = detail && profile.closeRepeat > 1.01 && !off.has('closeTile');
         const richHazards = profile.tier === 'high' || profile.tier === 'ultra';
         material.onBeforeCompile = (shader, renderer) => {
-            // High / ultra also read the fire patch texture: on a GPU with only 16 texture units
-            // that is one too many, so there the steep-slope rock goes without its normal map
+            // The ground also reads the fire patch texture: on a GPU with only 16 texture units that
+            // is one too many with everything high / ultra bind, so there the steep-slope rock goes
+            // without its normal map
             const rockNormalTex =
-                slopeRock && slopeRockNormal && (!richHazards || renderer.capabilities.maxTextures > 16)
+                slopeRock && slopeRockNormal && renderer.capabilities.maxTextures > 16
                     ? slopeRockNormal
                     : null;
             shader.uniforms.uMacro = { value: macro };
@@ -2351,7 +2354,8 @@ export class BattleMap {
             let extraUniforms =
                 'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireCharcoalGround;\nuniform float uFireLive;\nuniform float uFirePatches;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
                 closeTileUniformDecls(profile);
-            if (richHazards) extraUniforms += HAZARD_NOISE_GLSL + FIRE_PATCH_TEX_GLSL;
+            if (richHazards) extraUniforms += HAZARD_NOISE_GLSL;
+            extraUniforms += FIRE_PATCH_TEX_GLSL;
             if (hex) extraUniforms += HEX_TILE_UNIFORM_DECL + HEX_TILE_FNS;
             if (variants) extraUniforms += 'uniform sampler2D uGrassLush;\nuniform sampler2D uGrassDry;\nuniform sampler2D uGrassSparse;\n';
             // Footstep strength for oil/acid disturbance (set when wear mask is present).
@@ -2619,7 +2623,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v92${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v93${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }

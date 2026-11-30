@@ -1,12 +1,11 @@
-import { Color, PointLight, type Scene } from 'three';
+import { Color, NormalBlending, PointLight, type Scene } from 'three';
 import { groundSupportAt } from './map';
 import type { HazardField } from './fire';
 import { prefs, type BloomQuality, type FireVfxQuality } from './prefs';
 import type { Particles } from './effects';
-import { boltTipWorldOffset } from './effects';
+import { boltTipWorldOffset, SoftParticlePool } from './effects';
 import { FlameRenderer, type BreathTongueSample } from './flameRenderer';
-import { FlamePuffs } from './flamePuffs';
-import { fireHeatLeft, fireHotspot } from './map';
+import { fireHeatLeft } from './map';
 import type { Actor, Projectile, SimEvent } from './sim';
 
 export type { BreathTongueSample };
@@ -27,9 +26,9 @@ export function fireUsesTongues(q: FireVfxQuality = prefs().fireVfx): boolean {
     return usesTongues(q);
 }
 
-/** high / ultra draw burning ground as flickering fire patches on the bare ground */
-export function fireGroundPatches(q: FireVfxQuality = prefs().fireVfx): boolean {
-    return q === 'high' || q === 'ultra';
+/** medium and up read the full-resolution patch texture; low / off the half-resolution one */
+export function fireGroundPatchesFine(q: FireVfxQuality = prefs().fireVfx): boolean {
+    return q !== 'low' && q !== 'off';
 }
 
 /** How long a muzzle flame burns (s) — a flash, not a torch. */
@@ -48,28 +47,16 @@ const ORANGE_SPARK = 0xff5510;
 const LIGHT_ORANGE = new Color(0xff7a28);
 
 /**
- * Smoke over burning ground (flame-puff smoke: dark, see-through, rolling up and drifting):
- * per burning cell per second, no more than `maxRate` for the whole blaze (a big fire smokes
- * more, not cell for cell), at most `max` clouds at once. Off: none.
+ * Smoke over burning ground: the Stronghold chimney's smoke (a soft particle pool) — thin,
+ * see-through wisps from random burning spots, rising super slowly and calmly, swelling as they
+ * go, pitch black, gone after about 12 s. Per burning spot per second, no more
+ * than `maxRate` for the whole blaze. High / ultra only.
  */
-const SMOKE_TIER: Partial<Record<FireVfxQuality, { perCell: number; maxRate: number; max: number }>> = {
-    low: { perCell: 0.06, maxRate: 8, max: 40 },
-    medium: { perCell: 0.15, maxRate: 22, max: 100 },
-    high: { perCell: 0.16, maxRate: 26, max: 150 },
-    ultra: { perCell: 0.22, maxRate: 38, max: 220 },
+const SMOKE_TIER: Partial<Record<FireVfxQuality, { perCell: number; maxRate: number }>> = {
+    high: { perCell: 0.08, maxRate: 18 },
+    ultra: { perCell: 0.1, maxRate: 24 },
 };
-const SMOKE_MAX = 260;
-/**
- * Flame puffs over burning ground (high / ultra), the bull's fire puffs: short, rising,
- * yellow to orange — mixed with the flame tongues. Per burning cell per second, so the same
- * density in a small or big fire; `max` at once is only a safety cap for huge blazes.
- */
-const GROUND_FLAME_TIER: Partial<Record<FireVfxQuality, { perCell: number; max: number }>> = {
-    // off: the ground's fire patches carry it, with flame sparks (FLAME_SPARK_*)
-    high: { perCell: 0, max: 120 },
-    ultra: { perCell: 0, max: 240 },
-};
-const GROUND_FLAME_MAX = 240;
+const SMOKE_MAX = 320;
 /**
  * High / ultra: the sparks over burning ground and the bursts where fire lands, drawn as
  * little flying flames (the flame tongues' look) instead of round dots. Per tier: rising
@@ -85,22 +72,11 @@ const FS_STRIDE = 10;
 /** flame sparks drift up like embers on the fire's heat (no falling back like drops), slowed by the air */
 const FLAME_SPARK_LIFT = 0.6;
 const FLAME_SPARK_DRAG = 1.8;
-const GF_STRIDE = 8;
-const GROUND_FLAME_LIFE = 0.75;
-const GROUND_FLAME_RISE = 1.1;
-const SMOKE_LIFE = 3;
-const SMOKE_RISE = 2.4;
-const SMOKE_SIZE_LOW = 3.5;
-const SMOKE_SIZE_TOP = 11;
-/** a slow wind it drifts on */
-const SMOKE_WIND_X = 0.7;
-const SMOKE_WIND_Z = 0.35;
-/** x y z, velocity, age, life, scale, shade, random */
-const SM_STRIDE = 11;
 
 /**
- * Fire VFX — visual only (may use Math.random). Anchors flames at terrain height.
- * high/medium = instanced tongues + embers + smoke; low = particle bursts only.
+ * Fire VFX — visual only (may use Math.random). The burning ground itself is the ground
+ * shader's fire patches; on top: high / ultra flame sparks and calm smoke, low a few round
+ * sparks, and on every level but off one fire light and flames on burning units.
  */
 export class FireFx {
     private quality: FireVfxQuality = prefs().fireVfx;
@@ -108,15 +84,9 @@ export class FireFx {
     private emitAcc = 0;
     private burnAcc = 0;
     private readonly flames: FlameRenderer;
-    /** smoke over burning ground (SMOKE_TIER) */
-    private readonly smokePuffs: FlamePuffs;
-    private readonly smoke = new Float32Array(SMOKE_MAX * SM_STRIDE);
-    private smokeN = 0;
+    /** smoke over burning ground (SMOKE_TIER): the Stronghold chimney's soft smoke */
+    private readonly smoke: SoftParticlePool;
     private smokeEmit = 0;
-    /** flame puffs over burning ground: x y z, rise, age, life, size, rnd */
-    private readonly groundFlames = new Float32Array(GROUND_FLAME_MAX * GF_STRIDE);
-    private groundFlameN = 0;
-    private groundFlameEmit = 0;
     /** flying flame sparks (FLAME_SPARK_TIER) and their per-frame draw list for the flame renderer */
     private readonly flameSparks = new Float32Array(FLAME_SPARK_MAX * FS_STRIDE);
     private flameSparkN = 0;
@@ -143,7 +113,23 @@ export class FireFx {
     ) {
         this.flames = new FlameRenderer(scene);
         this.flames.setQuality(this.quality);
-        this.smokePuffs = new FlamePuffs(scene, GROUND_FLAME_MAX, 1, SMOKE_MAX);
+        this.smoke = new SoftParticlePool(scene, {
+            blending: NormalBlending,
+            size: 6,
+            depthWrite: false,
+            renderOrder: 1,
+            opacity: 0.85,
+            maxParticles: SMOKE_MAX,
+            gravity: 0,
+            drag: 0.28,
+            lateralDrag: 4.5,
+            maxLateralSpeed: 0.22,
+            fadeStart: 0.07,
+            sizeBirthScale: 0.25,
+            sizeBirthPhase: 0.15,
+            sizeGrowth: 2.2,
+            dissolveSpread: 0.75,
+        });
         // castShadow stays off: a shadow-casting point light re-renders the
         // scene 6× (cube map) — not worth it for a top-down view.
         // Keep visible always (intensity 0 when idle): toggling visibility mid-
@@ -219,14 +205,10 @@ export class FireFx {
     clear(): void {
         this.flashes.length = 0;
         this.flames.clear();
-        this.smokeN = 0;
+        this.smoke.clear();
         this.smokeEmit = 0;
-        this.groundFlameN = 0;
-        this.groundFlameEmit = 0;
         this.flameSparkN = 0;
         this.flames.setSparks(this.flameSparkDraw, 0);
-        this.smokePuffs.begin();
-        this.smokePuffs.end();
         this.emitAcc = 0;
         this.fireLight.intensity = 0;
     }
@@ -362,7 +344,6 @@ export class FireFx {
 
     spawnFromEvents(events: readonly SimEvent[]): void {
         if (this.quality === 'off') return;
-        const maxTier = (this.quality === 'high' || this.quality === 'ultra');
         const rich = usesTongues(this.quality);
         for (const e of events) {
             if (e.kind !== 'groundFire') continue;
@@ -373,18 +354,18 @@ export class FireFx {
                 for (let k = 0; k < n; k++) this.emitFlameSpark(e.x, e.y + 0.2, e.z, 2, 2.6, 0.8, 0.55);
                 continue;
             }
-            if (maxTier) continue;
+            // medium: no burst at all; only low throws round sparks
+            if (rich) continue;
             const y = e.y + 0.2;
-            const count = maxTier ? 40 : rich ? 28 : 10;
             this.particles.burst(e.x, y, e.z, {
-                count,
+                count: 10,
                 color: ORANGE_EMBER,
                 speed: 6,
                 life: 0.7,
                 up: 8,
             });
             this.particles.burst(e.x, y + 0.4, e.z, {
-                count: maxTier ? 22 : rich ? 14 : 5,
+                count: 5,
                 color: ORANGE_CORE,
                 speed: 4,
                 life: 0.45,
@@ -392,7 +373,7 @@ export class FireFx {
             });
             if (e.oilCells > 0) {
                 this.particles.burst(e.x, y + 0.2, e.z, {
-                    count: maxTier ? 32 : rich ? 20 : 8,
+                    count: 8,
                     color: ORANGE_HOT,
                     speed: 9,
                     life: 0.9,
@@ -442,77 +423,46 @@ export class FireFx {
         }
     }
 
-    /**
-     * Smoke rolling up off burning ground: dark, see-through clouds from random burning cells —
-     * more from those dying down (smouldering, a little greyer) — growing as they rise and drift.
-     */
+    /** wisps of smoke off random burning spots, more from those dying down (they smoulder) */
     private updateSmoke(dt: number, field: HazardField | null, now: number): void {
-        const p = this.smoke;
-        let w = 0;
-        for (let r = 0; r < this.smokeN; r++) {
-            const o = r * SM_STRIDE;
-            const age = p[o + 6]! + dt;
-            if (age >= p[o + 7]!) continue;
-            p[o + 6] = age;
-            p[o]! += p[o + 3]! * dt;
-            p[o + 1]! += p[o + 4]! * dt;
-            p[o + 2]! += p[o + 5]! * dt;
-            if (w !== r) p.copyWithin(w * SM_STRIDE, o, o + SM_STRIDE);
-            w++;
-        }
-        this.smokeN = w;
+        this.smoke.update(dt);
         const tier = SMOKE_TIER[this.quality];
-        if (tier && field) {
-            let total = 0;
-            field.forEachFireCell(now, () => total++);
-            const rate = Math.min(total * tier.perCell, tier.maxRate, tier.max / (SMOKE_LIFE * 1.2));
-            this.smokeEmit += dt * rate;
-            const due = Math.floor(this.smokeEmit);
-            this.smokeEmit -= due;
-            if (due > 0 && total > 0) {
-                // which cells: `due` random picks in one pass over the burning ones
-                const picks: number[] = [];
-                for (let k = 0; k < due; k++) picks.push(Math.floor(Math.random() * total));
-                picks.sort((x, y) => x - y);
-                let i = 0;
-                let k = 0;
-                field.forEachFireCell(now, (x, z, _dps, until) => {
-                    while (k < picks.length && picks[k] === i) {
-                        k++;
-                        const left = fireHeatLeft(until, now);
-                        // a cell going out smoulders: it smokes more (skip some of the full-blaze picks)
-                        if (Math.random() > 0.55 + 0.45 * (1 - left)) continue;
-                        this.emitSmoke(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, left, tier.max);
-                    }
-                    i++;
+        if (!tier || !field) {
+            this.smokeEmit = 0;
+            return;
+        }
+        let total = 0;
+        field.forEachFireCell(now, () => total++);
+        this.smokeEmit += dt * Math.min(total * tier.perCell, tier.maxRate);
+        const due = Math.floor(this.smokeEmit);
+        this.smokeEmit -= due;
+        if (due <= 0 || total <= 0) return;
+        // which spots: `due` random picks in one pass over the burning ones
+        const picks: number[] = [];
+        for (let k = 0; k < due; k++) picks.push(Math.floor(Math.random() * total));
+        picks.sort((a, b) => a - b);
+        let i = 0;
+        let k = 0;
+        field.forEachFireCell(now, (x, z, _dps, until) => {
+            while (k < picks.length && picks[k] === i) {
+                k++;
+                const left = fireHeatLeft(until, now);
+                if (Math.random() > 0.55 + 0.45 * (1 - left)) continue;
+                const px = x + (Math.random() - 0.5) * 2;
+                const pz = z + (Math.random() - 0.5) * 2;
+                this.smoke.burst(px, groundSupportAt(px, pz) + 1.2, pz, {
+                    count: 1,
+                    // pitch black
+                    color: 0x050404,
+                    colorEnd: 0x030303,
+                    speed: 0.12,
+                    life: 11 + Math.random() * 3,
+                    up: 0.8,
+                    spread: 0.3,
                 });
             }
-
-        } else {
-            this.smokeEmit = 0;
-        }
-        const puffs = this.smokePuffs;
-        puffs.begin();
-        for (let r = 0; r < this.smokeN; r++) {
-            const o = r * SM_STRIDE;
-            const u = p[o + 6]! / p[o + 7]!;
-            const rnd = p[o + 10]!;
-            const size = (SMOKE_SIZE_LOW + (SMOKE_SIZE_TOP - SMOKE_SIZE_LOW) * Math.sqrt(u)) * p[o + 8]!;
-            const alpha = 0.24 * Math.min(1, u * 6) * (1 - u) * (1 - u) * 1.6;
-            puffs.smoke(p[o]!, p[o + 1]!, p[o + 2]!, size, p[o + 9]!, alpha, rnd * 6.283 + u * 0.8);
-        }
-        const f = this.groundFlames;
-        for (let r = 0; r < this.groundFlameN; r++) {
-            const o = r * GF_STRIDE;
-            const u = f[o + 4]! / f[o + 5]!;
-            const rnd = f[o + 7]!;
-            // swells quickly, then shrinks a little as it burns out; yellow → orange → dark tip
-            const size = f[o + 6]! * (0.55 + 0.45 * Math.min(1, u * 4)) * (1 - 0.35 * u);
-            const heat = 0.12 + 0.62 * u + ((rnd * 13.7) % 1 - 0.5) * 0.12;
-            const alpha = Math.min(1, u * 8) * (1 - u * u) * 0.85;
-            puffs.fire(f[o]!, f[o + 1]!, f[o + 2]!, size, heat, alpha, rnd * 6.283);
-        }
-        puffs.end();
+            i++;
+        });
     }
 
     /** one flying flame spark: thrown out at up to `speed`, up at about `up`, for about `life` s */
@@ -584,90 +534,12 @@ export class FireFx {
         this.flames.setSparks(d, this.flameSparkN);
     }
 
-    /** move the ground's flame puffs and start new ones over burning cells (high / ultra) */
-    private updateGroundFlames(dt: number, field: HazardField | null, now: number): void {
-        const f = this.groundFlames;
-        let w = 0;
-        for (let r = 0; r < this.groundFlameN; r++) {
-            const o = r * GF_STRIDE;
-            const age = f[o + 4]! + dt;
-            if (age >= f[o + 5]!) continue;
-            f[o + 4] = age;
-            f[o + 1]! += f[o + 3]! * dt;
-            if (w !== r) f.copyWithin(w * GF_STRIDE, o, o + GF_STRIDE);
-            w++;
-        }
-        this.groundFlameN = w;
-        const tier = GROUND_FLAME_TIER[this.quality];
-        if (!tier || !field) {
-            this.groundFlameEmit = 0;
-            return;
-        }
-        let total = 0;
-        field.forEachFireCell(now, () => total++);
-        const rate = Math.min(total * tier.perCell, tier.max / GROUND_FLAME_LIFE);
-        this.groundFlameEmit += dt * rate;
-        const due = Math.floor(this.groundFlameEmit);
-        this.groundFlameEmit -= due;
-        if (due <= 0 || total <= 0) return;
-        const picks: number[] = [];
-        for (let k = 0; k < due; k++) picks.push(Math.floor(Math.random() * total));
-        picks.sort((a, b) => a - b);
-        let i = 0;
-        let k = 0;
-        field.forEachFireCell(now, (x, z, _dps, until) => {
-            while (k < picks.length && picks[k] === i) {
-                k++;
-                const left = fireHeatLeft(until, now);
-                if (left < 0.3) continue;
-                // more of them in the hot spots, few where it cools
-                const hot = fireHotspot(x, z, now);
-                if (Math.random() > 0.35 + 0.65 * hot) continue;
-                if (this.groundFlameN >= tier.max) continue;
-                const o = this.groundFlameN++ * GF_STRIDE;
-                const px = x + (Math.random() - 0.5) * 2;
-                const pz = z + (Math.random() - 0.5) * 2;
-                f[o] = px;
-                f[o + 1] = groundSupportAt(px, pz) + 0.25;
-                f[o + 2] = pz;
-                f[o + 3] = GROUND_FLAME_RISE * (0.7 + Math.random() * 0.6);
-                f[o + 4] = 0;
-                f[o + 5] = GROUND_FLAME_LIFE * (0.7 + Math.random() * 0.6) * (0.6 + 0.4 * left);
-                f[o + 6] = (1.5 + Math.random() * 1.1) * (0.7 + 0.3 * left);
-                f[o + 7] = Math.random();
-            }
-            i++;
-        });
-    }
-
-    private emitSmoke(x: number, z: number, left: number, cap: number): void {
-        if (this.smokeN >= cap) {
-            this.smoke.copyWithin(0, SM_STRIDE, this.smokeN * SM_STRIDE);
-            this.smokeN--;
-        }
-        const o = this.smokeN++ * SM_STRIDE;
-        const p = this.smoke;
-        p[o] = x;
-        p[o + 1] = groundSupportAt(x, z) + 1.6;
-        p[o + 2] = z;
-        p[o + 3] = SMOKE_WIND_X * (0.6 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.6;
-        p[o + 4] = SMOKE_RISE * (0.75 + Math.random() * 0.5);
-        p[o + 5] = SMOKE_WIND_Z * (0.6 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.6;
-        p[o + 6] = 0;
-        p[o + 7] = SMOKE_LIFE * (0.8 + Math.random() * 0.4);
-        p[o + 8] = 0.8 + Math.random() * 0.4;
-        // translucent wisps: a dark grey over a full blaze, lighter grey where it smoulders
-        p[o + 9] = 0.2 + 0.35 * (1 - left);
-        p[o + 10] = Math.random();
-    }
-
     /** continuous fire visuals on active cells (throttled; visual-only) */
     update(dt: number, field: HazardField | null, now: number): void {
-        if (usesTongues(this.quality)) this.flames.update(dt, field, now);
+        if (usesTongues(this.quality)) this.flames.update(dt);
         if (!field || this.quality === 'off') {
             this.fireLight.intensity = 0;
             this.updateFlameSparks(dt, null, now);
-            this.updateGroundFlames(dt, null, now);
             this.updateSmoke(dt, null, now);
             return;
         }
@@ -676,20 +548,20 @@ export class FireFx {
         const maxTier = (this.quality === 'high' || this.quality === 'ultra');
         const rich = usesTongues(this.quality);
 
-        this.updateGroundFlames(dt, field, now);
         this.updateSmoke(dt, field, now);
         // high / ultra: the rising sparks are little flames (not round dots)
         if (maxTier) {
             this.updateFlameSparks(dt, field, now);
             return;
         }
+        // medium: no sparks; only low throws a few round ones
+        if (rich) return;
 
         this.emitAcc += dt;
-        const period = rich ? 0.22 : 0.35;
-        if (this.emitAcc < period) return;
+        if (this.emitAcc < 0.35) return;
         this.emitAcc = 0;
 
-        const budget = rich ? 20 : 12;
+        const budget = 12;
         let total = 0;
         field.forEachFireCell(now, () => {
             total++;
@@ -703,10 +575,10 @@ export class FireFx {
         field.forEachFireCell(now, (x, z) => {
             if (n >= budget) return;
             if (i++ % stride !== 0) return;
-            if (this.quality === 'low' && ((Math.floor(x) + Math.floor(z)) & 1) === 0) return;
+            if (((Math.floor(x) + Math.floor(z)) & 1) === 0) return;
             const y = groundSupportAt(x, z) + 0.15;
             this.particles.burst(x, y, z, {
-                count: rich ? 3 : 1,
+                count: 1,
                 color: ORANGE_SPARK,
                 speed: 2.5,
                 life: 0.55,

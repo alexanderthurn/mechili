@@ -3,7 +3,8 @@
  * the ground shader only samples it instead of computing cells and noise per pixel — the
  * cost no longer depends on how dense the patches are.
  *
- * One tile covers {@link FIRE_PATCH_TILE} board units at {@link FIRE_PATCH_PX} pixels:
+ * One tile covers {@link FIRE_PATCH_TILE} board units, at 1024 pixels (medium and up) or 512
+ * (low / off: a quarter of the memory, the finest capillaries softer):
  *   R  the veins — a lace-like network of thin glowing lines, like a leaf's veins: bright main
  *      veins, finer veins between them, and hair-thin capillaries (1 main … ~0.6 capillary, 0 off),
  *      and ember clusters: some of the small cells between the veins filled (up to ~0.7)
@@ -16,12 +17,10 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RG
 
 /** board units one tile covers */
 export const FIRE_PATCH_TILE = 32;
-/** pixels per tile edge (32 px per board unit) */
-const FIRE_PATCH_PX = 1024;
 /** patch cells per tile edge, per layer (the shader reads two layers, turned against each other) */
-const PATCH_CELLS = 22;
+const PATCH_CELLS = 28;
 /** the biggest patch's radius, board units (smaller patches down to about half of it) */
-const PATCH_RADIUS = 2.5;
+const PATCH_RADIUS = 2.2;
 /** how far the patch field is warped, board units (so patches aren't round) */
 const PATCH_WARP = 1.6;
 
@@ -96,17 +95,21 @@ function cellBorder(x: number, y: number, cells: number, seed: number): number {
     return ((Math.sqrt(f2) - Math.sqrt(f1)) * 0.5) * size;
 }
 
-/** a vein of `width` board units, soft over about one texel */
-function vein(border: number, width: number): number {
-    const t = Math.min(1, Math.max(0, (border - width * 0.5) / (1 / 32)));
+/** a vein of `width` board units, soft over about one `texel` (board units) */
+function vein(border: number, width: number, texel: number): number {
+    const t = Math.min(1, Math.max(0, (border - width * 0.5) / texel));
     return 1 - t * t * (3 - 2 * t);
 }
 
 let baked: DataTexture | null = null;
 
-export function firePatchTexture(): DataTexture {
-    if (baked) return baked;
-    const n = FIRE_PATCH_PX;
+/** the baked texture at `px` pixels per tile edge (1024 or 512); a bake at another size replaces it */
+export function firePatchTexture(px: 1024 | 512): DataTexture {
+    if (baked && baked.image.width === px) return baked;
+    baked?.dispose();
+    baked = null;
+    const n = px;
+    const texel = FIRE_PATCH_TILE / n;
     const data = new Uint8Array(n * n * 4);
     const cells = PATCH_CELLS;
     const cellSize = FIRE_PATCH_TILE / cells;
@@ -152,19 +155,19 @@ export function firePatchTexture(): DataTexture {
                 }
             }
             // the veins: three sizes of cell borders over a curling (warped) field — main veins
-            // about 1.3 units apart, finer ones about 0.55, capillaries about 0.27
+            // about 1 unit apart, finer ones about 0.4, capillaries about 0.21
             const gx = px + (noiseAt(px, pz, 1.25, 1.25, 21) - 0.5) * 0.5 + (noiseAt(px, pz, 3.75, 3.75, 23) - 0.5) * 0.12;
             const gz = pz + (noiseAt(px, pz, 1.25, 1.25, 22) - 0.5) * 0.5 + (noiseAt(px, pz, 3.75, 3.75, 24) - 0.5) * 0.12;
-            const main = vein(cellBorder(gx, gz, 24, 31), 0.03);
-            const midBorder = cellBorder(gx + 0.37, gz + 0.11, 58, 33);
-            const mid = vein(midBorder, 0.015);
+            const main = vein(cellBorder(gx, gz, 32, 31), 0.03, texel);
+            const midBorder = cellBorder(gx + 0.37, gz + 0.11, 80, 33);
+            const mid = vein(midBorder, 0.015, texel);
             // ember clusters: some of the small cells between the veins are filled with embers
             // (embers trapped in cracked ground), gathered where a coarse noise is high, a little
             // darker toward the cell's rim — mottled, cellular
             const clump = noiseAt(px, pz, 0.625, 0.625, 39);
-            const filled = Math.min(1, Math.max(0, (cellRnd * (0.45 + 0.9 * clump) - 0.55) / 0.2));
-            const ember = filled * Math.min(1, midBorder / 0.12) * 0.72;
-            const fine = vein(cellBorder(gx + 0.71, gz + 0.53, 118, 35), 0.004);
+            const filled = Math.min(1, Math.max(0, (cellRnd * (0.45 + 0.9 * clump) - 0.45) / 0.2));
+            const ember = filled * Math.min(1, midBorder / 0.09) * 0.72;
+            const fine = vein(cellBorder(gx + 0.71, gz + 0.53, 150, 35), 0.004, texel);
             // a little unevenness along them, so no vein glows the same all the way
             const along = 0.82 + 0.18 * noiseAt(px, pz, 2.5, 2.5, 37);
             const grain = Math.max(main, mid * 0.8, fine * 0.6, ember) * along;
