@@ -90,13 +90,16 @@ const UNIT_FLAME_LIFT = 0.4;
 const UNIT_FLAME_TONGUES = 100;
 /**
  * The new fire look (flamePuffs) by fire-effects setting: tongues per jet at most, how many
- * leave the mouth per second at most, and whether its landing lights the ground. Off / low
- * keep the old cheap look (the dragon's tongues on high scenery, else its tube).
+ * leave the mouth per second at most, whether its landing lights the ground, sparks, and the
+ * orange core glow. Every level uses the puffs, so what is drawn keeps pace with the damage
+ * (the old tongues / tube remain only as a fallback for a setting not listed here).
  */
-const JET_TIER: Partial<Record<FireVfxQuality, { budget: number; rate: number; light: boolean; sparks: number; landSparks: number }>> = {
-    medium: { budget: 240, rate: 160, light: false, sparks: 0, landSparks: 0 },
-    high: { budget: 260, rate: 120, light: false, sparks: 12, landSparks: 0.06 },
-    ultra: { budget: 340, rate: 160, light: true, sparks: 30, landSparks: 0.12 },
+const JET_TIER: Partial<Record<FireVfxQuality, { budget: number; rate: number; light: boolean; sparks: number; landSparks: number; glow: boolean }>> = {
+    off: { budget: 5, rate: 1, light: false, sparks: 0, landSparks: 0, glow: false },
+    low: { budget: 25, rate: 10, light: false, sparks: 0, landSparks: 0, glow: false },
+    medium: { budget: 70, rate: 30, light: false, sparks: 0, landSparks: 0, glow: true },
+    high: { budget: 175, rate: 80, light: false, sparks: 12, landSparks: 0.06, glow: true },
+    ultra: { budget: 260, rate: 120, light: true, sparks: 30, landSparks: 0.12, glow: true },
 };
 /** sparks: at most this many per jet; their pull down; how far they scatter off the jet (world / s) */
 const SPARK_MAX = 90;
@@ -517,7 +520,7 @@ export class DragonFx {
             // the glow on the ground where the flames are coming down right now
             if (jet.landAge < 0.25) light ??= { x: jet.landX, y: jet.landY + 2.5, z: jet.landZ };
             if (a.mesh.visible) {
-                if (tier) drawJetPuffs(this.puffs, jet);
+                if (tier) drawJetPuffs(this.puffs, jet, tier.glow);
                 else if (tonguesOn) appendJet(this.breathSamples, jet);
             }
         }
@@ -979,7 +982,7 @@ function appendJet(out: BreathTongueSample[], jet: Jet): void {
  * puff at the mouth to a big orange one, cooling as it goes; down on the ground it billows on
  * as deep orange-red fire and turns into dark smoke that rises and fades.
  */
-function drawJetPuffs(puffs: FlamePuffs, jet: Jet): void {
+function drawJetPuffs(puffs: FlamePuffs, jet: Jet, glow: boolean): void {
     const q = jet.s;
     for (let r = 0; r < jet.sn; r++) {
         const o = r * SPARK_STRIDE;
@@ -1028,7 +1031,7 @@ function drawJetPuffs(puffs: FlamePuffs, jet: Jet): void {
             const alpha = 1 - PUFF_LAND_FADE * fu * fu * (3 - 2 * fu);
             puffs.fire(x - (vz / vl) * off, y + lift, z + (vx / vl) * off, size, heat, alpha, spin);
             // the orange core along the jet's line: glowing while it is orange, gone where it turns dark
-            if (u < 0.8) puffs.glow(x, y, z, size * 0.75, 1, 0.55, 0.15, 0.2 * (1 - u / 0.8), spin + 2.1);
+            if (glow && u < 0.8) puffs.glow(x, y, z, size * 0.75, 1, 0.55, 0.15, 0.2 * (1 - u / 0.8), spin + 2.1);
             continue;
         }
         // on the ground: fire that cools to dark red and black, smoke taking over
