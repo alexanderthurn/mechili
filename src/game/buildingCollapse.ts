@@ -183,6 +183,8 @@ export function beginHammerCrush(
         /** end height / footprint as fractions (default: the hammer's 4% pancake) */
         thin?: number;
         wide?: number;
+        /** end scale per model axis as fractions (overrides thin / wide) */
+        scale?: { x: number; y: number; z: number };
     },
 ): BuildingCollapseState {
     const spin = opts?.spin;
@@ -203,7 +205,9 @@ export function beginHammerCrush(
     const sx = mesh.scale.x;
     const sy = mesh.scale.y;
     const sz = mesh.scale.z;
-    const endS = crushEndScale(sx, sy, sz, face, opts?.thin, opts?.wide);
+    const endS = opts?.scale
+        ? { x: sx * opts.scale.x, y: sy * opts.scale.y, z: sz * opts.scale.z }
+        : crushEndScale(sx, sy, sz, face, opts?.thin, opts?.wide);
 
     const state: BuildingCollapseState = {
         startAt: opts?.startAt ?? -1,

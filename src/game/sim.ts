@@ -1543,9 +1543,11 @@ const TURN_STEP_REACH = 2;
 const FLAME_SCORCH_EVERY = 0.2;
 const FLAME_SCORCH_STRENGTH = 0.15;
 
-/** a unit burned to death: slumps to this share of its height (and footprint), leaves this scorch */
-const CHARRED_CRUSH_Y = 0.12;
-const CHARRED_CRUSH_XZ = 1.05;
+/**
+ * A unit burned to death: a black husk fallen on its side, burned thin — this share of its
+ * height (now its length on the ground) and of its width and depth; leaves this scorch.
+ */
+const CHARRED_HUSK = { length: 0.75, thick: 0.5 };
 const CHARRED_SCORCH = { radius: 1.6, strength: 0.4 };
 
 /**
@@ -5189,18 +5191,35 @@ export class BattleSim {
             // Hammer: pancake flat — no tip / crash tumble. A crushOnKill killer
             // (the ogre's club) presses straight down instead: no tumble, top face up.
             // Seat ON the lawn (HAMMER_CRUSH_SEAT_Y), not GROUND_UNIT_Y — 4% flats vanish if sunk
-            const groundY = worldHeightAt(target.x, target.z) + HAMMER_CRUSH_SEAT_Y;
+            // a husk lies on its side: lifted by half its (burned thin) width so it rests on the lawn
+            const groundY =
+                worldHeightAt(target.x, target.z) +
+                HAMMER_CRUSH_SEAT_Y +
+                (charred && !this.crushingHammer ? target.radius * CHARRED_HUSK.thick * 0.5 : 0);
             clearDeathFall(target.mesh);
             clearDeathTip(target.mesh);
             clearDeathClip(target.mesh);
             clearCorpsePose(target.mesh);
             const tip = groundTipAt(target.x, target.z);
+            const husk = charred && !this.crushingHammer;
+            const m = target.mesh;
             beginHammerCrush(target.mesh, {
                 groundY,
-                spin: this.crushingHammer ? hammerCrushSpin(target.index + 17) : undefined,
-                // the club squashes, the hammer pancakes, fire slumps it to a charred husk
-                thin: this.crushingHammer ? undefined : charred ? CHARRED_CRUSH_Y : CLUB_CRUSH_Y,
-                wide: this.crushingHammer ? undefined : charred ? CHARRED_CRUSH_XZ : CLUB_CRUSH_XZ,
+                // the club squashes, the hammer pancakes, fire topples it onto its side
+                spin: this.crushingHammer
+                    ? hammerCrushSpin(target.index + 17)
+                    : husk
+                      ? {
+                            start: { x: m.rotation.x, y: m.rotation.y, z: m.rotation.z },
+                            endYaw: m.rotation.y,
+                            face: target.index % 2 === 0 ? 2 : 3,
+                        }
+                      : undefined,
+                thin: this.crushingHammer || husk ? undefined : CLUB_CRUSH_Y,
+                wide: this.crushingHammer || husk ? undefined : CLUB_CRUSH_XZ,
+                scale: husk
+                    ? { x: CHARRED_HUSK.thick, y: CHARRED_HUSK.length, z: CHARRED_HUSK.thick }
+                    : undefined,
                 endTipX: tip.tipX,
                 endTipZ: tip.tipZ,
             });
