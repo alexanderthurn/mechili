@@ -11,7 +11,7 @@
     "spell": {
         "delaySeconds": 5,
         "fx": "dragon",
-        "igniteCapsule": { "burnSeconds": 4, "intensity": 48, "damage": 1400 },
+        "igniteCapsule": { "burnSeconds": 8, "intensity": 48, "damage": 1400 },
     },
     "marker": {
         // orange path, deep-blue line accent

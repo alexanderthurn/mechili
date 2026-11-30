@@ -69,7 +69,7 @@ export interface HazardPour {
     burnSeconds?: number;
     /** fire only: DPS intensity for the stamped disc */
     intensity?: number;
-    /** fire only: {@link FIRE_TINT_NORMAL} or {@link FIRE_TINT_DRAGON} */
+    /** fire only: {@link FIRE_TINT_NORMAL} or {@link FIRE_TINT_NOSCAR} */
     tint?: number;
     /**
      * Fire only: direct damage applied in the stamped disc when the drip lands
@@ -85,19 +85,6 @@ export interface HazardPour {
 
 /** visual tint for ground fire (sim-stored; VFX + ground shader read it) */
 export const FIRE_TINT_NORMAL = 0;
-/**
- * Dragon breath — cooler than orange fire (live look is a mild cool wash).
- *
- * icea — archived full icy palette (restore if you want the crazy ice look):
- *   breath tube stops:
- *     rgba(255,248,235,0.28) → rgba(210,230,255,0.8) → rgba(150,185,235,0.9)
- *     → rgba(110,140,200,0.82) → rgba(70,85,150,0.6) → rgba(35,40,70,0.28)
- *   tongue azure: body mix(vec3(0.22,0.28,0.55), vec3(0.45,0.62,0.95)), core vec3(0.92,0.96,1.0)
- *   particles: ember 0x8eb8ff, core 0xd8ecff, hot 0x4a78e8, spark 0x6a9cff, light 0x7aa8ff
- *   ground azureCol: mix(vec3(0.04,0.06,0.12), vec3(0.35,0.55,0.95), flicker) @ azureM*0.9
- *   capsule: fill 0x121828, line 0x8aa8d8
- */
-export const FIRE_TINT_DRAGON = 1;
 /**
  * Looks like normal orange fire, but does not bake a permanent wear scorch
  * (meteor shower). Same heat as {@link FIRE_TINT_NORMAL} — equal-DPS ordinary
@@ -252,7 +239,7 @@ export class HazardField {
     readonly fireUntil: Float32Array;
     /** DPS while standing in this fire cell */
     readonly fireDps: Float32Array;
-    /** visual tint per fire cell ({@link FIRE_TINT_NORMAL} / {@link FIRE_TINT_DRAGON}) */
+    /** visual tint per fire cell ({@link FIRE_TINT_NORMAL} / {@link FIRE_TINT_NOSCAR}) */
     readonly fireTint: Uint8Array;
     /** last inclusive round the acid cell remains (0 = empty) — same model as oilExpires */
     readonly acidExpires: Uint16Array;
@@ -728,10 +715,8 @@ export class HazardField {
                 intensity = this.fireDps[i]!;
                 tint = this.fireTint[i]!;
             } else if (this.fireDps[i]! === intensity) {
-                // Equal heat: dragon wins look; otherwise prefer scar-capable
-                // over NOSCAR so oil spread does not inherit meteor suppression.
-                if (this.fireTint[i]! === FIRE_TINT_DRAGON) tint = FIRE_TINT_DRAGON;
-                else if (tint === FIRE_TINT_NOSCAR) tint = this.fireTint[i]!;
+                // Equal heat: prefer scar-capable over NOSCAR so oil spread does not inherit meteor suppression.
+                if (tint === FIRE_TINT_NOSCAR) tint = this.fireTint[i]!;
             }
             if (this.oilExpires[i]! !== 0) seeds.push(i);
             const cx = i % this.cellCols;
@@ -762,20 +747,15 @@ export class HazardField {
         if (intensity > prevDps) {
             this.fireDps[i] = intensity;
             this.fireTint[i] = tint;
-        } else if (intensity === prevDps && tint === FIRE_TINT_DRAGON) {
-            this.fireTint[i] = FIRE_TINT_DRAGON;
         } else if (
             intensity === prevDps &&
             this.fireTint[i] === FIRE_TINT_NOSCAR &&
             tint !== FIRE_TINT_NOSCAR
         ) {
-            // Same heat, but scar-capable (or dragon) fire joins — drop meteor
+            // Same heat, but scar-capable fire joins — drop meteor
             // "no scar" so wear can bake. NOSCAR must not stick once ordinary
             // blaze of equal DPS occupies the cell.
             this.fireTint[i] = tint;
-        } else if (tint === FIRE_TINT_DRAGON && prevDps > 0) {
-            // dragon wash over an existing weaker-or-equal blaze keeps the azure look
-            this.fireTint[i] = FIRE_TINT_DRAGON;
         }
     }
 

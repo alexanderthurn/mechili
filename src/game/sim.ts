@@ -1017,7 +1017,7 @@ export type SimEvent =
           z: number;
           radius: number;
           oilCells: number;
-          /** {@link FIRE_TINT_NORMAL} or {@link FIRE_TINT_DRAGON} */
+          /** {@link FIRE_TINT_NORMAL} or {@link FIRE_TINT_NOSCAR} */
           tint?: number;
           /** Permanent wear scorch seed. Omit/true = stamp on low fire VFX; false = skip. */
           scar?: boolean;
@@ -1792,7 +1792,7 @@ export class BattleSim {
             intensity: number;
             /** dragon breath: direct disc damage on stamp (0 = paint only) */
             damage: number;
-            /** {@link FIRE_TINT_NORMAL} or {@link FIRE_TINT_DRAGON} */
+            /** {@link FIRE_TINT_NORMAL} or {@link FIRE_TINT_NOSCAR} */
             tint: number;
             fallStart: number;
         landAt: number;

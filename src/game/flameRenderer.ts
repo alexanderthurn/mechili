@@ -8,7 +8,6 @@ import {
     type Scene,
 } from 'three';
 import type { HazardField } from './fire';
-import { FIRE_TINT_DRAGON } from './fire';
 import { groundSupportAt } from './map';
 import type { FireVfxQuality } from './prefs';
 
@@ -81,16 +80,13 @@ const TIER: Record<'high' | 'medium', FlameTier> = {
 
 const FLAME_VERT = /* glsl */ `
     attribute float aPhase;
-    attribute float aTint;
     attribute float aSpeed;
     varying vec2 vUv;
     varying float vPhase;
-    varying float vTint;
     varying float vSpeed;
     void main() {
         vUv = uv;
         vPhase = aPhase;
-        vTint = aTint;
         vSpeed = aSpeed;
         vec4 origin = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float sx = length(vec3(instanceMatrix[0]));
@@ -108,18 +104,15 @@ const FLAME_VERT = /* glsl */ `
  *  top-down view — world-Y stretch was edge-on and vanished). */
 const TIP_FLAME_VERT = /* glsl */ `
     attribute float aPhase;
-    attribute float aTint;
     attribute float aSpeed;
     attribute vec3 aAxis;
     uniform float uLean;
     varying vec2 vUv;
     varying float vPhase;
-    varying float vTint;
     varying float vSpeed;
     void main() {
         vUv = uv;
         vPhase = aPhase;
-        vTint = aTint;
         vSpeed = aSpeed;
         vec4 origin = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float sx = length(vec3(instanceMatrix[0]));
@@ -144,7 +137,6 @@ const FLAME_FRAG_ADDITIVE = /* glsl */ `
     uniform float uGain;
     varying vec2 vUv;
     varying float vPhase;
-    varying float vTint;
     varying float vSpeed;
     float fHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float fNoise(vec2 p) {
@@ -169,10 +161,7 @@ const FLAME_FRAG_ADDITIVE = /* glsl */ `
         float core = smoothstep(halfW * 0.9, 0.0, abs(cx)) * (1.0 - vUv.y * 0.5);
         vec3 orange = mix(vec3(0.75, 0.12, 0.02), vec3(1.0, 0.5, 0.07), body);
         orange = mix(orange, vec3(1.0, 0.9, 0.55), core * core);
-        vec3 azure = mix(vec3(0.12, 0.1, 0.45), vec3(1.0, 0.48, 0.1), body);
-        azure = mix(azure, vec3(1.0, 0.88, 0.5), core * core);
-        azure = mix(azure, vec3(0.15, 0.2, 0.65), (1.0 - body) * 0.55);
-        vec3 col = mix(orange, azure, vTint);
+        vec3 col = orange;
         // uGain < 1 when selective bloom is on — tongues are authored hot/additive;
         // without this, bloom turns big blazes into white sheets.
         gl_FragColor = vec4(col * 1.65 * uGain, a);
@@ -187,20 +176,17 @@ export class FlameRenderer {
     private readonly mesh: InstancedMesh;
     private readonly material: ShaderMaterial;
     private readonly phases: InstancedBufferAttribute;
-    private readonly tints: InstancedBufferAttribute;
     private readonly speeds: InstancedBufferAttribute;
 
     private readonly tipMesh: InstancedMesh;
     private readonly tipMaterial: ShaderMaterial;
     private readonly tipPhases: InstancedBufferAttribute;
-    private readonly tipTints: InstancedBufferAttribute;
     private readonly tipSpeeds: InstancedBufferAttribute;
     private readonly tipAxes: InstancedBufferAttribute;
 
     private readonly breathMesh: InstancedMesh;
     private readonly breathMaterial: ShaderMaterial;
     private readonly breathPhases: InstancedBufferAttribute;
-    private readonly breathTints: InstancedBufferAttribute;
     private readonly breathSpeeds: InstancedBufferAttribute;
 
     private readonly dummy = new Object3D();
@@ -225,10 +211,8 @@ export class FlameRenderer {
         // slightly larger base quad → softer silhouette when scaled up
         const geometry = new PlaneGeometry(1.25, 1.25, 1, 1).translate(0, 0.55, 0);
         this.phases = new InstancedBufferAttribute(new Float32Array(POOL_MAX), 1);
-        this.tints = new InstancedBufferAttribute(new Float32Array(POOL_MAX), 1);
         this.speeds = new InstancedBufferAttribute(new Float32Array(POOL_MAX), 1);
         geometry.setAttribute('aPhase', this.phases);
-        geometry.setAttribute('aTint', this.tints);
         geometry.setAttribute('aSpeed', this.speeds);
 
         this.material = new ShaderMaterial({
@@ -248,11 +232,9 @@ export class FlameRenderer {
 
         const tipGeo = new PlaneGeometry(1.25, 1.25, 1, 1).translate(0, 0.55, 0);
         this.tipPhases = new InstancedBufferAttribute(new Float32Array(TIP_MAX), 1);
-        this.tipTints = new InstancedBufferAttribute(new Float32Array(TIP_MAX), 1);
         this.tipSpeeds = new InstancedBufferAttribute(new Float32Array(TIP_MAX), 1);
         this.tipAxes = new InstancedBufferAttribute(new Float32Array(TIP_MAX * 3), 3);
         tipGeo.setAttribute('aPhase', this.tipPhases);
-        tipGeo.setAttribute('aTint', this.tipTints);
         tipGeo.setAttribute('aSpeed', this.tipSpeeds);
         tipGeo.setAttribute('aAxis', this.tipAxes);
 
@@ -278,10 +260,8 @@ export class FlameRenderer {
 
         const breathGeo = new PlaneGeometry(1.25, 1.25, 1, 1).translate(0, 0.55, 0);
         this.breathPhases = new InstancedBufferAttribute(new Float32Array(BREATH_POOL), 1);
-        this.breathTints = new InstancedBufferAttribute(new Float32Array(BREATH_POOL), 1);
         this.breathSpeeds = new InstancedBufferAttribute(new Float32Array(BREATH_POOL), 1);
         breathGeo.setAttribute('aPhase', this.breathPhases);
-        breathGeo.setAttribute('aTint', this.breathTints);
         breathGeo.setAttribute('aSpeed', this.breathSpeeds);
 
         this.breathMaterial = new ShaderMaterial({
@@ -397,11 +377,10 @@ export class FlameRenderer {
                 }
                 const fillBoost = stride > 1 ? stride * 1.15 : 1;
                 let i = 0;
-                field.forEachFireCell(now, (x, z, dps, until, tint) => {
+                field.forEachFireCell(now, (x, z, dps, until) => {
                     if (n >= maxTongues) return;
                     if (i++ % stride !== 0) return;
                     const dying = Math.min(1, (until - now) / 1.2);
-                    const tintF = tint === FIRE_TINT_DRAGON ? 1 : 0;
                     for (let t = 0; t < tonguesPerCell && n < maxTongues; t++) {
                         const h =
                             Math.abs(Math.sin(x * 12.9898 + z * 78.233 + t * 19.19) * 43758.5453) %
@@ -422,7 +401,6 @@ export class FlameRenderer {
                         this.dummy.updateMatrix();
                         this.mesh.setMatrixAt(n, this.dummy.matrix);
                         this.phases.setX(n, h * 10 + t);
-                        this.tints.setX(n, tintF);
                         this.speeds.setX(n, 1);
                         n++;
                     }
@@ -433,7 +411,6 @@ export class FlameRenderer {
         this.mesh.count = n;
         this.mesh.instanceMatrix.needsUpdate = true;
         this.phases.needsUpdate = true;
-        this.tints.needsUpdate = true;
         this.speeds.needsUpdate = true;
 
         this.updateProjectileTips(sizeScale);
@@ -471,7 +448,6 @@ export class FlameRenderer {
             this.dummy.updateMatrix();
             this.tipMesh.setMatrixAt(n, this.dummy.matrix);
             this.tipPhases.setX(n, h * 10 + 2);
-            this.tipTints.setX(n, 0);
             this.tipSpeeds.setX(n, 1.15);
             this.tipAxes.setXYZ(n, ax, ay, az);
             n++;
@@ -479,7 +455,6 @@ export class FlameRenderer {
         this.tipMesh.count = n;
         this.tipMesh.instanceMatrix.needsUpdate = true;
         this.tipPhases.needsUpdate = true;
-        this.tipTints.needsUpdate = true;
         this.tipSpeeds.needsUpdate = true;
         this.tipAxes.needsUpdate = true;
     }
@@ -507,7 +482,6 @@ export class FlameRenderer {
                 this.dummy.updateMatrix();
                 this.breathMesh.setMatrixAt(n, this.dummy.matrix);
                 this.breathPhases.setX(n, h * 10 + t + 4);
-                this.breathTints.setX(n, 0); // orange / yellow (azure tips read purple on the beam)
                 this.breathSpeeds.setX(n, BREATH_ANIM_SPEED);
                 n++;
             }
@@ -515,7 +489,6 @@ export class FlameRenderer {
         this.breathMesh.count = n;
         this.breathMesh.instanceMatrix.needsUpdate = true;
         this.breathPhases.needsUpdate = true;
-        this.breathTints.needsUpdate = true;
         this.breathSpeeds.needsUpdate = true;
     }
 
@@ -538,37 +511,31 @@ export class FlameRenderer {
         this.dummy.updateMatrix();
         this.mesh.setMatrixAt(0, this.dummy.matrix);
         this.phases.setX(0, 0);
-        this.tints.setX(0, 0);
         this.speeds.setX(0, 1);
         this.mesh.count = 1;
         this.mesh.instanceMatrix.needsUpdate = true;
         this.phases.needsUpdate = true;
-        this.tints.needsUpdate = true;
         this.speeds.needsUpdate = true;
 
         this.tipMesh.visible = true;
         this.tipMesh.setMatrixAt(0, this.dummy.matrix);
         this.tipPhases.setX(0, 0);
-        this.tipTints.setX(0, 0);
         this.tipSpeeds.setX(0, 1.15);
         // 45° lean sample for compile
         this.tipAxes.setXYZ(0, 0, Math.SQRT1_2, -Math.SQRT1_2);
         this.tipMesh.count = 1;
         this.tipMesh.instanceMatrix.needsUpdate = true;
         this.tipPhases.needsUpdate = true;
-        this.tipTints.needsUpdate = true;
         this.tipSpeeds.needsUpdate = true;
         this.tipAxes.needsUpdate = true;
 
         this.breathMesh.visible = true;
         this.breathMesh.setMatrixAt(0, this.dummy.matrix);
         this.breathPhases.setX(0, 0);
-        this.breathTints.setX(0, 1);
         this.breathSpeeds.setX(0, BREATH_ANIM_SPEED);
         this.breathMesh.count = 1;
         this.breathMesh.instanceMatrix.needsUpdate = true;
         this.breathPhases.needsUpdate = true;
-        this.breathTints.needsUpdate = true;
         this.breathSpeeds.needsUpdate = true;
     }
 

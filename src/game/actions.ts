@@ -2,7 +2,7 @@ import { FLANK_SPAWN_HALF_MULT, SKIP_CARD_REWARD, starterUnlockedUnits, TUTORIAL
 import {
     ACID_SPILL_RADIUS,
     FIRE_SPILL_RADIUS,
-    FIRE_TINT_DRAGON,
+    FIRE_TINT_NORMAL,
     HAZARD_POUR_DELAY_SEC,
     HAZARD_POUR_DURATION_SEC,
     HazardField,
@@ -2358,7 +2358,9 @@ export function prepareHazardPours(
             intensity: ignite.intensity,
             damage: ignite.damage,
             fallSeconds: 0,
-            tint: FIRE_TINT_DRAGON,
+            // ordinary burning ground (no blue dragon tint: its breath is plain fire now, and the
+            // blue ground mark also read as acid)
+            tint: FIRE_TINT_NORMAL,
         });
     }
     return pours;

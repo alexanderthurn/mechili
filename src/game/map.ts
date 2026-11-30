@@ -341,7 +341,6 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tfloat fireG = smoothstep(0.14, 0.5, haz.g);\n' +
         '\tfloat fireB = smoothstep(0.12, 0.48, haz.b);\n' +
         '\tfloat orangeM = fireG * (1.0 - fireB * 0.85);\n' +
-        '\tfloat azureM = min(fireG, fireB);\n' +
         '\tfloat acidM = fireB * (1.0 - fireG * 0.85);\n' +
         '\tfloat footPrint = smoothstep( 0.06, 0.36, footWear );\n';
     const oilFoot =
@@ -369,11 +368,6 @@ function groundHazardColorGlsl(rich: boolean): string {
             '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
             '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
             '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
-            '\tvec3 azureCol = mix(vec3(0.12, 0.02, 0.02), vec3(1.0, 0.32, 0.05), flicker);\n' +
-            '\tazureCol = mix(azureCol, vec3(0.12, 0.14, 0.55), 0.22);\n' +
-            '\tvec3 azureTongue = mix(vec3(0.12, 0.1, 0.45), vec3(1.0, 0.48, 0.1), flicker);\n' +
-            '\tazureCol = mix( azureCol, azureTongue, uFireCharcoalGround * 0.85 );\n' +
-            '\tdiffuseColor.rgb = mix(diffuseColor.rgb, azureCol, azureM * mix( 0.7, 0.9, uFireCharcoalGround ));\n' +
             '\tfloat bubble = 0.7 + 0.3 * sin(uHazardTime * 3.0 + vMacroUv.x * 60.0 - vMacroUv.y * 50.0);\n' +
             '\tvec3 acidCol = mix(vec3(0.04, 0.14, 0.02), vec3(0.38, 0.92, 0.12), bubble);\n' +
             acidFoot +
@@ -417,12 +411,6 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
         '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
         '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
-        '\tvec3 azureCol = mix( vec3( 0.1, 0.02, 0.02 ), vec3( 1.0, 0.36, 0.06 ), flicker );\n' +
-        '\tazureCol = mix( azureCol, vec3( 0.14, 0.16, 0.58 ), 0.28 * ( 1.0 - embers ) );\n' +
-        '\tvec3 azureTongue = mix( vec3( 0.1, 0.08, 0.42 ), vec3( 1.0, 0.5, 0.12 ), embers );\n' +
-        '\tazureCol = mix( azureCol, azureTongue, uFireCharcoalGround * 0.85 );\n' +
-        '\tazureCol = mix( azureCol, vec3( 0.85, 0.9, 1.0 ), sparks * 0.35 );\n' +
-        '\tdiffuseColor.rgb = mix( diffuseColor.rgb, azureCol, azureM * mix( 0.7, 0.9, uFireCharcoalGround ) );\n' +
         // Acid: pulsing cells + lime rings (not oil-slow, not fire-flicker).
         '\tvec2 acidCell = floor( vBoardXZ * 0.52 );\n' +
         '\tvec2 acidF = fract( vBoardXZ * 0.52 );\n' +
@@ -451,7 +439,7 @@ const HAZARD_ROUGHNESS_GLSL =
     // Wet only where the grey film sits; edges stay a touch duller (coated grass).
     '\troughnessFactor = mix( roughnessFactor, 0.1, oilM * 0.55 );\n' +
     '\troughnessFactor = mix( roughnessFactor, 0.08, oilM * oilFilm * 0.4 );\n' +
-    '\troughnessFactor = mix( roughnessFactor, 0.76, ( orangeM + azureM ) * 0.4 );\n' +
+    '\troughnessFactor = mix( roughnessFactor, 0.76, orangeM * 0.4 );\n' +
     '\troughnessFactor = mix( roughnessFactor, 0.22, acidM * 0.75 );\n';
 
 /**
@@ -1804,12 +1792,9 @@ export class BattleMap {
         };
         field.forEachOilCell((x, z) => stampPuddle(x, z, 'r', 0.92));
         let anyFire = false;
-        field.forEachFireCell(now, (x, z, _dps, _until, tint) => {
+        field.forEachFireCell(now, (x, z) => {
             anyFire = true;
             stampPuddle(x, z, 'g', 0.78, fireR);
-            // dragon azure: G+B together (acid alone is B-only — see ground shader)
-            // tint === 1 is FIRE_TINT_DRAGON (avoid importing fire.ts — circular with map)
-            if (tint === 1) stampPuddle(x, z, 'b', 0.55, fireR);
         });
         fireLiveUniform.value = anyFire ? 1 : 0;
         field.forEachAcidCell((x, z) => stampPuddle(x, z, 'b', 0.65));
