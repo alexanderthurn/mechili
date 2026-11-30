@@ -93,6 +93,30 @@
                 "enemy"
               ],
               "additionalProperties": false
+            },
+            "inventory": {
+              "type": "object",
+              "properties": {
+                "player": {
+                  "$ref": "#/definitions/SceneInventory"
+                },
+                "enemy": {
+                  "$ref": "#/definitions/SceneInventory"
+                }
+              },
+              "required": [
+                "player",
+                "enemy"
+              ],
+              "additionalProperties": false,
+              "description": "spells and runes each side starts with in its bag (omit = none)"
+            },
+            "placements": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ScenePlacement"
+              },
+              "description": "spells and tactics placed on the board at the start (omit = none)"
             }
           },
           "required": [
@@ -619,6 +643,158 @@
         }
       ],
       "description": "A base building at its anchor: omitted = normal level 1; `false` = not on the board. `garrison` = manned posts for a type with a `garrison` attribute."
+    },
+    "SceneInventory": {
+      "type": "object",
+      "properties": {
+        "spells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "runes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "spells",
+        "runes"
+      ],
+      "additionalProperties": false,
+      "description": "what a side starts with in its bag: spells (by tactic id) and runes (by rune id), one entry per copy"
+    },
+    "ScenePlacement": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "spell"
+            },
+            "team": {
+              "type": "string",
+              "enum": [
+                "player",
+                "enemy"
+              ]
+            },
+            "tacticId": {
+              "type": "string"
+            },
+            "x": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            },
+            "endX": {
+              "type": "number"
+            },
+            "endZ": {
+              "type": "number"
+            },
+            "yaw": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "team",
+            "tacticId",
+            "x",
+            "z"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "oilSpill"
+            },
+            "team": {
+              "type": "string",
+              "enum": [
+                "player",
+                "enemy"
+              ]
+            },
+            "startX": {
+              "type": "number"
+            },
+            "startZ": {
+              "type": "number"
+            },
+            "endX": {
+              "type": "number"
+            },
+            "endZ": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "team",
+            "startX",
+            "startZ",
+            "endX",
+            "endZ"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rallyRoute"
+            },
+            "team": {
+              "type": "string",
+              "enum": [
+                "player",
+                "enemy"
+              ]
+            },
+            "startX": {
+              "type": "number"
+            },
+            "startZ": {
+              "type": "number"
+            },
+            "midX": {
+              "type": "number"
+            },
+            "midZ": {
+              "type": "number"
+            },
+            "endX": {
+              "type": "number"
+            },
+            "endZ": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "team",
+            "startX",
+            "startZ",
+            "midX",
+            "midZ",
+            "endX",
+            "endZ"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Something a side has placed on the board with a spell or tactic at the start (world coordinates, as the placing UI stores them): a battle spell (fires in the first battle), an Oil Spill, a rally route. Each uses up one of the side's charges like a placement in play."
     },
     "ScenarioObjective": {
       "anyOf": [

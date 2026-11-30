@@ -32,7 +32,7 @@ import { CAMERA_SMOOTHING_TUNING, CameraControls } from '../engine/cameraControl
 import { BattleCamera } from './battleCamera';
 import { GamepadCursor } from '../engine/gamepadCursor';
 import { disposeScene } from '../engine/disposeScene';
-import { ActionDispatcher, buildingUpgradeFor, spawnGarrisonPost, type ActionContext, garrisonFovYaw, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type TacticIdSource } from './actions';
+import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type TacticIdSource } from './actions';
 import {
     emptyForgeSlots,
     forgeSeatCanInsert,
@@ -334,7 +334,7 @@ import { scenarioPackageFiles } from './scenario/package';
 import type { OverlayFile } from './assets';
 import { resolveMatchRules, stripOpen, type MatchRules } from './matchRules';
 import { hasErrors, normalizeScenario } from './scenario/normalize';
-import type { ScenarioDef } from './scenario/scenarioDef';
+import type { ScenarioDef, ScenePlacement } from './scenario/scenarioDef';
 import { applyScenario, type AppliedScene, type ScenarioHost } from './scenario/applyScenario';
 import type { TestBattleSummary } from '../ui/scenarioEditor';
 import { getUnitInstanceRenderer } from './unitInstances';
@@ -920,6 +920,8 @@ export class Game {
     private readonly itemInventory: string[][];
     /** per-SEAT tactical order charges (rally routes, etc.) — separate from pack items, never shared */
     private readonly tacticInventory: string[][];
+    /** per seat: what a scenario's bags put into its inventories (the editor takes it back on a rebuild) */
+    private scenarioGranted: ({ spells: string[]; runes: string[] } | undefined)[] = [];
     /** a lifeline collapse played this battle — hold the round-end beat for it */
     private collapseEndedRound = false;
     /** who paid to fire each oven — null = unlit, cleared when it resolves */
@@ -3977,11 +3979,15 @@ export class Game {
                 swingCamera: () => this.swingCameraHalfTurn(),
                 terrainChrome: (on) => this.hud.setEditorTerrainMode(on),
                 rebuild: (def) => this.rebuildScenarioBoard(def),
-                capture: (baseBuildings) =>
-                    captureScene(
+                capture: (baseBuildings) => {
+                    const captured = captureScene(
                         { types: this.types, placement: this.placement, techTree: this.techTree, primarySeat: (team) => primarySeatOf(this.seats, team) },
                         baseBuildings,
-                    ),
+                    );
+                    const placements = this.captureScenePlacements();
+                    if (placements.length > 0) captured.scene.placements = placements;
+                    return captured;
+                },
                 issues: (def) => normalizeScenario(def, this.types).issues,
                 packageName: activeLevel().scenarios.size > 0 ? (activeLevel().meta?.def?.name ?? level?.id ?? null) : null,
             },
@@ -4026,7 +4032,15 @@ export class Game {
         this.baseBuildingUnits.clear();
         this.hpBars.clear();
         this.selectedActor = null;
+        this.takeBackScenarioGrants();
+        // what was placed with spells and tactics comes from the draft again
+        this.spellStamps.length = 0;
+        this.oilStamps.length = 0;
+        this.rallyRoutes.length = 0;
         const applied = applyScenario(this.scenarioHost(), def);
+        resetOilFieldToBaseline({ oilField: this.oilField, oilBaseline: this.oilBaseline });
+        this.cancelTacticPlacement();
+        this.syncTacticVisuals();
         // the sandbox may move everything on the board, as if placed this round
         for (const unit of this.placement.allUnits()) unit.deployedRound = this.round;
         this.placement.refaceAll();
@@ -4066,7 +4080,116 @@ export class Game {
             techTree: this.techTree,
             primarySeat: (team) => primarySeatOf(this.seats, team),
             spawnBaseBuildings: (want) => this.spawnBaseBuildings(want),
+            grantInventory: (seat, spells, runes) => {
+                this.tacticInventory[seat]!.push(...spells);
+                this.itemInventory[seat]!.push(...runes);
+                const given = (this.scenarioGranted[seat] ??= { spells: [], runes: [] });
+                given.spells.push(...spells);
+                given.runes.push(...runes);
+            },
+            place: (seat, p) => this.placeFromScenario(seat, p),
         };
+    }
+
+    /**
+     * A spell / tactic placement from a scenario, put on the board as the placing UI would
+     * (same stamps, ids from the same counters), for the first battle to come — not an
+     * action in the log: the scenario puts it there again on every start, resume or replay.
+     */
+    private placeFromScenario(seat: SeatId, p: ScenePlacement): void {
+        // fires in the next battle: round 1 at a match's start, the current round in the editor
+        const round = Math.max(1, this.round);
+        if (p.kind === 'spell') {
+            const tactic = this.types.tactic(p.tacticId);
+            if (!tactic) return;
+            this.spellStamps.push({
+                id: nextTacticId(this.spellStampIds, seat),
+                tacticId: p.tacticId,
+                team: p.team,
+                seat,
+                x: p.x,
+                z: p.z,
+                ...(p.endX !== undefined && p.endZ !== undefined ? { endX: p.endX, endZ: p.endZ } : {}),
+                ...(p.yaw !== undefined ? { yaw: p.yaw } : {}),
+                placedRound: round,
+            });
+        } else if (p.kind === 'oilSpill') {
+            const tactic = this.types.tactic(OIL_SPILL_ID);
+            this.oilStamps.push({
+                id: nextTacticId(this.oilStampIds, seat),
+                team: p.team,
+                seat,
+                startX: p.startX,
+                startZ: p.startZ,
+                endX: p.endX,
+                endZ: p.endZ,
+                radius: tactic?.oilRadius ?? OIL_SPILL_RADIUS,
+                placedRound: round,
+                expiresRound: round + (tactic?.oilDurationRounds ?? OIL_SPILL_DURATION_ROUNDS) - 1,
+            });
+        } else {
+            this.rallyRoutes.push({
+                id: nextTacticId(this.rallyRouteIds, seat),
+                team: p.team,
+                seat,
+                startX: p.startX,
+                startZ: p.startZ,
+                midX: p.midX,
+                midZ: p.midZ,
+                endX: p.endX,
+                endZ: p.endZ,
+            });
+        }
+    }
+
+    /** the editor's board as placed with spells and tactics now (in the order they were made) */
+    private captureScenePlacements(): ScenePlacement[] {
+        const teamOf = (team: Team): 'player' | 'enemy' | null => (team === 'player' || team === 'enemy' ? team : null);
+        const out: ScenePlacement[] = [];
+        for (const s of this.spellStamps) {
+            const team = teamOf(s.team);
+            if (!team || s.placedRound !== this.round) continue;
+            out.push({
+                kind: 'spell',
+                team,
+                tacticId: s.tacticId,
+                x: s.x,
+                z: s.z,
+                ...(s.endX !== undefined && s.endZ !== undefined ? { endX: s.endX, endZ: s.endZ } : {}),
+                ...(s.yaw !== undefined ? { yaw: s.yaw } : {}),
+            });
+        }
+        for (const o of this.oilStamps) {
+            const team = teamOf(o.team);
+            if (!team || o.placedRound !== this.round) continue;
+            out.push({ kind: 'oilSpill', team, startX: o.startX, startZ: o.startZ, endX: o.endX, endZ: o.endZ });
+        }
+        for (const r of this.rallyRoutes) {
+            const team = teamOf(r.team);
+            if (!team) continue;
+            out.push({ kind: 'rallyRoute', team, startX: r.startX, startZ: r.startZ, midX: r.midX, midZ: r.midZ, endX: r.endX, endZ: r.endZ });
+        }
+        return out;
+    }
+
+    /**
+     * The editor rebuilds the board: what the scenario's bags handed out last time goes out
+     * of them again (one copy each — what the match added on its own stays), so the new
+     * draft's bags are not added on top.
+     */
+    private takeBackScenarioGrants(): void {
+        const takeOut = (bag: string[], ids: readonly string[]) => {
+            for (const id of ids) {
+                const at = bag.lastIndexOf(id);
+                if (at >= 0) bag.splice(at, 1);
+            }
+        };
+        for (const [seat, given] of this.scenarioGranted.entries()) {
+            if (!given) continue;
+            takeOut(this.tacticInventory[seat]!, given.spells);
+            takeOut(this.itemInventory[seat]!, given.runes);
+        }
+        this.scenarioGranted = [];
     }
 
     /**

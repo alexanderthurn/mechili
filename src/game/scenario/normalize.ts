@@ -204,6 +204,36 @@ export function normalizeScenario(raw: unknown, types: TypeRegistry): Normalized
         }
     }
 
+    // ---- the bags
+    for (const side of ['player', 'enemy'] as const) {
+        const stock = scene.inventory?.[side];
+        if (!stock) continue;
+        for (const id of stock.spells) if (!types.tactic(id)) warn(`scene.inventory.${side}: no spell "${id}" — dropped`);
+        for (const id of stock.runes) if (!types.rune(id)) warn(`scene.inventory.${side}: no rune "${id}" — dropped`);
+        stock.spells = stock.spells.filter((id) => types.tactic(id) !== null);
+        stock.runes = stock.runes.filter((id) => types.rune(id) !== null);
+    }
+
+    // ---- placed spells and tactics
+    if (scene.placements) {
+        scene.placements = scene.placements.filter((p, i) => {
+            const nums = Object.values(p).filter((v) => typeof v === 'number') as number[];
+            if (p.team !== 'player' && p.team !== 'enemy') {
+                error(`scene.placements[${i}]: team must be player or enemy`);
+                return false;
+            }
+            if (nums.some((n) => !Number.isFinite(n))) {
+                error(`scene.placements[${i}]: a coordinate is not a number`);
+                return false;
+            }
+            if (p.kind === 'spell' && !types.tactic(p.tacticId)) {
+                warn(`scene.placements[${i}]: no spell "${p.tacticId}" — dropped`);
+                return false;
+            }
+            return true;
+        });
+    }
+
     // ---- base buildings
     const buildingIds = new Set(types.baseBuildings.map((b) => b.id));
     for (const side of ['player', 'enemy'] as const) {

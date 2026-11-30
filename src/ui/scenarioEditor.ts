@@ -38,6 +38,8 @@ import type { ScenarioDef, SceneTeam, SceneUnit } from '../game/scenario/scenari
 import { nextWallTurn, type Unit, type UnitType } from '../game/units';
 import { rulesHtml, wireRules } from './scenarioRulesPanel';
 import { escapeHtml as esc } from './escapeHtml';
+import { iconHtml } from './iconAtlas';
+import { itemName, tacticName } from '../i18n/format';
 
 export interface ScenarioEditorHost {
     readonly types: TypeRegistry;
@@ -126,6 +128,7 @@ interface Carried {
     side: Side;
     collapsed: boolean;
     rulesOpen: boolean;
+    grantsOpen: boolean;
     /** the order of edits across both histories, so Ctrl+Z always takes back the last one */
     steps: Step[];
     redoSteps: Step[];
@@ -156,6 +159,8 @@ export class ScenarioEditor {
     private side: Side = 'player';
     private collapsed = false;
     private rulesOpen = false;
+    /** the Spells & runes section (closed until opened) */
+    private grantsOpen = false;
     private steps: Step[] = [];
     private redoSteps: Step[] = [];
     /** the package name as typed (applied on Save into package) */
@@ -188,6 +193,7 @@ export class ScenarioEditor {
             this.side = carried.side;
             this.collapsed = carried.collapsed;
             this.rulesOpen = carried.rulesOpen;
+            this.grantsOpen = carried.grantsOpen ?? false;
             this.steps = carried.steps;
             this.redoSteps = carried.redoSteps;
             // the ground turned as the armies are first, then the strokes recorded that way
@@ -360,6 +366,7 @@ export class ScenarioEditor {
             side: this.side,
             collapsed: this.collapsed,
             rulesOpen: this.rulesOpen,
+            grantsOpen: this.grantsOpen,
             steps: this.steps,
             redoSteps: this.redoSteps,
             terrainHistory: this.host.terrain?.exportHistory() ?? null,
@@ -410,7 +417,10 @@ export class ScenarioEditor {
         const captured = this.host.capture(new Set(this.applied.buildings));
         this.applied = { units: captured.units, buildings: captured.buildings };
         const nextView = structuredClone(this.view);
+        // the bags are the draft's own (the board can't tell what a scenario put into them)
+        const inventory = nextView.scene.inventory;
         nextView.scene = captured.scene;
+        if (inventory) nextView.scene.inventory = inventory;
         if (this.push(this.toCanonical(nextView))) {
             this.host.autosave(this.draft);
             this.render();
@@ -841,6 +851,7 @@ export class ScenarioEditor {
             (counts.horde > 0 ? btn('se-clear-horde', t('editor:clearHorde', { defaultValue: 'Clear horde' })) : '') +
             `</div>` +
             `</div>` +
+            this.grantsHtml(btn) +
             `<details class="se-section se-rules"${this.rulesOpen ? ' open' : ''}>` +
             `<summary>${t('editor:rules', { defaultValue: 'Rules' })}</summary>` +
             rulesHtml(draft, types) +
@@ -871,6 +882,78 @@ export class ScenarioEditor {
             `</div>`;
         while (rest.firstChild) this.bodyEl.appendChild(rest.firstChild);
         this.wireWindow();
+    }
+
+    /**
+     * Spells & runes: everything a side can hold in its bag — a click puts one into the bag
+     * of the side being built (it starts the scenario with it), a click on one it holds
+     * takes it out again.
+     */
+    private grantsHtml(btn: (cls: string, label: string, opts?: { data?: string; title?: string }) => string): string {
+        const types = this.host.types;
+        // the side being built is the view's player side
+        const stock = this.view.scene.inventory?.player ?? { spells: [], runes: [] };
+        const counted = (ids: readonly string[]) => {
+            const n = new Map<string, number>();
+            for (const id of ids) n.set(id, (n.get(id) ?? 0) + 1);
+            return [...n];
+        };
+        const spellLabel = (id: string) => {
+            const def = types.tactic(id);
+            return `${def ? iconHtml(def.icon) : ''}${esc(tacticName(id, def?.name))}`;
+        };
+        const runeLabel = (id: string) => {
+            const def = types.rune(id);
+            return `${def ? iconHtml(def.icon) : ''}${esc(itemName(id, def?.name))}`;
+        };
+        const held = [
+            ...counted(stock.spells).map(([id, n]) =>
+                btn('se-grant active', `${spellLabel(id)}${n > 1 ? ` ×${n}` : ''}`, {
+                    data: `data-grant="spells" data-id="${esc(id)}" data-take="1"`,
+                    title: t('editor:grantTake', { defaultValue: 'Click: take one out again' }),
+                }),
+            ),
+            ...counted(stock.runes).map(([id, n]) =>
+                btn('se-grant active', `${runeLabel(id)}${n > 1 ? ` ×${n}` : ''}`, {
+                    data: `data-grant="runes" data-id="${esc(id)}" data-take="1"`,
+                    title: t('editor:grantTake', { defaultValue: 'Click: take one out again' }),
+                }),
+            ),
+        ];
+        const give = t('editor:grantGive', { defaultValue: 'Click: into the bag of the side being built' });
+        const runeIds = [...types.baseRuneIds, ...types.advancedRuneIds];
+        return (
+            `<details class="se-section se-grants"${this.grantsOpen ? ' open' : ''}>` +
+            `<summary>${t('editor:grants', { defaultValue: 'Spells & runes' })}` +
+            (held.length ? ` · ${stock.spells.length + stock.runes.length}` : '') +
+            `</summary>` +
+            `<div class="se-grant-head">${t('editor:grantHeld', { defaultValue: '{{side}} starts with', side: this.teamName(this.side) })}</div>` +
+            `<div class="se-grant-list">${held.length ? held.join('') : `<span class="se-muted">${t('editor:grantNone', { defaultValue: 'nothing yet' })}</span>`}</div>` +
+            `<div class="se-grant-head">${t('editor:grantSpells', { defaultValue: 'Spells' })}</div>` +
+            `<div class="se-grant-list">` +
+            types.tactics.map((def) => btn('se-grant', spellLabel(def.id), { data: `data-grant="spells" data-id="${esc(def.id)}"`, title: give })).join('') +
+            `</div>` +
+            `<div class="se-grant-head">${t('editor:grantRunes', { defaultValue: 'Runes' })}</div>` +
+            `<div class="se-grant-list">` +
+            runeIds.map((id) => btn('se-grant', runeLabel(id), { data: `data-grant="runes" data-id="${esc(id)}"`, title: give })).join('') +
+            `</div>` +
+            `</details>`
+        );
+    }
+
+    /** one spell or rune into (or, `take`, out of) the bag of the side being built */
+    private grant(kind: 'spells' | 'runes', id: string, take: boolean): void {
+        const nextView = structuredClone(this.view);
+        const inv = (nextView.scene.inventory ??= { player: { spells: [], runes: [] }, enemy: { spells: [], runes: [] } });
+        const bag = inv.player[kind];
+        if (take) {
+            const at = bag.lastIndexOf(id);
+            if (at < 0) return;
+            bag.splice(at, 1);
+        } else {
+            bag.push(id);
+        }
+        this.commitView(nextView);
     }
 
     private wireWindow(): void {
@@ -909,6 +992,13 @@ export class ScenarioEditor {
                 return result.status;
             }),
         );
+        const grants = this.bodyEl.querySelector<HTMLDetailsElement>('.se-grants');
+        if (grants) {
+            grants.addEventListener('toggle', () => (this.grantsOpen = grants.open));
+            for (const el of grants.querySelectorAll<HTMLElement>('[data-grant]')) {
+                el.addEventListener('click', () => this.grant(el.dataset.grant as 'spells' | 'runes', el.dataset.id!, el.dataset.take === '1'));
+            }
+        }
         const rules = this.bodyEl.querySelector<HTMLDetailsElement>('.se-rules');
         if (rules) {
             rules.addEventListener('toggle', () => (this.rulesOpen = rules.open));

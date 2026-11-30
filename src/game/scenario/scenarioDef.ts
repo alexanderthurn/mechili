@@ -47,6 +47,22 @@ export interface SceneUnit {
 }
 
 /**
+ * Something a side has placed on the board with a spell or tactic at the start (world
+ * coordinates, as the placing UI stores them): a battle spell (fires in the first battle), an
+ * Oil Spill, a rally route. Each uses up one of the side's charges like a placement in play.
+ */
+export type ScenePlacement =
+    | { kind: 'spell'; team: 'player' | 'enemy'; tacticId: string; x: number; z: number; endX?: number; endZ?: number; yaw?: number }
+    | { kind: 'oilSpill'; team: 'player' | 'enemy'; startX: number; startZ: number; endX: number; endZ: number }
+    | { kind: 'rallyRoute'; team: 'player' | 'enemy'; startX: number; startZ: number; midX: number; midZ: number; endX: number; endZ: number };
+
+/** what a side starts with in its bag: spells (by tactic id) and runes (by rune id), one entry per copy */
+export interface SceneInventory {
+    spells: string[];
+    runes: string[];
+}
+
+/**
  * A base building at its anchor: omitted = normal level 1; `false` = not on the
  * board. `garrison` = manned posts for a type with a `garrison` attribute.
  */
@@ -126,6 +142,10 @@ export interface ScenarioDef {
         /** talents owned per side, per unit type (innate talents are implicit) */
         techs: { player: Record<string, string[]>; enemy: Record<string, string[]> };
         buildings: { player: SceneBuildings; enemy: SceneBuildings };
+        /** spells and runes each side starts with in its bag (omit = none) */
+        inventory?: { player: SceneInventory; enemy: SceneInventory };
+        /** spells and tactics placed on the board at the start (omit = none) */
+        placements?: ScenePlacement[];
     };
     objectives?: ScenarioObjective[];
 }

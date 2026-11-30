@@ -2053,6 +2053,11 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
 .mechili-scenario-editor .se-issues.error { color: #ff7a60; }
 .mechili-scenario-editor .se-status { min-height: 1.2em; color: ${u.brassLight}; }
 .mechili-scenario-editor .se-rules > summary { cursor: pointer; font-weight: 600; color: ${u.brassLight}; }
+.mechili-scenario-editor .se-grants > summary { cursor: pointer; font-weight: 600; color: ${u.brassLight}; }
+.mechili-scenario-editor .se-grant-head { margin-top: 6px; font-size: 0.85em; opacity: 0.8; }
+.mechili-scenario-editor .se-grant-list { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.mechili-scenario-editor .se-grant-list button { display: inline-flex; align-items: center; gap: 3px; padding: 2px 5px; font-size: 0.85em; }
+.mechili-scenario-editor .se-grant-list .m-icon { width: 16px; height: 16px; flex: none; }
 .mechili-scenario-editor .se-rules-grid { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
 .mechili-scenario-editor .se-rule { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
 .mechili-scenario-editor .se-rule > span { flex: 1 1 100%; color: ${u.textMuted}; font-size: 11px; }

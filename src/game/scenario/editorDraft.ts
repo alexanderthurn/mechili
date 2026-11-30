@@ -9,7 +9,7 @@ import type { LevelRef } from '../level';
 import { STANDARD_MAP, type MapSize } from '../map';
 import { DEFAULT_SETTINGS } from '../settings';
 import { boardCells, HORDE_MARGIN_CELLS } from './normalize';
-import { SCENARIO_VERSION, type ScenarioDef, type SceneTeam, type SceneUnit } from './scenarioDef';
+import { SCENARIO_VERSION, type ScenarioDef, type ScenePlacement, type SceneTeam, type SceneUnit } from './scenarioDef';
 
 export type MapPresetId = 'tiny' | 'compact' | 'standard' | 'wide' | 'deep';
 
@@ -118,6 +118,7 @@ export function hasBaseBuildings(types: TypeRegistry, def: ScenarioDef, side: 'p
 export function withoutTeam(def: ScenarioDef, team: SceneTeam): ScenarioDef {
     const next = structuredClone(def);
     next.scene.units = next.scene.units.filter((u) => u.team !== team);
+    if (next.scene.placements) next.scene.placements = next.scene.placements.filter((p) => p.team !== team);
     return next;
 }
 
@@ -144,8 +145,42 @@ export function tidyDraft(def: ScenarioDef): ScenarioDef {
         for (const [id, state] of Object.entries(buildings)) {
             if (state && state.level === 1 && !state.garrison && !state.destroyed) delete buildings[id];
         }
+        const stock = next.scene.inventory?.[side];
+        if (stock) {
+            stock.spells = [...stock.spells].sort();
+            stock.runes = [...stock.runes].sort();
+        }
+    }
+    const inv = next.scene.inventory;
+    if (inv && [inv.player, inv.enemy].every((s) => s.spells.length === 0 && s.runes.length === 0)) delete next.scene.inventory;
+    if (next.scene.placements) {
+        next.scene.placements = next.scene.placements
+            .map((p, i) => ({ p, i }))
+            .sort((a, b) => TEAM_ORDER[a.p.team] - TEAM_ORDER[b.p.team] || a.i - b.i)
+            .map(({ p }) => p);
+        if (next.scene.placements.length === 0) delete next.scene.placements;
     }
     return next;
+}
+
+/** a placement turned 180° around the board's center (world origin) and handed to the other side */
+function rotatedPlacement(p: ScenePlacement, team: 'player' | 'enemy'): ScenePlacement {
+    switch (p.kind) {
+        case 'spell':
+            return {
+                ...p,
+                team,
+                x: -p.x,
+                z: -p.z,
+                ...(p.endX !== undefined ? { endX: -p.endX } : {}),
+                ...(p.endZ !== undefined ? { endZ: -p.endZ } : {}),
+                ...(p.yaw !== undefined ? { yaw: p.yaw + Math.PI } : {}),
+            };
+        case 'oilSpill':
+            return { ...p, team, startX: -p.startX, startZ: -p.startZ, endX: -p.endX, endZ: -p.endZ };
+        case 'rallyRoute':
+            return { ...p, team, startX: -p.startX, startZ: -p.startZ, midX: -p.midX, midZ: -p.midZ, endX: -p.endX, endZ: -p.endZ };
+    }
 }
 
 const otherTeam = (team: SceneTeam): SceneTeam => (team === 'player' ? 'enemy' : team === 'enemy' ? 'player' : 'horde');
@@ -171,6 +206,12 @@ export function swapSides(types: TypeRegistry, def: ScenarioDef): ScenarioDef {
         player: structuredClone(def.scene.buildings.enemy),
         enemy: structuredClone(def.scene.buildings.player),
     };
+    if (def.scene.inventory) {
+        next.scene.inventory = { player: structuredClone(def.scene.inventory.enemy), enemy: structuredClone(def.scene.inventory.player) };
+    }
+    if (def.scene.placements) {
+        next.scene.placements = def.scene.placements.map((p) => rotatedPlacement(p, p.team === 'player' ? 'enemy' : 'player'));
+    }
     if (def.rules.sideHp !== 'commander') next.rules.sideHp = { player: def.rules.sideHp.enemy, enemy: def.rules.sideHp.player };
     return tidyDraft(next);
 }
@@ -187,6 +228,13 @@ export function mirrorSide(types: TypeRegistry, def: ScenarioDef, from: 'player'
     next.scene.units = [...def.scene.units.filter((u) => u.team !== to), ...copies];
     next.scene.techs[to] = structuredClone(def.scene.techs[from]);
     next.scene.buildings[to] = structuredClone(def.scene.buildings[from]);
+    if (def.scene.inventory) next.scene.inventory![to] = structuredClone(def.scene.inventory[from]);
+    if (def.scene.placements) {
+        next.scene.placements = [
+            ...def.scene.placements.filter((p) => p.team !== to),
+            ...def.scene.placements.filter((p) => p.team === from).map((p) => rotatedPlacement(p, to)),
+        ];
+    }
     return tidyDraft(next);
 }
 
