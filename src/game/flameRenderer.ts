@@ -51,47 +51,18 @@ export type BreathTongueSample = {
 type FlameTier = {
     /** hard cap on active tongue instances this frame */
     maxTongues: number;
-    /** fire-cell count at/below which we stack multiple tongues per cell */
-    lushCellCap: number;
-    /** max tongues per cell while lush (only if budget allows full coverage) */
-    lushTongues: number;
-    /** max tongues per cell on larger blazes (only if budget allows full coverage) */
-    denseTongues: number;
+    /** flames per burning cell on average (per area: the same density in a small or big fire) */
+    perCell: number;
     /** world-scale multiplier for tongue width/height (visual only) */
     sizeScale: number;
-    /** in a big blaze, the share of cells carrying a flame: base + extra in hot spots */
-    bigPick: number;
-    bigPickHot: number;
+    /** brightness of the ground's tongues (high / ultra stand out of glowing patches: dimmer, so they stay orange) */
+    gain: number;
 };
 
 const TIER: Record<'ultra' | 'high' | 'medium', FlameTier> = {
-    medium: {
-        maxTongues: 1024,
-        lushCellCap: 56,
-        lushTongues: 3,
-        denseTongues: 2,
-        sizeScale: 1.35,
-        bigPick: 0.12,
-        bigPickHot: 0.38,
-    },
-    high: {
-        maxTongues: 2048,
-        lushCellCap: 96,
-        lushTongues: 5,
-        denseTongues: 2,
-        sizeScale: 1.55,
-        bigPick: 0.28,
-        bigPickHot: 0.42,
-    },
-    ultra: {
-        maxTongues: 2048,
-        lushCellCap: 140,
-        lushTongues: 7,
-        denseTongues: 3,
-        sizeScale: 1.55,
-        bigPick: 0.5,
-        bigPickHot: 0.45,
-    },
+    medium: { maxTongues: 1024, perCell: 0.3, sizeScale: 1.35, gain: 1 },
+    high: { maxTongues: 2048, perCell: 0, sizeScale: 1.55, gain: 0.5 },
+    ultra: { maxTongues: 2048, perCell: 0, sizeScale: 1.55, gain: 0.5 },
 };
 
 const FLAME_VERT = /* glsl */ `
@@ -208,6 +179,7 @@ export class FlameRenderer {
     private readonly dummy = new Object3D();
     private time = 0;
     private tier: FlameTier = TIER.medium;
+    private bloomGain = 1;
     private breathCount = 0;
     private readonly breathX = new Float32Array(BREATH_ANCHOR_MAX);
     private readonly breathY = new Float32Array(BREATH_ANCHOR_MAX);
@@ -302,6 +274,7 @@ export class FlameRenderer {
         const q = quality;
         if (q === 'ultra' || q === 'high' || q === 'medium') {
             this.tier = TIER[q];
+            this.material.uniforms.uGain!.value = this.bloomGain * this.tier.gain;
             this.mesh.visible = true;
             this.tipMesh.visible = true;
             this.breathMesh.visible = true;
@@ -321,7 +294,8 @@ export class FlameRenderer {
      */
     setBloomGain(gain: number): void {
         const g = Math.max(0.05, gain);
-        this.material.uniforms.uGain!.value = g;
+        this.bloomGain = g;
+        this.material.uniforms.uGain!.value = g * this.tier.gain;
         this.tipMaterial.uniforms.uGain!.value = g;
         this.breathMaterial.uniforms.uGain!.value = g;
     }
@@ -375,54 +349,41 @@ export class FlameRenderer {
             return;
         }
 
-        const { maxTongues, lushCellCap, lushTongues, denseTongues, sizeScale, bigPick, bigPickHot } = this.tier;
+        const { maxTongues, perCell, sizeScale } = this.tier;
         let n = 0;
 
         if (field && maxTongues > 0) {
             let total = 0;
             field.forEachFireCell(now, () => total++);
             if (total > 0) {
-                const wantPerCell = total <= lushCellCap ? lushTongues : denseTongues;
-                let tonguesPerCell = 1;
-                let stride = 1;
-                if (total <= maxTongues) {
-                    tonguesPerCell = Math.min(wantPerCell, Math.max(1, Math.floor(maxTongues / total)));
-                } else {
-                    stride = Math.ceil(total / maxTongues);
-                }
-                const fillBoost = stride > 1 ? stride * 1.15 : 1;
-                let i = 0;
-                // A big blaze is not a lattice of one tongue per cell: only some cells carry a
-                // flame (more of them in its hot spots), set off the grid and bigger, so it reads
-                // as fewer, larger flames. Cells dying down carry none — their ground smoulders.
-                const big = total > lushCellCap;
+                // Flames per area, not per fire: every burning cell carries `perCell` flames on
+                // average (more in its hot spots, none where it is dying down), however big the
+                // blaze. Only past the hard cap does a huge blaze thin out evenly.
+                const thin = Math.min(1, maxTongues / (total * perCell));
                 field.forEachFireCell(now, (x, z, dps, until) => {
                     if (n >= maxTongues) return;
-                    if (i++ % stride !== 0) return;
                     const left = fireHeatLeft(until, now);
                     if (left < 0.3) return;
                     const hot = fireHotspot(x, z, now);
                     const heat = left * (0.35 + 0.65 * hot);
                     const pick = Math.abs(Math.sin(x * 4.898 + z * 7.233) * 24634.6345) % 1;
-                    if (big && pick > bigPick + bigPickHot * hot) return;
-                    const perCell = big ? 1 : tonguesPerCell;
-                    const spread = big ? 2.6 : 1.5;
-                    const grow = big ? 1.75 : 1;
-                    for (let t = 0; t < perCell && n < maxTongues; t++) {
+                    const want = perCell * (0.3 + 1.4 * hot) * thin;
+                    const count = Math.floor(want) + (pick < want - Math.floor(want) ? 1 : 0);
+                    for (let t = 0; t < count && n < maxTongues; t++) {
                         const h =
                             Math.abs(Math.sin(x * 12.9898 + z * 78.233 + t * 19.19) * 43758.5453) %
                             1;
                         const size =
                             (1.6 + h * 1.35 + Math.min(1, dps / 20) * 0.85) *
                             (0.35 + 0.8 * heat) *
-                            grow *
-                            sizeScale *
-                            (big ? 1 : fillBoost);
-                        const width = size * 0.8 * (stride > 1 ? 1.25 : 1);
+                            1.75 *
+                            sizeScale;
+                        // each flame its own width, so a blaze is no grid of equal cones
+                        const width = size * (0.6 + 0.45 * ((h * 31.7) % 1));
                         // burning ground keeps its flames low; a little taller the hotter
                         const height = size * (0.15 + 0.175 * heat);
-                        const jx = (((h * 13.7) % 1) - 0.5) * spread;
-                        const jz = ((((h * 7 + t * 3) % 1) - 0.5)) * spread;
+                        const jx = (((h * 13.7) % 1) - 0.5) * 2.6;
+                        const jz = ((((h * 7 + t * 3) % 1) - 0.5)) * 2.6;
                         this.dummy.position.set(x + jx, groundSupportAt(x + jx, z + jz) + 0.05, z + jz);
                         this.dummy.scale.set(width, height, 1);
                         this.dummy.updateMatrix();

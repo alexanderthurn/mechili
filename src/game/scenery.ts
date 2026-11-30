@@ -56,7 +56,7 @@ import {
     registerOuterHeight,
     summerDryUniform,
     hazardTimeShared,
-    fireCharcoalGroundUniform,
+    fireCharcoalGroundUniform, firePatchesUniform,
     worldHeightAt,
     type BattleMap,
 } from './map';
@@ -5187,6 +5187,7 @@ function attachHazardTint(
         shader.uniforms.uFlowerBoardHalf = halfRef!;
         shader.uniforms.uHazardTime = hazardTimeShared;
         shader.uniforms.uFireCharcoalGround = fireCharcoalGroundUniform;
+        shader.uniforms.uFirePatches = firePatchesUniform;
         shader.vertexShader = shader.vertexShader.replace(
             '#include <common>',
             `#include <common>
@@ -5211,6 +5212,7 @@ varying vec2 vFlowerHazUv;`,
 uniform sampler2D uFlowerHazardMask;
 uniform float uHazardTime;
 uniform float uFireCharcoalGround;
+uniform float uFirePatches;
 varying vec2 vFlowerHazUv;`,
         );
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -5230,11 +5232,11 @@ varying vec2 vFlowerHazUv;`,
   // Live ground fire (oil blaze or direct fire) — clears when haz.g dies
   float flicker = 0.55 + 0.45 * sin(uHazardTime * 9.0 + vFlowerHazUv.x * 40.0 + vFlowerHazUv.y * 28.0);
   vec3 fireCol = mix(vec3(0.18, 0.03, 0.0), vec3(1.0, 0.38, 0.05), flicker);
-  diffuseColor.rgb = mix(diffuseColor.rgb, fireCol, orangeM * ${fireMix});${alphaLine}
+  diffuseColor.rgb = mix(diffuseColor.rgb, fireCol, orangeM * ${fireMix} * (1.0 - uFirePatches));${alphaLine}
 }`,
         );
     };
     material.customProgramCacheKey = () =>
-        `${prevKey()}|hazard-tint-v11-${tree ? 'tree' : 'flower'}${fadeAlpha ? '-fade' : ''}`;
+        `${prevKey()}|hazard-tint-v12-${tree ? 'tree' : 'flower'}${fadeAlpha ? '-fade' : ''}`;
     material.needsUpdate = true;
 }

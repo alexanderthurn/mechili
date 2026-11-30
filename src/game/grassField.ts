@@ -33,7 +33,7 @@ import {
     Vector3,
     Vector4,
 } from 'three';
-import { mulberry32 } from './map';
+import { firePatchesUniform, mulberry32 } from './map';
 
 export interface GrassFieldOptions {
     halfW: number;
@@ -118,6 +118,8 @@ export class GrassField {
         uStainTint: { value: blankTexture(false) as Texture },
         uClear: { value: blankTexture(false) as Texture },
         uBoardOn: { value: 0 },
+        /** fire patches (high / ultra fire): live fire doesn't char the blades */
+        uFirePatches: firePatchesUniform,
     };
     private readonly blade = bladeGeometry();
     /** how many blades were placed */
@@ -147,6 +149,7 @@ uniform vec2 uBoardHalf;
 uniform vec4 uGrid;
 uniform sampler2D uHeightTex;
 uniform sampler2D uHazard;
+uniform float uFirePatches;
 uniform sampler2D uWear;
 uniform sampler2D uStainTint;
 uniform sampler2D uClear;
@@ -220,8 +223,9 @@ float boardHeight(vec2 p) {
         // pressed flat under the deployment plates (green pack plates, tutorial pads), so the
         // plate reads as a clean shape on the ground
         squash = max(squash, textureLod(uClear, buv, 0.0).r * 0.94);
-        fire = liveFire;
-        burn = max(scorch, liveFire);
+        // with fire patches the blades keep standing and green while it burns, only a faint glow
+        fire = liveFire * (1.0 - 0.75 * uFirePatches);
+        burn = max(scorch, liveFire * (1.0 - uFirePatches));
         // the board's snow thaws under fire, oil and acid, and on burnt ground
         melt = max(max(liveFire, oil), max(acidLive, scorch));
     }
@@ -320,7 +324,7 @@ varying float vSnow;
     nonPerturbedNormal = normal;`,
                     );
         };
-        mat.customProgramCacheKey = () => `grass-field-v11-plates-${WIND_CACHE_KEY}`;
+        mat.customProgramCacheKey = () => `grass-field-v12-plates-${WIND_CACHE_KEY}`;
         return mat;
     }
 

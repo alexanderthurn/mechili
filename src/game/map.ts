@@ -15,6 +15,7 @@ import {
 } from 'three';
 
 import { hypot } from './detMath';
+import { FIRE_PATCH_TILE, firePatchPlaceholder, firePatchTexture } from './firePatchTexture';
 import { TerrainGrid } from './terrainGrid';
 import { DEFAULT_TERRAIN_SHAPE, type TerrainShape } from './terrainShapes';
 import { groundDetailCacheKey, groundMaterialProfile, PHOTO_BLEND, WEAR_BLEND, bindCloseTileUniforms, closeTileInjectGlsl, closeTileSampleGlsl, closeTileUniformDecls, closeTileVertexShader, closeTileWeightFallbackGlsl, HEX_MAP_FRAGMENT_GLSL, HEX_TILE_FNS, HEX_TILE_UNIFORM_DECL, hexNormalFragmentMapsGlsl, LAWN_SNOW_COLOR_GLSL, SLOPE_ROCK_NORMAL, SLOPE_ROCK_NORMAL_APPLY_GLSL, texRGB, GRASS_VARIANTS, GRASS_VARIANTS_MAP_FRAGMENT_GLSL, grassVariantsGlsl, SLOPE_GROUND_FNS, groundZonesGlsl, slopeGroundGlsl, SNOW_SLOPE_HOLD_GLSL, SOFT_BLOB_MASK_GLSL, textureBombGlsl, WINTER_BARE_GROUND_GLSL } from './groundQuality';
@@ -45,7 +46,14 @@ export const fireCharcoalGroundUniform = { value: 0 };
 /** 1 while any ground fire is live, so the ground shader only reads the fire mask's neighbourhood then */
 export const fireLiveUniform = { value: 0 };
 /** how strongly burning ground is painted (high / ultra keep it faint and let the flames carry it) */
-export const fireGroundAlphaUniform = { value: 1 };
+
+/**
+ * 1 = burning ground is drawn as flickering fire patches on the bare ground (high / ultra:
+ * no layer under the fire), 0 = the orange burning sheet
+ */
+export const firePatchesUniform = { value: 0 };
+/** the baked fire patch texture (firePatchTexture.ts); a placeholder until patches are on */
+const firePatchTexUniform: { value: import('three').Texture } = { value: firePatchPlaceholder() };
 
 /** Shared battle time for fire flicker — ground + high/ultra vegetation hazard tint. */
 export const hazardTimeShared = { value: 0 };
@@ -372,6 +380,91 @@ const HAZARD_NOISE_GLSL =
     '}\n';
 
 /**
+ * High / ultra burning ground: no sheet under the fire — the ground stays as it is, and the
+ * fire is many small flat patches lying on it, each flaring up and dying down on its own
+ * timeline (some burn while others are out), grained by the ground's own texture (the fire
+ * catches on its bright blades and stones) and glowing red → orange → yellow. The flame
+ * tongues stand up out of them. Expects the rich-path fire locals (gw, fireB, fireHeat,
+ * liveFireAmt, orangeM, firePatchEmit) in scope.
+ */
+/**
+ * Helpers for {@link FIRE_PATCHES_GLSL} (outside main): the baked patch texture
+ * (firePatchTexture.ts — R grain, G lava swell, B patch shape, A the patch's random) and one
+ * layer's read of it: how strongly its patch burns here right now, and its grain.
+ */
+const FIRE_PATCH_TEX_GLSL =
+    'uniform sampler2D uFirePatchTex;\n' +
+    'void firePatchLayer( vec4 t, float heat, float time, inout float patchV, inout float grain, inout float core ) {\n' +
+    '\tfloat pr1 = t.a;\n' +
+    '\tfloat pr2 = fract( pr1 * 7.13 + 0.31 );\n' +
+    '\tfloat pr3 = fract( pr1 * 13.7 + 0.57 );\n' +
+    // its own slow timeline, like a coal on a barbecue: glows up over a few seconds, smoulders,
+    // sinks down to a faint glow and stays low a while before it comes up again
+    '\tfloat pph = fract( time / ( 7.0 + 6.0 * pr3 ) + pr1 * 7.0 );\n' +
+    '\tfloat plife = smoothstep( 0.0, 0.3, pph ) * ( 1.0 - smoothstep( 0.45, 0.85, pph ) );\n' +
+    // how far out from its centre it burns now (1 = its full size), smaller as it dies down
+    '\tfloat r = min( 1.0, ( 0.55 + 0.45 * plife ) * ( 0.65 + 0.5 * heat ) );\n' +
+    // and on top of that it pulses like lava, each patch at its own beat
+    '\tfloat ppulse = 0.6 + 0.4 * sin( time * ( 0.35 + 0.28 * pr2 ) + pr1 * 31.0 );\n' +
+    '\tfloat pv = ( 1.0 - smoothstep( r * 0.25, r, 1.0 - t.b ) ) * ( 0.25 + 0.75 * plife ) * ppulse;\n' +
+    '\tif ( pv > patchV ) {\n' +
+    '\t\tpatchV = pv;\n' +
+    '\t\tgrain = t.r;\n' +
+    // how near its centre: hot there, crimson toward its rim
+    '\t\tcore = smoothstep( 1.0 - r, 1.0 - r * 0.3, t.b );\n' +
+    '\t}\n' +
+    '}\n';
+
+const FIRE_PATCHES_GLSL =
+    '\tif ( uFirePatches > 0.5 ) {\n' +
+    '\t\tliveFireAmt = 0.0;\n' +
+    '\t\torangeM = 0.0;\n' +
+    '\t\tfloat patchArea = smoothstep( 0.1, 0.36, gw ) * ( 1.0 - fireB * 0.85 );\n' +
+    '\t\tif ( patchArea > 0.001 ) {\n' +
+    // two layers of the baked patches, turned and scaled against each other: twice the
+    // patches, and the tile's repeat doesn't show
+    `\t\t\tvec4 ft1 = texture2D( uFirePatchTex, vBoardXZ * ${(1 / FIRE_PATCH_TILE).toFixed(6)} );\n` +
+    `\t\t\tvec4 ft2 = texture2D( uFirePatchTex, mat2( 0.825, -0.565, 0.565, 0.825 ) * vBoardXZ * ${(1 / (FIRE_PATCH_TILE * 0.885)).toFixed(6)} + vec2( 0.37, 0.71 ) );\n` +
+    '\t\t\tfloat patchV = 0.0;\n' +
+    '\t\t\tfloat detail = 0.0;\n' +
+    '\t\t\tfloat core = 0.0;\n' +
+    '\t\t\tfirePatchLayer( ft1, fireHeat, uHazardTime, patchV, detail, core );\n' +
+    '\t\t\tfirePatchLayer( ft2, fireHeat, uHazardTime + 37.0, patchV, detail, core );\n' +
+    // Grain, not lines: a patch is a clump of many tiny glowing specks and short streaks (the
+    // texture's R). The patch sets how much of the grain glows: in its middle the clusters are
+    // full of specks, toward its rim only single specks are left.
+    '\t\t\tfloat density = smoothstep( 0.0, 1.0, patchV ) * patchArea;\n' +
+    '\t\t\tfloat cut = 0.86 - 0.5 * density;\n' +
+    '\t\t\tfloat inPatch = smoothstep( cut, cut + 0.07, detail ) * ( 0.4 + 0.6 * density );\n' +
+    // the hottest specks: where the grain peaks high above the cut
+    '\t\t\tfloat hotSpeck = smoothstep( cut + 0.1, cut + 0.2, detail );\n' +
+    // lava flow: the brightness swells and sinks slowly through the patch
+    '\t\t\tfloat lava = 0.7 + 0.3 * texture2D( uFirePatchTex, vBoardXZ * 0.0244 + vec2( uHazardTime * 0.011, -uHazardTime * 0.008 ) ).g;\n' +
+    // scattered embers glowing between the patches, blinking
+    '\t\t\tfloat emberDot = smoothstep( 0.8, 0.9, texture2D( uFirePatchTex, vBoardXZ * 0.083 + floor( uHazardTime * 0.8 ) * vec2( 0.37, 0.61 ) ).r ) * 0.5 * patchArea;\n' +
+    '\t\t\tfloat burnV = clamp( inPatch * lava + emberDot, 0.0, 1.0 );\n' +
+    // colour: a very dark red-orange is the fire's base tone; the veins run from deep crimson
+    // at a patch's rim to saturated orange in its hot centre — capped at orange (yellow only
+    // on the very hottest), so tone mapping doesn't wash them pale. The whole fire breathes a
+    // little hotter and cooler together.
+    '\t\t\tfloat patchHue = 0.5 + 0.5 * sin( uHazardTime * 1.6 );\n' +
+    '\t\t\tfloat heatC = clamp( core * 0.7 + hotSpeck * 0.3 + ( patchHue - 0.5 ) * 0.3, 0.0, 1.0 );\n' +
+    '\t\t\tvec3 patchCol = mix( vec3( 0.36, 0.025, 0.0 ), vec3( 0.92, 0.14, 0.0 ), smoothstep( 0.0, 0.55, heatC ) );\n' +
+    '\t\t\tpatchCol = mix( patchCol, vec3( 1.0, 0.28, 0.01 ), smoothstep( 0.55, 0.95, heatC ) );\n' +
+    '\t\t\tpatchCol = mix( patchCol, vec3( 1.0, 0.42, 0.04 ), smoothstep( 0.92, 1.0, heatC ) * hotSpeck );\n' +
+    // the soil inside a burning patch: not tinted brown (that read as dry clay), only dimmed a
+    // little and glowing a very dark red-orange of its own between the veins
+    '\t\t\tdiffuseColor.rgb *= 1.0 - density * 0.35;\n' +
+    '\t\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.06, 0.01, 0.0 ), smoothstep( 0.0, 0.5, burnV ) * 0.9 );\n' +
+    // the hottest veins of a hot centre glow well past the bloom threshold (~0.9), so they shine
+    // out on screen; the rest stays below it, so the fire doesn't bloom into a sheet
+    '\t\t\tfloat bloomBoost = 1.0 + 1.4 * smoothstep( 0.5, 0.95, heatC ) * hotSpeck;\n' +
+    '\t\t\tfirePatchEmit = patchCol * burnV * 1.2 * bloomBoost + vec3( 0.26, 0.025, 0.0 ) * density * lava * ( 0.4 + 0.6 * core ) * 0.55;\n' +
+    '\t\t\torangeM = burnV;\n' +
+    '\t\t}\n' +
+    '\t}\n';
+
+/**
  * Oil / fire / acid albedo. High/ultra: sluggish tar, active embers, bubbling acid.
  * Lower tiers keep a readable flat puddle.
  * Expects `footWear` (0..1 footstep / sand-wear strength) already in scope —
@@ -389,7 +482,9 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tfloat fireB = smoothstep(0.12, 0.48, haz.b);\n' +
         '\tfloat orangeM = fireG * (1.0 - fireB * 0.85);\n' +
         '\tfloat acidM = fireB * (1.0 - fireG * 0.85);\n' +
-        '\tfloat footPrint = smoothstep( 0.06, 0.36, footWear );\n';
+        '\tfloat footPrint = smoothstep( 0.06, 0.36, footWear );\n' +
+        // light the fire patches give off (added as emissive, so shadow doesn't dim them)
+        '\tvec3 firePatchEmit = vec3( 0.0 );\n';
     const oilFoot =
         // Footsteps thin the oil film and leave darker stirred-tar tracks.
         '\tfloat oilPrint = oilM * footPrint;\n' +
@@ -412,11 +507,11 @@ function groundHazardColorGlsl(rich: boolean): string {
             '\tvec3 orangeCol = mix(vec3(0.18, 0.03, 0.0), vec3(1.0, 0.32, 0.04), flicker);\n' +
             '\tvec3 tongueGround = mix(vec3(0.75, 0.12, 0.02), vec3(1.0, 0.5, 0.07), flicker);\n' +
             '\tvec3 liveFireCol = mix( orangeCol, tongueGround, uFireCharcoalGround );\n' +
+            // high / ultra: charred dark ground, glowing only a little — the flames carry the fire
             // dying down: glowing embers on charcoal
             '\tliveFireCol *= mix( 0.82, 1.18, fireHeat );\n' +
             '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
             '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
-            '\tliveFireAmt *= uFireGroundAlpha;\n' +
         '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
             '\tfloat bubble = 0.7 + 0.3 * sin(uHazardTime * 3.0 + vMacroUv.x * 60.0 - vMacroUv.y * 50.0);\n' +
             '\tvec3 acidCol = mix(vec3(0.04, 0.14, 0.02), vec3(0.38, 0.92, 0.12), bubble);\n' +
@@ -474,7 +569,7 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
         // the black border is see-through and thins out gradually into the ground
         '\tliveFireAmt = mix( fireIn * 0.6, liveFireAmt, fireLit );\n' +
-        '\tliveFireAmt *= uFireGroundAlpha;\n' +
+        FIRE_PATCHES_GLSL +
         '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
         // Acid: pulsing cells + lime rings (not oil-slow, not fire-flicker).
         '\tvec2 acidCell = floor( vBoardXZ * 0.52 );\n' +
@@ -1709,6 +1804,8 @@ export class BattleMap {
         // (The tongues tier also draws live charcoal from the hazard mask while it
         // burns; that clears with the fire and this scar is what remains.)
         if (!this.wearEnabled()) return;
+        // fire patches (high / ultra): no dark burn mark under the fire
+        if (firePatchesUniform.value > 0.5) return;
         const n = field.cellCols * field.cellRows;
         if (!this.fireScorchCells || this.fireScorchCells.length !== n) {
             this.fireScorchCells = new Uint8Array(n);
@@ -1960,8 +2057,10 @@ export class BattleMap {
     }
 
     /** how strongly burning ground is painted under its flames (1 = full) */
-    setFireGroundAlpha(alpha: number): void {
-        fireGroundAlphaUniform.value = alpha;
+    setFirePatches(on: boolean): void {
+        firePatchesUniform.value = on ? 1 : 0;
+        // baked on first use (a moment's work), then shared
+        if (on) firePatchTexUniform.value = firePatchTexture();
     }
 
     /** Weather-driven snow wash on the board (visual only, melts under fire/oil/acid). */
@@ -2198,7 +2297,13 @@ export class BattleMap {
         const earthOwn = !!slopeEarth && earthSampler === 'uSlopeEarth';
         const useCloseTile = detail && profile.closeRepeat > 1.01 && !off.has('closeTile');
         const richHazards = profile.tier === 'high' || profile.tier === 'ultra';
-        material.onBeforeCompile = (shader) => {
+        material.onBeforeCompile = (shader, renderer) => {
+            // High / ultra also read the fire patch texture: on a GPU with only 16 texture units
+            // that is one too many, so there the steep-slope rock goes without its normal map
+            const rockNormalTex =
+                slopeRock && slopeRockNormal && (!richHazards || renderer.capabilities.maxTextures > 16)
+                    ? slopeRockNormal
+                    : null;
             shader.uniforms.uMacro = { value: macro };
             shader.uniforms.uMacroBase = { value: new Color(THEME.terrain.base) };
             shader.uniforms.uMacroStrength = { value: detail ? profile.macroStrength : 1 };
@@ -2210,7 +2315,8 @@ export class BattleMap {
             shader.uniforms.uDryGrass = summerDryUniform;
             shader.uniforms.uFireCharcoalGround = fireCharcoalGroundUniform;
             shader.uniforms.uFireLive = fireLiveUniform;
-            shader.uniforms.uFireGroundAlpha = fireGroundAlphaUniform;
+            shader.uniforms.uFirePatches = firePatchesUniform;
+            shader.uniforms.uFirePatchTex = firePatchTexUniform;
             shader.uniforms.uBoardHalf = { value: new Vector2(this.halfW, this.halfH) };
             if (useDetail) {
                 shader.uniforms.uDetailScale = { value: profile.detailScale };
@@ -2239,12 +2345,12 @@ export class BattleMap {
                 );
             if (earthOwn) shader.uniforms.uSlopeEarth = { value: slopeEarth };
             if (slopeRock) shader.uniforms.uSlopeRock = { value: slopeRock };
-            if (slopeRock && slopeRockNormal) shader.uniforms.uSlopeRockNormal = { value: slopeRockNormal };
+            if (rockNormalTex) shader.uniforms.uSlopeRockNormal = { value: slopeRockNormal };
             let inject = '';
             let extraUniforms =
-                'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireCharcoalGround;\nuniform float uFireLive;\nuniform float uFireGroundAlpha;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
+                'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireCharcoalGround;\nuniform float uFireLive;\nuniform float uFirePatches;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
                 closeTileUniformDecls(profile);
-            if (richHazards) extraUniforms += HAZARD_NOISE_GLSL;
+            if (richHazards) extraUniforms += HAZARD_NOISE_GLSL + FIRE_PATCH_TEX_GLSL;
             if (hex) extraUniforms += HEX_TILE_UNIFORM_DECL + HEX_TILE_FNS;
             if (variants) extraUniforms += 'uniform sampler2D uGrassLush;\nuniform sampler2D uGrassDry;\nuniform sampler2D uGrassSparse;\n';
             // Footstep strength for oil/acid disturbance (set when wear mask is present).
@@ -2327,7 +2433,7 @@ export class BattleMap {
                 'varying vec3 vGroundWorld;\n' +
                 (earthOwn ? 'uniform sampler2D uSlopeEarth;\n' : '') +
                 (slopeRock ? 'uniform sampler2D uSlopeRock;\n' : '') +
-                (slopeRock && slopeRockNormal ? 'uniform sampler2D uSlopeRockNormal;\n' : '') +
+                (rockNormalTex ? 'uniform sampler2D uSlopeRockNormal;\n' : '') +
                 SLOPE_GROUND_FNS;
             // Ground types — lush / straw zones, stony and mossy patches, dry crests —
             // ahead of the slope layers, which then work on top of them
@@ -2350,7 +2456,7 @@ export class BattleMap {
                 worldNormal: 'transformDirectionByInverseViewMatrix( normalize( vNormal ), viewMatrix )',
                 earth: slopeEarth ? { sampler: earthSampler, uv: 'vMapUv * 0.7' } : null,
                 rock: slopeRock ? 'uSlopeRock' : null,
-                rockNormal: slopeRock && slopeRockNormal ? 'uSlopeRockNormal' : null,
+                rockNormal: rockNormalTex ? 'uSlopeRockNormal' : null,
                 hex: hexDetail,
             });
             inject += WINTER_BARE_GROUND_GLSL;
@@ -2397,7 +2503,8 @@ export class BattleMap {
                 '\t\tfireHalo = smoothstep( 0.02, 0.22, fring * 1.7 ) * ( 1.0 - fireCore ) * haloN;\n' +
                 '\t}\n' +
                 '\tvec3 charGround = mix( vec3( 0.06, 0.05, 0.04 ), diffuseColor.rgb * 0.24, 0.4 );\n' +
-                '\tdiffuseColor.rgb = mix( diffuseColor.rgb, charGround, fireCore * 0.92 + fireHalo * 0.22 );\n' +
+                // (not with fire patches — high / ultra fire keeps the ground as it is)
+                '\tdiffuseColor.rgb = mix( diffuseColor.rgb, charGround, ( fireCore * 0.92 + fireHalo * 0.22 ) * ( 1.0 - uFirePatches ) );\n' +
                 '\tsnowMask *= 1.0 - clamp( fireCore * 0.95 + fireHalo * 0.5, 0.0, 1.0 );\n' +
                 `\tdiffuseColor.rgb = mix( diffuseColor.rgb, ${LAWN_SNOW_COLOR_GLSL}, snowMask * 0.95 );\n` +
                 // wet, dark snow at the ring where it has half-thawed
@@ -2482,7 +2589,7 @@ export class BattleMap {
                 frag = frag.replace('#include <normal_fragment_maps>', normalInject);
             }
             if (hexNormals) frag = frag.replace('#include <normal_fragment_maps>', hexNormalFragmentMapsGlsl());
-            if (slopeRock && slopeRockNormal) {
+            if (rockNormalTex) {
                 frag = frag.replace(
                     '#include <clearcoat_normal_fragment_begin>',
                     `${SLOPE_ROCK_NORMAL_APPLY_GLSL}\n#include <clearcoat_normal_fragment_begin>`,
@@ -2503,10 +2610,15 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
                     `#include <roughnessmap_fragment>\n${HAZARD_ROUGHNESS_GLSL}`,
                 );
             }
+            // the fire patches glow on their own
+            frag = frag.replace(
+                '#include <emissivemap_fragment>',
+                '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += firePatchEmit;',
+            );
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v69${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v90${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }
