@@ -34,6 +34,7 @@ import {
     Vector4,
 } from 'three';
 import { firePatchesUniform, mulberry32 } from './map';
+import { GRASS_VARIANTS, SLOPE_GROUND_FNS } from './groundQuality';
 
 export interface GrassFieldOptions {
     halfW: number;
@@ -62,7 +63,9 @@ const GRASS_FAR = 170;
 const CHUNK = 16;
 /** the grid the grass mask is sampled on (world units) */
 const MASK_CELL = 2;
-const BLADE_SEGMENTS = 3;
+const BLADE_SEGMENTS = 4;
+/** blades per tuft on average (2 … 5) */
+const TUFT_AVG = 3.5;
 
 /** one blade: a strip from root (y 0) to tip (y 1), 1 unit wide at the root, a point at the tip */
 function bladeGeometry(): BufferGeometry {
@@ -142,6 +145,7 @@ export class GrassField {
             shader.uniforms.uWindStrength = windStrengthUniform;
             shader.vertexShader =
                 WIND_GLSL +
+                SLOPE_GROUND_FNS +
                 `attribute vec4 aBlade;   // root x, y, z, yaw
 attribute vec4 aShape;   // width, height, lean, tint
 uniform float uTime;
@@ -158,11 +162,13 @@ uniform float uSnowCover;
 varying float vSnow;
 varying vec4 vStain;
 varying vec3 vMark; // oil, acid, trampled
+varying float vBladeSide;
 varying float vBladeT;
 varying float vBladeTint;
 varying float vBladeY;
 varying float vBurn;
 varying float vFire;
+varying vec2 vZone;
 varying vec2 vBladeVar;
 float bladeHash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -255,6 +261,8 @@ float boardHeight(vec2 p) {
     // snow buries the lower half of every blade
     transformed.y -= snowAt * ${SNOW_BURY.toFixed(2)} * h;
     vBladeT = t;
+    // 0 on its left edge … 1 on its right: one side of the blade a little darker (volume)
+    vBladeSide = step(0.0, position.x);
     vBladeTint = aShape.w;
     vBladeY = root.y;
     vBurn = burn;
@@ -268,17 +276,32 @@ float boardHeight(vec2 p) {
     float lawnPatch = mix(mix(bladeHash(pi), bladeHash(pi + vec2(1.0, 0.0)), pf.x),
                           mix(bladeHash(pi + vec2(0.0, 1.0)), bladeHash(pi + vec2(1.0, 1.0)), pf.x), pf.y);
     vBladeVar = vec2(bladeHash(root.xz * 1.37 + 5.1), lawnPatch);
+    // the ground's own lush / straw zones under this blade (the same noise and edges the ground's
+    // grass variants use — groundQuality grassVariantsGlsl), so a blade on dry ground is dry too
+    {
+        float zoneA = slopeNoise(root.xz / 64.0 + 11.0) * 0.7 + slopeNoise(root.xz / 23.0 + 5.3) * 0.3;
+        vec2 outside = max(abs(root.xz) - uBoardHalf, 0.0);
+        float zoneEdge = (outside.x <= 0.0 && outside.y <= 0.0)
+            ? 1.0 - smoothstep(0.78, 0.94, max(abs(root.x) / uBoardHalf.x, abs(root.z) / uBoardHalf.y))
+            : smoothstep(25.0, 110.0, length(outside));
+        vZone = vec2(
+            smoothstep(${GRASS_VARIANTS.lush.from.toFixed(3)}, ${GRASS_VARIANTS.lush.to.toFixed(3)}, zoneA) * zoneEdge,
+            smoothstep(${GRASS_VARIANTS.dry.from.toFixed(3)}, ${GRASS_VARIANTS.dry.to.toFixed(3)}, zoneA) * zoneEdge
+        );
+    }
     // a living fire flickers along the blades it is eating
     vFire = fire * (0.65 + 0.35 * sin(uTime * 9.0 + root.x * 3.1 + root.z * 2.3));`,
                     );
             shader.fragmentShader =
                 `uniform float uSnowCover;
 uniform float uDryGrass;
+varying float vBladeSide;
 varying float vBladeT;
 varying float vBladeTint;
 varying float vBladeY;
 varying float vBurn;
 varying float vFire;
+varying vec2 vZone;
 varying vec2 vBladeVar;
 varying vec4 vStain;
 varying vec3 vMark;
@@ -289,14 +312,23 @@ varying float vSnow;
                         '#include <color_fragment>',
                         `#include <color_fragment>
     // deep green at the root (in the shade of the others), fresher toward the tip
-    vec3 root = vec3(0.028, 0.055, 0.014);
-    vec3 tip = mix(vec3(0.12, 0.19, 0.045), vec3(0.17, 0.21, 0.06), vBladeTint);
-    vec3 grass = mix(root, tip, smoothstep(0.0, 1.0, vBladeT));
+    vec3 root = mix(vec3(0.03, 0.048, 0.016), vec3(0.075, 0.064, 0.026), vZone.y);
+    // muted tips, greener or drier per tuft; only now and then a bright yellow-green one
+    vec3 tip = mix(vec3(0.08, 0.135, 0.036), vec3(0.115, 0.145, 0.046), vBladeTint);
+    tip = mix(tip, vec3(0.14, 0.17, 0.05), smoothstep(0.9, 1.0, vBladeTint));
+    // on the ground's straw zones the blades are straw too (olive-yellow, some still greenish);
+    // on its lush ones a deeper green
+    tip = mix(tip, mix(vec3(0.19, 0.165, 0.065), vec3(0.15, 0.15, 0.055), vBladeTint), vZone.y * 0.9);
+    tip *= mix(vec3(1.0), vec3(0.85, 1.04, 0.82), vZone.x);
+    // most of the blade stays close to the ground's dark olive; only its upper part turns lighter
+    vec3 grass = mix(root, tip, smoothstep(0.15, 1.0, vBladeT));
     // variation: every blade a little darker than the brightest (down to ~65%), some leaning
     // yellow and some blue-green, and whole patches of the lawn a shade apart
     float shade = mix(0.65, 1.0, vBladeVar.x) * mix(0.82, 1.0, vBladeVar.y);
-    vec3 hueShift = mix(vec3(0.92, 1.0, 1.12), vec3(1.14, 1.0, 0.78), vBladeTint * 0.6 + vBladeVar.y * 0.4);
+    vec3 hueShift = mix(vec3(0.92, 1.0, 1.1), vec3(1.08, 1.0, 0.86), vBladeTint * 0.6 + vBladeVar.y * 0.4);
     grass *= shade * hueShift;
+    // a blade is folded along its middle: one half catches less light
+    grass *= mix(0.74, 1.06, vBladeSide);
     vec3 dry = mix(grass * vec3(1.35, 1.15, 0.55), vec3(0.42, 0.36, 0.14), 0.3);
     grass = mix(grass, dry, uDryGrass * (0.6 + 0.4 * vBladeTint));
     // under snow the grass is white, the whole blade
@@ -326,7 +358,7 @@ varying float vSnow;
     nonPerturbedNormal = normal;`,
                     );
         };
-        mat.customProgramCacheKey = () => `grass-field-v13-plates-${WIND_CACHE_KEY}`;
+        mat.customProgramCacheKey = () => `grass-field-v18-tufts-${WIND_CACHE_KEY}`;
         return mat;
     }
 
@@ -380,24 +412,44 @@ varying float vSnow;
                 const shape: number[] = [];
                 let minY = Infinity;
                 let maxY = -Infinity;
-                for (let k = 0; k < tries; k++) {
-                    const x = x0 + rng() * CHUNK;
-                    const z = z0 + rng() * CHUNK;
-                    const d = Math.max(Math.abs(x) - o.halfW, Math.abs(z) - o.halfH);
+                // Grass grows in tufts, not as single spikes: the same number of blades, gathered
+                // in clumps of 3–7 that fan out from a common root, each bending outward
+                const tufts = Math.round(tries / TUFT_AVG);
+                for (let k = 0; k < tufts; k++) {
+                    const tx = x0 + rng() * CHUNK;
+                    const tz = z0 + rng() * CHUNK;
+                    const d = Math.max(Math.abs(tx) - o.halfW, Math.abs(tz) - o.halfH);
                     if ((!o.board && d < 0.5) || d > o.band) continue;
                     // full near the board, a little thinner further out (to ~half at the band's
                     // edge), and fading only over its last stretch so there is no line
                     const outT = Math.min(1, Math.max(0, (d - o.band * 0.4) / (o.band * 0.6)));
                     const edge = 1 - Math.min(1, Math.max(0, (d - o.band * 0.9) / (o.band * 0.1)));
                     const falloff = (1 - 0.5 * outT) * edge;
-                    if (rng() > maskAt(x, z) * falloff) continue;
-                    const y = o.height(x, z);
-                    // mostly short turf, now and then a taller stalk
-                    const h = rng() < 0.15 ? 0.5 + rng() * 0.3 : 0.28 + rng() * 0.22;
-                    blade.push(x, y - 0.03, z, rng() * Math.PI * 2);
-                    shape.push(0.06 + rng() * 0.05, h, (rng() - 0.3) * 0.45 * h, rng());
-                    minY = Math.min(minY, y);
-                    maxY = Math.max(maxY, y + h);
+                    if (rng() > maskAt(tx, tz) * falloff) continue;
+                    // the tuft: its size, height and colour (its blades vary a little around them)
+                    const count = 2 + Math.floor(rng() * 4);
+                    const tall = rng() < 0.12;
+                    const h0 = tall ? 0.5 + rng() * 0.25 : 0.26 + rng() * 0.2;
+                    const tint0 = rng();
+                    const spin = rng() * Math.PI * 2;
+                    for (let b = 0; b < count; b++) {
+                        // around the root, spread evenly round with some jitter
+                        const a = spin + (b / count) * Math.PI * 2 + (rng() - 0.5) * 0.9;
+                        const r = 0.02 + rng() * 0.08;
+                        const x = tx + Math.cos(a) * r;
+                        const z = tz + Math.sin(a) * r;
+                        const y = o.height(x, z);
+                        const h = h0 * (0.7 + rng() * 0.45);
+                        // facing so its bend points away from the tuft's middle; tall ones droop more
+                        const yaw = Math.atan2(Math.cos(a), Math.sin(a)) + (rng() - 0.5) * 0.5;
+                        const lean = (0.25 + rng() * 0.45 + (tall ? 0.2 : 0)) * h;
+                        const tint = Math.min(1, Math.max(0, tint0 + (rng() - 0.5) * 0.2));
+                        blade.push(x, y - 0.03, z, yaw);
+                        // narrow blades (a strip read too wide close up)
+                        shape.push(0.035 + rng() * 0.035, h, lean, tint);
+                        minY = Math.min(minY, y);
+                        maxY = Math.max(maxY, y + h);
+                    }
                 }
                 const n = blade.length / 4;
                 if (n === 0) continue;
