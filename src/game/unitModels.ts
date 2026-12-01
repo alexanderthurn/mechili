@@ -15,6 +15,7 @@ import {
     type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildWall, type WallBuildSpec } from './wallBuild';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { getGltfLoader } from '../engine/gltfLoader';
 import { detCos, detSin } from './detMath';
@@ -112,6 +113,8 @@ export interface ModelSpec {
     groundConform?: GroundConformSpec;
     /** Wing-flap shader stroke for a winged model (crow rider, bat, …), defined per model. */
     wingFlap?: WingFlapData;
+    /** a wall's plain stretch built in code at load, merlons and all, in place of its sections (wallBuild.ts) */
+    wallBuild?: WallBuildSpec;
 }
 
 function resolveModelSpec(data: ModelSpecData): ModelSpec {
@@ -883,8 +886,9 @@ async function loadUnitModelsNow(
             // shrink BEFORE cloning: clones share texture instances
             if (textureBudget) applyTextureBudget(gltf.scene, textureBudget);
             const h = (heights[id] || 1) * (spec.scale ?? 1);
+            const clone = prepareClone(gltf.scene);
             const root = normalize(
-                prepareClone(gltf.scene),
+                clone,
                 h,
                 spec.yaw,
                 spec.pitch,
@@ -892,6 +896,8 @@ async function loadUnitModelsNow(
                 spec.offset,
                 spec.stretch,
             );
+            // after the height is fitted, so the merlons stand on top without shrinking the wall
+            if (spec.wallBuild) buildWall(clone, spec.wallBuild);
             if (spec.bakePose && !spec.skinned) {
                 bakeSkinnedPose(root, gltf.animations ?? [], spec.bakePose);
             }

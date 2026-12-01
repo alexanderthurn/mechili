@@ -3,4 +3,15 @@
 // along a slope; aged oak and rusty iron textures. Built from wall.glb by a Blender script
 // (misc/make-gate.py).
 // Turned so its length runs across the battlefield (x).
-{ "file": "models/units/gate.glb", "yawDeg": 90, "scale": 0.87 }
+{
+    "file": "models/units/gate.glb",
+    "yawDeg": 90,
+    "scale": 0.87,
+    // its towers built in code like the wall's (wallBuild.ts, see wall.jsonc), so the two match
+    "wallBuild": {
+        "towers": ["left", "right"],
+        "tile": 0.64,
+        "plinth": { "height": 0.08, "out": 0.02 },
+        "tower": { "raise": 0.16, "width": 1.15, "band": 0.05, "overhang": 0.03, "merlonHeight": 0, "merlonThick": 0.045, "slit": { "width": 0.025, "height": 0.13, "at": 0.58 } },
+    },
+}

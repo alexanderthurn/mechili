@@ -113,6 +113,10 @@
         "wingFlap": {
           "$ref": "#/definitions/WingFlapData",
           "description": "Wing-flap shader stroke for a winged model (crow rider, bat, …), defined per model."
+        },
+        "wallBuild": {
+          "$ref": "#/definitions/WallBuildSpec",
+          "description": "a wall's plain stretch built in code at load, merlons and all, in place of its sections (wallBuild.ts)"
         }
       },
       "required": [
@@ -401,6 +405,161 @@
         "x"
       ],
       "description": "Wings along ±X → flap with local Z rotation (crow). Wings along ±Z → X rotation (dragon, +X forward)."
+    },
+    "WallBuildSpec": {
+      "type": "object",
+      "properties": {
+        "sections": {
+          "type": "string",
+          "description": "the model's plain sections, replaced: this name, or it with a number (`center`, `center2` …); omit = no wall between the towers (a gate)"
+        },
+        "towers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the towers (mesh names); meshes named after one (`leftbottom` …: rubble) go with it"
+        },
+        "tile": {
+          "type": "number",
+          "description": "the stone texture's height (× the model's height, its towers') — its width is twice that"
+        },
+        "plinth": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": "number"
+            },
+            "out": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "height",
+            "out"
+          ],
+          "additionalProperties": false,
+          "description": "the low, wider course at the foot of wall and towers: its height, how far it stands out (× the model's height)"
+        },
+        "merlons": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number"
+            },
+            "gap": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "width",
+            "gap",
+            "height"
+          ],
+          "additionalProperties": false,
+          "description": "merlons on the wall: width along it, the gap between two, how high (× the wall's height)"
+        },
+        "walk": {
+          "type": "object",
+          "properties": {
+            "depth": {
+              "type": "number"
+            },
+            "deck": {
+              "type": "number"
+            },
+            "post": {
+              "type": "number"
+            },
+            "postSpacing": {
+              "type": "number"
+            },
+            "tile": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "depth",
+            "deck",
+            "post",
+            "postSpacing",
+            "tile"
+          ],
+          "additionalProperties": false,
+          "description": "the wooden walkway behind the wall: how deep, its deck's thickness, posts (× the wall's height)"
+        },
+        "tower": {
+          "$ref": "#/definitions/TowerSpec",
+          "description": "the towers built too (in place of the model's), on the same footprint and as high"
+        }
+      },
+      "required": [
+        "towers",
+        "tile",
+        "plinth"
+      ],
+      "additionalProperties": false
+    },
+    "TowerSpec": {
+      "type": "object",
+      "properties": {
+        "raise": {
+          "type": "number",
+          "description": "how much higher than the model's tower it stands, and how wide (× the model's footprint)"
+        },
+        "width": {
+          "type": "number"
+        },
+        "band": {
+          "type": "number",
+          "description": "the stone band under its crown, stepped out on a sloped (corbelled) course: its height, how far out"
+        },
+        "overhang": {
+          "type": "number"
+        },
+        "merlonHeight": {
+          "type": "number",
+          "description": "the parapet round its top (unbroken): how high (0: none, a flat top), how thick"
+        },
+        "merlonThick": {
+          "type": "number"
+        },
+        "slit": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "at": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "at"
+          ],
+          "additionalProperties": false,
+          "description": "arrow slits on its three outer faces: width, height, their middle (× the tower's height)"
+        }
+      },
+      "required": [
+        "raise",
+        "width",
+        "band",
+        "overhang",
+        "merlonHeight",
+        "merlonThick",
+        "slit"
+      ],
+      "additionalProperties": false,
+      "description": "a built tower (× the model's height)"
     }
   },
   "allowComments": true,

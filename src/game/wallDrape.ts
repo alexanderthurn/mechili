@@ -1,5 +1,6 @@
 import { Box3, BufferAttribute, Matrix4, Mesh, Vector3, type Group } from 'three';
 import { worldHeightAt } from './map';
+import type { LevelY } from './wallBuild';
 
 /**
  * A wall laid over uneven ground (render-only; the sim's wall is a flat
@@ -30,6 +31,8 @@ export interface WallMeet {
 const SECTION_PREFIX = 'center';
 /** walkway pieces (see wallWalk.ts) — also sections, but meet at the walkways' height */
 const WALKWAY_PREFIX = 'centerWalk';
+/** the merlons (see wallBuild.ts) — a section, but one piece over the whole wall */
+const BATTLEMENTS = 'Battlements';
 
 const _member = new Matrix4();
 const _rel = new Matrix4();
@@ -81,7 +84,8 @@ export function drapeWall(
         // the model's two halves are one mesh twice, mirrored, overlapping a hair in the
         // middle — each stops at the centre instead, or the overlap flickers
         let half = 0;
-        if (section) {
+        // (the battlements and the built pieces (wallBuild.ts) run over the whole wall: neither half)
+        if (section && !mesh.name.includes(BATTLEMENTS) && !mesh.userData.levelY) {
             _box.makeEmpty();
             for (let i = 0; i < base.length; i += 3) _box.expandByPoint(_v.set(base[i]!, base[i + 1]!, base[i + 2]!));
             _box.getCenter(_v).applyMatrix4(_m);
@@ -94,8 +98,22 @@ export function drapeWall(
             _box.getCenter(_v).applyMatrix4(_m);
             rigidDy = worldHeightAt(_v.x, _v.z) - footY;
         }
+        // a built piece (wallBuild.ts: LevelY) on a taller wall — the level stretches the whole
+        // member upward: its upright faces' texture repeats instead of stretching, and a part it
+        // keeps (the merlons, the walkway's deck) holds its own size at its anchor
+        const ly = mesh.userData.levelY as LevelY | undefined;
+        const R = ly ? Math.max(1e-3, (member.scale.y / (member.scale.x || 1)) * (mesh.scale.y / (ly.sy1 || 1))) : 1;
+        const uvAttr = ly ? (mesh.geometry.getAttribute('uv') as BufferAttribute | undefined) : undefined;
+        const uvBase = uvAttr ? drapeUvBase(mesh, uvAttr) : null;
         for (let i = 0; i < base.length; i += 3) {
-            _v.set(base[i]!, base[i + 1]!, base[i + 2]!).applyMatrix4(_m);
+            const y = base[i + 1]!;
+            const kept = !!ly?.keep && y >= ly.keep.from;
+            const anchor = kept ? ly!.keep!.anchor : 0;
+            const by = kept ? anchor + (y - anchor) / R : y;
+            _v.set(base[i]!, by, base[i + 2]!).applyMatrix4(_m);
+            // a kept part rises with the wall at a joined end, but doesn't grow there
+            const yRef = kept ? _v.y - (by - anchor) * scaleY : _v.y;
+            if (uvAttr && uvBase && ly!.vy[i / 3]) uvAttr.setY(i / 3, uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y));
             let dy = rigidDy;
             let clamped = false;
             if (section) {
@@ -127,10 +145,10 @@ export function drapeWall(
                     const w = Math.max(0, 1 - along / WALL_DRAPE.blend);
                     k += ((walkway ? m.kWalk : m.k) - 1) * w * w * (3 - 2 * w);
                 }
-                if (k !== 1) dy += (_v.y - footY) * (k - 1);
+                if (k !== 1) dy += (yRef - footY) * (k - 1);
             }
             if (_v.y - footY < WALL_DRAPE.bottom) dy -= WALL_DRAPE.skirt;
-            pos.setY(i / 3, base[i + 1]! + dy / scaleY);
+            pos.setY(i / 3, by + dy / scaleY);
             if (clamped) {
                 _w.copy(_v).applyMatrix4(_mInv);
                 pos.setX(i / 3, _w.x);
@@ -141,6 +159,7 @@ export function drapeWall(
             }
         }
         pos.needsUpdate = true;
+        if (uvAttr) uvAttr.needsUpdate = true;
         mesh.geometry.computeBoundingBox();
         mesh.geometry.computeBoundingSphere();
     });
@@ -164,5 +183,18 @@ function drapeBase(mesh: Mesh): Float32Array {
     // a quantized GLB stores i16 positions: the draped heights need floats
     mesh.geometry.setAttribute('position', new BufferAttribute(base.slice(), 3));
     mesh.userData.drapeBase = base;
+    return base;
+}
+
+/** the mesh's texture coordinates as built (kept at its first drape, like its positions) */
+function drapeUvBase(mesh: Mesh, uv: BufferAttribute): Float32Array {
+    const kept = mesh.userData.drapeUv as Float32Array | undefined;
+    if (kept) return kept;
+    const base = new Float32Array(uv.count * 2);
+    for (let i = 0; i < uv.count; i++) {
+        base[i * 2] = uv.getX(i);
+        base[i * 2 + 1] = uv.getY(i);
+    }
+    mesh.userData.drapeUv = base;
     return base;
 }

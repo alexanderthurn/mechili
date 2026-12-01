@@ -23,7 +23,7 @@
         "upgradeCost": 25,
         // a button turns it into a gate (one way; its archers go, no refund)
         "makeGate": { "typeId": "gate", "cost": 50 },
-        "heightPerLevel": 0.25,
+        "heightPerLevel": 0.375,
         // every wall comes with its walkway (free): it shows which side is the back
         "autoWalk": true,
         // the wall stands this far toward its front, so wall + walkway fill the tile row
@@ -40,7 +40,7 @@
         // melee from its front side × meleeFront — and only weapons reaching ≥ frontReach
         // get over the stone from the front (the ogre's 3.4; a knight's 3 not)
         "posts": {
-            "count": 2, "unitTypeId": "archer", "spacing": 5, "back": 1.4, "top": 0.48, "crown": 0.8, "rise": 0.8,
+            "count": 2, "unitTypeId": "archer", "spacing": 5, "back": 1.4, "top": 0.48, "crown": 0.8, "rise": 1,
             "cover": { "splash": 0.2, "meleeFront": 0.3, "frontReach": 3.2 },
         },
     },

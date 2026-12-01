@@ -1,4 +1,5 @@
-import { BufferAttribute, Box3, Mesh, Vector3, type Group } from 'three';
+import { BufferAttribute, Box3, Mesh, Vector3, type Group, type MeshStandardMaterial } from 'three';
+import { FaceBuilder, wallFaceAt, wallWoodMaterial, type WallProfile } from './wallBuild';
 
 /**
  * Experiment: a walkway behind a wall, for archers to stand on and shoot over
@@ -19,7 +20,7 @@ export const WALL_WALK = {
      * the same gap below the crown, 0 = it stays at its level-1 height
      * (keep in step with the wall's `posts.rise`)
      */
-    rise: 0.8,
+    rise: 1,
 } as const;
 
 const SECTION_PREFIX = 'center';
@@ -45,7 +46,8 @@ export function setWallWalkMeshes(member: Group, on: boolean, backX: number, bac
         const mesh = o as Mesh;
         if (!mesh.isMesh) return;
         if (mesh.name.startsWith(WALK_PREFIX) || mesh.name.endsWith(WALK_END_SUFFIX)) existing.push(mesh);
-        else if (mesh.name.startsWith(SECTION_PREFIX)) sections.push(mesh);
+        // (not the battlements: they are a section to the drape, but no walkway is made of them)
+        else if (mesh.name.startsWith(SECTION_PREFIX) && !mesh.name.endsWith('Battlements')) sections.push(mesh);
         else if ((END_TOWERS as readonly string[]).includes(mesh.name)) towers.push(mesh);
     });
     if (!on) {
@@ -60,6 +62,26 @@ export function setWallWalkMeshes(member: Group, on: boolean, backX: number, bac
     /** where the walkway runs (its middle, depth axis) and how deep it is, for the end caps */
     let walkZ: number | null = null;
     let walkHalf = 0;
+    // a built wall (wallBuild.ts): a wooden walkway, no stone copies and no end caps
+    if (sections.some((s) => s.userData.wallProfile)) {
+        sections.forEach((section, i) => {
+            const profile = section.userData.wallProfile as WallProfile | undefined;
+            const parent = section.parent;
+            if (!profile || !parent) return;
+            // which way the section's depth (its parent's z, or x for a wall built along z) points, against "back"
+            const dir = profile.alongX ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
+            parent.localToWorld(_a.set(0, 0, 0));
+            parent.localToWorld(_b.copy(dir));
+            const sign = (_b.x - _a.x) * backX + (_b.z - _a.z) * backZ >= 0 ? 1 : -1;
+            const walk = woodWalk(profile, sign);
+            walk.name = `${WALK_PREFIX}${i}`;
+            walk.userData.walkFit = { sy: 1, bottom: profile.y0, minY: profile.y0 };
+            fitHeight(walk, 1);
+            walk.userData.levelY.sy1 = walk.scale.y;
+            parent.add(walk);
+        });
+        return;
+    }
     sections.forEach((section, i) => {
         const parent = section.parent;
         if (!parent) return;
@@ -166,4 +188,89 @@ function undrapedGeometry(section: Mesh) {
     const base = section.userData.drapeBase as Float32Array | undefined;
     if (base) geometry.setAttribute('position', new BufferAttribute(base.slice(), 3));
     return geometry;
+}
+
+let woodMaterial: MeshStandardMaterial | null = null;
+
+/**
+ * The wooden walkway behind a built wall (on its `sign` side of the depth axis):
+ * a plank deck against the wall's back, a beam under its outer edge, posts down to the ground.
+ * Built in the section's space as tall as the whole wall: fitHeight scales it down to the
+ * walkway's height (like the stone copies), and on a taller wall the deck and beam keep their
+ * size at the deck's top while the posts grow (wallDrape: levelY).
+ */
+function woodWalk(p: WallProfile, sign: number): Mesh {
+    const hgt = p.hgt;
+    const share = walkShare(1);
+    // a final height (level 1) as the geometry's (fitHeight scales it by `share` about the foot)
+    const G = (y: number) => p.y0 + (y - p.y0) / share;
+    const yTop = p.y0 + share * (p.y1 - p.y0);
+    const t = p.walk.deck * hgt;
+    const yDeck = yTop - t;
+    const beamH = t * 1.4;
+    const post = p.walk.post * hgt;
+    const k = 1 / (p.walk.tile * hgt);
+    // the deck: from a hair inside the wall's back face out to its outer edge
+    const dIn = wallFaceAt(p, yTop, sign) - sign * hgt * 0.01;
+    const dOut = wallFaceAt(p, yTop, sign) + sign * p.walk.depth * hgt;
+    const P = (l: number, y: number, d: number): [number, number, number] => (p.alongX ? [l, G(y), d] : [d, G(y), l]);
+    const dirL = p.alongX ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
+    const up = new Vector3(0, 1, 0);
+    const down = new Vector3(0, -1, 0);
+    const f = new FaceBuilder();
+    let seed = 7;
+    const rnd = () => {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+    };
+    /** a box from (la, ya, da) to (lb, yb, db) (final heights); `posts`: its sides' texture follows the level */
+    const box = (la: number, lb: number, ya: number, yb: number, da: number, db: number, uOff: number, posts: boolean) => {
+        const [d0, d1] = da < db ? [da, db] : [db, da];
+        const uvTop = (l: number, d: number): [number, number] => [uOff + l * k, d * k];
+        // (by the geometry's heights, as wallDrape reads them on a taller wall)
+        const uvL = (l: number, y: number): [number, number] => [uOff + l * k, G(y) * k];
+        const uvD = (d: number, y: number): [number, number] => [uOff + d * k, G(y) * k];
+        const vy = posts ? 1 : 0;
+        f.quad([P(la, yb, d0), P(lb, yb, d0), P(lb, yb, d1), P(la, yb, d1)], [uvTop(la, d0), uvTop(lb, d0), uvTop(lb, d1), uvTop(la, d1)], 0, up);
+        f.quad([P(la, ya, d0), P(lb, ya, d0), P(lb, ya, d1), P(la, ya, d1)], [uvTop(la, d0), uvTop(lb, d0), uvTop(lb, d1), uvTop(la, d1)], 0, down);
+        for (const [d, o] of [
+            [d1, 1],
+            [d0, -1],
+        ] as const) {
+            const n = (p.alongX ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0)).multiplyScalar(o);
+            f.quad([P(la, ya, d), P(lb, ya, d), P(lb, yb, d), P(la, yb, d)], [uvL(la, ya), uvL(lb, ya), uvL(lb, yb), uvL(la, yb)], vy, n);
+        }
+        for (const [l, o] of [
+            [lb, 1],
+            [la, -1],
+        ] as const) {
+            f.quad([P(l, ya, d0), P(l, ya, d1), P(l, yb, d1), P(l, yb, d0)], [uvD(d0, ya), uvD(d1, ya), uvD(d1, yb), uvD(d0, yb)], vy, dirL.clone().multiplyScalar(o));
+        }
+    };
+    // planks across the deck, each its own board: a hair apart, a hair uneven, its own grain
+    const plank = hgt * 0.11;
+    const count = Math.max(1, Math.round((p.l1 - p.l0) / plank));
+    const pw = (p.l1 - p.l0) / count;
+    for (let i = 0; i < count; i++) {
+        const la = p.l0 + i * pw + pw * 0.04;
+        const lb = p.l0 + (i + 1) * pw - pw * 0.04;
+        const lift = (rnd() - 0.5) * t * 0.3;
+        const reach = (rnd() - 0.5) * hgt * 0.03;
+        box(la, lb, yDeck, yTop + lift, dIn, dOut + sign * reach, rnd() * 4, false);
+    }
+    // the beam under the deck's outer edge, and a ledger along the wall
+    const dBeam = dOut - sign * post * 0.6;
+    box(p.l0, p.l1, yDeck - beamH, yDeck, dBeam - sign * post * 0.5, dBeam + sign * post * 0.5, 0.3, false);
+    box(p.l0, p.l1, yDeck - beamH * 0.8, yDeck, dIn, dIn + sign * post * 0.8, 0.7, false);
+    // posts under the beam, down to the ground (the drape sinks their feet into it)
+    const nPosts = Math.max(1, Math.round((p.l1 - p.l0) / (p.walk.postSpacing * hgt)));
+    const ps = (p.l1 - p.l0) / nPosts;
+    for (let i = 0; i < nPosts; i++) {
+        const lc = p.l0 + (i + 0.5) * ps;
+        box(lc - post / 2, lc + post / 2, p.y0, yDeck - beamH, dBeam - post / 2, dBeam + post / 2, rnd() * 4, true);
+    }
+    woodMaterial ??= wallWoodMaterial();
+    // (the geometry's own heights: G of the final ones)
+    const mesh = f.mesh('walk', woodMaterial, { sy1: share, k, keep: { from: G(yDeck - beamH) - 1e-6, anchor: G(yTop) } })!;
+    return mesh;
 }
