@@ -28,7 +28,7 @@ import {
     type Texture,
 } from 'three';
 import { assetUrl } from './assets';
-import { attachWallStone } from './wallStoneShader';
+import { attachWallStone, COURSES } from './wallStoneShader';
 
 export interface WallBuildSpec {
     /** the model's plain sections, replaced: this name, or it with a number (`center`, `center2` …);
@@ -141,6 +141,52 @@ export function wallWoodMaterial(): MeshStandardMaterial {
 
 type P3 = [number, number, number];
 
+/** value noise, 0…1 */
+function hash2(x: number, y: number): number {
+    const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return h - Math.floor(h);
+}
+function vnoise(x: number, y: number): number {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    let fx = x - ix;
+    let fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy);
+    const b = hash2(ix + 1, iy);
+    const c = hash2(ix, iy + 1);
+    const d = hash2(ix + 1, iy + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+const smooth = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+};
+
+/**
+ * Weathering baked into the stone's vertex colours (no cost per pixel): darker and lighter,
+ * greener patches larger than the texture, grime and damp at the foot, moss low and in patches.
+ * `y0`: the model's foot, `H`: its height (model units).
+ */
+export function stoneWeather(y0: number, H: number): (p: P3) => P3 {
+    return (p) => {
+        const a = (p[0] + p[2]) / H;
+        const y = p[1] / H;
+        const h = (p[1] - y0) / H;
+        const big = vnoise(a / 1.2, y / 1.2) * 0.6 + vnoise(a / 3 + 13.1, y / 3) * 0.4;
+        let c = 0.78 + (1.14 - 0.78) * big;
+        const foot = 1 - smooth(0, 0.2, h);
+        c *= 1 - 0.32 * foot;
+        let moss = smooth(0.58, 0.85, vnoise(a / 0.6 + 7, y / 0.6)) * (0.3 + 0.7 * foot);
+        moss = Math.max(moss, foot * 0.35 * smooth(0.4, 0.8, vnoise(a / 0.25 + 2, y / 0.25)));
+        const m = moss * 0.6;
+        return [c * (1 - m + m * 0.72), c * (1 - m + m * 0.92), c * (1 - m + m * 0.55)];
+    };
+}
+
+type UV = [number, number];
+
 /** a mesh's triangles, flat-shaded, with the marks LevelY needs */
 export class FaceBuilder {
     readonly pos: number[] = [];
@@ -148,15 +194,19 @@ export class FaceBuilder {
     readonly uv: number[] = [];
     readonly vy: number[] = [];
     readonly col: number[] = [];
-    readonly hgt: number[] = [];
-    /** set: each vertex's height above `[0]` as a fraction of `[1]` (attribute wallH: wallStoneShader) */
-    heightRef: [number, number] | null = null;
     /** the colour the next faces take (multiplies the texture; white = as it is) */
     color: P3 = [1, 1, 1];
+    /** set: each vertex's colour also × this (the stone's weathering, see stoneWeather) */
+    weather: ((p: P3) => P3) | null = null;
+    /**
+     * set: upright faces are cut along the texture's courses (v, `rowK` = 1 per texture height)
+     * and every `segLen` across — so the weathering has vertices to vary on
+     */
+    rows: { k: number; segLen: number } | null = null;
     private colored = false;
 
     /** one triangle facing `out` (its winding turned to match) */
-    tri(a: P3, b: P3, c: P3, ua: [number, number], ub: [number, number], uc: [number, number], vy: number, out: Vector3): void {
+    tri(a: P3, b: P3, c: P3, ua: UV, ub: UV, uc: UV, vy: number, out: Vector3): void {
         const n = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
         if (n.lengthSq() < 1e-14) return;
         n.normalize();
@@ -174,16 +224,52 @@ export class FaceBuilder {
             this.nrm.push(n.x, n.y, n.z);
             this.uv.push(t[0], t[1]);
             this.vy.push(vy);
-            this.col.push(...this.color);
-            if (this.heightRef) this.hgt.push((p[1] - this.heightRef[0]) / this.heightRef[1]);
+            const w = this.weather ? this.weather(p) : null;
+            this.col.push(this.color[0] * (w ? w[0] : 1), this.color[1] * (w ? w[1] : 1), this.color[2] * (w ? w[2] : 1));
         }
-        if (this.color.some((c) => c !== 1)) this.colored = true;
+        if (this.weather || this.color.some((c) => c !== 1)) this.colored = true;
     }
 
-    /** a quad (corners in order around it) facing `out` */
-    quad(c: [P3, P3, P3, P3], t: [[number, number], [number, number], [number, number], [number, number]], vy: number, out: Vector3): void {
-        this.tri(c[0], c[1], c[2], t[0], t[1], t[2], vy, out);
-        this.tri(c[0], c[2], c[3], t[0], t[2], t[3], vy, out);
+    /** a quad (corners in order around it: bottom edge, then top edge back) facing `out` */
+    quad(c: [P3, P3, P3, P3], t: [UV, UV, UV, UV], vy: number, out: Vector3): void {
+        const rows = this.rows;
+        // only an upright face with level bottom and top edges is cut (its v runs up it)
+        if (!rows || !vy || Math.abs(c[0][1] - c[1][1]) > 1e-9 || Math.abs(c[2][1] - c[3][1]) > 1e-9 || Math.abs(t[3][1] - t[0][1]) < 1e-9) {
+            this.tri(c[0], c[1], c[2], t[0], t[1], t[2], vy, out);
+            this.tri(c[0], c[2], c[3], t[0], t[2], t[3], vy, out);
+            return;
+        }
+        const vA = t[0][1];
+        const vB = t[3][1];
+        const cuts = [0];
+        const lo = Math.min(vA, vB);
+        const hi = Math.max(vA, vB);
+        for (let n = Math.floor(lo); n <= Math.ceil(hi); n++) {
+            for (const f of COURSES) {
+                const v = n + f;
+                if (v > lo + 1e-6 && v < hi - 1e-6) cuts.push((v - vA) / (vB - vA));
+            }
+        }
+        cuts.push(1);
+        cuts.sort((x, y) => x - y);
+        const len = Math.max(Math.hypot(c[1][0] - c[0][0], c[1][2] - c[0][2]), Math.hypot(c[2][0] - c[3][0], c[2][2] - c[3][2]));
+        const ns = Math.max(1, Math.ceil(len / rows.segLen));
+        const lerp3 = (p: P3, q: P3, f: number): P3 => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f];
+        const lerp2 = (p: UV, q: UV, f: number): UV => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+        const at = (s: number, r: number): [P3, UV] => [
+            lerp3(lerp3(c[0], c[1], s), lerp3(c[3], c[2], s), r),
+            lerp2(lerp2(t[0], t[1], s), lerp2(t[3], t[2], s), r),
+        ];
+        for (let i = 0; i < cuts.length - 1; i++) {
+            for (let j = 0; j < ns; j++) {
+                const [p0, u0] = at(j / ns, cuts[i]!);
+                const [p1, u1] = at((j + 1) / ns, cuts[i]!);
+                const [p2, u2] = at((j + 1) / ns, cuts[i + 1]!);
+                const [p3, u3] = at(j / ns, cuts[i + 1]!);
+                this.tri(p0, p1, p2, u0, u1, u2, vy, out);
+                this.tri(p0, p2, p3, u0, u2, u3, vy, out);
+            }
+        }
     }
 
     mesh(name: string, material: MeshStandardMaterial, level: Omit<LevelY, 'vy'>): Mesh | null {
@@ -192,7 +278,6 @@ export class FaceBuilder {
         g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
         g.setAttribute('normal', new Float32BufferAttribute(this.nrm, 3));
         g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2));
-        if (this.heightRef) g.setAttribute('wallH', new Float32BufferAttribute(this.hgt, 1));
         if (this.colored) {
             g.setAttribute('color', new Float32BufferAttribute(this.col, 3));
             material.vertexColors = true;
@@ -340,7 +425,8 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     // one piece over the whole wall, merlons and all (the model's sections were two mirrored
     // halves): one draw per wall
     const f = new FaceBuilder();
-    f.heightRef = [all.min.y, H];
+    f.weather = stoneWeather(all.min.y, H);
+    f.rows = { k, segLen: hgt * 0.2 };
     const front = dirD.clone();
     const back = dirD.clone().negate();
     // plinth: front, its ledge, back, its ledge
@@ -377,9 +463,13 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
         return seed / 233280;
     };
     for (let i = 0; i < n * 2; i++) {
-        const lc = centre + (i - n + 0.5) * period;
-        const a = lc - w / 2;
-        const b = lc + w / 2;
+        // each a little wider or narrower and off its place, so the gaps between them differ too
+        // (kept inside its own stretch: no two touch, and the pattern still turns at the towers)
+        const room = period * 0.5 - period * 0.12;
+        const half = Math.min(room, (w / 2) * (0.82 + 0.36 * rnd()));
+        const lc = centre + (i - n + 0.5) * period + (rnd() - 0.5) * 2 * (room - half);
+        const a = lc - half;
+        const b = lc + half;
         const top = y1 + mh * (0.97 + 0.06 * rnd());
         // a low hipped coping on top, its ridge along the wall
         const ridge = top + mh * 0.16;
@@ -504,7 +594,8 @@ function buildTowers(
         const yTop = b.max.y + ts.raise * H;
         const outSide = Math.sign(cl - middle) || 1;
         const f = new FaceBuilder();
-        f.heightRef = [y0, H];
+        f.weather = stoneWeather(y0, H);
+        f.rows = { k, segLen: H * 0.15 };
         type Q = [[number, number], [number, number], [number, number], [number, number]];
         /** the four sides between a lower rectangle (half sizes aL, aD at yA) and an upper one */
         /** (`inward`: facing into the rectangle — a parapet's inner side) */
