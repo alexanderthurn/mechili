@@ -46,6 +46,9 @@ export interface WallBuildSpec {
     walk?: { depth: number; deck: number; post: number; postSpacing: number; tile: number };
     /** the towers built too (in place of the model's), on the same footprint and as high */
     tower?: TowerSpec;
+    /** the model's wooden parts (by material name prefix, e.g. the gate's `gateWood…`) put in the
+     *  walkway's timber: each part one board of it, in its own shade */
+    woodParts?: string;
 }
 
 /** a built tower (× the model's height) */
@@ -326,6 +329,7 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
         towerBoxes.length < 2 || Math.abs(towerBoxes[0]!.getCenter(new Vector3()).x - towerBoxes[1]!.getCenter(new Vector3()).x) >=
             Math.abs(towerBoxes[0]!.getCenter(new Vector3()).z - towerBoxes[1]!.getCenter(new Vector3()).z);
     if (spec.tower) buildTowers(scene, spec, spec.tower, towers, towerBoxes, rubble, towerAlongX, all.min.y, H);
+    if (spec.woodParts) retimber(scene, spec.woodParts);
     if (sections.length === 0 || !spec.merlons || !spec.walk) return;
     const merlonSpec = spec.merlons;
     const walkSpec = spec.walk;
@@ -715,4 +719,69 @@ function buildTowers(
         tower.removeFromParent();
         scene.add(m);
     });
+}
+
+/** where the wood texture's boards meet, across it (textures/wall/wood-albedo.webp: five boards) */
+export const WOOD_BOARDS = [0, 0.201, 0.4, 0.601, 0.802, 1] as const;
+
+/**
+ * Put the model's wooden parts (material name starting `prefix`) in the walkway's timber: each
+ * part (a plank, a brace) gets one board of the texture across it, the grain along its longer
+ * side on every face, from its own spot along it, in its own shade (vertex colours).
+ */
+function retimber(scene: Object3D, prefix: string): void {
+    const wood = wallWoodMaterial();
+    wood.vertexColors = true;
+    let seed = 5;
+    const rnd = () => {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+    };
+    const parts: Mesh[] = [];
+    scene.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+        if (mesh.material.name.startsWith(prefix)) parts.push(mesh);
+    });
+    for (const mesh of parts) {
+        const g = mesh.geometry.clone();
+        const pos = g.getAttribute('position');
+        let nrm = g.getAttribute('normal');
+        if (!nrm) {
+            g.computeVertexNormals();
+            nrm = g.getAttribute('normal');
+        }
+        g.computeBoundingBox();
+        const size = g.boundingBox!.getSize(new Vector3());
+        const min = g.boundingBox!.min;
+        const ext = [size.x, size.y, size.z];
+        const lo = [min.x, min.y, min.z];
+        const board = Math.min(WOOD_BOARDS.length - 2, Math.floor(rnd() * (WOOD_BOARDS.length - 1)));
+        const b0 = WOOD_BOARDS[board]!;
+        const bw = WOOD_BOARDS[board + 1]! - b0;
+        const vOff = rnd() * 4;
+        const shade = 0.68 + 0.32 * rnd();
+        const uv = new Float32Array(pos.count * 2);
+        const col = new Float32Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++) {
+            const p = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+            const n = [Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i)), Math.abs(nrm.getZ(i))];
+            // the face's own two axes (off its normal): the grain along the longer, the board across the other
+            const facing = n[0]! >= n[1]! && n[0]! >= n[2]! ? 0 : n[1]! >= n[2]! ? 1 : 2;
+            const axes = [0, 1, 2].filter((a) => a !== facing);
+            const [along, acrossAx] = ext[axes[0]!]! >= ext[axes[1]!]! ? [axes[0]!, axes[1]!] : [axes[1]!, axes[0]!];
+            const x = ext[acrossAx]! > 1e-9 ? (p[acrossAx]! - lo[acrossAx]!) / ext[acrossAx]! : 0.5;
+            // as long along the grain as the texture's boards are (five times their width)
+            const wAcross = Math.max(1e-6, Math.min(ext[axes[0]!]!, ext[axes[1]!]!, ext[acrossAx]!));
+            uv[i * 2] = b0 + bw * (0.06 + 0.88 * x);
+            uv[i * 2 + 1] = vOff + (p[along]! - lo[along]!) / (wAcross * 5);
+            col[i * 3] = shade;
+            col[i * 3 + 1] = shade * 0.97;
+            col[i * 3 + 2] = shade * 0.93;
+        }
+        g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+        g.setAttribute('color', new Float32BufferAttribute(col, 3));
+        mesh.geometry = g;
+        mesh.material = wood;
+    }
 }

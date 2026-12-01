@@ -494,6 +494,10 @@
         "tower": {
           "$ref": "#/definitions/TowerSpec",
           "description": "the towers built too (in place of the model's), on the same footprint and as high"
+        },
+        "woodParts": {
+          "type": "string",
+          "description": "the model's wooden parts (by material name prefix, e.g. the gate's `gateWood…`) put in the walkway's timber: each part one board of it, in its own shade"
         }
       },
       "required": [

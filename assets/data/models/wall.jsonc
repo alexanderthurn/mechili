@@ -16,9 +16,9 @@
         "tile": 0.64,
         "plinth": { "height": 0.08, "out": 0.02 },
         "merlons": { "width": 0.48, "gap": 0.48, "height": 0.2 },
-        // deck: how far it reaches behind the wall, its thickness; posts: thickness, spacing;
+        // deck: how far it reaches behind the wall, its thickness; posts: thickness, spacing (0: none);
         // the wood texture's size
-        "walk": { "depth": 0.38, "deck": 0.05, "post": 0.06, "postSpacing": 0.55, "tile": 0.5 },
+        "walk": { "depth": 0.38, "deck": 0.05, "post": 0.06, "postSpacing": 0, "tile": 0.5 },
         // the band under the crown (and how far it steps out), the parapet round the top (0: none), arrow slits
         "tower": { "raise": 0.16, "width": 1.15, "band": 0.05, "overhang": 0.03, "merlonHeight": 0, "merlonThick": 0.045, "slit": { "width": 0.025, "height": 0.13, "at": 0.58 } },
     },

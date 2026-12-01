@@ -13,5 +13,7 @@
         "tile": 0.64,
         "plinth": { "height": 0.08, "out": 0.02 },
         "tower": { "raise": 0.16, "width": 1.15, "band": 0.05, "overhang": 0.03, "merlonHeight": 0, "merlonThick": 0.045, "slit": { "width": 0.025, "height": 0.13, "at": 0.58 } },
+        // the doors' planks and braces in the walkway's weathered timber (the iron stays)
+        "woodParts": "gateWood",
     },
 }
