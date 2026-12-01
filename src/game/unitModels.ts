@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildWall, type WallBuildSpec } from './wallBuild';
+import { attachWallStone } from './wallStoneShader';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { getGltfLoader } from '../engine/gltfLoader';
 import { detCos, detSin } from './detMath';
@@ -521,6 +522,7 @@ function uniquifyMaterials(root: Object3D): void {
             const src = m as MeshStandardMaterial;
             const c = src.clone();
             // clone() resets onBeforeCompile; keep building snow if the template had it
+            if (src.userData.wallStone) attachWallStone(c);
             if (src.userData.wantsBuildingSnow) attachBuildingSnow(c);
             return c;
         });

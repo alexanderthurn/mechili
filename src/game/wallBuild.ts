@@ -28,6 +28,7 @@ import {
     type Texture,
 } from 'three';
 import { assetUrl } from './assets';
+import { attachWallStone } from './wallStoneShader';
 
 export interface WallBuildSpec {
     /** the model's plain sections, replaced: this name, or it with a number (`center`, `center2` …);
@@ -118,13 +119,15 @@ function texture(url: string, color: boolean): Texture {
 
 /** shared by every wall (each clone takes its own copy of the material, the textures stay shared) */
 export function wallStoneMaterial(): MeshStandardMaterial {
-    return new MeshStandardMaterial({
+    const m = new MeshStandardMaterial({
         map: texture(assetUrl('textures/wall/stone-albedo.webp'), true),
         normalMap: texture(assetUrl('textures/wall/stone-normal.webp'), false),
         roughness: 0.95,
         metalness: 0,
         envMapIntensity: 1.1,
     });
+    attachWallStone(m);
+    return m;
 }
 
 export function wallWoodMaterial(): MeshStandardMaterial {
@@ -145,6 +148,9 @@ export class FaceBuilder {
     readonly uv: number[] = [];
     readonly vy: number[] = [];
     readonly col: number[] = [];
+    readonly hgt: number[] = [];
+    /** set: each vertex's height above `[0]` as a fraction of `[1]` (attribute wallH: wallStoneShader) */
+    heightRef: [number, number] | null = null;
     /** the colour the next faces take (multiplies the texture; white = as it is) */
     color: P3 = [1, 1, 1];
     private colored = false;
@@ -169,6 +175,7 @@ export class FaceBuilder {
             this.uv.push(t[0], t[1]);
             this.vy.push(vy);
             this.col.push(...this.color);
+            if (this.heightRef) this.hgt.push((p[1] - this.heightRef[0]) / this.heightRef[1]);
         }
         if (this.color.some((c) => c !== 1)) this.colored = true;
     }
@@ -185,6 +192,7 @@ export class FaceBuilder {
         g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
         g.setAttribute('normal', new Float32BufferAttribute(this.nrm, 3));
         g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2));
+        if (this.heightRef) g.setAttribute('wallH', new Float32BufferAttribute(this.hgt, 1));
         if (this.colored) {
             g.setAttribute('color', new Float32BufferAttribute(this.col, 3));
             material.vertexColors = true;
@@ -332,6 +340,7 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     // one piece over the whole wall, merlons and all (the model's sections were two mirrored
     // halves): one draw per wall
     const f = new FaceBuilder();
+    f.heightRef = [all.min.y, H];
     const front = dirD.clone();
     const back = dirD.clone().negate();
     // plinth: front, its ledge, back, its ledge
@@ -495,6 +504,7 @@ function buildTowers(
         const yTop = b.max.y + ts.raise * H;
         const outSide = Math.sign(cl - middle) || 1;
         const f = new FaceBuilder();
+        f.heightRef = [y0, H];
         type Q = [[number, number], [number, number], [number, number], [number, number]];
         /** the four sides between a lower rectangle (half sizes aL, aD at yA) and an upper one */
         /** (`inward`: facing into the rectangle — a parapet's inner side) */
