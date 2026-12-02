@@ -473,6 +473,10 @@ export interface Actor {
     scrapeAt?: number;
     /** sticky attack target — held while in range; closest search when not */
     cachedEnemy: Actor | null;
+    /** walls shut off every foe: the enemy wall in its way, which it attacks until a foe can be reached (see closestEnemy) */
+    breachWall?: Actor | null;
+    /** …and no such wall either: it waits, and looks again from this step on */
+    shutUntilStep?: number;
     /**
      * This battle's target marks (see Unit.targetBy), when they differ from
      * the unit's — the auto-marks of a walled-in side. Unset = the unit's own.
@@ -1285,6 +1289,29 @@ interface WallBox {
     top: number;
 }
 
+/** the way-round graph of one side and walker size (BattleSim.routeGraphFor) */
+interface RouteGraph {
+    /** half the walker's size it was laid for, as boxes are grown by it */
+    pad: number;
+    nodes: { x: number; z: number }[];
+    /** which corner sees which: 0 = not asked yet, 1 = clear, 2 = blocked */
+    seen: Uint8Array;
+    /** per corner: its group of corners that reach each other (worked out when first asked) */
+    group: Int32Array | null;
+    /** per actor index: the corner it sees (-1 = none), from where and the step that was asked (BattleSim.regionOf) */
+    spots: Map<number, { corner: number; step: number; x: number; z: number }>;
+    /** per pack (unit id) whose member found every foe shut off: from which group of corners, until which step that holds, and the wall to break (null: wait) */
+    shut: Map<number, { region: number; until: number; wall: Actor | null }>;
+}
+
+/** one walker's look at who it can reach (BattleSim.walkView) */
+interface WalkView {
+    boxes: readonly WallBox[];
+    graph: RouteGraph;
+    /** the group of corners it stands among, -1 = it sees none */
+    own: number;
+}
+
 /** a seat's walkers of one size and the corner graph round its obstacles (BattleSim.wallReach) */
 interface WallReach {
     pad: number;
@@ -1433,6 +1460,10 @@ const WALL_ROUTE_GOAL_SLACK_SHARE = 0.15;
 const WALL_ROUTE_RADIUS_STEP = 0.5;
 /** world units from the corner it heads for that count as reached */
 const WALL_ROUTE_REACHED = 1;
+/** how far past its own reach a shut-off pack's units still look for foes (their size) */
+const SHUT_SCAN_MARGIN = 12;
+/** world units one must have moved before it is asked again which corners it stands among */
+const REGION_MOVED = 0.25;
 const AVOID_STRENGTH = 2.4;
 const SEPARATION_GAP = 1.0; // soft personal space between mechs
 const SEPARATION_STRENGTH = 1.1;
@@ -1672,7 +1703,7 @@ export class BattleSim {
      * Depends only on routeBoxes' rectangles, so it is kept until one of them
      * changes (routeSig) — the same tests, asked once instead of every plan.
      */
-    private readonly routeGraphs = new Map<string, { nodes: { x: number; z: number }[]; seen: Uint8Array }>();
+    private readonly routeGraphs = new Map<string, RouteGraph>();
     /** routeBoxes' rectangles the routeGraphs were worked out for (x0, x1, z0, z1 per box) */
     private readonly routeSig: number[] = [];
     /** wallWaypoint's boxes the walker or its goal stands in (scratch) */
@@ -8225,6 +8256,181 @@ export class BattleSim {
     }
 
     /**
+     * The corner graph `a` walks by: corners a little outside each wall / building, grown by the
+     * actor's size — and which of them see each other — kept per side and size class (see
+     * routeGraphs): sizes rounded up, so a graph's corners clear every size in it.
+     */
+    private routeGraphFor(a: Actor): RouteGraph {
+        const team = actorTeam(a);
+        const huge = !!a.unit.type.gateHuge;
+        const size = Math.ceil(a.radius / WALL_ROUTE_RADIUS_STEP) * WALL_ROUTE_RADIUS_STEP;
+        const key = this.gates ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`;
+        let graph = this.routeGraphs.get(key);
+        if (!graph) {
+            const boxes = this.routeBoxesFor(team, huge);
+            const pad = size * 0.95;
+            const out = size + AVOID_MARGIN;
+            const corners: { x: number; z: number }[] = [];
+            for (const r of boxes) {
+                for (const [x, z] of [
+                    [r.x0 - out, r.z0 - out],
+                    [r.x1 + out, r.z0 - out],
+                    [r.x1 + out, r.z1 + out],
+                    [r.x0 - out, r.z1 + out],
+                ] as const) {
+                    // a corner inside another wall (at a joint) is no place to stand
+                    if (!insideWallBox(x, z, boxes, pad)) corners.push({ x, z });
+                }
+            }
+            graph = { pad, nodes: corners, seen: new Uint8Array(corners.length * corners.length), group: null, spots: new Map(), shut: new Map() };
+            this.routeGraphs.set(key, graph);
+        }
+        return graph;
+    }
+
+    /** the graph's corners split into groups that reach each other */
+    private routeGroups(graph: RouteGraph, boxes: readonly WallBox[]): Int32Array {
+        if (graph.group) return graph.group;
+        const { nodes, seen, pad } = graph;
+        const m = nodes.length;
+        const group = new Int32Array(m).fill(-1);
+        for (let i = 0; i < m; i++) {
+            if (group[i] !== -1) continue;
+            group[i] = i;
+            const queue = [i];
+            for (let q = 0; q < queue.length; q++) {
+                const u = queue[q]!;
+                for (let v = 0; v < m; v++) {
+                    if (group[v] !== -1) continue;
+                    const e = u * m + v;
+                    if (seen[e] === 0) {
+                        seen[e] = segmentHitsWall(nodes[u]!.x, nodes[u]!.z, nodes[v]!.x, nodes[v]!.z, boxes, pad, null) ? 2 : 1;
+                    }
+                    if (seen[e] === 2) continue;
+                    group[v] = i;
+                    queue.push(v);
+                }
+            }
+        }
+        graph.group = group;
+        return group;
+    }
+
+    /** (x, z) moved out of the walls it stands in or against, on its own side (into `out`) */
+    private outOfWalls(x: number, z: number, boxes: readonly WallBox[], pad: number, out: { x: number; z: number }): void {
+        out.x = x;
+        out.z = z;
+        for (const r of boxes) {
+            if (!r.owner.unit.type.wall || !insideBox(out.x, out.z, r, pad)) continue;
+            const reach = pad + WALL_GOAL_CLEAR;
+            const toX0 = out.x - (r.x0 - pad);
+            const toX1 = r.x1 + pad - out.x;
+            const toZ0 = out.z - (r.z0 - pad);
+            const toZ1 = r.z1 + pad - out.z;
+            const near = Math.min(toX0, toX1, toZ0, toZ1);
+            if (near === toZ0) out.z = r.z0 - reach;
+            else if (near === toZ1) out.z = r.z1 + reach;
+            else if (near === toX0) out.x = r.x0 - reach;
+            else out.x = r.x1 + reach;
+        }
+    }
+
+    /** the first corner of `graph` seen from (x, z) — `first` asked before the others — or -1 */
+    private cornerSeen(graph: RouteGraph, boxes: readonly WallBox[], x: number, z: number, first = -1): number {
+        const p = { x: 0, z: 0 };
+        this.outOfWalls(x, z, boxes, graph.pad, p);
+        // a building stood in (a tower one goes for) doesn't hide the spot
+        const inside = boxes.filter((r) => !r.owner.unit.type.wall && insideBox(p.x, p.z, r, graph.pad));
+        const sees = (i: number) =>
+            !segmentHitsWall(p.x, p.z, graph.nodes[i]!.x, graph.nodes[i]!.z, boxes, graph.pad, inside.length > 0 ? inside : null);
+        if (first >= 0 && sees(first)) return first;
+        for (let i = 0; i < graph.nodes.length; i++) if (i !== first && sees(i)) return i;
+        return -1;
+    }
+
+    /** the group of corners `t` stands among, for walkers of `graph`; -1 = it sees none. Asked again once a second, if it moved. */
+    private regionOf(graph: RouteGraph, boxes: readonly WallBox[], t: Actor): number {
+        let spot = graph.spots.get(t.index);
+        if (!spot || (this.stepIndex - spot.step >= TARGET_REFRESH_STEPS && hypot(t.x - spot.x, t.z - spot.z) > REGION_MOVED)) {
+            spot = { corner: this.cornerSeen(graph, boxes, t.x, t.z, spot?.corner ?? -1), step: this.stepIndex, x: t.x, z: t.z };
+            graph.spots.set(t.index, spot);
+        }
+        return spot.corner < 0 ? -1 : this.routeGroups(graph, boxes)[spot.corner]!;
+    }
+
+    /** whether walls and buildings can shut `a` off from anyone at all */
+    private walksRoundWalls(a: Actor): boolean {
+        return this.wallBoxes.length > 0 && a.altitude === 0 && a.unit.pinnedY == null && !a.unit.type.vehicle && !a.unit.type.structure;
+    }
+
+    private walkView(a: Actor): WalkView {
+        const boxes = this.routeBoxesFor(actorTeam(a), !!a.unit.type.gateHuge);
+        const graph = this.routeGraphFor(a);
+        return { boxes, graph, own: this.regionOf(graph, boxes, a) };
+    }
+
+    /**
+     * Whether `a` can walk to `t` — with a `range` (shooters): or to the spot on its line to him it
+     * would shoot from. By the corners both stand among; who sees none is reached only straight.
+     */
+    private canWalkTo(a: Actor, t: Actor, range = 0, view = this.walkView(a)): boolean {
+        if (this.airborne(t)) return true;
+        const { boxes, graph, own } = view;
+        if (t.unit.type.wall) {
+            const p = this.aimAt(t, a.x, a.z);
+            return this.spotReached(a, own, graph, boxes, p.x, p.z);
+        }
+        const his = this.regionOf(graph, boxes, t);
+        if (own >= 0 && own === his) return true;
+        if (range > 0) {
+            const d = hypot(t.x - a.x, t.z - a.z) || 1e-6;
+            const k = Math.max(0, d - this.reachOf(a, t, range) * 0.95) / d;
+            return this.spotReached(a, own, graph, boxes, a.x + (t.x - a.x) * k, a.z + (t.z - a.z) * k);
+        }
+        // (both among corners, but not the same: nothing straight either)
+        return !(own >= 0 && his >= 0) && this.straightTo(a, boxes, t.x, t.z);
+    }
+
+    private spotReached(a: Actor, own: number, graph: RouteGraph, boxes: readonly WallBox[], x: number, z: number): boolean {
+        if (this.straightTo(a, boxes, x, z)) return true;
+        if (own < 0) return false;
+        const corner = this.cornerSeen(graph, boxes, x, z);
+        return corner >= 0 && this.routeGroups(graph, boxes)[corner] === own;
+    }
+
+    /** whether `a` walks to (x, z) without a wall or building between (both out of the stone first) */
+    private straightTo(a: Actor, boxes: readonly WallBox[], x: number, z: number): boolean {
+        const pad = a.radius * 0.95;
+        const from = { x: 0, z: 0 };
+        const to = { x: 0, z: 0 };
+        this.outOfWalls(a.x, a.z, boxes, pad, from);
+        this.outOfWalls(x, z, boxes, pad, to);
+        const inside = boxes.filter((r) => !r.owner.unit.type.wall && (insideBox(from.x, from.z, r, pad) || insideBox(to.x, to.z, r, pad)));
+        return !segmentHitsWall(from.x, from.z, to.x, to.z, boxes, pad, inside.length > 0 ? inside : null);
+    }
+
+    /**
+     * No foe can be reached: the enemy wall to break — the one it is at already, else the first one
+     * on its line to `foe` (the nearest) it can walk up to. Null: none (its own walls shut it in).
+     */
+    private wallToBreach(a: Actor, foe: Actor, view: WalkView): Actor | null {
+        const team = actorTeam(a);
+        const kept = a.breachWall;
+        if (kept && kept.alive && !kept.gateOpen && actorTeam(kept) !== team && this.canWalkTo(a, kept, 0, view)) return kept;
+        const pad = a.radius * 0.95;
+        const crossed: { wall: Actor; t: number }[] = [];
+        for (const r of view.boxes) {
+            const w = r.owner;
+            if (!w.unit.type.wall || w.gateOpen || actorTeam(w) === team) continue;
+            const t = segmentEntry(a.x, a.z, foe.x - a.x, foe.z - a.z, r, pad);
+            if (t !== null) crossed.push({ wall: w, t });
+        }
+        crossed.sort((p, q) => p.t - q.t || p.wall.index - q.wall.index);
+        for (const c of crossed) if (this.canWalkTo(a, c.wall, 0, view)) return c.wall;
+        return null;
+    }
+
+    /**
      * Shortest way over the walls' corners (Dijkstra): its first corner,
      * 'direct' when none is needed, null when walled in — and its length
      * (Infinity when walled in).
@@ -8238,30 +8444,8 @@ export class BattleSim {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
         const boxes = this.routeBoxesFor(team, huge);
-        // corners a little outside each wall / building, grown by the actor's size —
-        // and which of them see each other — kept per side and size class (see
-        // routeGraphs): sizes rounded up, so a graph's corners clear every size in it
-        const size = Math.ceil(a.radius / WALL_ROUTE_RADIUS_STEP) * WALL_ROUTE_RADIUS_STEP;
-        const sizePad = size * 0.95;
-        const key = this.gates ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`;
-        let graph = this.routeGraphs.get(key);
-        if (!graph) {
-            const out = size + AVOID_MARGIN;
-            const corners: { x: number; z: number }[] = [];
-            for (const r of boxes) {
-                for (const [x, z] of [
-                    [r.x0 - out, r.z0 - out],
-                    [r.x1 + out, r.z0 - out],
-                    [r.x1 + out, r.z1 + out],
-                    [r.x0 - out, r.z1 + out],
-                ] as const) {
-                    // a corner inside another wall (at a joint) is no place to stand
-                    if (!insideWallBox(x, z, boxes, sizePad)) corners.push({ x, z });
-                }
-            }
-            graph = { nodes: corners, seen: new Uint8Array(corners.length * corners.length) };
-            this.routeGraphs.set(key, graph);
-        }
+        const graph = this.routeGraphFor(a);
+        const sizePad = graph.pad;
         const nodes = graph.nodes;
         const seen = graph.seen;
         const m = nodes.length;
@@ -9533,7 +9717,7 @@ export class BattleSim {
         if (!t.alive || t.unit.marchIn || actorTeam(t) === actorTeam(from)) return false;
         const tt = t.unit.type;
         if (tt.extra && !tt.wall) return false;
-        if (this.unaimable(t) || !this.targetFor(t, from)) return false;
+        if (this.unaimable(t) || !(this.targetFor(t, from) || (t === from.breachWall && !t.gateOpen))) return false;
         if (from.unit.type.convertRay && !tt.structure && (t.unit.hostUnitId !== null || t.allegiance !== null)) return false;
         if (!this.allowsEnemyLayer(from, t, wantAir, wantGround, native)) return false;
         return this.inFieldOfFire(from, t);
@@ -9625,6 +9809,10 @@ export class BattleSim {
      *
      * Uses an expanding-ring spatial search over {@link targetHash} (rebuilt
      * at step start) so cost stays near O(k) instead of O(n) per mech.
+     *
+     * Foes shut off by walls ({@link canWalkTo}) are passed over, unless already
+     * in reach. When all are: the enemy wall in the way ({@link wallToBreach}),
+     * looked at again every second, or null — it waits.
      */
     private closestEnemy(from: Actor, anyLayer = false): Actor | null {
         const native = this.nativeTargets(from);
@@ -9632,6 +9820,11 @@ export class BattleSim {
         const wantGround = anyLayer || native.ground;
         if (!wantAir && !wantGround) return null;
 
+        const refresh = (this.stepIndex + from.index) % TARGET_REFRESH_STEPS === 0;
+        if (from.shutUntilStep !== undefined) {
+            if (this.stepIndex < from.shutUntilStep) return null;
+            from.shutUntilStep = undefined;
+        }
         const stats = this.statsOf(from);
         const minRange = stats.minRange;
         const inDeadZone = (cached: Actor): boolean => {
@@ -9656,11 +9849,12 @@ export class BattleSim {
         if (!anyLayer) {
             const cached = from.cachedEnemy;
             const cacheOk = cached !== null && this.foeFor(from, cached, native, wantAir, wantGround);
-            if (cacheOk && inWeaponRange(cached)) {
+            // (a wall it only breaks for want of a foe: asked again each second whether one can be reached)
+            const breaching = cached !== null && cached === from.breachWall && refresh;
+            if (cacheOk && !breaching && inWeaponRange(cached)) {
                 // engaged: never retarget mid-fight, even on a refresh step
                 return cached;
             }
-            const refresh = ((this.stepIndex + from.index) % TARGET_REFRESH_STEPS) === 0;
             // Chase sticky between refreshes — but never lock onto a dead-zone
             // foe (that would kite instead of walking to a shootable target).
             if (!refresh && cacheOk && !inDeadZone(cached)) {
@@ -9679,10 +9873,35 @@ export class BattleSim {
         let bestAside: Actor | null = null;
         let bestAsideD = Infinity;
         const ranged = rangedWeapon(from.unit.type);
+        // the nearest one walls shut it off from
+        let bestShut: Actor | null = null;
+        let bestShutD = Infinity;
+        const walks = this.walksRoundWalls(from);
+        let view: WalkView | null = null;
+        // a pack-mate among the same corners found every foe shut off a moment ago: only who is in reach counts
+        let mates: { region: number; until: number; wall: Actor | null } | null = null;
+        let within = Infinity;
+        if (walks) {
+            view = this.walkView(from);
+            const known = view.graph.shut.get(from.unit.id);
+            if (known && known.region === view.own && this.stepIndex < known.until && !(known.wall && (!known.wall.alive || known.wall.gateOpen))) {
+                mates = known;
+                within = (this.weaponRange(from, from, stats.range) + from.radius + RANGE_ELEV_MAX_BONUS + SHUT_SCAN_MARGIN) ** 2;
+            }
+        }
+        const shutOff = (a: Actor, d: number): boolean => {
+            if (!view) return false;
+            if (view.own >= 0 && !this.airborne(a) && !a.unit.type.wall && view.own === this.regionOf(view.graph, view.boxes, a)) return false;
+            const reach = this.reachOf(from, a, stats.range);
+            if (d <= reach * reach && !this.wallBlocksMelee(from, a)) return false;
+            return mates !== null || !this.canWalkTo(from, a, ranged ? stats.range : 0, view);
+        };
 
         this.scanFoes(
             from,
             (a, d) => {
+                // (the wall it breaks is no foe to choose: chosen below, when there is none)
+                if (a === from.breachWall && !this.targetFor(a, from)) return;
                 if (!this.foeFor(from, a, native, wantAir, wantGround)) return;
                 if (d < bestAnyD || (d === bestAnyD && bestAny !== null && a.index < bestAny.index)) {
                     bestAnyD = d;
@@ -9710,11 +9929,18 @@ export class BattleSim {
                     return;
                 }
                 if (closer) {
+                    if (shutOff(a, d)) {
+                        if (d < bestShutD || (d === bestShutD && bestShut !== null && a.index < bestShut.index)) {
+                            bestShutD = d;
+                            bestShut = a;
+                        }
+                        return;
+                    }
                     bestD = d;
                     best = a;
                 }
             },
-            () => bestD,
+            () => Math.min(bestD, within),
         );
         // Prefer outside-dead-zone (shoot or approach); only then kite the
         // closest too-close foe.
@@ -9724,6 +9950,34 @@ export class BattleSim {
         if (!best && bestAside && ranged && !anyLayer && native.ground) {
             result = this.wallInTheWay(from, bestAside, stats.range, minRange) ?? result;
         }
+        let breach: Actor | null = null;
+        // (read through a cast: TypeScript doesn't see the visitor's assignments)
+        const shut = bestShut as Actor | null;
+        if (view && !best && !bestAside && (shut || mates)) {
+            let known = mates;
+            if (!known && shut) {
+                const goal = this.approachGoal(from, shut);
+                if (this.planWallRoute(from, goal.x, goal.z, from.radius * 0.95).next !== null) {
+                    // the planner finds a way after all (a squeeze the corners don't show)
+                    result = shut;
+                } else {
+                    // (each pack asks again in its own step)
+                    const until = this.stepIndex + TARGET_REFRESH_STEPS - ((this.stepIndex + from.unit.id) % TARGET_REFRESH_STEPS);
+                    known = { region: view.own, until, wall: this.wallToBreach(from, shut, view) };
+                    view.graph.shut.set(from.unit.id, known);
+                }
+            }
+            if (known) {
+                breach = known.wall;
+                // too close to shoot: still backs away
+                const near = bestAny as Actor | null;
+                const close = minRange > 0 && near !== null && bestAnyD < (minRange + from.radius + near.radius) ** 2;
+                result = breach ?? (close ? near : null);
+                // (each in its own step, as the searches)
+                if (!result) from.shutUntilStep = this.stepIndex + TARGET_REFRESH_STEPS - ((this.stepIndex + from.index) % TARGET_REFRESH_STEPS);
+            }
+        }
+        from.breachWall = breach;
         if (!anyLayer) {
             if (from.cachedEnemy !== result) {
                 from.approachOx = 0;
