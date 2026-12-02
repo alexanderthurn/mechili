@@ -12,9 +12,10 @@
         "towers": ["left", "right"],
         "tile": 0.64,
         "foot": { "height": 0.28, "out": 0.09 },
-        // as high as the span and its merlons (the ogre, 8.3 world units, at level 3 9.2, walks under it)
+        // as high as a level 5 wall's towers
         "tower": { "raise": 1.82, "width": 1.7, "depth": 1.3, "band": 0.07, "overhang": 0.04, "merlonHeight": 0, "merlonThick": 0.045, "slit": { "width": 0.03, "height": 0.2, "at": 0.62 } },
-        // × the model's height (4.35): the way's height, the span on it, the portcullis
-        "gate": { "clear": 2.16, "span": 0.46, "half": 0.2, "merlon": 0.15, "jamb": 0.14, "slot": 0.035, "rim": 0.025, "bar": 0.036, "gap": 0.17 },
+        // × the model's height (4.35): the way's height (7.4 world units: the ogre walks under it, 6.0 high
+        // as he walks, 6.6 at level 3), the span on it (its merlons a bit over a level 5 wall's), the portcullis
+        "gate": { "clear": 1.7, "span": 0.5, "half": 0.2, "merlon": 0.15, "jamb": 0.14, "slot": 0.035, "rim": 0.025, "bar": 0.036, "gap": 0.17 },
     },
 }

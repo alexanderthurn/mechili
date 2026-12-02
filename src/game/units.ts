@@ -35,6 +35,8 @@ export interface WallMeetHeight {
     walk: number;
     /** at a corner: where this wall's walkway ends (see WallMeet.corner) */
     corner?: number;
+    /** beside a stone gate: where its walkway stops, at the gate's tower (see WallMeet.walkStop) */
+    walkStop?: number;
 }
 import { GROUND_UNIT_Y } from './groundQuality';
 import {
@@ -1950,8 +1952,8 @@ export class Unit {
             const kWalk = h.walk / ownWalk;
             return [
                 this.rotated
-                    ? { x: originX, z: originZ - sign * half, k, kWalk, corner: h.corner }
-                    : { x: originX + sign * half, z: originZ, k, kWalk, corner: h.corner },
+                    ? { x: originX, z: originZ - sign * half, k, kWalk, corner: h.corner, walkStop: h.walkStop }
+                    : { x: originX + sign * half, z: originZ, k, kWalk, corner: h.corner, walkStop: h.walkStop },
             ];
         });
         // a built wall runs straight between its ends and its archers' posts, which stand at the
@@ -1992,7 +1994,7 @@ export class Unit {
     /** where this wall meets its straight neighbours, and how high (see wallEndHeights) */
     setWallEndHeights(heights: [WallMeetHeight | null, WallMeetHeight | null]): void {
         const same = (a: WallMeetHeight | null, b: WallMeetHeight | null) =>
-            a === b || (!!a && !!b && a.wall === b.wall && a.walk === b.walk && a.corner === b.corner);
+            a === b || (!!a && !!b && a.wall === b.wall && a.walk === b.walk && a.corner === b.corner && a.walkStop === b.walkStop);
         if (same(heights[0], this.wallEndHeights[0]) && same(heights[1], this.wallEndHeights[1])) return;
         this.wallEndHeights = heights;
         this.drapeWallMembers();
@@ -2162,10 +2164,10 @@ export class Unit {
     /** the level's size on one member's mesh — uniform, or upward only for a wall */
     private setLevelScale(mesh: Group, level = this.level): void {
         const s = this.visualMeshScale(level);
-        // a stone gate is far higher than a wall: it only grows once the walls beside it would reach it
+        // a stone gate is built as high as level 5 walls, a bit over them, and grows on with them
         // (the sim's height, visualHeightScale, rises with the level as a wall's does)
         const high = this.visualHeightScale(level);
-        mesh.scale.set(s, this.stoneGateShown ? s * Math.max(1, 0.3 * (high / s) + 0.25) : high, s);
+        mesh.scale.set(s, this.stoneGateShown ? s * Math.max(1, 0.346 * (high / s) + 0.135) : high, s);
         // a wooden gate's doors, iron and all, also get thicker (within the towers' depth)
         if (this.type.wall?.gate && !this.stoneGateShown) {
             for (const name of GATE_LEAVES) mesh.getObjectByName(name)?.scale.setZ(1 + (high / s - 1) * GATE_DOOR_THICKEN);

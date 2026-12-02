@@ -78,6 +78,8 @@ export interface WallMeet {
     kWalk: number;
     /** at a corner: where this wall's walkway ends, inward from the tile's centre (below 0: beyond it) */
     corner?: number;
+    /** the walkway stops this far inward from the tile's centre, against a wider tower there (a stone gate's) */
+    walkStop?: number;
 }
 
 /** a walkway that has to reach round a corner: its last planks over this length share the way */
@@ -180,7 +182,7 @@ export function drapeWall(
         _rel.multiplyMatrices(_inv, mesh.matrixWorld);
         _key.length = 0;
         _key.push(ground, originX, originZ, alongZ ? 1 : 0, footY, mesh.scale.y, member.scale.x, member.scale.y);
-        for (const m of meets) _key.push(m.x, m.z, m.k, m.kWalk, m.corner ?? 1e6);
+        for (const m of meets) _key.push(m.x, m.z, m.k, m.kWalk, m.corner ?? 1e6, m.walkStop ?? 1e6);
         _key.push(..._rel.elements, ...member.matrix.elements);
         if (alreadyLaid(mesh, _key)) return;
         const base = drapeBase(mesh);
@@ -281,6 +283,13 @@ export function drapeWall(
                         if (to === -past) continue;
                         if (alongZ) _v.z = m.z - to * out;
                         else _v.x = m.x - to * out;
+                        clamped = true;
+                        continue;
+                    }
+                    if (walkway && m.walkStop !== undefined) {
+                        if (-past >= m.walkStop) continue;
+                        if (alongZ) _v.z = m.z - m.walkStop * out;
+                        else _v.x = m.x - m.walkStop * out;
                         clamped = true;
                         continue;
                     }

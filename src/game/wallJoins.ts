@@ -20,6 +20,8 @@ export const WALL_JOINS = {
     nudge: 0.01,
     /** how far a walkway's outer edge lies behind its tiles' middle line (its inner edge: on it) */
     walkEdge: 1.35,
+    /** how far a stone gate's tower reaches from its tile's middle toward the next wall: its walkway stops there */
+    gateTower: 1.45,
 } as const;
 
 /** the model's parts at each end (see the wall model's node names) */
@@ -109,6 +111,11 @@ export class WallJoins {
                     const rank = (u: Unit) => (u.stoneGateShown ? 2 : u.type.wall?.gate ? 0 : 1);
                     const hideA = rank(a) !== rank(b) ? rank(a) < rank(b) : a.level <= b.level;
                     add(hidden, hideA ? a : b, hideA ? join[0] : join[1]);
+                    // (its own heights: it doesn't rise to the gate)
+                    for (const [w, gate, end] of [[a, b, join[0]], [b, a, join[1]]] as const) {
+                        if (w.type.wall?.gate || !gate.stoneGateShown) continue;
+                        setMeet(w, end, { wall: w.visualHeightScale(), walk: walkTopScale(w.wallLevelScale()), walkStop: WALL_JOINS.gateTower });
+                    }
                     continue;
                 }
                 add(hidden, a, join[0]);
