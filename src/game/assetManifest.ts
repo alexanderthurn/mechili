@@ -2783,6 +2783,7 @@ const RAW = import.meta.glob(
         '../../assets/textures/vfx/acid-smell-atlas.png',
         '../../assets/textures/vfx/soul-ghost.png',
         '../../assets/textures/wall/stone-albedo.webp',
+        '../../assets/textures/wall/stone-ids.webp',
         '../../assets/textures/wall/stone-normal.webp',
         '../../assets/textures/wall/wood-albedo.webp',
         '../../assets/textures/wear-albedo.webp',

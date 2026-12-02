@@ -134,7 +134,7 @@ export function wallStoneMaterial(): MeshStandardMaterial {
     const m = new MeshStandardMaterial({
         map: texture(assetUrl('textures/wall/stone-albedo.webp'), true),
         normalMap: texture(assetUrl('textures/wall/stone-normal.webp'), false),
-        roughness: 0.95,
+        roughness: 1,
         metalness: 0,
         envMapIntensity: 1.1,
     });
@@ -149,6 +149,8 @@ export function wallWoodMaterial(): MeshStandardMaterial {
         metalness: 0,
         envMapIntensity: 1.1,
     });
+    // dark old timber (× the texture, linear)
+    m.color.setRGB(0.5, 0.44, 0.38);
     // (wallBatch draws the pieces in it together)
     m.userData.wallWood = true;
     return m;

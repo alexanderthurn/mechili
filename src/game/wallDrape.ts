@@ -222,6 +222,14 @@ export function drapeWall(
             _w.set(rough.front[0], 0, rough.front[1]).applyMatrix4(_m).sub(_e1.set(0, 0, 0).applyMatrix4(_m));
             enemy = (alongZ ? _w.x : _w.z) >= 0 ? 1 : -1;
         }
+        // the stones run on along a line of joined walls: the texture by the place in the world,
+        // each line from its own start (u is laid along the model: wallBuild, `along`)
+        let stonesAt = 0;
+        if (rough) {
+            _w.set(Math.abs(rough.front[1]), 0, Math.abs(rough.front[0])).applyMatrix4(_m).sub(_e1.set(0, 0, 0).applyMatrix4(_m));
+            const perUnit = (alongZ ? _w.z : _w.x) || 1;
+            stonesAt = placeRandom(alongZ ? lineX : lineZ, alongZ ? 1 : 0, 9) * 16 + ((alongZ ? lineZ : lineX) * ly!.k * 0.5) / perUnit;
+        }
         let mi = 0;
         for (let i = 0; i < base.length; i += 3) {
             const y = base[i + 1]!;
@@ -350,6 +358,7 @@ export function drapeWall(
                     colAttr.setXYZ(n, (colBase[i]! * now[0]) / was[0], (colBase[i + 1]! * now[1]) / was[1], (colBase[i + 2]! * now[2]) / was[2]);
                 }
             }
+            if (rough && uvAttr && uvBase) uvAttr.setX(i / 3, uvBase[(i / 3) * 2]! + stonesAt);
             if (uvAttr && uvBase && ly!.vy[i / 3])
                 uvAttr.setY(i / 3, uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y) + vPerY * grown);
             pos.setY(i / 3, by + dy / scaleY);
