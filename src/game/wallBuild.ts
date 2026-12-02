@@ -42,8 +42,8 @@ export interface WallBuildSpec {
     plinth: { height: number; out: number };
     /** merlons on the wall: width along it, the gap between two, how high (× the wall's height) */
     merlons?: { width: number; gap: number; height: number };
-    /** the wooden walkway behind the wall: how deep, its deck's thickness, posts (× the wall's height) */
-    walk?: { depth: number; deck: number; post: number; postSpacing: number; tile: number };
+    /** the wooden walkway behind the wall: how deep, its planks' thickness (× the wall's height) */
+    walk?: { depth: number; deck: number; tile: number };
     /** the towers built too (in place of the model's), on the same footprint and as high */
     tower?: TowerSpec;
     /** the model's wooden parts (by material name prefix, e.g. the gate's `gateWood…`) put in the

@@ -1,4 +1,4 @@
-import { Vector3, type Object3D } from 'three';
+import { Vector3, type Mesh, type Object3D } from 'three';
 import type { BattleMap, Cell } from './map';
 import type { Unit } from './units';
 import { wallEnds } from './wallSnap';
@@ -139,7 +139,7 @@ export class WallJoins {
             for (const parts of END_PARTS) {
                 const tower = m.mesh.getObjectByName(parts[0]);
                 if (!tower) continue;
-                tower.getWorldPosition(_p);
+                standsAt(tower, _p);
                 const end = _p.distanceToSquared(ends[0]!) <= _p.distanceToSquared(ends[1]!) ? 0 : 1;
                 const show = !hiddenEnds.has(end);
                 for (const name of parts) {
@@ -154,6 +154,18 @@ export class WallJoins {
             });
         }
     }
+}
+
+/** where a tower stands in the world: its shape's middle (a built one's own position is the wall's, see wallBuild) */
+function standsAt(tower: Object3D, out: Vector3): void {
+    const mesh = tower as Mesh;
+    if (!mesh.isMesh) {
+        tower.getWorldPosition(out);
+        return;
+    }
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    mesh.geometry.boundingBox!.getCenter(out);
+    mesh.localToWorld(out);
 }
 
 function same(a: Cell, b: Cell): boolean {

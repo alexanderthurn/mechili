@@ -471,12 +471,6 @@
             "deck": {
               "type": "number"
             },
-            "post": {
-              "type": "number"
-            },
-            "postSpacing": {
-              "type": "number"
-            },
             "tile": {
               "type": "number"
             }
@@ -484,12 +478,10 @@
           "required": [
             "depth",
             "deck",
-            "post",
-            "postSpacing",
             "tile"
           ],
           "additionalProperties": false,
-          "description": "the wooden walkway behind the wall: how deep, its deck's thickness, posts (× the wall's height)"
+          "description": "the wooden walkway behind the wall: how deep, its planks' thickness (× the wall's height)"
         },
         "tower": {
           "$ref": "#/definitions/TowerSpec",

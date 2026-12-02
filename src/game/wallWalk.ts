@@ -1,4 +1,5 @@
 import { BufferAttribute, Box3, Mesh, Vector3, type Group, type MeshStandardMaterial } from 'three';
+import { attachBuildingSnow } from './buildingSnow';
 import { FaceBuilder, WOOD_BOARDS, wallFaceAt, wallWoodMaterial, type WallProfile } from './wallBuild';
 
 /**
@@ -194,10 +195,10 @@ let woodMaterial: MeshStandardMaterial | null = null;
 
 /**
  * The wooden walkway behind a built wall (on its `sign` side of the depth axis):
- * a plank deck against the wall's back, a beam under its outer edge, posts down to the ground.
+ * planks against the wall's back, nothing under them.
  * Built in the section's space as tall as the whole wall: fitHeight scales it down to the
- * walkway's height (like the stone copies), and on a taller wall the deck and beam keep their
- * size at the deck's top while the posts grow (wallDrape: levelY).
+ * walkway's height (like the stone copies), and on a taller wall the planks keep their
+ * size at the deck's top (wallDrape: levelY).
  */
 function woodWalk(p: WallProfile, sign: number): Mesh {
     const hgt = p.hgt;
@@ -207,8 +208,6 @@ function woodWalk(p: WallProfile, sign: number): Mesh {
     const yTop = p.y0 + share * (p.y1 - p.y0);
     const t = p.walk.deck * hgt;
     const yDeck = yTop - t;
-    const beamH = t * 1.4;
-    const post = p.walk.post * hgt;
     const k = 1 / (p.walk.tile * hgt);
     // the deck: from a hair inside the wall's back face out to its outer edge
     const dIn = wallFaceAt(p, yTop, sign) - sign * hgt * 0.01;
@@ -223,38 +222,37 @@ function woodWalk(p: WallProfile, sign: number): Mesh {
         seed = (seed * 9301 + 49297) % 233280;
         return seed / 233280;
     };
-    /** a box from (la, ya, da) to (lb, yb, db) (final heights); `posts`: its sides' texture follows the level */
-    const box = (la: number, lb: number, ya: number, yb: number, da: number, db: number, uOff: number, posts: boolean) => {
+    /** a box from (la, ya, da) to (lb, yb, db) (final heights) */
+    const box = (la: number, lb: number, ya: number, yb: number, da: number, db: number, uOff: number) => {
         const [d0, d1] = da < db ? [da, db] : [db, da];
         // one board of the texture for all of it (no seam down its middle), from its own spot
         // along the grain, in its own shade
         const board = Math.min(WOOD_BOARDS.length - 2, Math.floor(rnd() * (WOOD_BOARDS.length - 1)));
         const across = (x: number) => WOOD_BOARDS[board]! + (WOOD_BOARDS[board + 1]! - WOOD_BOARDS[board]!) * (0.06 + 0.88 * x);
-        const shade = (posts ? 0.62 : 0.7) + 0.32 * rnd();
+        const shade = 0.7 + 0.32 * rnd();
         f.color = [shade, shade * 0.97, shade * 0.93];
-        const vy = posts ? 1 : 0;
         /** a face c0 c1 c2 c3: the grain along its longer side */
-        const face = (c: [number, number, number][], o: Vector3, flag: number) => {
+        const face = (c: [number, number, number][], o: Vector3) => {
             const e1 = Math.hypot(c[1]![0] - c[0]![0], c[1]![1] - c[0]![1], c[1]![2] - c[0]![2]);
             const e2 = Math.hypot(c[3]![0] - c[0]![0], c[3]![1] - c[0]![1], c[3]![2] - c[0]![2]);
             const at = (sx: number, ry: number): [number, number] =>
                 e1 >= e2 ? [across(ry), uOff + sx * e1 * k] : [across(sx), uOff + ry * e2 * k];
-            f.quad(c as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], flag, o);
+            f.quad(c as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], 0, o);
         };
-        face([P(la, yb, d0), P(lb, yb, d0), P(lb, yb, d1), P(la, yb, d1)], up, 0);
-        face([P(la, ya, d0), P(lb, ya, d0), P(lb, ya, d1), P(la, ya, d1)], down, 0);
+        face([P(la, yb, d0), P(lb, yb, d0), P(lb, yb, d1), P(la, yb, d1)], up);
+        face([P(la, ya, d0), P(lb, ya, d0), P(lb, ya, d1), P(la, ya, d1)], down);
         for (const [d, o] of [
             [d1, 1],
             [d0, -1],
         ] as const) {
             const n = (p.alongX ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0)).multiplyScalar(o);
-            face([P(la, ya, d), P(lb, ya, d), P(lb, yb, d), P(la, yb, d)], n, vy);
+            face([P(la, ya, d), P(lb, ya, d), P(lb, yb, d), P(la, yb, d)], n);
         }
         for (const [l, o] of [
             [lb, 1],
             [la, -1],
         ] as const) {
-            face([P(l, ya, d0), P(l, ya, d1), P(l, yb, d1), P(l, yb, d0)], dirL.clone().multiplyScalar(o), vy);
+            face([P(l, ya, d0), P(l, ya, d1), P(l, yb, d1), P(l, yb, d0)], dirL.clone().multiplyScalar(o));
         }
     };
     // planks across the deck, each its own board: a hair apart, a hair uneven, its own grain
@@ -266,23 +264,14 @@ function woodWalk(p: WallProfile, sign: number): Mesh {
         const lb = p.l0 + (i + 1) * pw - pw * 0.04;
         const lift = (rnd() - 0.5) * t * 0.3;
         const reach = (rnd() - 0.5) * hgt * 0.03;
-        box(la, lb, yDeck, yTop + lift, dIn, dOut + sign * reach, rnd() * 4, false);
+        box(la, lb, yDeck, yTop + lift, dIn, dOut + sign * reach, rnd() * 4);
     }
-    // the beam under the deck's outer edge, and a ledger along the wall
-    const dBeam = dOut - sign * post * 0.6;
-    box(p.l0, p.l1, yDeck - beamH, yDeck, dBeam - sign * post * 0.5, dBeam + sign * post * 0.5, 0.3, false);
-    box(p.l0, p.l1, yDeck - beamH * 0.8, yDeck, dIn, dIn + sign * post * 0.8, 0.7, false);
-    // posts under the beam, down to the ground (the drape sinks their feet into it); spacing 0: none
-    if (p.walk.postSpacing > 0) {
-        const nPosts = Math.max(1, Math.round((p.l1 - p.l0) / (p.walk.postSpacing * hgt)));
-        const ps = (p.l1 - p.l0) / nPosts;
-        for (let i = 0; i < nPosts; i++) {
-            const lc = p.l0 + (i + 0.5) * ps;
-            box(lc - post / 2, lc + post / 2, p.y0, yDeck - beamH, dBeam - post / 2, dBeam + post / 2, rnd() * 4, true);
-        }
+    if (!woodMaterial) {
+        woodMaterial = wallWoodMaterial();
+        // (added after the model was cloned, so it gets the buildings' snow here)
+        attachBuildingSnow(woodMaterial);
     }
-    woodMaterial ??= wallWoodMaterial();
     // (the geometry's own heights: G of the final ones)
-    const mesh = f.mesh('walk', woodMaterial, { sy1: share, k, keep: { from: G(yDeck - beamH) - 1e-6, anchor: G(yTop) } })!;
+    const mesh = f.mesh('walk', woodMaterial, { sy1: share, k, keep: { from: G(yDeck - t), anchor: G(yTop) } })!;
     return mesh;
 }
