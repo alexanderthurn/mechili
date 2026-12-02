@@ -467,9 +467,13 @@ const FIRE_PATCHES_GLSL =
     '\t\t\tvec3 patchCol = mix( vec3( 0.36, 0.012, 0.0 ), vec3( 0.92, 0.055, 0.0 ), smoothstep( 0.0, 0.55, heatC ) );\n' +
     '\t\t\tpatchCol = mix( patchCol, vec3( 1.0, 0.11, 0.002 ), smoothstep( 0.55, 0.95, heatC ) );\n' +
     '\t\t\tpatchCol = mix( patchCol, vec3( 1.0, 0.19, 0.01 ), smoothstep( 0.92, 1.0, heatC ) * hotSpeck );\n' +
-    // the soil inside a burning patch: not tinted brown (that read as dry clay), only dimmed a
-    // little and glowing a very dark red-orange of its own between the veins
-    '\t\t\tdiffuseColor.rgb *= 1.0 - density * 0.35;\n' +
+    // the ground all through the fire is singed: darker and greyer, in soft uneven stretches
+    // (no fresh green lawn between the veins), darkest inside a burning patch, easing off where
+    // the fire dies down. Not tinted brown: that read as dry clay.
+    '\t\t\tfloat singe = patchArea * ( 0.29 + 0.21 * smoothstep( 0.3, 0.7, ft1.g ) ) * ( 0.55 + 0.45 * smoothstep( 0.0, 0.4, fireHeat ) );\n' +
+    '\t\t\tsinge = clamp( singe + density * 0.2, 0.0, 0.9 );\n' +
+    '\t\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), singe * 0.7 ) * ( 1.0 - singe );\n' +
+    // and between the veins it glows a very dark red-orange of its own
     '\t\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.06, 0.01, 0.0 ), smoothstep( 0.0, 0.5, burnV ) * 0.9 );\n' +
     // the hottest veins of a hot centre glow well past the bloom threshold (~0.9), so they shine
     // out on screen; the rest stays below it, so the fire doesn't bloom into a sheet
@@ -2609,7 +2613,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v96${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v99${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }

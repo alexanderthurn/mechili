@@ -22,7 +22,7 @@ import {
 import type { HazardField } from './fire';
 import { fireHeatLeft, fireHotspot, groundSupportAt } from './map';
 import type { FireVfxQuality } from './prefs';
-import { WIND_GLSL, windStrengthUniform, windTimeUniform } from './wind';
+import { WIND_GLSL, windStrengthUniform } from './wind';
 
 /**
  * - perCell: flame clusters a burning cell (2 × 2 units) starts per second in a hot spot of a
@@ -51,7 +51,6 @@ const VERT = /* glsl */ `
     attribute vec4 aFlame; // foot x, y, z, born
     attribute vec4 aShape; // life, width, height, random
     uniform float uTime;
-    uniform float uWindTime;
     varying vec2 vUv;
     varying float vAge;
     varying float vRnd;
@@ -74,8 +73,9 @@ const VERT = /* glsl */ `
         vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         vec3 axis = normalize(mix(vec3(0.0, 1.0, 0.0), camUp, 0.45));
         vec3 world = aFlame.xyz + camRight * position.x * w + axis * (position.y + 0.22 * off) * h;
-        // the tip leans with the wind, as the grass does
-        world.xz += windDir() * min(windLean(aFlame.xz, uWindTime), 0.6) * position.y * position.y * h;
+        // the tip leans with the wind (on the flames' own clock: the grass's runs on real time,
+        // and kept them moving in a paused battle)
+        world.xz += windDir() * min(windLean(aFlame.xz, uTime), 0.6) * position.y * position.y * h;
         // a little toward the camera along the view ray, so the ground doesn't cut its foot
         vec4 mv = viewMatrix * vec4(world, 1.0);
         mv.xyz += normalize(-mv.xyz) * 0.7;
@@ -126,9 +126,9 @@ const FRAG = /* glsl */ `
         float heat = clamp(f * 1.15 * (1.15 - 0.7 * y) + (strand - 0.5) * 0.7, 0.0, 1.0) * (1.0 - 0.45 * vAge);
         vec3 col = mix(vec3(0.36, 0.012, 0.0), vec3(0.92, 0.055, 0.0), smoothstep(0.0, 0.4, heat));
         col = mix(col, vec3(1.0, 0.11, 0.002), smoothstep(0.35, 0.65, heat));
-        col = mix(col, vec3(1.0, 0.19, 0.01), smoothstep(0.65, 0.95, heat));
-        // the heart shines past the bloom threshold, the rest stays below it
-        col *= 1.0 + 1.5 * smoothstep(0.45, 0.95, heat);
+        col = mix(col, vec3(1.0, 0.15, 0.006), smoothstep(0.65, 0.95, heat));
+        // the heart is a little brighter; much more and tone mapping washes it out to cream
+        col *= 1.0 + 0.6 * smoothstep(0.45, 0.95, heat);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -160,7 +160,7 @@ export class GroundFlames {
         geo.setAttribute('aShape', this.shape);
         geo.instanceCount = POOL;
         const material = new ShaderMaterial({
-            uniforms: { uTime: this.time, uWindTime: windTimeUniform, uWindStrength: windStrengthUniform },
+            uniforms: { uTime: this.time, uWindStrength: windStrengthUniform },
             vertexShader: VERT,
             fragmentShader: FRAG,
             transparent: true,
