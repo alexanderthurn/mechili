@@ -21,6 +21,8 @@
     "bloodColor": 9236248 /* 0x8cef18 */,
     "targets": { "ground": true, "air": true },
     "collisionRadius": 1.47,
+    // too big for a gate's portcullis: it waits until the stone gate stands open
+    "gateHuge": true,
     "soundSize": "medium",
     "colliders": [
         { "y": 1.07, "r": 2.67 },

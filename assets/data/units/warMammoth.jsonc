@@ -14,6 +14,8 @@
     "burn": { "takenMult": 1.3 }, // wool burns
     "targets": { "ground": true, "air": false }, // ground only
     "collisionRadius": 2.8,
+    // too big for a gate's portcullis: it waits until the stone gate stands open
+    "gateHuge": true,
     "soundSize": "large",
     "colliders": [
         { "y": 1.6, "r": 2.0 },

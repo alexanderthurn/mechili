@@ -2334,8 +2334,7 @@ export class PlacementController {
     }
 
     private statusStripY(unit: Unit, world: Vector3): number {
-        const modelKey = unit.type.modelId ?? unit.type.id;
-        const meshTop = getUnitVisualHeight(modelKey) * unit.type.meshScale;
+        const meshTop = getUnitVisualHeight(unit.shownModelId) * unit.type.meshScale;
         // sprite is centered; lift by half its size so the disc sits above the mesh
         return (
             this.feetY(unit, world) +
@@ -2560,8 +2559,7 @@ export class PlacementController {
                 }
                 const bob = Math.sin(timeSeconds * 3 + seed) * 0.2;
                 const hasStrip = this.statusStripCount(unit) > 0;
-                const modelKey = unit.type.modelId ?? unit.type.id;
-                const meshTop = getUnitVisualHeight(modelKey) * unit.type.meshScale;
+                const meshTop = getUnitVisualHeight(unit.shownModelId) * unit.type.meshScale;
                 const top = hasStrip
                     ? this.statusStripY(unit, world) + 2.4
                     : this.feetY(unit, world) + meshTop + 0.8;

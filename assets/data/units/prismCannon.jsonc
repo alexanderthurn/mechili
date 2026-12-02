@@ -13,6 +13,8 @@
     "hoofprints": true, // wheel tracks instead of a body-wide wear trail
     "targets": { "ground": true, "air": true },
     "collisionRadius": 2.6,
+    // too big for a gate's portcullis: it waits until the stone gate stands open
+    "gateHuge": true,
     "soundSize": "large",
     "colliders": [
         { "y": 0.9, "r": 1.2 },

@@ -25,7 +25,10 @@
         "height": 4.35,
         "upgradeCost": 25,
         "heightPerLevel": 0.375,
-        // no walkway and no archers: wood from tower to tower
+        // wooden doors at first; from this level on a stone gatehouse with a portcullis (models/gateStone.jsonc),
+        // which huge units (gateHuge) have to wait for
+        "stoneGate": { "level": 5, "modelId": "gateStone", "hpFactor": 2 },
+        // no walkway and no archers
         // the wall stands this far toward its front, so wall + walkway fill the tile row
         "shift": 0.7,
         // solid to shots below the crown (× the model's height): flat shots stop in it, lobs pass over
@@ -34,7 +37,7 @@
     "collisionRadius": 1,
     "soundSize": "large",
     "colliders": [], // nothing aims at it — its solid box (wall.crown) stops shots instead
-    "hp": 6000,
+    "hp": 3000, // wooden: half a wall's; the stone gate has all of it (stoneGate.hpFactor)
     "damage": 0,
     "range": 0,
     "attackInterval": 1,

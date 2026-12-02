@@ -1,11 +1,12 @@
 import { BatchedMesh, BufferAttribute, BufferGeometry, Matrix4, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Scene } from 'three';
 import { BATCHED_LAYER } from './batchedLayer';
 import { attachBuildingSnow } from './buildingSnow';
+import { gateIronMaterial } from './gateBuild';
 import { wallStoneMaterial, wallWoodMaterial } from './wallBuild';
 
 /**
  * All built walls and gates (wallBuild.ts) drawn together: one batch for the stone, one for the
- * timber, each a single draw however many walls stand (and one more for the shadows). Every piece
+ * timber, one for the gates' iron, each a single draw however many walls stand (and one more for the shadows). Every piece
  * keeps its own shape (wallDrape). The walls' own meshes stay where they are — picking, joins, gate
  * doors, the collapse all work on them — but are moved to {@link BATCHED_LAYER}, which no camera
  * draws; the batches copy their place, visibility and (when laid again) shape each frame.
@@ -14,7 +15,7 @@ import { wallStoneMaterial, wallWoodMaterial } from './wallBuild';
 
 const ATTRIBUTES = { position: 3, normal: 3, uv: 2, color: 3 } as const;
 
-type Kind = 'stone' | 'wood';
+type Kind = 'stone' | 'wood' | 'iron';
 
 interface Piece {
     kind: Kind;
@@ -99,6 +100,7 @@ export class WallBatches {
         this.batches = {
             stone: new Batch(scene, 'stone', wallStoneMaterial()),
             wood: new Batch(scene, 'wood', wallWoodMaterial()),
+            iron: new Batch(scene, 'iron', gateIronMaterial()),
         };
     }
 
@@ -110,8 +112,8 @@ export class WallBatches {
     /** call once a frame, after everything moved and before drawing */
     sync(): void {
         this.frame++;
-        const casts = { stone: false, wood: false };
-        const any = { stone: false, wood: false };
+        const casts = { stone: false, wood: false, iron: false };
+        const any = { stone: false, wood: false, iron: false };
         for (const member of this.members) {
             const where = standing(member, this.scene);
             if (!where.attached) {
@@ -151,7 +153,7 @@ export class WallBatches {
             });
         }
         for (const [mesh, piece] of this.pieces) if (piece.frame !== this.frame) this.release(mesh, piece);
-        for (const kind of ['stone', 'wood'] as const) {
+        for (const kind of ['stone', 'wood', 'iron'] as const) {
             this.batches[kind].mesh.visible = any[kind];
             this.batches[kind].mesh.castShadow = casts[kind];
         }
@@ -163,6 +165,7 @@ export class WallBatches {
         this.members.clear();
         this.batches.stone.dispose();
         this.batches.wood.dispose();
+        this.batches.iron.dispose();
     }
 
     private pieceOf(mesh: Mesh): Piece | null {
@@ -170,7 +173,7 @@ export class WallBatches {
         if (known) return known;
         const home = (mesh.userData.battleOrigMat as Material | undefined) ?? mesh.material;
         if (Array.isArray(home)) return null;
-        const kind: Kind | null = home.userData.wallStone ? 'stone' : home.userData.wallWood ? 'wood' : null;
+        const kind: Kind | null = home.userData.wallStone ? 'stone' : home.userData.wallWood ? 'wood' : home.userData.wallIron ? 'iron' : null;
         // (a mirrored piece would turn inside out in the batch: it draws itself)
         if (!kind || mesh.matrixWorld.determinant() < 0) return null;
         const { slot, instance } = this.batches[kind].add(shapeOf(mesh, kind));

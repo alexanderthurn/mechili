@@ -267,6 +267,27 @@
               "type": "number",
               "description": "World units its walkway adds behind it that ground units can't walk into — movement only: shots still meet just the stone (halfDepth), so the archers posted up there stay hittable. Omit = 0."
             },
+            "stoneGate": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "number"
+                },
+                "modelId": {
+                  "type": "string"
+                },
+                "hpFactor": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "level",
+                "modelId",
+                "hpFactor"
+              ],
+              "additionalProperties": false,
+              "description": "A gate: wooden doors for everyone below `level`; from it on a stone gatehouse (its look: `modelId`) whose portcullis is for everyone but the huge units (UnitType.gateHuge), who wait for the stone to swing open. It has `hpFactor` × the HP (`hp` is the wooden gate's)."
+            },
             "posts": {
               "type": "object",
               "properties": {
@@ -321,6 +342,10 @@
           ],
           "additionalProperties": false,
           "description": "wall extra: a solid rectangle ground units can't cross — they are pushed out of it and steer around its nearer end. World units from the centre, `halfLength` along x (across the battlefield), `halfDepth` along z. Flyers pass over. Nothing aims at it, but it is solid to shots: one that meets it below its `crown` stops in the stone (either side's)."
+        },
+        "gateHuge": {
+          "type": "boolean",
+          "description": "Too big for a stone gate's portcullis (UnitType.wall.stoneGate): the whole gate has to swing open for it, slowly (sim: Actor.gateLift) — its own side's it waits for, an enemy's it passes only fully open."
         },
         "rocket": {
           "type": "object",

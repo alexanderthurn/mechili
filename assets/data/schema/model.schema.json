@@ -490,6 +490,10 @@
         "woodParts": {
           "type": "string",
           "description": "the model's wooden parts (by material name prefix, e.g. the gate's `gateWood…`) put in the walkway's timber: each part one board of it, in its own shade"
+        },
+        "gate": {
+          "$ref": "#/definitions/GateSpec",
+          "description": "a gate between the towers, in place of the model's doors (gateBuild.ts)"
         }
       },
       "required": [
@@ -508,6 +512,10 @@
         },
         "width": {
           "type": "number"
+        },
+        "depth": {
+          "type": "number",
+          "description": "its depth, × the model's (omit = as `width`)"
         },
         "band": {
           "type": "number",
@@ -556,6 +564,56 @@
       ],
       "additionalProperties": false,
       "description": "a built tower (× the model's height)"
+    },
+    "GateSpec": {
+      "type": "object",
+      "properties": {
+        "clear": {
+          "type": "number",
+          "description": "the span's underside over the ground: what passes under it (the rest is gateHuge)"
+        },
+        "span": {
+          "type": "number",
+          "description": "the span: its height, half its depth, its merlons' height"
+        },
+        "half": {
+          "type": "number"
+        },
+        "merlon": {
+          "type": "number"
+        },
+        "jamb": {
+          "type": "number",
+          "description": "the jamb's width"
+        },
+        "slot": {
+          "type": "number",
+          "description": "the slot for the portcullis: half its width; its iron rim, high and wide"
+        },
+        "rim": {
+          "type": "number"
+        },
+        "bar": {
+          "type": "number",
+          "description": "the portcullis: a bar's thickness, the space from bar to bar"
+        },
+        "gap": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "clear",
+        "span",
+        "half",
+        "merlon",
+        "jamb",
+        "slot",
+        "rim",
+        "bar",
+        "gap"
+      ],
+      "additionalProperties": false,
+      "description": "The gate between two built towers (ModelSpec.wallBuild.gate): two stone leaves hung at the towers, each a jamb and half of the span over the way, with half of a dark iron portcullis. That is one piece as high as the way and the span: it hangs in a slot through the span, rimmed with iron, and rises out of its top. (Halved in the middle, as the leaves swing apart with it.) gateDoors.ts moves both: the portcullis for everyone, the leaves for huge units. Sizes × the model's height (its towers' in the file, 4.35 world units)."
     }
   },
   "allowComments": true,

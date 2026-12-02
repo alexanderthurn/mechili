@@ -28,6 +28,7 @@ import {
     type Texture,
 } from 'three';
 import { assetUrl } from './assets';
+import { buildGate, type GateSpec } from './gateBuild';
 import { attachWallStone, COURSES } from './wallStoneShader';
 
 export interface WallBuildSpec {
@@ -50,6 +51,8 @@ export interface WallBuildSpec {
     /** the model's wooden parts (by material name prefix, e.g. the gate's `gateWood…`) put in the
      *  walkway's timber: each part one board of it, in its own shade */
     woodParts?: string;
+    /** a gate between the towers, in place of the model's doors (gateBuild.ts) */
+    gate?: GateSpec;
 }
 
 /** a built tower (× the model's height) */
@@ -57,6 +60,8 @@ export interface TowerSpec {
     /** how much higher than the model's tower it stands, and how wide (× the model's footprint) */
     raise: number;
     width: number;
+    /** its depth, × the model's (omit = as `width`) */
+    depth?: number;
     /** the stone band under its crown, stepped out on a sloped (corbelled) course: its height, how far out */
     band: number;
     overhang: number;
@@ -357,6 +362,30 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const frontXZ: [number, number] = [Math.round(toFront.x), Math.round(toFront.z)];
     if (spec.tower) buildTowers(scene, spec, spec.tower, towers, towerBoxes, rubble, towerAlongX, all.min.y, H, frontXZ);
     if (spec.woodParts) retimber(scene, spec.woodParts);
+    if (spec.gate && spec.tower) {
+        const along = (v: Vector3) => (towerAlongX ? v.x : v.z);
+        const across = (v: Vector3) => (towerAlongX ? v.z : v.x);
+        const width = spec.tower.width;
+        const centres = towerBoxes.map((b) => (along(b.min) + along(b.max)) / 2);
+        const mid = centres.reduce((s, c) => s + c, 0) / centres.length;
+        buildGate(scene, spec.gate, {
+            towers: towerBoxes.map((b, i) => {
+                const inward = Math.sign(mid - centres[i]!);
+                // (leaning in a hair: the leaf starts just inside the tower's face)
+                return { face: centres[i]! + inward * ((along(b.max) - along(b.min)) / 2) * width * 0.96, inward };
+            }),
+            depth: towerBoxes.reduce((s, b) => s + (across(b.min) + across(b.max)) / 2, 0) / towerBoxes.length,
+            alongX: towerAlongX,
+            y0: all.min.y,
+            H,
+            tile: spec.tile,
+            front: frontXZ,
+        });
+        scene.traverse((o) => {
+            // the towers stand level with the leaves (wallDrape)
+            if (spec.towers.includes(o.name)) o.userData.gatePart = 'stone';
+        });
+    }
     if (sections.length === 0 || !spec.merlons || !spec.walk) return;
     const merlonSpec = spec.merlons;
     const walkSpec = spec.walk;
@@ -646,7 +675,7 @@ function buildTowers(
         const cl = (L(b.min) + L(b.max)) / 2;
         const cd = (D(b.min) + D(b.max)) / 2;
         const hl = ((L(b.max) - L(b.min)) / 2) * ts.width;
-        const hd = ((D(b.max) - D(b.min)) / 2) * ts.width;
+        const hd = ((D(b.max) - D(b.min)) / 2) * (ts.depth ?? ts.width);
         const yTop = b.max.y + ts.raise * H;
         const outSide = Math.sign(cl - middle) || 1;
         const f = new FaceBuilder();

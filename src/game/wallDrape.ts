@@ -166,6 +166,14 @@ export function drapeWall(
         }
         return knotY[0] ?? footY;
     };
+    let highest: number | null = null;
+    const gateGround = (): number => {
+        if (highest === null) {
+            highest = -Infinity;
+            for (let a = -8; a <= 8; a += 4) highest = Math.max(highest, alongZ ? worldHeightAt(lineX, lineZ + a) : worldHeightAt(lineX + a, lineZ));
+        }
+        return highest;
+    };
     member.traverse((o) => {
         const mesh = o as Mesh;
         if (!mesh.isMesh) return;
@@ -189,6 +197,8 @@ export function drapeWall(
         // the model's two halves are one mesh twice, mirrored, overlapping a hair in the
         // middle — each stops at the centre instead, or the overlap flickers
         let half = 0;
+        // a gate's parts (gateBuild.ts) all stand level, on the highest ground under it
+        const gatePart = mesh.userData.gatePart as 'stone' | 'frame' | 'grille' | undefined;
         // (a built piece (wallBuild.ts) runs over the whole wall: neither half)
         if (section && !mesh.userData.levelY) {
             _box.makeEmpty();
@@ -201,7 +211,7 @@ export function drapeWall(
             _box.makeEmpty();
             for (let i = 0; i < base.length; i += 3) _box.expandByPoint(_v.set(base[i]!, base[i + 1]!, base[i + 2]!));
             _box.getCenter(_v).applyMatrix4(_m);
-            rigidDy = worldHeightAt(_v.x, _v.z) - footY;
+            rigidDy = (gatePart ? gateGround() : worldHeightAt(_v.x, _v.z)) - footY;
             _c.copy(_v);
         }
         // a built piece (wallBuild.ts: LevelY) on a taller wall — the level stretches the whole
@@ -307,7 +317,9 @@ export function drapeWall(
                 if (k !== 1 && !low) dy += (yRef - footY) * (k - 1);
             }
             if (_v.y - footY < WALL_DRAPE.bottom) {
-                const sink = ly ? WALL_DRAPE.deep : WALL_DRAPE.skirt;
+                let sink: number = ly ? WALL_DRAPE.deep : WALL_DRAPE.skirt;
+                // (a gate's feet reach as deep as the ground falls away, its portcullis just down to it)
+                if (gatePart) sink = Math.max(0, gateGround() - worldHeightAt(_v.x, _v.z)) + (gatePart === 'stone' ? 1 : 0);
                 dy -= sink;
                 grown -= sink;
             }

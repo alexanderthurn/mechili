@@ -9071,6 +9071,7 @@ export class Game {
     /** tech-resolved stats plus army boosts, card speciality, and the pack's items */
     private resolvedStats(unit: Unit) {
         return this.resolveUnitStats(unit, {
+            level: unit.level,
             ownedTechs:
                 unit.team === 'horde'
                     ? TechTree.EMPTY
@@ -9095,6 +9096,7 @@ export class Game {
         const building = this.intelBuildingSeat(unit);
         const owned = this.intelTechOwned(unit);
         return this.resolveUnitStats(unit, {
+            level: intel?.level ?? unit.level,
             ownedTechs: owned,
             items: intel?.items ?? [],
             attackTiers: building.boostAttack,
@@ -9111,6 +9113,7 @@ export class Game {
     private resolveUnitStats(
         unit: Unit,
         opts: {
+            level: number;
             ownedTechs: ReadonlySet<string>;
             items: readonly string[];
             attackTiers: number;
@@ -9135,6 +9138,9 @@ export class Game {
             };
         }
         const stats = TechTree.statsWithOwned(type, opts.ownedTechs, this.types);
+        // a gate grown to its stone gatehouse
+        const stoneGate = type.wall?.stoneGate;
+        if (stoneGate && opts.level >= stoneGate.level) stats.hp *= stoneGate.hpFactor;
         const b = this.settings.boosts;
         if (opts.attackTiers > 0) stats.damage *= 1 + b.attackTiers[opts.attackTiers - 1]!;
         if (opts.hpTiers > 0) stats.hp *= 1 + b.hpTiers[opts.hpTiers - 1]!;

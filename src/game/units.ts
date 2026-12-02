@@ -13,6 +13,7 @@ import {
     MeshStandardMaterial,
     SphereGeometry,
     Vector3,
+    type Object3D,
 } from 'three';
 import { techBlurb, techName, unitName, t } from '../i18n';
 import { THEME } from '../theme';
@@ -24,6 +25,7 @@ import { detAtan2, detCos, detSin } from './detMath';
 import { LEVEL_TINT_COLORS, applyLevelTintColor } from './colors';
 import { CELL, worldHeightAt, type Cell } from './map';
 import { getWallBatches } from './wallBatch';
+import { GATE_LEAVES, withGateShut } from './gateBuild';
 import { drapeWall } from './wallDrape';
 import { setWallWalkLevel, setWallWalkMeshes, walkTopScale } from './wallWalk';
 
@@ -714,6 +716,12 @@ export interface UnitType {
          */
         walkBack?: number;
         /**
+         * A gate: wooden doors for everyone below `level`; from it on a stone gatehouse (its look:
+         * `modelId`) whose portcullis is for everyone but the huge units (UnitType.gateHuge), who
+         * wait for the stone to swing open. It has `hpFactor` × the HP (`hp` is the wooden gate's).
+         */
+        stoneGate?: { level: number; modelId: string; hpFactor: number };
+        /**
          * Archers posted on the walkway (experiment), bought from the wall's
          * panel. Their spots are fixed numbers, not read off the mesh, so every
          * peer puts them in the same place: `spacing` world units either side
@@ -744,6 +752,11 @@ export interface UnitType {
             cover: WallCover;
         };
     };
+    /**
+     * Too big for a stone gate's portcullis (UnitType.wall.stoneGate): the whole gate has to swing open for it, slowly
+     * (sim: Actor.gateLift) — its own side's it waits for, an enemy's it passes only fully open.
+     */
+    gateHuge?: boolean;
     /** rocket extra: waits armed, then homes onto the first enemy in range */
     rocket?: { range: number; speed: number; damage: number; splash: number };
     /** flight altitude in world units — air units collide with nothing on the ground */
@@ -1611,6 +1624,9 @@ export const RUBBLE_TILT = {
     sinkShare: 0.85,
 } as const;
 
+/** how much of its rise per level a wooden gate's doors also gain in thickness (level 4: 2.1 × as high, 1.9 × as thick) */
+const GATE_DOOR_THICKEN = 0.8;
+
 /**
  * A placed unit: one or more real 3D mech meshes standing in formation
  * across the unit's footprint. `cell` is the top-left anchor tile and
@@ -1948,7 +1964,9 @@ export class Unit {
         knots.sort((a, b) => a - b);
         for (const m of this.members) {
             if (m.mesh.userData.dead) continue;
-            drapeWall(m.mesh, originX, originZ, this.rotated, m.mesh.position.y, ends, knots);
+            const lay = () => drapeWall(m.mesh, originX, originZ, this.rotated, m.mesh.position.y, ends, knots);
+            if (this.stoneGateShown) withGateShut(m.mesh, lay);
+            else lay();
             getWallBatches()?.track(m.mesh);
         }
     }
@@ -2144,7 +2162,40 @@ export class Unit {
     /** the level's size on one member's mesh — uniform, or upward only for a wall */
     private setLevelScale(mesh: Group, level = this.level): void {
         const s = this.visualMeshScale(level);
-        mesh.scale.set(s, this.visualHeightScale(level), s);
+        // a stone gate is far higher than a wall: it only grows once the walls beside it would reach it
+        // (the sim's height, visualHeightScale, rises with the level as a wall's does)
+        const high = this.visualHeightScale(level);
+        mesh.scale.set(s, this.stoneGateShown ? s * Math.max(1, 0.3 * (high / s) + 0.25) : high, s);
+        // a wooden gate's doors, iron and all, also get thicker (within the towers' depth)
+        if (this.type.wall?.gate && !this.stoneGateShown) {
+            for (const name of GATE_LEAVES) mesh.getObjectByName(name)?.scale.setZ(1 + (high / s - 1) * GATE_DOOR_THICKEN);
+        }
+    }
+
+    /** a gate: its stone gatehouse stands, not the wooden doors (by the level shown, see applyLevelLook) */
+    stoneGateShown = false;
+    /** …each member's look that isn't shown, kept for when the level changes back (undo) */
+    private readonly otherGate = new Map<Group, Object3D>();
+
+    /** the model this pack is drawn with */
+    get shownModelId(): string {
+        return this.stoneGateShown ? this.type.wall!.stoneGate!.modelId : (this.type.modelId ?? this.type.id);
+    }
+
+    private showGate(stone: boolean): void {
+        if (stone === this.stoneGateShown) return;
+        const id = this.type.wall!.stoneGate!.modelId;
+        // (not loaded: the wooden one stays)
+        if (stone && !hasUnitModel(id)) return;
+        for (const m of this.members) {
+            const now = m.mesh.children.find((c) => !c.userData.pennant);
+            const other = this.otherGate.get(m.mesh) ?? (stone ? cloneUnitModel(id, this.team) : null);
+            if (!now || !other) return;
+            m.mesh.remove(now);
+            m.mesh.add(other);
+            this.otherGate.set(m.mesh, now);
+        }
+        this.stoneGateShown = stone;
     }
 
     /** Mesh tint by level (packs only); base buildings scale up instead. */
@@ -2175,6 +2226,7 @@ export class Unit {
     }
 
     applyLevelLook(level = this.level): void {
+        if (this.type.wall?.stoneGate) this.showGate(level >= this.type.wall.stoneGate.level);
         for (const m of this.members) {
             if (!m.mesh.userData.dead) this.setLevelScale(m.mesh, level);
         }
@@ -2696,6 +2748,8 @@ export function proceduralHeightsOf(types: TypeRegistry): Record<string, number>
         const probe = new Group();
         buildProcedural(type, new PartFactory(probe, 'player'));
         heights[type.id] = new Box3().setFromObject(probe).getSize(new Vector3()).y || 1;
+        // (a gate's stone look: sized like the wooden one)
+        if (type.wall?.stoneGate) heights[type.wall.stoneGate.modelId] = heights[type.id]!;
     }
     return heights;
 }

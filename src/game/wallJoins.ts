@@ -9,7 +9,8 @@ import { WALK_END_SUFFIX, walkTopScale } from './wallWalk';
  * neither stands its tower there (towers, rubble at their feet), and the
  * sections run through. At a corner (the walls turned to each other) one tower
  * stands, the tallest wall's, where the walls' middle lines cross; the lower walls
- * rise to the tallest there, their walkways meeting on a level corner. A gate (no sections) hides its tower there and the wall keeps its own.
+ * rise to the tallest there, their walkways meeting on a level corner. A wooden gate (no sections) hides its tower
+ * in a line and the wall keeps its own; a stone gate keeps its high one, the wall hides its.
  * Render-only, from the placed walls; re-checked only when one moves,
  * turns, comes or goes. Tweak live:
  * - nudge: model units one of two meeting walls' sections step forward, so
@@ -68,7 +69,7 @@ export class WallJoins {
         const key = walls
             .map((u) => {
                 const p = this.poses.get(u)!;
-                return `${u.id}:${p.cell.col},${p.cell.row},${p.rotated ? 1 : 0},${p.flipped ? 1 : 0},${u.level},${u.wallWalk ? 1 : 0}`;
+                return `${u.id}:${p.cell.col},${p.cell.row},${p.rotated ? 1 : 0},${p.flipped ? 1 : 0},${u.level},${u.stoneGateShown ? 1 : 0},${u.wallWalk ? 1 : 0}`;
             })
             .join('|');
         if (key === this.key) return;
@@ -101,12 +102,13 @@ export class WallJoins {
                 // (sharing the same end would lay them on top of each other)
                 const join = same(ea[1], eb[0]) ? ([1, 0] as const) : same(ea[0], eb[1]) ? ([0, 1] as const) : null;
                 if (!join) continue;
-                // a gate has no stone sections to run through: a wall meeting it keeps its
-                // tower there (its walkway ends against it), the gate hides its own; two gates
-                // keep one tower between them
+                // a gate has no stone sections to run through, the wall's walkway ends against the
+                // one tower that stays: a wooden gate's or the wall's — the wall's; a stone gate's
+                // (its leaf hangs on it); of two gates the higher one's
                 if (a.type.wall?.gate || b.type.wall?.gate) {
-                    if (a.type.wall?.gate) add(hidden, a, join[0]);
-                    else add(hidden, b, join[1]);
+                    const rank = (u: Unit) => (u.stoneGateShown ? 2 : u.type.wall?.gate ? 0 : 1);
+                    const hideA = rank(a) !== rank(b) ? rank(a) < rank(b) : a.level <= b.level;
+                    add(hidden, hideA ? a : b, hideA ? join[0] : join[1]);
                     continue;
                 }
                 add(hidden, a, join[0]);

@@ -17,6 +17,8 @@
     "hoofprints": true, // track marks instead of a body-wide wear trail
     "targets": { "ground": true, "air": false },
     "collisionRadius": 4.0,
+    // too big for a gate's portcullis: it waits until the stone gate stands open
+    "gateHuge": true,
     "soundSize": "large",
     // × meshScale (8.76), like every unit's: hull ≈ r 4.4 at 1.9 high, turret ≈ r 2.8 at 3.7 high (world)
     "colliders": [

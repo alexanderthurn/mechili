@@ -432,6 +432,16 @@ export interface Actor {
     /** a gate: sim time until which it stays open without anyone at it */
     gateOpenUntil?: number;
     /**
+     * A stone gate (UnitType.wall.stoneGate): how far its leaves stand open, 0…1 — slowly (GATE_STONE_OPEN_S, _CLOSE_S), for
+     * its own side's huge units (UnitType.gateHuge). They pass only at 1, and wait until then;
+     * while it is above 0 the gate is open to everyone else, the enemy too.
+     */
+    gateLift?: number;
+    /** …when that was last worked out (sim time) */
+    gateLiftAt?: number;
+    /** …and the huge units in its doorway (by index): it can't shut on them, and they walk on */
+    gateHugeIn?: number[];
+    /**
      * Posted on a wall's walkway: what the wall does for it (UnitType.wall.posts.cover).
      * Set at battle start from its host.
      */
@@ -1245,6 +1255,18 @@ const AUTO_MARK_MERGE = 22;
 const GATE_OPEN_NEAR = 7;
 /** …and stays open this long (s) after the last of them; tweak live */
 const GATE_OPEN_HOLD = 1;
+/** a gate grown to its stone gatehouse (UnitType.wall.stoneGate): huge units wait at it */
+function stoneGate(w: Actor): boolean {
+    const s = w.unit.type.wall?.stoneGate;
+    return !!s && w.unit.level >= s.level;
+}
+/** seconds its stone leaves take to open for a huge unit, and to shut behind it; tweak live */
+const GATE_STONE_OPEN_S = 2.5;
+const GATE_STONE_CLOSE_S = 3;
+/** a huge unit asks for the stone from this far off its face (held at it, it must always reach) */
+const GATE_HUGE_NEAR = 2;
+/** …and is in the doorway once this far past where the shut stone holds it */
+const GATE_HUGE_IN = 0.5;
 /**
  * Off: the auto-marks marked enemy walls the players never chose (a gap too
  * narrow for the pack, rebuilt walls) — walls are only ever marked by hand now.
@@ -1620,9 +1642,9 @@ export class BattleSim {
      * routeBoxes as one side walks them: less its own gates (wall.gate) —
      * filled per side on demand, this step; empty while no gate stands
      */
-    private readonly sideRouteBoxes = new Map<BattleTeam, WallBox[]>();
+    private readonly sideRouteBoxes = new Map<string, WallBox[]>();
     /** per side, the one rectangle round all it walks round this step (filled on demand) */
-    private readonly sideRouteBounds = new Map<BattleTeam, { x0: number; x1: number; z0: number; z1: number }>();
+    private readonly sideRouteBounds = new Map<string, { x0: number; x1: number; z0: number; z1: number }>();
     /** a gate stands this step (see sideRouteBoxes) */
     private gates = false;
     /** counts the walls' layout changes (a wall fell): ways round planned before are stale */
@@ -5147,9 +5169,8 @@ export class BattleSim {
         const wear = charred ? 'ash' : resolveDeathWear(t);
         // normalize the killing-blow direction so death gore jets along it
         const klen = knockDir ? hypot(knockDir.x, knockDir.z) : 0;
-        const modelKey = t.modelId ?? t.id;
         const structureHeight = t.structure
-            ? Math.max(2.5, getUnitVisualHeight(modelKey) * target.unit.visualMeshScale())
+            ? Math.max(2.5, getUnitVisualHeight(target.unit.shownModelId) * target.unit.visualMeshScale())
             : undefined;
         this.events.push({
             kind: 'death',
@@ -5815,7 +5836,8 @@ export class BattleSim {
             if (wall) {
                 // a wall is a long box whose centre may lie far off to the side, and the hull stops
                 // at its face: probes just past the nose (left, middle, right) against the stone
-                if (this.opensFor(b, team)) continue; // its own gate: it drives through
+                // its own gate: it waits, then drives through; an enemy's only once its stone stands open
+                if (this.opensFor(b, team, !!a.unit.type.gateHuge)) continue;
                 const box = this.wallMoveBox(b, wall, this.ramBox, true);
                 const reach = (front?.reach ?? a.radius) + 0.6;
                 const half = front?.halfWidth ?? a.radius;
@@ -5894,7 +5916,7 @@ export class BattleSim {
             // …unless that spot is in a wall (a foe right across it): out of the
             // stone it would come on this unit's own side, with nothing left to
             // walk round — plan to the foe himself, who stands on his side
-            if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95)) {
+            if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), !!a.unit.type.gateHuge, a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95)) {
                 routeDist = goalDist;
             }
             const goalX = a.x + seekX * routeDist;
@@ -7479,7 +7501,7 @@ export class BattleSim {
                 if (s.unit.type.wall) {
                     // archers posted on its walkway stand there on purpose
                     // …and its own side walks through its gates
-                    if (a.unit.pinnedY == null && !this.opensFor(s, actorTeam(a))) this.pushOutOfWall(a, s, s.unit.type.wall);
+                    if (a.unit.pinnedY == null && !this.letsThrough(s, a)) this.pushOutOfWall(a, s, s.unit.type.wall);
                 } else this.pushApart(a, s);
             }
             if (a.unit.type.vehicle?.hull) this.pushHullOut(a, a.unit.type.vehicle.hull);
@@ -7544,7 +7566,7 @@ export class BattleSim {
                 const x0 = probe.x;
                 const z0 = probe.z;
                 if (s.unit.type.wall) {
-                    if (!this.opensFor(s, actorTeam(a))) this.pushOutOfWall(probe, s, s.unit.type.wall);
+                    if (!this.letsThrough(s, a)) this.pushOutOfWall(probe, s, s.unit.type.wall);
                 } else this.pushApart(probe, s);
                 a.x += probe.x - x0;
                 a.z += probe.z - z0;
@@ -7770,7 +7792,8 @@ export class BattleSim {
         const v = (t.targetBy ?? t.unit.targetBy)[actorSeat(from)];
         // an open gate is a gap, not a wall: walked through, not attacked — unless
         // this seat marked it (break the gate), the horde included
-        if (t.gateOpen && v !== true) return false;
+        // (to a huge unit only once the stone stands open)
+        if (t.gateOpen && (!from.unit.type.gateHuge || !stoneGate(t) || (t.gateLift ?? 0) >= 1) && v !== true) return false;
         if (t.unit.type.wall && actorTeam(from) === 'horde') return true;
         return v ?? t.unit.type.target ?? true;
     }
@@ -7904,19 +7927,30 @@ export class BattleSim {
      * What `team`'s walkers go round: walls and buildings — less the gates
      * of its own side, which it walks through.
      */
-    private routeBoxesFor(team: BattleTeam): WallBox[] {
+    private routeBoxesFor(team: BattleTeam, huge = false): WallBox[] {
         if (!this.gates) return this.routeBoxes;
-        let boxes = this.sideRouteBoxes.get(team);
+        const key = huge ? `${team}:huge` : team;
+        let boxes = this.sideRouteBoxes.get(key);
         if (!boxes) {
-            boxes = this.routeBoxes.filter((r) => !this.opensFor(r.owner, team));
-            this.sideRouteBoxes.set(team, boxes);
+            boxes = this.routeBoxes.filter((r) => !this.opensFor(r.owner, team, huge));
+            this.sideRouteBoxes.set(key, boxes);
         }
         return boxes;
     }
 
-    /** a gate `team`'s walkers pass: its own side's always, an open one (gateOpen) for everyone */
-    private opensFor(w: Actor, team: BattleTeam): boolean {
-        return !!w.unit.type.wall?.gate && (actorTeam(w) === team || !!w.gateOpen);
+    /**
+     * A gate `team`'s walkers pass: its own side's always (a huge unit may have to wait at it, see
+     * letsThrough), an open one (gateOpen) everyone — an enemy's huge ones only its open stone.
+     */
+    private opensFor(w: Actor, team: BattleTeam, huge = false): boolean {
+        if (!w.unit.type.wall?.gate) return false;
+        return actorTeam(w) === team || (huge && stoneGate(w) ? (w.gateLift ?? 0) >= 1 : !!w.gateOpen);
+    }
+
+    /** whether this gate lets `a` walk through now: a huge unit waits for the stone to stand open */
+    private letsThrough(w: Actor, a: Actor): boolean {
+        if (!this.opensFor(w, actorTeam(a))) return false;
+        return !a.unit.type.gateHuge || !stoneGate(w) || (w.gateLift ?? 0) >= 1 || !!w.gateHugeIn?.includes(a.index);
     }
 
     /**
@@ -7929,6 +7963,12 @@ export class BattleSim {
             const wall = g.unit.type.wall;
             if (!wall?.gate) continue;
             let open = false;
+            const lift = g.gateLift ?? 0;
+            const dt = this.elapsed - (g.gateLiftAt ?? this.elapsed);
+            g.gateLiftAt = this.elapsed;
+            const stone = stoneGate(g);
+            const hugeIn = (g.gateHugeIn ??= []);
+            hugeIn.length = 0;
             if (g.alive) {
                 const { hx, hz } = this.wallHalfExtents(g, wall);
                 const team = actorTeam(g);
@@ -7936,21 +7976,41 @@ export class BattleSim {
                 const depth = g.unit.rotated ? hx : hz;
                 let ownNear = false;
                 let inDoor = false;
+                let hugeNear = false;
                 for (const a of this.actors) {
                     if (!a.alive || a.altitude > 0 || a.unit.type.structure) continue;
                     const da = g.unit.rotated ? a.z - g.z : a.x - g.x;
                     const dc = g.unit.rotated ? a.x - g.x : a.z - g.z;
                     if (Math.abs(da) > along + a.radius) continue;
+                    if (a.unit.type.gateHuge && stone) {
+                        // the shut stone holds it `held` off the gate's middle line
+                        // (a long hull: by how it stands to the gate)
+                        const hull = a.unit.type.vehicle?.hull;
+                        const toward = Math.abs(g.unit.rotated ? detSin(a.facing) : detCos(a.facing));
+                        const held = depth + (hull ? hull.halfWidth + Math.max(0, hull.halfLength - hull.halfWidth) * toward : a.radius);
+                        if (Math.abs(dc) < held - GATE_HUGE_IN) {
+                            hugeIn.push(a.index);
+                            inDoor = true;
+                        }
+                        if (actorTeam(a) === team && Math.abs(dc) <= Math.max(GATE_OPEN_NEAR, held + GATE_HUGE_NEAR)) {
+                            hugeNear = true;
+                            ownNear = true;
+                        }
+                        continue;
+                    }
                     // someone in the doorway: it can't shut on him, whoever's side he is on
                     if (Math.abs(dc) <= depth + a.radius) inDoor = true;
                     if (actorTeam(a) === team && Math.abs(dc) <= GATE_OPEN_NEAR) ownNear = true;
-                    if (inDoor && ownNear) break;
                 }
+                const opening = hugeNear || (hugeIn.length > 0 && lift > 0);
+                g.gateLift = opening ? Math.min(1, lift + dt / GATE_STONE_OPEN_S) : Math.max(0, lift - dt / GATE_STONE_CLOSE_S);
                 if (ownNear) g.gateOpenUntil = this.elapsed + GATE_OPEN_HOLD;
                 // the doorway only keeps an open gate open: an enemy pressed against a
                 // shut one doesn't open it
-                open = ownNear || (g.gateOpenUntil ?? -1) > this.elapsed || (inDoor && !!g.gateOpen);
-            }
+                open = ownNear || (g.gateOpenUntil ?? -1) > this.elapsed || (inDoor && !!g.gateOpen) || g.gateLift > 0;
+            } else g.gateLift = 0;
+            // (an enemy's huge units may pass, or no longer)
+            if (lift >= 1 !== g.gateLift >= 1) changed = true;
             if (open !== !!g.gateOpen) {
                 g.gateOpen = open;
                 changed = true;
@@ -7960,8 +8020,8 @@ export class BattleSim {
     }
 
     /** whether a point is in some wall's walkers' box (walkway included), grown by `pad` */
-    private inWallMoveBox(team: BattleTeam, x: number, z: number, pad: number): boolean {
-        for (const r of this.routeBoxesFor(team)) {
+    private inWallMoveBox(team: BattleTeam, huge: boolean, x: number, z: number, pad: number): boolean {
+        for (const r of this.routeBoxesFor(team, huge)) {
             if (r.owner.unit.type.wall && insideBox(x, z, r, pad)) return true;
         }
         return false;
@@ -8012,10 +8072,11 @@ export class BattleSim {
         const pad = a.radius * 0.95;
         // what its side goes round (its own gates it walks through)
         const team = actorTeam(a);
-        const boxes = this.routeBoxesFor(team);
+        const huge = !!a.unit.type.gateHuge;
+        const boxes = this.routeBoxesFor(team, huge);
         // far from every wall and building (its line to the goal clears the rectangle round them
         // all): straight on, nothing to ask
-        const bb = this.routeBoundsFor(team, boxes);
+        const bb = this.routeBoundsFor(huge ? `${team}:huge` : team, boxes);
         if (
             Math.max(a.x, goalX) + pad < bb.x0 ||
             Math.min(a.x, goalX) - pad > bb.x1 ||
@@ -8044,8 +8105,8 @@ export class BattleSim {
     }
 
     /** the rectangle round all a side walks round this step */
-    private routeBoundsFor(team: BattleTeam, boxes: readonly WallBox[]): { x0: number; x1: number; z0: number; z1: number } {
-        let bb = this.sideRouteBounds.get(team);
+    private routeBoundsFor(key: string, boxes: readonly WallBox[]): { x0: number; x1: number; z0: number; z1: number } {
+        let bb = this.sideRouteBounds.get(key);
         if (!bb) {
             bb = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
             for (const r of boxes) {
@@ -8054,7 +8115,7 @@ export class BattleSim {
                 if (r.z0 < bb.z0) bb.z0 = r.z0;
                 if (r.z1 > bb.z1) bb.z1 = r.z1;
             }
-            this.sideRouteBounds.set(team, bb);
+            this.sideRouteBounds.set(key, bb);
         }
         return bb;
     }
@@ -8175,13 +8236,14 @@ export class BattleSim {
         pad: number,
     ): { next: { x: number; z: number } | 'direct' | null; len: number } {
         const team = actorTeam(a);
-        const boxes = this.routeBoxesFor(team);
+        const huge = !!a.unit.type.gateHuge;
+        const boxes = this.routeBoxesFor(team, huge);
         // corners a little outside each wall / building, grown by the actor's size —
         // and which of them see each other — kept per side and size class (see
         // routeGraphs): sizes rounded up, so a graph's corners clear every size in it
         const size = Math.ceil(a.radius / WALL_ROUTE_RADIUS_STEP) * WALL_ROUTE_RADIUS_STEP;
         const sizePad = size * 0.95;
-        const key = this.gates ? `${team}:${size}` : `${size}`;
+        const key = this.gates ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`;
         let graph = this.routeGraphs.get(key);
         if (!graph) {
             const out = size + AVOID_MARGIN;

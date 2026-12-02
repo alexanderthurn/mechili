@@ -157,6 +157,7 @@ function structureModelsOf(types: Iterable<UnitType>): Set<string> {
     const ids = new Set<string>();
     for (const type of types) {
         if (type.structure) ids.add(type.modelId ?? type.id);
+        if (type.wall?.stoneGate) ids.add(type.wall.stoneGate.modelId);
     }
     return ids;
 }
