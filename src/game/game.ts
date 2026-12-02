@@ -3828,7 +3828,7 @@ export class Game {
         if (this.postFx.enabled) {
             // ultra fire: heat shimmer over burning ground
             const haze = prefs().fireVfx === 'ultra' && fireLiveUniform.value > 0.5 ? this.map.hazardTexture() : null;
-            this.postFx.setHeatHaze(haze, this.map.halfW, this.map.halfH, performance.now() * 0.001);
+            this.postFx.setHeatHaze(haze, this.map.halfW, this.map.halfH, this.time);
             this.postFx.render();
         } else this.renderer.render(this.scene, this.rig.camera);
     }
