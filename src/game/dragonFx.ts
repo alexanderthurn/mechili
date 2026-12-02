@@ -94,8 +94,8 @@ const DRAGON_STREAM_R = 3;
 const DRAGON_PUFF_SPLASH = 3;
 /** on the ground they roll out left and right across the path up to about this far (a bit past the spell's radius) */
 const DRAGON_SPREAD = DRAGON_FIRE_R * 1.15;
-/** how fast that roll dies down (1/s): a puff rolls speed / this far — low, so it keeps rolling a while */
-const DRAGON_SPREAD_DRAG = 3.2;
+/** how fast that roll dies down (1/s); a puff starts at distance × this: high, so the splash races outward and then slows */
+const DRAGON_SPREAD_DRAG = 5;
 /** and on along the path a little, as the flame's own push */
 const DRAGON_SPREAD_FORWARD = 0.25;
 /** how long one burns on the ground (× 0.7…1.3) */
@@ -104,11 +104,10 @@ const DRAGON_GROUND_SEC = 0.6;
 const DRAGON_PUFF_SCALE = 1.5;
 /** their size where they come down (and on the ground, growing a little) */
 const DRAGON_PUFF_END = 11;
-/** and the burst right where it hits: a little wider than in flight, not a ball over the whole patch */
-const DRAGON_PUFF_WIDE = DRAGON_FIRE_R * 1.3;
-/** what a landed one draws in to as it rolls out: low flames running over the ground, drawn flat
- * (wide across the ground, short in height — see the flat puffs below) */
-const DRAGON_PUFF_GROUND = 13;
+/** and right where it hits: hardly wider than in flight, or the round sprites stack into a ball over the grass */
+const DRAGON_PUFF_WIDE = 12;
+/** what a landed one opens out to as it rolls out: a disc of flame lying on the ground (see the flat puffs below) */
+const DRAGON_PUFF_GROUND = 17;
 /** unit flamethrowers (UnitType.flame): the tongues burn this high above the ground where they come down */
 const UNIT_FLAME_LIFT = 0.4;
 /** a unit jet's flame tongues: at most this many each (its share of the shared pool), this size vs the dragon's */
@@ -1194,7 +1193,7 @@ function appendJet(out: BreathTongueSample[], jet: Jet): void {
  */
 /**
  * The dragon's breath: bigger puffs than a unit jet's, hot all the way — yellow most of the way,
- * orange near and on the ground, never dark — that burst wide where they hit, slide out over the
+ * orange near and on the ground, never dark — that flatten where they hit, race out over the
  * ground and fade to nothing there (`t`: the battle clock, for the flicker). No core glow (hundreds of them over its patch blow the bloom out).
  */
 function drawDragonPuffs(puffs: FlamePuffs, jet: Jet, t: number): void {
@@ -1221,8 +1220,8 @@ function drawDragonPuffs(puffs: FlamePuffs, jet: Jet, t: number): void {
         const flick = ((rnd * 13.7) % 1 - 0.5) * 0.2 + Math.sin(age * 17 + rnd * 40) * 0.07;
         if (p[o + J_KIND]! === 0) {
             const u = Math.min(1, age / Math.max(p[o + J_FLIGHT]!, 1e-3));
-            // mouth size, twice by a fifth of the way, on to full size by three quarters — then it
-            // bursts wide over the last stretch, as wide as the fire's patch where it hits
+            // mouth size, twice by a fifth of the way, on to full size by three quarters — then a
+            // little wider over the last stretch (the spread happens on the ground)
             // bigger at the mouth than a unit's, so the stream is seen leaving it (not appearing mid-air)
             const m = PUFF_MOUTH * DRAGON_PUFF_SCALE * 1.6;
             const w = u < 0.75 ? 0 : (u - 0.75) / 0.25;
@@ -1234,21 +1233,22 @@ function drawDragonPuffs(puffs: FlamePuffs, jet: Jet, t: number): void {
                       : DRAGON_PUFF_END + (DRAGON_PUFF_WIDE - DRAGON_PUFF_END) * w * w) * jitter;
             // bright: yellow for the first half, then through orange to the ground fire's red-orange
             const heat = Math.min(0.56, Math.max(0.2, (u < 0.5 ? 0.2 + u * 0.1 : 0.25 + (u - 0.5) * 0.6) + flick * Math.min(1, u * 5)));
-            // the wide burst is thinner, so it doesn't paint a solid sheet
-            puffs.fire(x, y, z, size, heat, 1 - 0.4 * w, spin);
+            // the last stretch is thinner, so it doesn't paint a solid sheet
+            // and it flattens over the last stretch, so it meets the ground as a disc, not a ball
+            puffs.fire(x, y, z, size, heat, 1 - 0.4 * w, spin, 0.7 * w * w);
             continue;
         }
         // on the ground: the splash rolling out low over it, red-orange like the ground fire, fading away (no soot)
         const g = p[o + J_GROUNDED]!;
         const b = Math.min(1, (age - g) / Math.max(p[o + J_LIFE]! - g, 1e-3));
-        // from the landing burst it draws in fast to a small flame, which rolls out over the patch
+        // from the size it landed with it opens out as it rolls over the patch
         const size = (DRAGON_PUFF_WIDE + (DRAGON_PUFF_GROUND - DRAGON_PUFF_WIDE) * Math.min(1, b * 3)) * jitter;
         // the ground fire's red-orange (the bull's flame near its end, before it darkens): with
         // its rim drawn cooler (EDGE_COOL) it reaches dark red at most, never the black
         const heat = Math.min(0.66, Math.max(0.52, 0.58 + 0.08 * b + flick));
-        // hugging the ground (barely rising), fading out as it rolls
-        // flat on the ground: it flattens out as it lands and rolls (round in the air)
-        puffs.fire(x, y + b * 0.4, z, size, heat, 0.75 * (1 - b) * (1 - b * 0.5), spin, Math.min(1, b * 4));
+        // lying on the ground, fading out as it rolls
+        // flat on the ground at once (it was already flattening on the way down)
+        puffs.fire(x, y, z, size, heat, 0.6 * (1 - b) * (1 - b * 0.5), spin, Math.min(1, 0.7 + b * 4));
     }
 }
 

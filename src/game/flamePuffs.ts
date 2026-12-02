@@ -133,6 +133,7 @@ const VERTEX = /* glsl */ `
     varying float vAlpha;
     varying vec2 vSpin;
     varying vec2 vCell;
+    varying float vLie;
     void main() {
         vColor = aColor;
         vAlpha = aAlpha;
@@ -142,6 +143,8 @@ const VERTEX = /* glsl */ `
         vCell = vec2(mod(v, 2.0), floor(v / 2.0)) * 0.5;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = aSize * (uScale / -mv.z);
+        // how tall a disc lying on the ground looks from here: round from above, a line from the side
+        vLie = clamp(abs(dot(normalize(mv.xyz), normalize(viewMatrix[1].xyz))) * 0.85, 0.15, 1.0);
         // a sprite has one depth, its centre's: the ground nearer the camera than that cuts its lower
         // half off in a hard line. Test it at its front instead — slid toward the camera along its own
         // view ray by half its size, so it stays exactly where (and as big as) it is on screen
@@ -158,10 +161,11 @@ const SAMPLE = /* glsl */ `
     varying float vAlpha;
     varying vec2 vSpin;
     varying vec2 vCell;
-    // squash: 0 round … 1 squashed to a flat, wide ellipse on screen (a flame lying on the ground)
+    varying float vLie;
+    // squash: 0 round … 1 a disc lying flat on the ground, as the camera sees it
     float sprite(float squash) {
         vec2 c = gl_PointCoord - 0.5;
-        c.y /= 1.0 - 0.6 * squash;
+        c.y /= mix(1.0, vLie, squash);
         vec2 uv = vec2(c.x * vSpin.x - c.y * vSpin.y, c.x * vSpin.y + c.y * vSpin.x) + 0.5;
         return texture2D(uMap, vCell + clamp(uv, 0.0, 1.0) * 0.5).a;
     }
@@ -301,7 +305,7 @@ export class FlamePuffs {
      * A fire puff. `heat`: its age on the hot → cool ramp (0 white-yellow … 1 black; its rim is
      * drawn cooler than its middle); `size` in point-sprite units; `alpha` 0…1; `spin` turns
      * the sprite and picks its texture variant (any value, fixed per puff); `flat` 0 round … 1
-     * squashed flat and wide on screen, so it reads as flame lying on the ground.
+     * a disc lying on the ground (its height on screen follows the camera's angle).
      */
     fire(x: number, y: number, z: number, size: number, heat: number, alpha: number, spin: number, flat = 0): void {
         // a little flicker per puff, so the stream isn't flat
