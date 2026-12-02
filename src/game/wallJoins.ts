@@ -1,15 +1,15 @@
 import { Vector3, type Mesh, type Object3D } from 'three';
-import type { BattleMap, Cell } from './map';
-import type { Unit } from './units';
+import { wallShiftOffset, type Unit, type WallMeetHeight } from './units';
 import { wallEnds } from './wallSnap';
+import { cellKey, type BattleMap, type Cell } from './map';
 import { WALK_END_SUFFIX, walkTopScale } from './wallWalk';
-import type { WallMeetHeight } from './units';
 
 /**
  * Two walls in a straight line that share an end tile read as one long wall:
  * neither stands its tower there (towers, rubble at their feet), and the
- * sections run through. A corner (the walls turned to each other) keeps its
- * tower. A gate (no sections) hides its tower there and the wall keeps its own.
+ * sections run through. At a corner (the walls turned to each other) one tower
+ * stands, the tallest wall's, where the walls' middle lines cross; the lower walls
+ * rise to the tallest there, their walkways meeting on a level corner. A gate (no sections) hides its tower there and the wall keeps its own.
  * Render-only, from the placed walls; re-checked only when one moves,
  * turns, comes or goes. Tweak live:
  * - nudge: model units one of two meeting walls' sections step forward, so
@@ -17,6 +17,8 @@ import type { WallMeetHeight } from './units';
  */
 export const WALL_JOINS = {
     nudge: 0.01,
+    /** how far a walkway's outer edge lies behind its tiles' middle line (its inner edge: on it) */
+    walkEdge: 1.35,
 } as const;
 
 /** the model's parts at each end (see the wall model's node names) */
@@ -34,6 +36,9 @@ export interface WallPose {
     rotated: boolean;
     flipped: boolean;
 }
+
+/** how far a wall's towers are moved at a corner (world units), by end */
+type TowerShift = { [end: number]: { x: number; z: number } };
 
 function livePose(u: Unit): WallPose {
     return { cell: u.cell, rotated: u.rotated, flipped: u.flipped };
@@ -119,10 +124,91 @@ export class WallJoins {
                 setMeet(b, join[1], h);
             }
         }
+        const moved = new Map<Unit, TowerShift>();
+        this.corners(walls, hidden, setMeet, moved);
         for (const w of walls) {
-            this.apply(w, hidden.get(w) ?? new Set(), openWalks.get(w) ?? new Set(), nudged.has(w));
+            const shifted = this.apply(w, hidden.get(w) ?? new Set(), openWalks.get(w) ?? new Set(), nudged.has(w), moved.get(w) ?? {});
             w.setWallEndHeights(meet.get(w) ?? [null, null]);
+            // its tower stands elsewhere: onto the ground there
+            if (shifted) w.seatMembers();
         }
+    }
+
+    /** walls of one side meeting on a tile, turned to each other: one tower, one height (not at gates) */
+    private corners(
+        walls: readonly Unit[],
+        hidden: Map<Unit, Set<number>>,
+        setMeet: (u: Unit, end: 0 | 1, h: WallMeetHeight) => void,
+        moved: Map<Unit, TowerShift>,
+    ): void {
+        const tiles = new Map<string, { u: Unit; end: 0 | 1 }[]>();
+        for (const u of walls) {
+            this.endsOf(u).forEach((cell, end) => {
+                const key = `${u.team}:${cellKey(cell)}`;
+                const at = tiles.get(key) ?? [];
+                at.push({ u, end: end as 0 | 1 });
+                tiles.set(key, at);
+            });
+        }
+        for (const at of tiles.values()) {
+            const turned = (e: { u: Unit }) => this.poses.get(e.u)!.rotated;
+            if (!at.some(turned) || at.every(turned) || at.some((e) => e.u.type.wall?.gate)) continue;
+            this.meetAtCorner(at, turned, setMeet);
+            // (two of them in a straight line have hidden theirs already)
+            const towers = at.filter((e) => !hidden.get(e.u)?.has(e.end));
+            if (towers.length === 0) continue;
+            const keep = towers.reduce((a, b) => (b.u.visualHeightScale() > a.u.visualHeightScale() ? b : a));
+            for (const e of towers) if (e !== keep) add(hidden, e.u, e.end);
+            // a wall stands off its tiles' middle toward its front: move the tower that way too for
+            // the wall across, so it stands on both their lines
+            const across = at.find((e) => turned(e) !== turned(keep))!.u;
+            const off = wallShiftOffset(across.facing, across.type.wall?.shift ?? 0);
+            const shifts = moved.get(keep.u) ?? {};
+            shifts[keep.end] = { x: off.x, z: off.z };
+            moved.set(keep.u, shifts);
+        }
+    }
+
+    /**
+     * The walkways at a corner: one runs through (two walls in a line, else the tallest), the
+     * others stop at its edge, all at the tallest's height. Walls whose walkways lie on different
+     * sides of the corner don't meet: they keep their heights, the tower stands between.
+     */
+    private meetAtCorner(
+        at: readonly { u: Unit; end: 0 | 1 }[],
+        turned: (e: { u: Unit }) => boolean,
+        setMeet: (u: Unit, end: 0 | 1, h: WallMeetHeight) => void,
+    ): void {
+        const tallest = at.reduce((a, b) => (b.u.visualHeightScale() > a.u.visualHeightScale() ? b : a));
+        const line = (t: boolean) => at.filter((e) => turned(e) === t);
+        const t = turned(tallest);
+        const lead = line(t).length < 2 && line(!t).length > 1 ? !t : t;
+        const through = line(lead);
+        const runner = through[0]!;
+        /** whether `a`'s walkway lies on the side `b` runs off to */
+        const toward = (a: Unit, b: { u: Unit; end: 0 | 1 }) => {
+            const ends = this.endsOf(b.u).map((c) => this.map.areaCenter(c, 1, 1));
+            const from = ends[b.end]!;
+            const to = ends[1 - b.end]!;
+            return Math.sin(a.facing) * (to.x - from.x) + Math.cos(a.facing) * (to.z - from.z) > 0;
+        };
+        let own = 0;
+        const joined: { e: { u: Unit; end: 0 | 1 }; corner: number }[] = [];
+        for (const e of line(!lead)) {
+            const inside = toward(runner.u, e);
+            if (through.length > 1) {
+                if (inside) joined.push({ e, corner: WALL_JOINS.walkEdge });
+            } else if (inside === toward(e.u, runner)) {
+                // round the outside the one that runs through reaches on to the other's far edge
+                joined.push({ e, corner: inside ? WALL_JOINS.walkEdge : 0 });
+                if (!inside) own = -WALL_JOINS.walkEdge;
+            }
+        }
+        if (joined.length === 0) return;
+        for (const e of through) joined.push({ e, corner: own });
+        const wall = Math.max(...joined.map((j) => j.e.u.visualHeightScale()));
+        const walk = Math.max(...joined.map((j) => walkTopScale(j.e.u.wallLevelScale())));
+        for (const j of joined) setMeet(j.e.u, j.e.end, { wall, walk, corner: j.corner });
     }
 
     private endsOf(u: Unit): [Cell, Cell] {
@@ -132,15 +218,31 @@ export class WallJoins {
     }
 
     /** show / hide each end's tower: the end parts nearest the hidden end tile go */
-    private apply(u: Unit, hiddenEnds: Set<number>, openWalkEnds: Set<number>, nudge: boolean): void {
+    private apply(u: Unit, hiddenEnds: Set<number>, openWalkEnds: Set<number>, nudge: boolean, shifts: TowerShift): boolean {
+        let changed = false;
         const ends = this.endsOf(u).map((c) => this.map.areaCenter(c, 1, 1));
         for (const m of u.members) {
             m.mesh.updateMatrixWorld(true);
             for (const parts of END_PARTS) {
                 const tower = m.mesh.getObjectByName(parts[0]);
                 if (!tower) continue;
+                // (at its own place: a corner may have moved it)
+                const was = tower.position.clone();
+                const base = (tower.userData.joinBase as number[] | undefined) ?? tower.position.toArray();
+                tower.userData.joinBase = base;
+                tower.position.fromArray(base);
+                tower.updateMatrixWorld(true);
                 standsAt(tower, _p);
                 const end = _p.distanceToSquared(ends[0]!) <= _p.distanceToSquared(ends[1]!) ? 0 : 1;
+                const by = shifts[end];
+                if (by && tower.parent) {
+                    tower.getWorldPosition(_p);
+                    _p.x += by.x;
+                    _p.z += by.z;
+                    tower.position.copy(tower.parent.worldToLocal(_p));
+                }
+                if (tower.position.distanceToSquared(was) > 1e-8) changed = true;
+                tower.updateMatrixWorld(true);
                 const show = !hiddenEnds.has(end);
                 for (const name of parts) {
                     const part = m.mesh.getObjectByName(name);
@@ -153,6 +255,7 @@ export class WallJoins {
                 if (o.name.startsWith(SECTION_PREFIX)) nudgeSection(o, nudge);
             });
         }
+        return changed;
     }
 }
 

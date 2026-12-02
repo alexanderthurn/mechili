@@ -319,6 +319,9 @@ const _m = new Matrix4();
 const _v = new Vector3();
 
 /** Replace the model's plain sections under `scene` (its own root, sized) with the built wall. */
+/** pieces a wall's faces are cut into along it (20 units: every 2) — its slopes begin and end at a cut (WALL_DRAPE) */
+const WALL_CUTS = 10;
+
 export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const sec = spec.sections;
     const isSection = (name: string) => !!sec && name.startsWith(sec) && /^\d*$/.test(name.slice(sec.length));
@@ -461,12 +464,12 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const back = dirD.clone().negate();
     // the enemy's side: the sloped foot, then upright; the inside upright all the way; the top
     const [dOut, outDir, dIn, inDir] = fs > 0 ? [dF0, front, dB0, back] : [dB0, back, dF0, front];
-    along(f, l0, l1, [y0, dOut + fs * out], [yF, dOut], outDir, 8);
-    along(f, l0, l1, [yF, dOut], [y1, dOut], outDir, 8);
+    along(f, l0, l1, [y0, dOut + fs * out], [yF, dOut], outDir, WALL_CUTS);
+    along(f, l0, l1, [yF, dOut], [y1, dOut], outDir, WALL_CUTS);
     // (cut at the foot's height too: the part below holds its size, see LevelY.foot)
-    along(f, l0, l1, [y0, dIn], [yF, dIn], inDir, 8);
-    along(f, l0, l1, [yF, dIn], [y1, dIn], inDir, 8);
-    along(f, l0, l1, [y1, dF0], [y1, dB0], up, 8);
+    along(f, l0, l1, [y0, dIn], [yF, dIn], inDir, WALL_CUTS);
+    along(f, l0, l1, [yF, dIn], [y1, dIn], inDir, WALL_CUTS);
+    along(f, l0, l1, [y1, dF0], [y1, dB0], up, WALL_CUTS);
     // the ends (inside the towers, but bare where a joined wall's tower is hidden)
     end(f, l0, -1);
     end(f, l1, 1);

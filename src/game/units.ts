@@ -31,6 +31,8 @@ import { setWallWalkLevel, setWallWalkMeshes, walkTopScale } from './wallWalk';
 export interface WallMeetHeight {
     wall: number;
     walk: number;
+    /** at a corner: where this wall's walkway ends (see WallMeet.corner) */
+    corner?: number;
 }
 import { GROUND_UNIT_Y } from './groundQuality';
 import {
@@ -1932,8 +1934,8 @@ export class Unit {
             const kWalk = h.walk / ownWalk;
             return [
                 this.rotated
-                    ? { x: originX, z: originZ - sign * half, k, kWalk }
-                    : { x: originX + sign * half, z: originZ, k, kWalk },
+                    ? { x: originX, z: originZ - sign * half, k, kWalk, corner: h.corner }
+                    : { x: originX + sign * half, z: originZ, k, kWalk, corner: h.corner },
             ];
         });
         // a built wall runs straight between its ends and its archers' posts, which stand at the
@@ -1972,7 +1974,7 @@ export class Unit {
     /** where this wall meets its straight neighbours, and how high (see wallEndHeights) */
     setWallEndHeights(heights: [WallMeetHeight | null, WallMeetHeight | null]): void {
         const same = (a: WallMeetHeight | null, b: WallMeetHeight | null) =>
-            a === b || (!!a && !!b && a.wall === b.wall && a.walk === b.walk);
+            a === b || (!!a && !!b && a.wall === b.wall && a.walk === b.walk && a.corner === b.corner);
         if (same(heights[0], this.wallEndHeights[0]) && same(heights[1], this.wallEndHeights[1])) return;
         this.wallEndHeights = heights;
         this.drapeWallMembers();

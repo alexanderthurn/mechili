@@ -16,7 +16,10 @@ export const WALL_DRAPE = {
     skirt: 0.8,
     bottom: 0.25,
     /** world units from a joined end over which the sections slope to the meeting height */
-    blend: 2.5,
+    blend: 4,
+    /** …and how far it runs level before that at a corner (the walkways meet on it); with `blend`
+     *  it ends at the archers' posts. Both on the wall's cuts (wallBuild: WALL_CUTS) */
+    corner: 2,
     /** how deep a built wall's foot reaches into the ground: it runs straight over hollows */
     deep: 2.5,
 } as const;
@@ -71,7 +74,12 @@ export interface WallMeet {
     z: number;
     k: number;
     kWalk: number;
+    /** at a corner: where this wall's walkway ends, inward from the tile's centre (below 0: beyond it) */
+    corner?: number;
 }
+
+/** a walkway that has to reach round a corner: its last planks over this length share the way */
+const WALK_STRETCH = 6;
 
 /** the model's parts that bend with the ground (the rest stand rigid: towers, rubble) */
 const SECTION_PREFIX = 'center';
@@ -131,6 +139,21 @@ export function drapeWall(
     const lineZ = originZ + member.position.z;
     const ground = groundRevision();
     let knotY: number[] | null = null;
+    // at a corner both walls run level, at the ground's height in the tile's middle
+    const corners = meets.filter((m) => m.corner !== undefined);
+    if (corners.length > 0) {
+        const at = knots.map((k) => ({ k, y: alongZ ? worldHeightAt(lineX, lineZ + k) : worldHeightAt(lineX + k, lineZ) }));
+        for (const m of corners) {
+            const along = alongZ ? m.z - lineZ : m.x - lineX;
+            const y = worldHeightAt(m.x, m.z);
+            const end = along > 0 ? at[at.length - 1]! : at[0]!;
+            end.y = y;
+            at.push({ k: along - Math.sign(along) * WALL_DRAPE.corner, y });
+            at.sort((a, b) => a.k - b.k);
+        }
+        knots = at.map((p) => p.k);
+        knotY = at.map((p) => p.y);
+    }
     /** the built wall's line at a place along it (from its middle): straight from knot to knot */
     const lineAt = (along: number): number => {
         knotY ??= knots.map((k) => (alongZ ? worldHeightAt(lineX, lineZ + k) : worldHeightAt(lineX + k, lineZ)));
@@ -147,7 +170,7 @@ export function drapeWall(
         _rel.multiplyMatrices(_inv, mesh.matrixWorld);
         _key.length = 0;
         _key.push(ground, originX, originZ, alongZ ? 1 : 0, footY, mesh.scale.y, member.scale.x, member.scale.y);
-        for (const m of meets) _key.push(m.x, m.z, m.k, m.kWalk);
+        for (const m of meets) _key.push(m.x, m.z, m.k, m.kWalk, m.corner ?? 1e6);
         _key.push(..._rel.elements, ...member.matrix.elements);
         if (alreadyLaid(mesh, _key)) return;
         const base = drapeBase(mesh);
@@ -220,6 +243,22 @@ export function drapeWall(
                 for (const m of meets) {
                     const out = alongZ ? Math.sign(m.z - originZ) : Math.sign(m.x - originX);
                     const past = alongZ ? (_v.z - m.z) * out : (_v.x - m.x) * out;
+                    // a walkway at a corner: on to the other's edge (its last planks a little
+                    // wider), or only up to it
+                    if (walkway && m.corner !== undefined) {
+                        const inward = Math.max(0, -past);
+                        const to =
+                            m.corner >= 0
+                                ? Math.max(inward, m.corner)
+                                : inward < WALK_STRETCH
+                                  ? m.corner + (inward * (WALK_STRETCH - m.corner)) / WALK_STRETCH
+                                  : inward;
+                        if (to === -past) continue;
+                        if (alongZ) _v.z = m.z - to * out;
+                        else _v.x = m.x - to * out;
+                        clamped = true;
+                        continue;
+                    }
                     if (past <= 0) continue;
                     if (alongZ) _v.z = m.z;
                     else _v.x = m.x;
@@ -244,7 +283,8 @@ export function drapeWall(
                     // overlap) both stand at the meeting height, so they meet exactly there
                     const out = alongZ ? Math.sign(m.z - originZ) : Math.sign(m.x - originX);
                     const along = Math.max(0, alongZ ? (m.z - _v.z) * out : (m.x - _v.x) * out);
-                    const w = Math.max(0, 1 - along / WALL_DRAPE.blend);
+                    const level = m.corner !== undefined ? WALL_DRAPE.corner : 0;
+                    const w = Math.max(0, 1 - Math.max(0, along - level) / WALL_DRAPE.blend);
                     // (a built wall's faces have no vertices in between: a straight slope)
                     k += ((walkway ? m.kWalk : m.k) - 1) * (ly ? w : w * w * (3 - 2 * w));
                 }
