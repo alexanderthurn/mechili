@@ -16,6 +16,9 @@ export const COURSES = [0, 0.157, 0.48, 0.729] as const;
 /** how much a stone's shade differs from the texture's: lighter / darker, and warmer / greener (± ×) */
 export const STONE_SHADE = { light: 0.2, warm: 0.03, green: 0.015 } as const;
 
+/** how far the courses wave up and down (long and short waves) and the stones shift sideways, × the texture's size */
+export const STONE_WAVE = { long: 0.01, short: 0.006, across: 0.01 } as const;
+
 let idTexture: Texture | null = null;
 
 /** which stone is where (its number × 8, 0 = joint): read as it is, never blended */
@@ -54,6 +57,10 @@ vec2 wallUv;
 vec2 wallDx;
 vec2 wallDy;
 void wallTiles(vec2 uv) {
+  // no course runs ruler-straight: long waves (other ones from row to row), short ones, and the stones a little wider or narrower
+  uv += vec2(
+    ${STONE_WAVE.across.toFixed(4)} * sin(uv.y * 9.0 + uv.x * 3.1),
+    ${STONE_WAVE.long.toFixed(4)} * (sin(uv.x * 4.3 + uv.y * 5.5) + sin(uv.x * 2.7 - uv.y * 6.9 + 1.3)) + ${STONE_WAVE.short.toFixed(4)} * sin(uv.x * 15.7 + uv.y * 5.0));
   float fv = fract(uv.y);
   float band = floor(uv.y) * 4.0 + ${course};
   wallUv = uv + vec2(fract(sin(band * 12.9898 + 4.1) * 43758.5453), 0.0);
@@ -85,7 +92,7 @@ vec3 wallShade() {
             );
     };
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + '|wall-stone-v3';
+        return (prevKey ? prevKey.call(this) : '') + '|wall-stone-v5';
     };
     material.needsUpdate = true;
 }

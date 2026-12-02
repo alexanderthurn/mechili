@@ -22,6 +22,8 @@ export const WALL_DRAPE = {
     corner: 2,
     /** how deep a built wall's foot reaches into the ground: it runs straight over hollows */
     deep: 2.5,
+    /** how far the stone courses follow the ground's slope: 0 = always level, 1 = all the way (they lean on steep ground) */
+    courses: 0.5,
 } as const;
 
 /**
@@ -230,6 +232,9 @@ export function drapeWall(
             const perUnit = (alongZ ? _w.z : _w.x) || 1;
             stonesAt = placeRandom(alongZ ? lineX : lineZ, alongZ ? 1 : 0, 9) * 16 + ((alongZ ? lineZ : lineX) * ly!.k * 0.5) / perUnit;
         }
+        // the wall's top faces (and its merlons'): textured by their real length, see capstones
+        const tops: TopPoint[] | null = rough && section && uvAttr ? [] : null;
+        const firstMerlon = ly?.merlons?.[0]?.from ?? Infinity;
         let mi = 0;
         for (let i = 0; i < base.length; i += 3) {
             const y = base[i + 1]!;
@@ -244,6 +249,8 @@ export function drapeWall(
             /** how much higher it ends up than its level puts it, with the texture running on */
             let grown = 0;
             let dy = rigidDy;
+            /** the ground's height the wall (or tower) stands on here */
+            let line = footY + rigidDy;
             let clamped = false;
             if (section) {
                 // a joined end: the sections stop at the shared tile's centre, so the two
@@ -284,6 +291,7 @@ export function drapeWall(
                     : alongZ
                       ? worldHeightAt(lineX, _v.z) - footY
                       : worldHeightAt(_v.x, lineZ) - footY;
+                line = footY + dy;
                 // near a joined end: taller or lower toward the height the two walls meet at
                 let k = 1;
                 for (const m of meets) {
@@ -359,10 +367,11 @@ export function drapeWall(
                 }
             }
             if (rough && uvAttr && uvBase) uvAttr.setX(i / 3, uvBase[(i / 3) * 2]! + stonesAt);
-            // stone: the texture by the true height, so its courses lie level on every slope (and run
-            // on from wall to wall); other pieces keep their own, running on where they grew
+            // stone: the texture by the true height, less part of the ground's: its courses lean only a
+            // little on a slope (and run on from wall to wall); other pieces keep their own, running on where they grew
             if (uvAttr && uvBase && ly!.vy[i / 3])
-                uvAttr.setY(i / 3, rough ? vPerY * (_v.y + dy) : uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y) + vPerY * grown);
+                uvAttr.setY(i / 3, rough ? vPerY * (_v.y + dy - WALL_DRAPE.courses * line) : uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y) + vPerY * grown);
+            if (tops && !ly!.vy[i / 3]) tops.push({ n: i / 3, a: alongZ ? _v.z - lineZ : _v.x - lineX, y: _v.y + dy, wall: i / 3 < firstMerlon });
             pos.setY(i / 3, by + dy / scaleY);
             if (clamped) {
                 _w.copy(_v).applyMatrix4(_mInv);
@@ -373,6 +382,7 @@ export function drapeWall(
                 pos.setZ(i / 3, base[i + 2]!);
             }
         }
+        if (tops) capstones(tops, uvAttr!, uvBase!, alongZ ? lineZ : lineX, vPerY);
         if (rough) flatNormals(mesh, pos);
         if (colAttr) colAttr.needsUpdate = true;
         pos.needsUpdate = true;
@@ -401,6 +411,40 @@ function drapeBase(mesh: Mesh): Float32Array {
     mesh.geometry.setAttribute('position', new BufferAttribute(base.slice(), 3));
     mesh.userData.drapeBase = base;
     return base;
+}
+
+/** a point of a wall's top: its vertex, its place along the wall (from the middle), its height, whether on the wall itself (not a merlon) */
+interface TopPoint {
+    n: number;
+    a: number;
+    y: number;
+    wall: boolean;
+}
+
+/**
+ * The stones on a wall's top: the courses lie across the wall, and run along it by the top's real
+ * length — on a steep slope they'd be stretched otherwise. `middle`: the wall's place along its
+ * line (a line of level walls runs on), `perUnit`: texture height per world unit.
+ */
+function capstones(tops: readonly TopPoint[], uv: BufferAttribute, uvBase: Float32Array, middle: number, perUnit: number): void {
+    // the top's height at its cuts
+    const line = tops.filter((t) => t.wall).sort((p, q) => p.a - q.a);
+    const cuts: { a: number; y: number; s: number }[] = [];
+    for (const t of line) {
+        const last = cuts[cuts.length - 1];
+        if (!last) cuts.push({ a: t.a, y: t.y, s: 0 });
+        else if (t.a - last.a > 0.05) cuts.push({ a: t.a, y: t.y, s: last.s + Math.hypot(t.a - last.a, t.y - last.y) });
+    }
+    if (cuts.length < 2) return;
+    const lengthAt = (a: number) => {
+        let i = 1;
+        while (i < cuts.length - 1 && a > cuts[i]!.a) i++;
+        const p = cuts[i - 1]!;
+        const q = cuts[i]!;
+        return p.s + ((q.s - p.s) * (a - p.a)) / (q.a - p.a);
+    };
+    const zero = lengthAt(0);
+    for (const t of tops) uv.setXY(t.n, uvBase[t.n * 2 + 1]! * 0.5, (middle + lengthAt(t.a) - zero) * perUnit);
 }
 
 /** each triangle's own normal from where its corners are now (built pieces: three vertices each) */
