@@ -9,6 +9,8 @@ import {
     Quaternion,
     Vector3,
     MeshDepthMaterial,
+    MeshNormalMaterial,
+    NoBlending,
     MeshStandardMaterial,
     NearestFilter,
     RGBADepthPacking,
@@ -601,6 +603,12 @@ export function attachInstancedSkin(mesh: InstancedMesh, material: MeshStandardM
     const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
     patch(depth, skin, false);
     mesh.customDepthMaterial = depth;
+    // the ambient occlusion's depth/normal pass overrides every material: without this one it saw
+    // the unposed model (lying rotated in the grass) and shaded that (see postFx)
+    const ao = new MeshNormalMaterial({ side: material.side, blending: NoBlending });
+    ao.allowOverride = false;
+    patch(ao, skin, true);
+    mesh.userData.aoMaterial = ao;
 }
 
 // ── per-instance state ────────────────────────────────────────────────────────

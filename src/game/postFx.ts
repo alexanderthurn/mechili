@@ -4,7 +4,7 @@
  * On → RenderPass → [AO] → [bloom] → [vignette] → OutputPass
  * so ACES / sRGB stay correct (tone map only on the final blit).
  */
-import { Matrix4, Vector2, Vector3, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { Matrix4, Vector2, Vector3, type Camera, type Material, type Mesh, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -322,10 +322,19 @@ export class PostFx {
             // Runtime fields are underscored; @types/three names differ.
             type GtaoVis = {
                 _overrideVisibility: () => void;
+                _restoreVisibility: () => void;
                 _visibilityCache: { visible: boolean }[];
             };
             const gtao = ao as unknown as GtaoVis;
             const hideDefault = gtao._overrideVisibility.bind(ao);
+            const restoreDefault = gtao._restoreVisibility.bind(ao);
+            // GPU-skinned units bring their own material for this pass (instancedSkin.ts)
+            const swapped: { mesh: Mesh; material: Material | Material[] }[] = [];
+            gtao._restoreVisibility = () => {
+                restoreDefault();
+                for (const s of swapped) s.mesh.material = s.material;
+                swapped.length = 0;
+            };
             gtao._overrideVisibility = () => {
                 hideDefault();
                 const cache = gtao._visibilityCache;
@@ -334,6 +343,13 @@ export class PostFx {
                     if (shouldSkipGtaoObject(object)) {
                         object.visible = false;
                         cache.push(object as { visible: boolean });
+                        return;
+                    }
+                    const own = object.userData.aoMaterial as Material | undefined;
+                    if (own) {
+                        const mesh = object as Mesh;
+                        swapped.push({ mesh, material: mesh.material });
+                        mesh.material = own;
                     }
                 });
             };
