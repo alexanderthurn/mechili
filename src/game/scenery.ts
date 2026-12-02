@@ -60,7 +60,7 @@ import {
     worldHeightAt,
     type BattleMap,
 } from './map';
-import { groundDetailCacheKey, groundMaterialProfile, PHOTO_BLEND, bindCloseTileUniforms, closeTileInjectGlsl, closeTileSampleGlsl, closeTileUniformDecls, closeTileVertexShader, closeTileWeightFallbackGlsl, HEX_MAP_FRAGMENT_GLSL, HEX_TILE_FNS, HEX_TILE_UNIFORM_DECL, hexNormalFragmentMapsGlsl, texRGB, GRASS_VARIANTS, grassVariantsGlsl, grassVariantsMapFragment, grassVariantsMeadowEdge, LAWN_SNOW_COLOR_GLSL, OUTER_LAWN_EDGE, OUTER_LAWN_FADE, OUTER_LAWN_TINT_GLSL, SLOPE_GROUND_FNS, slopeGroundGlsl, SNOW_SLOPE_HOLD_GLSL, SOFT_BLOB_MASK_GLSL, textureBombGlsl, WINTER_BARE_GROUND_GLSL } from './groundQuality';
+import { groundDetailCacheKey, groundMaterialProfile, PHOTO_BLEND, bindCloseTileUniforms, closeTileInjectGlsl, closeTileSampleGlsl, closeTileUniformDecls, closeTileVertexShader, closeTileWeightFallbackGlsl, HEX_MAP_FRAGMENT_GLSL, HEX_TILE_FNS, HEX_TILE_UNIFORM_DECL, hexNormalFragmentMapsGlsl, texRGB, GRASS_VARIANTS, grassVariantsGlsl, grassVariantsMapFragment, grassVariantsMeadowEdge, LAWN_SNOW_COLOR_GLSL, OUTER_LAWN_EDGE, OUTER_LAWN_FADE, OUTER_LAWN_TINT_GLSL, SLOPE_GROUND_FNS, slopeGroundGlsl, SNOW_SLOPE_HOLD_GLSL, SOFT_BLOB_MASK_GLSL, textureBombGlsl, WINTER_BARE_GROUND_GLSL, slopeNoiseJs } from './groundQuality';
 import {
     barkUrl,
     foliageUrl,
@@ -254,25 +254,6 @@ export const MOUNTAIN_PEAK_END = 500;
 const SUPER_RADIUS_NOMINAL = 190;
 const SUPER_TOP = 380;
 const SUPER_MIN_ADD = 10;
-
-/** the board shader's value noise (groundQuality.ts SLOPE_GROUND_FNS), on the CPU */
-function slopeNoiseJs(px: number, py: number): number {
-    const h = (x: number, y: number): number => {
-        const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-        return v - Math.floor(v);
-    };
-    const ix = Math.floor(px);
-    const iy = Math.floor(py);
-    let fx = px - ix;
-    let fy = py - iy;
-    fx = fx * fx * (3 - 2 * fx);
-    fy = fy * fy * (3 - 2 * fy);
-    const a = h(ix, iy);
-    const b = h(ix + 1, iy);
-    const c = h(ix, iy + 1);
-    const d = h(ix + 1, iy + 1);
-    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-}
 
 function smoothstepJs(e0: number, e1: number, x: number): number {
     return smooth01((x - e0) / (e1 - e0));

@@ -34,14 +34,14 @@ import {
     Vector4,
 } from 'three';
 import { firePatchesUniform, mulberry32 } from './map';
-import { GRASS_VARIANTS, SLOPE_GROUND_FNS } from './groundQuality';
+import { GRASS_VARIANTS, SLOPE_GROUND_FNS, slopeNoiseJs } from './groundQuality';
 
 export interface GrassFieldOptions {
     halfW: number;
     halfH: number;
     /** how far past the board edge the lawn reaches (it thins out toward there) */
     band: number;
-    /** blades per square unit right at the board edge */
+    /** blades per square unit right at the board edge, averaged over patches and gaps */
     density: number;
     seed: number;
     /** ground height under a point */
@@ -66,6 +66,77 @@ const MASK_CELL = 2;
 const BLADE_SEGMENTS = 4;
 /** blades per tuft on average (2 … 5) */
 const TUFT_AVG = 3.5;
+
+/**
+ * The lawn grows in patches with open ground between them. Only the distribution: the blades
+ * missing in the gaps stand in the patches instead, so the total stays what `density` gives.
+ * - size: rough width of a patch (world units); detail: the smaller noise that frays its outline
+ * - from / to: the noise where a patch starts and where it is full (higher = fewer, smaller
+ *   patches; closer together = harder edges)
+ * - between: 0..1 how much grass stays in the gaps (1 = the even lawn)
+ * - valley: how strongly hollows draw the patches and ridges shed them (added to the noise that
+ *   from / to cut; 0 = the ground's shape plays no part)
+ * - valleyHeight / ridgeHeight: how much taller the grass grows deep in a hollow, and how much
+ *   shorter on a ridge (shares of its height)
+ */
+const PATCHES = { size: 9, detail: 2.8, from: 0.56, to: 0.66, between: 0.02, valley: 0.1, valleyHeight: 0.35, ridgeHeight: 0.15 };
+
+/**
+ * Hollows and ridges, from the ground's height against the mean around it (a plain slope is
+ * neither), measured against how hilly that stretch of land is: a faint dip on gentle ground
+ * counts like a deep one among steep hills.
+ * - near: the radius of that mean; around: the radius "how hilly" is taken over (world units)
+ * - floor: relief (world units) below this is as good as level and hardly counts
+ */
+const HOLLOWS = { near: 14, around: 48, floor: 0.06 };
+
+/** the mean of a grid over a square of ±r cells round every cell (cut off at the grid's edge) */
+function boxMean(src: Float32Array, w: number, h: number, r: number): Float32Array {
+    const W = w + 1;
+    const sum = new Float64Array(W * (h + 1));
+    for (let j = 0; j < h; j++) {
+        let row = 0;
+        for (let i = 0; i < w; i++) {
+            row += src[j * w + i]!;
+            sum[(j + 1) * W + i + 1] = sum[j * W + i + 1]! + row;
+        }
+    }
+    const out = new Float32Array(w * h);
+    for (let j = 0; j < h; j++) {
+        const j0 = Math.max(0, j - r);
+        const j1 = Math.min(h, j + r + 1);
+        for (let i = 0; i < w; i++) {
+            const i0 = Math.max(0, i - r);
+            const i1 = Math.min(w, i + r + 1);
+            const s = sum[j1 * W + i1]! - sum[j0 * W + i1]! - sum[j1 * W + i0]! + sum[j0 * W + i0]!;
+            out[j * w + i] = s / ((j1 - j0) * (i1 - i0));
+        }
+    }
+    return out;
+}
+
+/** -1 on a ridge … 0 on a plain slope … 1 in a hollow, for a grid of heights `cell` apart */
+function hollowGrid(heights: Float32Array, w: number, h: number, cell: number): Float32Array {
+    const out = boxMean(heights, w, h, Math.round(HOLLOWS.near / cell));
+    for (let k = 0; k < out.length; k++) out[k] = out[k]! - heights[k]!;
+    const hilly = boxMean(out.map((v) => v * v), w, h, Math.round(HOLLOWS.around / cell));
+    for (let k = 0; k < out.length; k++) {
+        const v = out[k]! / Math.sqrt(Math.max(0, hilly[k]!) + HOLLOWS.floor ** 2);
+        out[k] = Math.tanh(v);
+    }
+    return out;
+}
+
+
+/** the share of the grass that grows here: `between` in the gaps … 1 in the middle of a patch (hollow: see hollowGrid) */
+function patchAt(x: number, z: number, hollow: number): number {
+    const n =
+        slopeNoiseJs(x / PATCHES.size + 31.7, z / PATCHES.size + 8.3) * 0.7 +
+        slopeNoiseJs(x / PATCHES.detail + 3.1, z / PATCHES.detail + 19.9) * 0.3 +
+        hollow * PATCHES.valley;
+    const t = Math.min(1, Math.max(0, (n - PATCHES.from) / (PATCHES.to - PATCHES.from)));
+    return PATCHES.between + (1 - PATCHES.between) * t * t * (3 - 2 * t);
+}
 
 /** one blade: a strip from root (y 0) to tip (y 1), 1 unit wide at the root, a point at the tip */
 function bladeGeometry(): BufferGeometry {
@@ -370,26 +441,52 @@ varying float vSnow;
         const mw = Math.ceil((outerW * 2) / MASK_CELL) + 1;
         const mh = Math.ceil((outerH * 2) / MASK_CELL) + 1;
         const mask = new Float32Array(mw * mh);
+        const heights = new Float32Array(mw * mh);
         for (let j = 0; j < mh; j++) {
             for (let i = 0; i < mw; i++) {
                 const x = -outerW + i * MASK_CELL;
                 const z = -outerH + j * MASK_CELL;
+                heights[j * mw + i] = o.height(x, z);
                 const d = Math.max(Math.abs(x) - o.halfW, Math.abs(z) - o.halfH);
                 if ((!o.board && d < -1) || d > o.band) continue;
                 mask[j * mw + i] = o.grassAt(x, z);
             }
         }
-        const maskAt = (x: number, z: number): number => {
+        const hollows = hollowGrid(heights, mw, mh, MASK_CELL);
+        const gridAt = (grid: Float32Array, x: number, z: number): number => {
             const fi = (x + outerW) / MASK_CELL;
             const fj = (z + outerH) / MASK_CELL;
             const i = Math.max(0, Math.min(mw - 2, Math.floor(fi)));
             const j = Math.max(0, Math.min(mh - 2, Math.floor(fj)));
             const tx = fi - i;
             const tz = fj - j;
-            const a = mask[j * mw + i]! + (mask[j * mw + i + 1]! - mask[j * mw + i]!) * tx;
-            const b = mask[(j + 1) * mw + i]! + (mask[(j + 1) * mw + i + 1]! - mask[(j + 1) * mw + i]!) * tx;
+            const a = grid[j * mw + i]! + (grid[j * mw + i + 1]! - grid[j * mw + i]!) * tx;
+            const b = grid[(j + 1) * mw + i]! + (grid[(j + 1) * mw + i + 1]! - grid[(j + 1) * mw + i]!) * tx;
             return a + (b - a) * tz;
         };
+
+        // full near the board, a little thinner further out (to ~half at the band's edge), and
+        // fading only over its last stretch so there is no line
+        const falloffAt = (d: number): number => {
+            const outT = Math.min(1, Math.max(0, (d - o.band * 0.4) / (o.band * 0.6)));
+            const edge = 1 - Math.min(1, Math.max(0, (d - o.band * 0.9) / (o.band * 0.1)));
+            return (1 - 0.5 * outT) * edge;
+        };
+        // what the patches leave out over this lawn's own ground, made up for inside them
+        let even = 0;
+        let patchy = 0;
+        for (let j = 0; j < mh; j++) {
+            for (let i = 0; i < mw; i++) {
+                const m = mask[j * mw + i]!;
+                if (m <= 0) continue;
+                const x = -outerW + i * MASK_CELL;
+                const z = -outerH + j * MASK_CELL;
+                const w = m * falloffAt(Math.max(Math.abs(x) - o.halfW, Math.abs(z) - o.halfH));
+                even += w;
+                patchy += w * patchAt(x, z, hollows[j * mw + i]!);
+            }
+        }
+        const density = patchy > 0 ? (o.density * even) / patchy : o.density;
 
         let total = 0;
         const cx0 = Math.floor(-outerW / CHUNK);
@@ -407,7 +504,7 @@ varying float vSnow;
                 const farZ = Math.min(Math.abs(z0), Math.abs(z0 + CHUNK)) * (z0 < 0 && z0 + CHUNK > 0 ? 0 : 1);
                 if (!o.board && nearX <= o.halfW && nearZ <= o.halfH) continue;
                 if (farX > outerW || farZ > outerH) continue;
-                const tries = Math.round(CHUNK * CHUNK * o.density);
+                const tries = Math.round(CHUNK * CHUNK * density);
                 const blade: number[] = [];
                 const shape: number[] = [];
                 let minY = Infinity;
@@ -420,16 +517,14 @@ varying float vSnow;
                     const tz = z0 + rng() * CHUNK;
                     const d = Math.max(Math.abs(tx) - o.halfW, Math.abs(tz) - o.halfH);
                     if ((!o.board && d < 0.5) || d > o.band) continue;
-                    // full near the board, a little thinner further out (to ~half at the band's
-                    // edge), and fading only over its last stretch so there is no line
-                    const outT = Math.min(1, Math.max(0, (d - o.band * 0.4) / (o.band * 0.6)));
-                    const edge = 1 - Math.min(1, Math.max(0, (d - o.band * 0.9) / (o.band * 0.1)));
-                    const falloff = (1 - 0.5 * outT) * edge;
-                    if (rng() > maskAt(tx, tz) * falloff) continue;
+                    const hollow = gridAt(hollows, tx, tz);
+                    if (rng() > gridAt(mask, tx, tz) * falloffAt(d) * patchAt(tx, tz, hollow)) continue;
                     // the tuft: its size, height and colour (its blades vary a little around them)
                     const count = 2 + Math.floor(rng() * 4);
                     const tall = rng() < 0.12;
-                    const h0 = tall ? 0.5 + rng() * 0.25 : 0.26 + rng() * 0.2;
+                    // more water in the hollows: taller there, shorter on the ridges
+                    const grown = 1 + hollow * (hollow > 0 ? PATCHES.valleyHeight : PATCHES.ridgeHeight);
+                    const h0 = (tall ? 0.5 + rng() * 0.25 : 0.26 + rng() * 0.2) * grown;
                     const tint0 = rng();
                     const spin = rng() * Math.PI * 2;
                     for (let b = 0; b < count; b++) {

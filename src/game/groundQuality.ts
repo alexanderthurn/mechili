@@ -828,3 +828,22 @@ export function bindCloseTileUniforms(
     uniforms.uCloseNear = { value: profile.closeNear };
     uniforms.uCloseFar = { value: profile.closeFar };
 }
+
+/** the board shader's value noise (SLOPE_GROUND_FNS), on the CPU */
+export function slopeNoiseJs(px: number, py: number): number {
+    const h = (x: number, y: number): number => {
+        const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+        return v - Math.floor(v);
+    };
+    const ix = Math.floor(px);
+    const iy = Math.floor(py);
+    let fx = px - ix;
+    let fy = py - iy;
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    const a = h(ix, iy);
+    const b = h(ix + 1, iy);
+    const c = h(ix, iy + 1);
+    const d = h(ix + 1, iy + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
