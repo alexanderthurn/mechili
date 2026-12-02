@@ -5,6 +5,7 @@ import { prefs, type BloomQuality, type FireVfxQuality } from './prefs';
 import type { Particles } from './effects';
 import { boltTipWorldOffset, SoftParticlePool } from './effects';
 import { FlameRenderer, type BreathTongueSample } from './flameRenderer';
+import { GroundFlames } from './groundFlames';
 import { fireHeatLeft } from './map';
 import type { Actor, Projectile, SimEvent } from './sim';
 
@@ -82,7 +83,7 @@ const FLAME_SPARK_DRAG = 1.8;
 
 /**
  * Fire VFX — visual only (may use Math.random). The burning ground itself is the ground
- * shader's fire patches; on top: high / ultra flame sparks and calm smoke, low a few round
+ * shader's fire patches; on top: high / ultra flames, flame sparks and calm smoke, low a few round
  * sparks, and on every level but off one fire light and flames on burning units.
  */
 export class FireFx {
@@ -91,6 +92,8 @@ export class FireFx {
     private emitAcc = 0;
     private burnAcc = 0;
     private readonly flames: FlameRenderer;
+    /** high / ultra: flames licking up out of the burning ground */
+    private readonly groundFlames: GroundFlames;
     /** smoke over burning ground (SMOKE_TIER): the Stronghold chimney's soft smoke */
     private readonly smoke: SoftParticlePool;
     private smokeEmit = 0;
@@ -128,6 +131,8 @@ export class FireFx {
     ) {
         this.flames = new FlameRenderer(scene);
         this.flames.setQuality(this.quality);
+        this.groundFlames = new GroundFlames(scene);
+        this.groundFlames.setQuality(this.quality);
         this.smoke = new SoftParticlePool(scene, {
             blending: NormalBlending,
             size: 6,
@@ -164,6 +169,7 @@ export class FireFx {
             this.flames.setSparks(this.flameSparkDraw, 0);
         }
         this.flames.setQuality(q);
+        this.groundFlames.setQuality(q);
         if (!usesTongues(q)) this.fireLight.intensity = 0;
         this.setUltraLights(q === 'ultra');
     }
@@ -240,6 +246,7 @@ export class FireFx {
     clear(): void {
         this.flashes.length = 0;
         this.flames.clear();
+        this.groundFlames.clear();
         this.smoke.clear();
         this.smokeEmit = 0;
         this.flameSparkN = 0;
@@ -333,6 +340,7 @@ export class FireFx {
     /** Force flame tongues + lit point light into the compile set (boot / match start). */
     primeForCompile(): void {
         this.flames.primeForCompile();
+        this.groundFlames.primeForCompile();
         this.fireLight.intensity = 80;
         this.fireLight.position.set(0, 3, 0);
     }
@@ -428,6 +436,7 @@ export class FireFx {
             // high / ultra: the burst is little flames, not round dots
             const sparkTier = FLAME_SPARK_TIER[this.quality];
             if (sparkTier) {
+                this.groundFlames.burst(e.x, e.z, e.radius);
                 const n = sparkTier.burst + (e.oilCells > 0 ? sparkTier.burst : 0);
                 for (let k = 0; k < n; k++) this.emitFlameSpark(e.x, e.y + 0.2, e.z, 2, 2.6, 0.8, 0.55);
                 continue;
@@ -615,6 +624,7 @@ export class FireFx {
     /** continuous fire visuals on active cells (throttled; visual-only) */
     update(dt: number, field: HazardField | null, now: number): void {
         if (usesTongues(this.quality)) this.flames.update(dt);
+        this.groundFlames.update(dt, field, now);
         if (!field || this.quality === 'off') {
             this.fireLight.intensity = 0;
             for (const l of this.ultraLights) l.intensity = 0;

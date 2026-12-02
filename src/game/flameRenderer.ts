@@ -147,8 +147,14 @@ const FLAME_FRAG_ADDITIVE = /* glsl */ `
         float a = body * flick;
         if (a < 0.025) discard;
         float core = smoothstep(halfW * 0.9, 0.0, abs(cx)) * (1.0 - vUv.y * 0.5);
+    #ifdef GROUND_RED
+        // the sparks over burning ground: the ground fire's reds (map.ts FIRE_PATCHES_GLSL)
+        vec3 orange = mix(vec3(0.55, 0.02, 0.0), vec3(1.0, 0.11, 0.002), body);
+        orange = mix(orange, vec3(1.0, 0.24, 0.02), core * core);
+    #else
         vec3 orange = mix(vec3(0.75, 0.12, 0.02), vec3(1.0, 0.5, 0.07), body);
         orange = mix(orange, vec3(1.0, 0.9, 0.55), core * core);
+    #endif
         vec3 col = orange;
         // uGain < 1 when selective bloom is on — tongues are authored hot/additive;
         // without this, bloom turns big blazes into white sheets.
@@ -208,6 +214,7 @@ export class FlameRenderer {
         geometry.setAttribute('aSpeed', this.speeds);
 
         this.material = new ShaderMaterial({
+            defines: { GROUND_RED: '' },
             uniforms: { uTime: { value: 0 }, uGain: { value: 1 } },
             transparent: true,
             depthWrite: false,
