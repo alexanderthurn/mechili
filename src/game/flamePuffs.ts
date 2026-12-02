@@ -45,15 +45,16 @@ function bloomFireDim(): number {
     return b === 'ultra' ? 0.72 : b === 'high' ? 0.8 : 1;
 }
 
-/** the heat ramp in GLSL (0 = just born … 1 = burnt out): warm yellow → yellow → orange → red → black (no white: the core's glow adds on top) */
+/** the heat ramp in GLSL (0 = just born … 1 = burnt out): warm yellow → yellow → orange → red-orange → crimson → black (no white: the core's glow adds on top) */
 const RAMP_GLSL = /* glsl */ `
     vec3 fireRamp(float h) {
         vec3 c0 = vec3(1.0, 0.9, 0.5);
         vec3 c1 = vec3(1.0, 0.84, 0.3);
         vec3 c2 = vec3(1.0, 0.68, 0.12);
-        vec3 c3 = vec3(0.98, 0.5, 0.06);
-        vec3 c4 = vec3(0.88, 0.3, 0.04);
-        vec3 c5 = vec3(0.42, 0.11, 0.03);
+        // from here on the ground fire's reds (map.ts FIRE_PATCHES_GLSL), so a stream turns into it
+        vec3 c3 = vec3(1.0, 0.32, 0.025);
+        vec3 c4 = vec3(0.94, 0.13, 0.005);
+        vec3 c5 = vec3(0.42, 0.03, 0.002);
         vec3 c6 = vec3(0.07, 0.05, 0.04);
         if (h < 0.15) return mix(c0, c1, h / 0.15);
         if (h < 0.33) return mix(c1, c2, (h - 0.15) / 0.18);

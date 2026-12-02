@@ -5,6 +5,7 @@ import { prefs, type BloomQuality, type FireVfxQuality } from './prefs';
 import type { Particles } from './effects';
 import { boltTipWorldOffset, SoftParticlePool } from './effects';
 import { FlameRenderer, type BreathTongueSample } from './flameRenderer';
+import type { JetLanding } from './dragonFx';
 import { GroundFlames } from './groundFlames';
 import { fireHeatLeft } from './map';
 import type { Actor, Projectile, SimEvent } from './sim';
@@ -259,6 +260,11 @@ export class FireFx {
         this.emitAcc = 0;
         this.fireLight.intensity = 0;
         for (const l of this.ultraLights) l.intensity = 0;
+    }
+
+    /** ground flames thrown up where the dragon's and the bulls' streams came down this frame */
+    splashFlames(landings: readonly JetLanding[]): void {
+        for (const l of landings) this.groundFlames.splash(l.x, l.z, l.leanX, l.leanZ, l.dragon);
     }
 
     /** Dragon breath column samples for this frame (scenery high/ultra). */

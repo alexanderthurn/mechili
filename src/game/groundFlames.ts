@@ -42,6 +42,8 @@ const LIFE_VAR = 1.4;
 /** a flame's height (world units): mostly near the low end, a few tall ones */
 const HEIGHT_MIN = 1.3;
 const HEIGHT_VAR = 3;
+/** a stream's splash flame lives this much of a normal life, so the crown stays at the impact */
+const SPLASH_LIFE = 0.35;
 /** flames per cluster: one leader, and up to this many smaller ones round its foot */
 const FOLLOWERS = 2;
 /** flames per cluster on average (for the cap) */
@@ -50,6 +52,7 @@ const CLUSTER_AVG = 1 + FOLLOWERS / 2;
 const VERT = /* glsl */ `
     attribute vec4 aFlame; // foot x, y, z, born
     attribute vec4 aShape; // life, width, height, random
+    attribute vec2 aLean; // how far its tip leans over (x, z), × its height
     uniform float uTime;
     varying vec2 vUv;
     varying float vAge;
@@ -76,6 +79,7 @@ const VERT = /* glsl */ `
         // the tip leans with the wind (on the flames' own clock: the grass's runs on real time,
         // and kept them moving in a paused battle)
         world.xz += windDir() * min(windLean(aFlame.xz, uTime), 0.6) * position.y * position.y * h;
+        world.xz += aLean * position.y * h;
         // a little toward the camera along the view ray, so the ground doesn't cut its foot
         vec4 mv = viewMatrix * vec4(world, 1.0);
         mv.xyz += normalize(-mv.xyz) * 0.7;
@@ -142,6 +146,7 @@ export class GroundFlames {
     private readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
     private readonly flame = new InstancedBufferAttribute(new Float32Array(POOL * 4), 4);
     private readonly shape = new InstancedBufferAttribute(new Float32Array(POOL * 4), 4);
+    private readonly lean = new InstancedBufferAttribute(new Float32Array(POOL * 2), 2);
     private readonly time = { value: 0 };
     /** next slot to write; the ring is `max` long, so the oldest flame makes room */
     private next = 0;
@@ -158,6 +163,7 @@ export class GroundFlames {
         geo.setAttribute('uv', quad.getAttribute('uv'));
         geo.setAttribute('aFlame', this.flame);
         geo.setAttribute('aShape', this.shape);
+        geo.setAttribute('aLean', this.lean);
         geo.instanceCount = POOL;
         const material = new ShaderMaterial({
             uniforms: { uTime: this.time, uWindStrength: windStrengthUniform },
@@ -200,17 +206,19 @@ export class GroundFlames {
         this.mesh.visible = true;
     }
 
-    private add(x: number, z: number, height: number, delay: number): void {
+    private add(x: number, z: number, height: number, delay: number, lifeScale = 1, leanX = 0, leanZ = 0): void {
         const tier = this.tier;
         if (!tier) return;
         const i = this.next;
         this.next = (i + 1) % tier.max;
         const born = this.time.value + delay;
         // taller flames burn a little longer
-        const life = (LIFE_MIN + LIFE_VAR * Math.random()) * (0.85 + 0.08 * height);
+        const life = (LIFE_MIN + LIFE_VAR * Math.random()) * (0.85 + 0.08 * height) * lifeScale;
         const h = height * tier.size;
         this.flame.setXYZW(i, x, groundSupportAt(x, z) - 0.05, z, born);
         this.shape.setXYZW(i, life, h * (0.58 + 0.22 * Math.random()) + 0.45, h, Math.random());
+        this.lean.setXY(i, leanX, leanZ);
+        this.lean.needsUpdate = true;
         this.flame.needsUpdate = true;
         this.shape.needsUpdate = true;
         this.lastOut = Math.max(this.lastOut, born + life);
@@ -237,6 +245,12 @@ export class GroundFlames {
             const d = Math.sqrt(Math.random()) * Math.min(radius, 4) * 0.7;
             this.add(x + Math.cos(a) * d, z + Math.sin(a) * d, HEIGHT_MIN + HEIGHT_VAR * Math.random() * 0.8, Math.random() * 0.2);
         }
+    }
+
+    /** a flame stream comes down here: a short flame shoots up, leaning on along the stream */
+    splash(x: number, z: number, leanX: number, leanZ: number, big: boolean): void {
+        const height = (HEIGHT_MIN + HEIGHT_VAR * Math.random() * 0.7) * (big ? 1.25 : 0.9);
+        this.add(x, z, height, 0, SPLASH_LIFE, leanX, leanZ);
     }
 
     update(dt: number, field: HazardField | null, now: number): void {

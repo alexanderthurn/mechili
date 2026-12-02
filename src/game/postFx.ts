@@ -394,7 +394,7 @@ const HEAT_HAZE_SHADER = {
         uInvProj: { value: new Matrix4() },
         uCamWorld: { value: new Matrix4() },
         uCamPos: { value: new Vector3() },
-        uStrength: { value: 0.0022 },
+        uStrength: { value: 0.0011 },
     },
     vertexShader: /* glsl */ `
         varying vec2 vUv;

@@ -130,6 +130,13 @@ type JetTier = {
     dragonRate: number;
     dragonBudget: number;
 };
+/** a tongue that just came down: where, and how its ground flame leans (on along the stream) */
+export type JetLanding = { x: number; z: number; leanX: number; leanZ: number; dragon: boolean };
+/** this frame's landings that throw up a ground flame, and the share of tongues that do */
+const landings: JetLanding[] = [];
+const LANDING_SHARE_DRAGON = 0.22;
+const LANDING_SHARE_UNIT = 0.15;
+const LANDING_LEAN = 0.7;
 type JetLightSpot = { x: number; y: number; z: number };
 const JET_TIER: Partial<Record<FireVfxQuality, JetTier>> = {
     off: { budget: 5, rate: 1, light: false, sparks: 0, landSparks: 0, glow: false, dragonRate: 2.5, dragonBudget: 6 },
@@ -266,6 +273,11 @@ export class DragonFx {
         return this.breathSamples;
     }
 
+    /** where the streams came down this frame (for the ground flames they throw up) */
+    getLandings(): readonly JetLanding[] {
+        return landings;
+    }
+
     schedule(cues: readonly DragonCue[]): void {
         this.clear();
         for (const cue of cues) this.spawn(cue);
@@ -280,6 +292,7 @@ export class DragonFx {
         }
         this.active.length = 0;
         this.breathSamples.length = 0;
+        landings.length = 0;
         for (const tube of this.unitTubes) tube.visible = false;
         this.jets.clear();
         this.jetClock = -1;
@@ -295,6 +308,7 @@ export class DragonFx {
         // on the battle clock, so it stands still in a pause
         this.flameTex.offset.y = (simElapsed * 2.6) % 1;
         this.breathSamples.length = 0;
+        landings.length = 0;
         const tonguesOn = breathTonguesEnabled();
         // real frame time on the battle clock (stops with a pause, never jumps)
         const dt = this.jetClock < 0 ? 0 : MathUtils.clamp(simElapsed - this.jetClock, 0, 0.1);
@@ -1086,6 +1100,11 @@ function stepJet(jet: Jet, dt: number): void {
                     p[o + J_Y] = groundHeightAt(p[o + J_X]!, p[o + J_Z]!) + UNIT_FLAME_LIFT;
                     p[o + J_KIND] = jet.dragon ? 3 : 1;
                     p[o + J_GROUNDED] = age;
+                    if (Math.random() < (jet.dragon ? LANDING_SHARE_DRAGON : LANDING_SHARE_UNIT)) {
+                        const vx = p[o + J_VX]!, vz = p[o + J_VZ]!;
+                        const k = LANDING_LEAN / Math.max(Math.hypot(vx, p[o + J_VY]!, vz), 1e-3);
+                        landings.push({ x: p[o + J_X]!, z: p[o + J_Z]!, leanX: vx * k, leanZ: vz * k, dragon: jet.dragon });
+                    }
                     if (jet.dragon) {
                         // off to the left or right across the path (spread evenly over its width), a little on along it
                         const side = (Math.random() * 2 - 1) * DRAGON_SPREAD * DRAGON_SPREAD_DRAG;
@@ -1213,8 +1232,8 @@ function drawDragonPuffs(puffs: FlamePuffs, jet: Jet, t: number): void {
                     : u < 0.75
                       ? 2 * m + (DRAGON_PUFF_END - 2 * m) * ((u - 0.2) / 0.55)
                       : DRAGON_PUFF_END + (DRAGON_PUFF_WIDE - DRAGON_PUFF_END) * w * w) * jitter;
-            // bright: yellow most of the way, orange only near the ground
-            const heat = Math.min(0.42, Math.max(0.2, (u < 0.5 ? 0.2 + u * 0.1 : 0.25 + (u - 0.5) * 0.34) + flick * Math.min(1, u * 5)));
+            // bright: yellow for the first half, then through orange to the ground fire's red-orange
+            const heat = Math.min(0.56, Math.max(0.2, (u < 0.5 ? 0.2 + u * 0.1 : 0.25 + (u - 0.5) * 0.6) + flick * Math.min(1, u * 5)));
             // the wide burst is thinner, so it doesn't paint a solid sheet
             puffs.fire(x, y, z, size, heat, 1 - 0.4 * w, spin);
             continue;
