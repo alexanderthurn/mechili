@@ -12,8 +12,8 @@
     "wallBuild": {
         "sections": "center",
         "towers": ["left", "right"],
-        // the stone texture (about 4½ courses) is this tall, twice as wide: ~5½ courses up the wall
-        "tile": 0.64,
+        // the stone texture (about 4½ courses) is this tall, twice as wide: ~3½ courses up the wall
+        "tile": 0.96,
         "foot": { "height": 0.28, "out": 0.09 },
         "merlons": { "width": 0.48, "gap": 0.48, "height": 0.2 },
         // deck: how far it reaches behind the wall, its planks' thickness; the wood texture's size
