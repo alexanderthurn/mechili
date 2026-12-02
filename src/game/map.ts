@@ -140,6 +140,18 @@ export function registerSimGroundHeight(fn: (x: number, z: number) => number): v
     groundHeightFn = fn;
 }
 
+/** counts the height functions registered (a new match's board, a new outer world) */
+let heightSources = 0;
+let groundRevisionFn: () => number = () => 0;
+
+/**
+ * Changes whenever {@link worldHeightAt} may give other heights on the board (a new board, a
+ * sculpt, a crater, healing) — for render code that keeps what it laid on the ground.
+ */
+export function groundRevision(): number {
+    return heightSources * 2 ** 32 + groundRevisionFn();
+}
+
 let groundSurfaceFn: (x: number, z: number) => number = () => 0;
 
 /**
@@ -156,6 +168,7 @@ let outerHeightFn: (x: number, z: number) => number = () => 0;
 /** the scenery registers its outer-terrain height here (0 inside the board) */
 export function registerOuterHeight(fn: (x: number, z: number) => number): void {
     outerHeightFn = fn;
+    heightSources++;
 }
 
 /** the outer world's height alone (0 inside the board): where the lakes are, whatever the board's craters */
@@ -806,6 +819,8 @@ export class BattleMap {
         this.terrain.setBase((x, z) => this.proceduralHeightAt(x, z));
         groundHeightFn = (x, z) => this.terrain.sample(x, z);
         groundSurfaceFn = (x, z) => this.terrain.sampleSurface(x, z);
+        groundRevisionFn = () => this.terrain.revision;
+        heightSources++;
     }
 
     cellCenter(col: number, row: number): Vector3 {

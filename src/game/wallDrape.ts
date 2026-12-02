@@ -1,5 +1,5 @@
 import { Box3, BufferAttribute, Matrix4, Mesh, Vector3, type Group } from 'three';
-import { worldHeightAt } from './map';
+import { groundRevision, worldHeightAt } from './map';
 import type { LevelY } from './wallBuild';
 
 /**
@@ -44,6 +44,19 @@ const _v = new Vector3();
 const _s = new Vector3();
 const _box = new Box3();
 
+/** all that decides how a mesh was last laid — laid again only when one of these changed (a
+ *  selected or carried wall is re-seated every frame, mostly where it already stands) */
+const laid = new WeakMap<Mesh, number[]>();
+const _key: number[] = [];
+
+/** whether this mesh already lies so (else remembers that it now will) */
+function alreadyLaid(mesh: Mesh, key: readonly number[]): boolean {
+    const last = laid.get(mesh);
+    if (last && last.length === key.length && last.every((v, i) => v === key[i])) return true;
+    laid.set(mesh, key.slice());
+    return false;
+}
+
 /**
  * Re-lay one wall member on the ground. `originX/Z` is the pack origin (as
  * in Unit.seatMembers), `alongZ` whether the wall runs along z (turned on its
@@ -66,12 +79,18 @@ export function drapeWall(
     // the wall's own centre line (a wall may stand off its tiles' middle, see UnitType.wall.shift)
     const lineX = originX + member.position.x;
     const lineZ = originZ + member.position.z;
+    const ground = groundRevision();
     member.traverse((o) => {
         const mesh = o as Mesh;
         if (!mesh.isMesh) return;
+        _rel.multiplyMatrices(_inv, mesh.matrixWorld);
+        _key.length = 0;
+        _key.push(ground, originX, originZ, alongZ ? 1 : 0, footY, mesh.scale.y, member.scale.x, member.scale.y);
+        for (const m of meets) _key.push(m.x, m.z, m.k, m.kWalk);
+        _key.push(..._rel.elements, ...member.matrix.elements);
+        if (alreadyLaid(mesh, _key)) return;
         const base = drapeBase(mesh);
         const pos = mesh.geometry.getAttribute('position') as BufferAttribute;
-        _rel.multiplyMatrices(_inv, mesh.matrixWorld);
         _m.multiplyMatrices(_member, _rel);
         // world units per geometry unit upward (yaw-only model: local y is world y)
         const scaleY = _s.setFromMatrixScale(_m).y || 1;
