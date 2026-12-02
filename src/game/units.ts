@@ -35,7 +35,7 @@ export interface WallMeetHeight {
     walk: number;
     /** at a corner: where this wall's walkway ends (see WallMeet.corner) */
     corner?: number;
-    /** beside a stone gate: where its walkway stops, at the gate's tower (see WallMeet.walkStop) */
+    /** where a tower stands at this end (its own, a stone gate's): its walkway stops there (see WallMeet.walkStop) */
     walkStop?: number;
 }
 import { GROUND_UNIT_Y } from './groundQuality';

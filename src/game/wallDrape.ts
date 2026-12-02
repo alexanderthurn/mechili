@@ -78,7 +78,7 @@ export interface WallMeet {
     kWalk: number;
     /** at a corner: where this wall's walkway ends, inward from the tile's centre (below 0: beyond it) */
     corner?: number;
-    /** the walkway stops this far inward from the tile's centre, against a wider tower there (a stone gate's) */
+    /** the walkway stops this far inward from the tile's centre, against the tower there */
     walkStop?: number;
 }
 
@@ -221,6 +221,8 @@ export function drapeWall(
         // keeps (the merlons, the walkway's deck) holds its own size at its anchor
         const ly = mesh.userData.levelY as LevelY | undefined;
         const R = ly ? Math.max(1e-3, (member.scale.y / (member.scale.x || 1)) * (mesh.scale.y / (ly.sy1 || 1))) : 1;
+        // a tower: how much of the stretch it takes (LevelY.rise)
+        const tall = ly?.rise && ly.keep && ly.rough ? (1 + (ly.rise / (ly.keep.anchor - ly.rough.y0)) * (R - 1)) / R : 1;
         const uvAttr = ly ? (mesh.geometry.getAttribute('uv') as BufferAttribute | undefined) : undefined;
         const uvBase = uvAttr ? drapeUvBase(mesh, uvAttr) : null;
         // texture height per world unit up an upright face
@@ -253,8 +255,9 @@ export function drapeWall(
             const kept = !!ly?.keep && y >= ly.keep.from;
             // the sloped foot: as high at every level
             const low = !kept && !!ly?.foot && y <= ly.foot.to;
-            const anchor = kept ? ly!.keep!.anchor : low ? ly!.foot!.anchor : 0;
-            const by = kept || low ? anchor + (y - anchor) / R : y;
+            const foot0 = ly?.rough?.y0 ?? 0;
+            const anchor = kept ? foot0 + (ly!.keep!.anchor - foot0) * tall : low ? ly!.foot!.anchor : 0;
+            const by = kept ? anchor + (y - ly!.keep!.anchor) / R : low ? anchor + (y - anchor) / R : tall === 1 ? y : foot0 + (y - foot0) * tall;
             _v.set(base[i]!, by, base[i + 2]!).applyMatrix4(_m);
             // a kept part rises with the wall at a joined end, but doesn't grow there
             const yRef = kept ? _v.y - (by - anchor) * scaleY : _v.y;

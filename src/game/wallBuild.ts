@@ -85,6 +85,9 @@ export interface LevelY {
     k: number;
     vy: number[];
     keep?: { from: number; anchor: number };
+    /** a tower: on a taller wall it rises only as much as the wall does, whose level-1 height this is
+     *  (over `rough.y0`) — so it stands over it by the same at every level */
+    rise?: number;
     /** stone made uneven and weathered by its place in the world (wallDrape: WALL_ROUGH): the model's foot and
      *  height; merlons and towers are worn above `from`;
      *  `front`: the way to the enemy (model x, z) */
@@ -801,12 +804,15 @@ function buildTowers(
         f.color = [1, 1, 1];
         const material = wallStoneMaterial();
         // standing on the ground as one piece (wallDrape); on a taller wall its crown keeps its size
-        const m = f.mesh(tower.name, material, { sy1: 1, k, keep: { from: yCb - 1e-6, anchor: yCb }, rough: { y0, H, from: yC + band * 0.1, front }, foot: { to: yP + 1e-5, anchor: y0 } });
+        const m = f.mesh(tower.name, material, { sy1: 1, k, keep: { from: yCb - 1e-6, anchor: yCb }, rough: { y0, H, from: yC + band * 0.1, front }, foot: { to: yP + 1e-5, anchor: y0 }, ...(spec.gate ? {} : { rise: WALL_CROWN * H }) });
         if (!m) return;
         tower.removeFromParent();
         scene.add(m);
     });
 }
+
+/** a wall's top, × the model's height (its towers'): as UnitType.wall.crown */
+const WALL_CROWN = 0.8;
 
 /** where the wood texture's boards meet, across it (textures/wall/wood-albedo.webp: five boards) */
 export const WOOD_BOARDS = [0, 0.201, 0.4, 0.601, 0.802, 1] as const;
