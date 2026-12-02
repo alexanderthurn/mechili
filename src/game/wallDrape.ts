@@ -1,6 +1,6 @@
 import { Box3, BufferAttribute, Matrix4, Mesh, Vector3, type Group } from 'three';
 import { groundRevision, worldHeightAt } from './map';
-import type { LevelY } from './wallBuild';
+import { weatherAt, type LevelY } from './wallBuild';
 
 /**
  * A wall laid over uneven ground (render-only; the sim's wall is a flat
@@ -17,7 +17,53 @@ export const WALL_DRAPE = {
     bottom: 0.25,
     /** world units from a joined end over which the sections slope to the meeting height */
     blend: 2.5,
+    /** how deep a built wall's foot reaches into the ground: it runs straight over hollows */
+    deep: 2.5,
 } as const;
+
+/**
+ * The built walls' worn tops (world units), by their place in the world: no two walls look alike.
+ * Merlons and tower tops stand on the same foot everywhere; only their top edge is drawn inwards,
+ * here more, there less, and up or down a little. The faces below are flat. Tweak live:
+ * - inLow / inHigh: how far a point of a merlon's top edge is drawn in
+ * - outside / inside: × that on the merlons' side to the enemy, and to the walkway
+ * - towerIn: the same for the towers' tops, × the merlons'
+ * - upDown: how far such a point stands higher or lower
+ * - merlon…: each merlon's height (lowest, highest ×), its width (± ×) and shift along the wall;
+ *   `broken` of them are knocked down to `brokenHeight`
+ */
+export const WALL_ROUGH = {
+    inLow: 0.02,
+    inHigh: 0.3,
+    outside: 1.2,
+    inside: 0.35,
+    towerIn: 0.45,
+    upDown: 0.09,
+    merlonLow: 0.82,
+    merlonHigh: 1.15,
+    merlonWidth: 0.16,
+    merlonShift: 0.12,
+    broken: 0.1,
+    brokenHeight: 0.5,
+};
+
+/** a whole-number place's hash (32 bits) */
+function latticeHash(x: number, y: number, z: number): number {
+    let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(z, 0x1b873593);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+    return (h ^ (h >>> 15)) >>> 0;
+}
+
+/** a point `off` from the middle, drawn toward it by `by` (never near or past it) */
+function drawnIn(off: number, by: number): number {
+    return off - Math.sign(off) * Math.min(by, Math.abs(off) * 0.45);
+}
+
+/** 0…1 for a place (to a quarter unit) and a use of it */
+function placeRandom(x: number, z: number, use: number): number {
+    return latticeHash(Math.round(x * 4), use, Math.round(z * 4)) / 2 ** 32;
+}
 
 /** a joined end: its tile centre, and the height there as a multiple of this wall's own (its walkway's: kWalk) */
 export interface WallMeet {
@@ -31,8 +77,6 @@ export interface WallMeet {
 const SECTION_PREFIX = 'center';
 /** walkway pieces (see wallWalk.ts) — also sections, but meet at the walkways' height */
 const WALKWAY_PREFIX = 'centerWalk';
-/** the merlons (see wallBuild.ts) — a section, but one piece over the whole wall */
-const BATTLEMENTS = 'Battlements';
 
 const _member = new Matrix4();
 const _rel = new Matrix4();
@@ -41,6 +85,9 @@ const _m = new Matrix4();
 const _mInv = new Matrix4();
 const _w = new Vector3();
 const _v = new Vector3();
+const _c = new Vector3();
+const _e1 = new Vector3();
+const _e2 = new Vector3();
 const _s = new Vector3();
 const _box = new Box3();
 
@@ -61,6 +108,8 @@ function alreadyLaid(mesh: Mesh, key: readonly number[]): boolean {
  * Re-lay one wall member on the ground. `originX/Z` is the pack origin (as
  * in Unit.seatMembers), `alongZ` whether the wall runs along z (turned on its
  * footprint), `footY` the member's own world height (the ground at its centre).
+ * A built wall (wallBuild.ts) runs straight between its `knots` — places along it from its
+ * middle, ascending: its ends and its archers' posts (they stand at the ground's height there).
  */
 export function drapeWall(
     member: Group,
@@ -69,6 +118,7 @@ export function drapeWall(
     alongZ: boolean,
     footY: number,
     meets: readonly WallMeet[] = [],
+    knots: readonly number[] = [-10, 10],
 ): void {
     member.updateMatrix();
     member.updateMatrixWorld(true);
@@ -80,6 +130,17 @@ export function drapeWall(
     const lineX = originX + member.position.x;
     const lineZ = originZ + member.position.z;
     const ground = groundRevision();
+    let knotY: number[] | null = null;
+    /** the built wall's line at a place along it (from its middle): straight from knot to knot */
+    const lineAt = (along: number): number => {
+        knotY ??= knots.map((k) => (alongZ ? worldHeightAt(lineX, lineZ + k) : worldHeightAt(lineX + k, lineZ)));
+        for (let i = 1; i < knots.length; i++) {
+            if (along > knots[i]! && i < knots.length - 1) continue;
+            const t = Math.min(1, Math.max(0, (along - knots[i - 1]!) / (knots[i]! - knots[i - 1]!)));
+            return knotY[i - 1]! + (knotY[i]! - knotY[i - 1]!) * t;
+        }
+        return knotY[0] ?? footY;
+    };
     member.traverse((o) => {
         const mesh = o as Mesh;
         if (!mesh.isMesh) return;
@@ -103,8 +164,8 @@ export function drapeWall(
         // the model's two halves are one mesh twice, mirrored, overlapping a hair in the
         // middle — each stops at the centre instead, or the overlap flickers
         let half = 0;
-        // (the battlements and the built pieces (wallBuild.ts) run over the whole wall: neither half)
-        if (section && !mesh.name.includes(BATTLEMENTS) && !mesh.userData.levelY) {
+        // (a built piece (wallBuild.ts) runs over the whole wall: neither half)
+        if (section && !mesh.userData.levelY) {
             _box.makeEmpty();
             for (let i = 0; i < base.length; i += 3) _box.expandByPoint(_v.set(base[i]!, base[i + 1]!, base[i + 2]!));
             _box.getCenter(_v).applyMatrix4(_m);
@@ -116,6 +177,7 @@ export function drapeWall(
             for (let i = 0; i < base.length; i += 3) _box.expandByPoint(_v.set(base[i]!, base[i + 1]!, base[i + 2]!));
             _box.getCenter(_v).applyMatrix4(_m);
             rigidDy = worldHeightAt(_v.x, _v.z) - footY;
+            _c.copy(_v);
         }
         // a built piece (wallBuild.ts: LevelY) on a taller wall — the level stretches the whole
         // member upward: its upright faces' texture repeats instead of stretching, and a part it
@@ -124,15 +186,32 @@ export function drapeWall(
         const R = ly ? Math.max(1e-3, (member.scale.y / (member.scale.x || 1)) * (mesh.scale.y / (ly.sy1 || 1))) : 1;
         const uvAttr = ly ? (mesh.geometry.getAttribute('uv') as BufferAttribute | undefined) : undefined;
         const uvBase = uvAttr ? drapeUvBase(mesh, uvAttr) : null;
+        // texture height per world unit up an upright face
+        const vPerY = ly ? (ly.k * R) / scaleY : 0;
+        const rough = ly?.rough;
+        const colAttr = rough ? (mesh.geometry.getAttribute('color') as BufferAttribute | undefined) : undefined;
+        const colBase = colAttr ? drapeColorBase(mesh, colAttr) : null;
+        // world units per unit of the model
+        const unit = rough ? Math.abs(_s.x) || 1 : 1;
+        // which way along the wall's depth the enemy is
+        let enemy = 1;
+        if (rough) {
+            _w.set(rough.front[0], 0, rough.front[1]).applyMatrix4(_m).sub(_e1.set(0, 0, 0).applyMatrix4(_m));
+            enemy = (alongZ ? _w.x : _w.z) >= 0 ? 1 : -1;
+        }
+        let mi = 0;
         for (let i = 0; i < base.length; i += 3) {
             const y = base[i + 1]!;
             const kept = !!ly?.keep && y >= ly.keep.from;
-            const anchor = kept ? ly!.keep!.anchor : 0;
-            const by = kept ? anchor + (y - anchor) / R : y;
+            // the sloped foot: as high at every level
+            const low = !kept && !!ly?.foot && y <= ly.foot.to;
+            const anchor = kept ? ly!.keep!.anchor : low ? ly!.foot!.anchor : 0;
+            const by = kept || low ? anchor + (y - anchor) / R : y;
             _v.set(base[i]!, by, base[i + 2]!).applyMatrix4(_m);
             // a kept part rises with the wall at a joined end, but doesn't grow there
             const yRef = kept ? _v.y - (by - anchor) * scaleY : _v.y;
-            if (uvAttr && uvBase && ly!.vy[i / 3]) uvAttr.setY(i / 3, uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y));
+            /** how much higher it ends up than its level puts it, with the texture running on */
+            let grown = 0;
             let dy = rigidDy;
             let clamped = false;
             if (section) {
@@ -153,7 +232,11 @@ export function drapeWall(
                     clamped = true;
                 }
                 // the ground on the wall's centre line, level with this vertex
-                dy = alongZ ? worldHeightAt(lineX, _v.z) - footY : worldHeightAt(_v.x, lineZ) - footY;
+                dy = ly
+                    ? lineAt(alongZ ? _v.z - lineZ : _v.x - lineX) - footY
+                    : alongZ
+                      ? worldHeightAt(lineX, _v.z) - footY
+                      : worldHeightAt(_v.x, lineZ) - footY;
                 // near a joined end: taller or lower toward the height the two walls meet at
                 let k = 1;
                 for (const m of meets) {
@@ -162,11 +245,73 @@ export function drapeWall(
                     const out = alongZ ? Math.sign(m.z - originZ) : Math.sign(m.x - originX);
                     const along = Math.max(0, alongZ ? (m.z - _v.z) * out : (m.x - _v.x) * out);
                     const w = Math.max(0, 1 - along / WALL_DRAPE.blend);
-                    k += ((walkway ? m.kWalk : m.k) - 1) * w * w * (3 - 2 * w);
+                    // (a built wall's faces have no vertices in between: a straight slope)
+                    k += ((walkway ? m.kWalk : m.k) - 1) * (ly ? w : w * w * (3 - 2 * w));
                 }
-                if (k !== 1) dy += (yRef - footY) * (k - 1);
+                if (k !== 1 && !low) dy += (yRef - footY) * (k - 1);
             }
-            if (_v.y - footY < WALL_DRAPE.bottom) dy -= WALL_DRAPE.skirt;
+            if (_v.y - footY < WALL_DRAPE.bottom) {
+                const sink = ly ? WALL_DRAPE.deep : WALL_DRAPE.skirt;
+                dy -= sink;
+                grown -= sink;
+            }
+            if (rough) {
+                const n = i / 3;
+                // its merlon's own height, width, place and lean (merlons come last, in order)
+                while (ly!.merlons && mi < ly!.merlons.length && n >= ly!.merlons[mi]!.to) mi++;
+                const merlon = ly!.merlons?.[mi];
+                const own = merlon && n >= merlon.from;
+                let size = WALL_ROUGH.towerIn;
+                if (own) {
+                    _c.set(merlon.x, 0, merlon.z).applyMatrix4(_m);
+                    const rnd = (use: number) => placeRandom(_c.x, _c.z, use);
+                    const up = Math.max(0, (by - anchor) * scaleY);
+                    const high =
+                        rnd(3) < WALL_ROUGH.broken
+                            ? WALL_ROUGH.brokenHeight
+                            : WALL_ROUGH.merlonLow + (WALL_ROUGH.merlonHigh - WALL_ROUGH.merlonLow) * rnd(4);
+                    size = Math.min(1, high);
+                    dy += up * (high - 1);
+                    grown += up * (high - 1);
+                    const wide = (rnd(5) * 2 - 1) * WALL_ROUGH.merlonWidth;
+                    const shift = (rnd(6) * 2 - 1) * WALL_ROUGH.merlonShift;
+                    if (alongZ) {
+                        _v.z += (_v.z - _c.z) * wide + shift;
+                        _c.z += shift;
+                    } else {
+                        _v.x += (_v.x - _c.x) * wide + shift;
+                        _c.x += shift;
+                    }
+                    clamped = true;
+                }
+                // the top of a merlon or tower: each point (the same for all faces meeting there) its own way in
+                if (y > rough.from && (own || !section)) {
+                    const h = latticeHash(
+                        Math.round(_c.x * 4) * 4099 + Math.round((base[i]! / rough.H) * 300),
+                        Math.round((y / rough.H) * 300),
+                        Math.round(_c.z * 4) * 4099 + Math.round((base[i + 2]! / rough.H) * 300),
+                    );
+                    const inward = (bits: number) => (WALL_ROUGH.inLow + (WALL_ROUGH.inHigh - WALL_ROUGH.inLow) * (bits / 1023)) * size;
+                    const dx = _v.x - _c.x;
+                    const dz = _v.z - _c.z;
+                    const side = own ? ((alongZ ? dx : dz) * enemy > 0 ? WALL_ROUGH.outside : WALL_ROUGH.inside) : 1;
+                    _v.x = _c.x + drawnIn(dx, inward(h & 1023) * (alongZ ? side : 1));
+                    _v.z = _c.z + drawnIn(dz, inward((h >>> 10) & 1023) * (alongZ ? 1 : side));
+                    dy += (((h >>> 20) & 1023) / 511.5 - 1) * WALL_ROUGH.upDown * size;
+                    clamped = true;
+                }
+                if (colAttr && colBase) {
+                    // the weathering baked for the model's own place, swapped for this one's
+                    const was = weatherAt((base[i]! + base[i + 2]!) / rough.H, y / rough.H, (y - rough.y0) / rough.H);
+                    const wy = _v.y + dy;
+                    const tall = rough.H * unit;
+                    const above = Math.max(0, wy - worldHeightAt(_v.x, _v.z));
+                    const now = weatherAt((_v.x + _v.z) / tall, wy / tall, above / tall);
+                    colAttr.setXYZ(n, (colBase[i]! * now[0]) / was[0], (colBase[i + 1]! * now[1]) / was[1], (colBase[i + 2]! * now[2]) / was[2]);
+                }
+            }
+            if (uvAttr && uvBase && ly!.vy[i / 3])
+                uvAttr.setY(i / 3, uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y) + vPerY * grown);
             pos.setY(i / 3, by + dy / scaleY);
             if (clamped) {
                 _w.copy(_v).applyMatrix4(_mInv);
@@ -177,6 +322,8 @@ export function drapeWall(
                 pos.setZ(i / 3, base[i + 2]!);
             }
         }
+        if (rough) flatNormals(mesh, pos);
+        if (colAttr) colAttr.needsUpdate = true;
         pos.needsUpdate = true;
         if (uvAttr) uvAttr.needsUpdate = true;
         mesh.geometry.computeBoundingBox();
@@ -202,6 +349,35 @@ function drapeBase(mesh: Mesh): Float32Array {
     // a quantized GLB stores i16 positions: the draped heights need floats
     mesh.geometry.setAttribute('position', new BufferAttribute(base.slice(), 3));
     mesh.userData.drapeBase = base;
+    return base;
+}
+
+/** each triangle's own normal from where its corners are now (built pieces: three vertices each) */
+function flatNormals(mesh: Mesh, pos: BufferAttribute): void {
+    const nrm = mesh.geometry.getAttribute('normal') as BufferAttribute;
+    for (let i = 0; i + 2 < pos.count; i += 3) {
+        _w.fromBufferAttribute(pos, i);
+        _e1.fromBufferAttribute(pos, i + 1).sub(_w);
+        _e2.fromBufferAttribute(pos, i + 2).sub(_w);
+        _e1.cross(_e2);
+        if (_e1.lengthSq() < 1e-16) continue;
+        _e1.normalize();
+        for (let j = 0; j < 3; j++) nrm.setXYZ(i + j, _e1.x, _e1.y, _e1.z);
+    }
+    nrm.needsUpdate = true;
+}
+
+/** the mesh's vertex colours as built (kept at its first drape, like its positions) */
+function drapeColorBase(mesh: Mesh, col: BufferAttribute): Float32Array {
+    const kept = mesh.userData.drapeColor as Float32Array | undefined;
+    if (kept) return kept;
+    const base = new Float32Array(col.count * 3);
+    for (let i = 0; i < col.count; i++) {
+        base[i * 3] = col.getX(i);
+        base[i * 3 + 1] = col.getY(i);
+        base[i * 3 + 2] = col.getZ(i);
+    }
+    mesh.userData.drapeColor = base;
     return base;
 }
 

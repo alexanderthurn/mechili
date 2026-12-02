@@ -1,8 +1,8 @@
 /**
  * The stone wall's plain stretch, built in code (ModelSpec.wallBuild) instead of the model's own
  * sections: the generated sections are a patchwork of stone pieces with no clean top, so merlons
- * and a walkway never sat right on them. Here the wall between the towers is a clean, slightly
- * battered body on a low plinth, with merlons on its top, all in one seamless masonry texture laid
+ * and a walkway never sat right on them. Here the wall between the towers is a clean
+ * upright body, its foot sloped on the enemy's side, with merlons on its top, all in one seamless masonry texture laid
  * by world size — the courses run on from the wall into the merlons, and a taller wall (level)
  * shows more courses instead of stretched ones (see wallDrape: `levelY`). The towers stay the model's.
  *
@@ -38,8 +38,9 @@ export interface WallBuildSpec {
     towers: string[];
     /** the stone texture's height (× the model's height, its towers') — its width is twice that */
     tile: number;
-    /** the low, wider course at the foot of wall and towers: its height, how far it stands out (× the model's height) */
-    plinth: { height: number; out: number };
+    /** the sloped foot on the wall's outside (the enemy's) and round the towers: its height, how far
+     *  it stands out at the ground (× the model's height); the same size at every level */
+    foot: { height: number; out: number };
     /** merlons on the wall: width along it, the gap between two, how high (× the wall's height) */
     merlons?: { width: number; gap: number; height: number };
     /** the wooden walkway behind the wall: how deep, its planks' thickness (× the wall's height) */
@@ -79,6 +80,14 @@ export interface LevelY {
     k: number;
     vy: number[];
     keep?: { from: number; anchor: number };
+    /** stone made uneven and weathered by its place in the world (wallDrape: WALL_ROUGH): the model's foot and
+     *  height; merlons and towers are worn above `from`;
+     *  `front`: the way to the enemy (model x, z) */
+    rough?: { y0: number; H: number; from: number; front: [number, number] };
+    /** the sloped foot, up to `to`: holds its size on a taller wall, at `anchor` (the ground) */
+    foot?: { to: number; anchor: number };
+    /** each merlon's vertices (from, to) and its middle: every one varies by its place */
+    merlons?: { from: number; to: number; x: number; z: number }[];
 }
 
 /** what wallWalk needs to build the wooden walkway behind a section (plain data, as LevelY) */
@@ -173,10 +182,12 @@ const smooth = (a: number, b: number, x: number) => {
  * `y0`: the model's foot, `H`: its height (model units).
  */
 export function stoneWeather(y0: number, H: number): (p: P3) => P3 {
-    return (p) => {
-        const a = (p[0] + p[2]) / H;
-        const y = p[1] / H;
-        const h = (p[1] - y0) / H;
+    return (p) => weatherAt((p[0] + p[2]) / H, p[1] / H, (p[1] - y0) / H);
+}
+
+/** {@link stoneWeather} at `a` along the wall, height `y`, `h` above the ground (all × the model's height) */
+export function weatherAt(a: number, y: number, h: number): P3 {
+    {
         const big = vnoise(a / 1.2, y / 1.2) * 0.6 + vnoise(a / 3 + 13.1, y / 3) * 0.4;
         let c = 0.78 + (1.14 - 0.78) * big;
         const foot = 1 - smooth(0, 0.2, h);
@@ -185,7 +196,7 @@ export function stoneWeather(y0: number, H: number): (p: P3) => P3 {
         moss = Math.max(moss, foot * 0.35 * smooth(0.4, 0.8, vnoise(a / 0.25 + 2, y / 0.25)));
         const m = moss * 0.6;
         return [c * (1 - m + m * 0.72), c * (1 - m + m * 0.92), c * (1 - m + m * 0.55)];
-    };
+    }
 }
 
 type UV = [number, number];
@@ -203,9 +214,9 @@ export class FaceBuilder {
     weather: ((p: P3) => P3) | null = null;
     /**
      * set: upright faces are cut along the texture's courses (v, `rowK` = 1 per texture height)
-     * and every `segLen` across — so the weathering has vertices to vary on
+     * and every `segLen` across (or at the heights `ys` instead of the courses) — so the weathering has vertices to vary on
      */
-    rows: { k: number; segLen: number } | null = null;
+    rows: { k: number; segLen: number; ys?: number[] } | null = null;
     private colored = false;
 
     /** one triangle facing `out` (its winding turned to match) */
@@ -247,7 +258,10 @@ export class FaceBuilder {
         const cuts = [0];
         const lo = Math.min(vA, vB);
         const hi = Math.max(vA, vB);
-        for (let n = Math.floor(lo); n <= Math.ceil(hi); n++) {
+        if (rows.ys) {
+            const [ya, yb] = [c[0][1], c[3][1]];
+            for (const y of rows.ys) if ((y - ya) * (y - yb) < -1e-9) cuts.push((y - ya) / (yb - ya));
+        } else for (let n = Math.floor(lo); n <= Math.ceil(hi); n++) {
             for (const f of COURSES) {
                 const v = n + f;
                 if (v > lo + 1e-6 && v < hi - 1e-6) cuts.push((v - vA) / (vB - vA));
@@ -281,6 +295,8 @@ export class FaceBuilder {
         g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
         g.setAttribute('normal', new Float32BufferAttribute(this.nrm, 3));
         g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2));
+        // 1 on tops, 0 on the sides, however slanted: where snow lies (buildingSnow)
+        g.setAttribute('snowTop', new Float32BufferAttribute(this.vy.map((v) => (v ? 0 : 1)), 1));
         if (this.colored) {
             g.setAttribute('color', new Float32BufferAttribute(this.col, 3));
             material.vertexColors = true;
@@ -328,7 +344,10 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const towerAlongX =
         towerBoxes.length < 2 || Math.abs(towerBoxes[0]!.getCenter(new Vector3()).x - towerBoxes[1]!.getCenter(new Vector3()).x) >=
             Math.abs(towerBoxes[0]!.getCenter(new Vector3()).z - towerBoxes[1]!.getCenter(new Vector3()).z);
-    if (spec.tower) buildTowers(scene, spec, spec.tower, towers, towerBoxes, rubble, towerAlongX, all.min.y, H);
+    // the enemy's side: the sized model looks down −z (Unit.facing), here in its own space
+    const toFront = new Vector3(0, 0, -1).transformDirection(toScene);
+    const frontXZ: [number, number] = [Math.round(toFront.x), Math.round(toFront.z)];
+    if (spec.tower) buildTowers(scene, spec, spec.tower, towers, towerBoxes, rubble, towerAlongX, all.min.y, H, frontXZ);
     if (spec.woodParts) retimber(scene, spec.woodParts);
     if (sections.length === 0 || !spec.merlons || !spec.walk) return;
     const merlonSpec = spec.merlons;
@@ -353,7 +372,6 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const dirL = alongX ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
     const dirD = alongX ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0);
     const up = new Vector3(0, 1, 0);
-    const O = (l: number, y: number, d: number) => dirL.clone().multiplyScalar(l).add(up.clone().multiplyScalar(y)).add(dirD.clone().multiplyScalar(d));
 
     const y0 = box.min.y;
     const y1 = box.max.y;
@@ -370,8 +388,12 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const mid = (fB + fF) / 2;
     const footHalf = (fF - fB) / 2;
     const topHalf = Math.min(footHalf * 0.94, Math.max((tF0 - tB0) / 2, footHalf * 0.75));
-    const frontAt = (y: number) => mid + footHalf + (topHalf - footHalf) * ((y - y0) / hgt);
-    const backAt = (y: number) => mid - footHalf - (topHalf - footHalf) * ((y - y0) / hgt);
+    // both faces upright, as thick as the model's wall where the walkway runs
+    const thick = footHalf + (topHalf - footHalf) * 0.6;
+    const dF0 = mid + thick;
+    const dB0 = mid - thick;
+    // which way along the depth the enemy is
+    const fs = (alongX ? frontXZ[1] : frontXZ[0]) >= 0 ? 1 : -1;
 
     const T = spec.tile * H;
     const k = 1 / T;
@@ -382,9 +404,9 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     // tower to tower (its ends inside them; at a join the two walls meet there)
     const l0 = c0;
     const l1 = c1;
-    const yP = y0 + spec.plinth.height * H;
-    const out = spec.plinth.out * H;
-    // segments along the wall, so the drape can bend it over the ground
+    const yF = y0 + spec.foot.height * H;
+    const out = spec.foot.out * H;
+    // segments along the wall, so the drape can make it uneven
     const seg = hgt * 0.2;
 
     const material = wallStoneMaterial();
@@ -394,8 +416,7 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     for (const s of sections) s.removeFromParent();
 
     /** a face running along the wall from la to lb between two profile points (bottom, top) */
-    const along = (f: FaceBuilder, la: number, lb: number, a: [number, number], b: [number, number], outDir: Vector3) => {
-        const n = Math.max(1, Math.ceil((lb - la) / seg));
+    const along = (f: FaceBuilder, la: number, lb: number, a: [number, number], b: [number, number], outDir: Vector3, n = Math.max(1, Math.ceil((lb - la) / seg))) => {
         // upright (v by height) unless it is level (a ledge or top: v by depth)
         const upright = Math.abs(b[0] - a[0]) > 1e-6;
         for (let i = 0; i < n; i++) {
@@ -409,19 +430,19 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const end = (f: FaceBuilder, l: number, side: number) => {
         const o = dirL.clone().multiplyScalar(side);
         const uv = (y: number, d: number): [number, number] => [d * k * 0.5, y * k];
-        const plinth: [number, number][] = [
-            [y0, backAt(y0) - out],
-            [y0, frontAt(y0) + out],
-            [yP, frontAt(y0) + out],
-            [yP, backAt(y0) - out],
+        const foot: [number, number][] = [
+            [y0, dB0 - (fs < 0 ? out : 0)],
+            [y0, dF0 + (fs > 0 ? out : 0)],
+            [yF, dF0],
+            [yF, dB0],
         ];
         const body: [number, number][] = [
-            [yP, backAt(yP)],
-            [yP, frontAt(yP)],
-            [y1, frontAt(y1)],
-            [y1, backAt(y1)],
+            [yF, dB0],
+            [yF, dF0],
+            [y1, dF0],
+            [y1, dB0],
         ];
-        for (const q of [plinth, body]) {
+        for (const q of [foot, body]) {
             f.quad(q.map(([y, d]) => P(l, y, d)) as [P3, P3, P3, P3], q.map(([y, d]) => uv(y, d)) as [[number, number], [number, number], [number, number], [number, number]], 1, o);
         }
     };
@@ -430,18 +451,19 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     // halves): one draw per wall
     const f = new FaceBuilder();
     f.weather = stoneWeather(all.min.y, H);
-    f.rows = { k, segLen: hgt * 0.2 };
+    // the faces flat and in few pieces (a vertex at the archers' posts and where a joined end's slope
+    // begins: wallDrape), rows only for the weathering; the triangles go to the uneven top
+    f.rows = { k, segLen: Infinity, ys: [y0 + H * 0.08, y0 + H * 0.2, y0 + H * 0.45] };
     const front = dirD.clone();
     const back = dirD.clone().negate();
-    // plinth: front, its ledge, back, its ledge
-    along(f, l0, l1, [y0, frontAt(y0) + out], [yP, frontAt(y0) + out], front);
-    along(f, l0, l1, [yP, frontAt(y0) + out], [yP, frontAt(yP)], up);
-    along(f, l0, l1, [y0, backAt(y0) - out], [yP, backAt(y0) - out], back);
-    along(f, l0, l1, [yP, backAt(y0) - out], [yP, backAt(yP)], up);
-    // the body's faces (a hair of lean: battered) and its top
-    along(f, l0, l1, [yP, frontAt(yP)], [y1, frontAt(y1)], front);
-    along(f, l0, l1, [yP, backAt(yP)], [y1, backAt(y1)], back);
-    along(f, l0, l1, [y1, frontAt(y1)], [y1, backAt(y1)], up);
+    // the enemy's side: the sloped foot, then upright; the inside upright all the way; the top
+    const [dOut, outDir, dIn, inDir] = fs > 0 ? [dF0, front, dB0, back] : [dB0, back, dF0, front];
+    along(f, l0, l1, [y0, dOut + fs * out], [yF, dOut], outDir, 8);
+    along(f, l0, l1, [yF, dOut], [y1, dOut], outDir, 8);
+    // (cut at the foot's height too: the part below holds its size, see LevelY.foot)
+    along(f, l0, l1, [y0, dIn], [yF, dIn], inDir, 8);
+    along(f, l0, l1, [yF, dIn], [y1, dIn], inDir, 8);
+    along(f, l0, l1, [y1, dF0], [y1, dB0], up, 8);
     // the ends (inside the towers, but bare where a joined wall's tower is hidden)
     end(f, l0, -1);
     end(f, l1, 1);
@@ -457,10 +479,10 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const w = period * (merlonSpec.width / (merlonSpec.width + merlonSpec.gap));
     const mh = merlonSpec.height * hgt;
     // a hair deeper than the wall's top: no seam where their faces meet, and no ledge for snow
-    const dB = backAt(y1) - hgt * 0.004;
-    const dF = frontAt(y1) + hgt * 0.004;
-    const dd = dF - dB;
+    const dB = dB0 - hgt * 0.004;
+    const dF = dF0 + hgt * 0.004;
     const mf = f;
+    const merlons: NonNullable<LevelY['merlons']> = [];
     let seed = 1;
     const rnd = () => {
         seed = (seed * 9301 + 49297) % 233280;
@@ -474,38 +496,59 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
         const lc = centre + (i - n + 0.5) * period + (rnd() - 0.5) * 2 * (room - half);
         const a = lc - half;
         const b = lc + half;
+        const first = mf.pos.length / 3;
         const top = y1 + mh * (0.97 + 0.06 * rnd());
-        // a low hipped coping on top, its ridge along the wall
-        const ridge = top + mh * 0.16;
-        const inset = Math.min((b - a) * 0.45, dd * 0.5);
+        // its cap slopes down to the enemy's side, a little fuller in the middle
+        const capAt = (r: number, q: number) => {
+            const outward = fs > 0 ? q / 2 : 1 - q / 2;
+            return top + mh * (0.18 - 0.36 * outward + (r === 1 || r === 2 ? 0.05 : 0));
+        };
         const dm = (dB + dF) / 2;
         const uvU = (l: number, y: number): [number, number] => [l * k * 0.5, y * k];
         const uvD = (d: number, y: number): [number, number] => [d * k * 0.5, y * k];
         const uvT = (l: number, d: number): [number, number] => [l * k * 0.5, d * k];
-        mf.quad([P(a, y1, dF), P(b, y1, dF), P(b, top, dF), P(a, top, dF)], [uvU(a, y1), uvU(b, y1), uvU(b, top), uvU(a, top)], 1, dirD);
-        mf.quad([P(b, y1, dB), P(a, y1, dB), P(a, top, dB), P(b, top, dB)], [uvU(b, y1), uvU(a, y1), uvU(a, top), uvU(b, top)], 1, dirD.clone().negate());
-        mf.quad([P(b, y1, dF), P(b, y1, dB), P(b, top, dB), P(b, top, dF)], [uvD(dF, y1), uvD(dB, y1), uvD(dB, top), uvD(dF, top)], 1, dirL);
-        mf.quad([P(a, y1, dB), P(a, y1, dF), P(a, top, dF), P(a, top, dB)], [uvD(dB, y1), uvD(dF, y1), uvD(dF, top), uvD(dB, top)], 1, dirL.clone().negate());
-        const FL = P(a, top, dF);
-        const FR = P(b, top, dF);
-        const BR = P(b, top, dB);
-        const BL = P(a, top, dB);
-        const R1 = P(a + inset, ridge, dm);
-        const R2 = P(b - inset, ridge, dm);
-        const t = (p: P3): [number, number] => uvT(alongX ? p[0] : p[2], alongX ? p[2] : p[0]);
-        const roofOut = (dl: number, dd_: number) => O(dl, 1, dd_);
-        mf.tri(FL, FR, R2, t(FL), t(FR), t(R2), 0, roofOut(0, 1));
-        mf.tri(FL, R2, R1, t(FL), t(R2), t(R1), 0, roofOut(0, 1));
-        mf.tri(BR, BL, R1, t(BR), t(BL), t(R1), 0, roofOut(0, -1));
-        mf.tri(BR, R1, R2, t(BR), t(R1), t(R2), 0, roofOut(0, -1));
-        mf.tri(BL, FL, R1, t(BL), t(FL), t(R1), 0, roofOut(-1, 0));
-        mf.tri(FR, BR, R2, t(FR), t(BR), t(R2), 0, roofOut(1, 0));
+        // sides and top cut alike, so the drape can make the whole stone uneven without a crack
+        const ls = [a, a + (b - a) / 3, b - (b - a) / 3, b];
+        const ds = [dB, dm, dF];
+        for (let r = 0; r < ls.length - 1; r++) {
+            const [la, lb] = [ls[r]!, ls[r + 1]!];
+            for (const [q, o] of [[2, front], [0, back]] as const) {
+                const d = ds[q]!;
+                const [ya, yb] = [capAt(r, q), capAt(r + 1, q)];
+                mf.quad([P(la, y1, d), P(lb, y1, d), P(lb, yb, d), P(la, ya, d)], [uvU(la, y1), uvU(lb, y1), uvU(lb, yb), uvU(la, ya)], 1, o);
+            }
+        }
+        for (let q = 0; q < ds.length - 1; q++) {
+            const [da, db] = [ds[q]!, ds[q + 1]!];
+            for (const [r, s] of [[ls.length - 1, 1], [0, -1]] as const) {
+                const l = ls[r]!;
+                const [ya, yb] = [capAt(r, q), capAt(r, q + 1)];
+                mf.quad([P(l, y1, da), P(l, y1, db), P(l, yb, db), P(l, ya, da)], [uvD(da, y1), uvD(db, y1), uvD(db, yb), uvD(da, ya)], 1, dirL.clone().multiplyScalar(s));
+            }
+        }
+        const roof = (r: number, q: number): P3 => P(ls[r]!, capAt(r, q), ds[q]!);
+        for (let r = 0; r < ls.length - 1; r++) {
+            for (let q = 0; q < ds.length - 1; q++) {
+                const c: [P3, P3, P3, P3] = [roof(r, q), roof(r + 1, q), roof(r + 1, q + 1), roof(r, q + 1)];
+                // cut along the hip at the corners
+                const t = [uvT(ls[r]!, ds[q]!), uvT(ls[r + 1]!, ds[q]!), uvT(ls[r + 1]!, ds[q + 1]!), uvT(ls[r]!, ds[q + 1]!)] as const;
+                if ((r < 2) === (q === 0)) {
+                    mf.tri(c[0], c[1], c[2], t[0], t[1], t[2], 0, up);
+                    mf.tri(c[0], c[2], c[3], t[0], t[2], t[3], 0, up);
+                } else {
+                    mf.tri(c[0], c[1], c[3], t[0], t[1], t[3], 0, up);
+                    mf.tri(c[1], c[2], c[3], t[1], t[2], t[3], 0, up);
+                }
+            }
+        }
+        const mid3 = P(lc, y1, dm);
+        merlons.push({ from: first, to: mf.pos.length / 3, x: mid3[0], z: mid3[2] });
     }
     // a section to the drape (it bends with the ground); on a taller wall everything from the
     // top up — the merlons — holds its own size there (the top itself only rides up with it)
-    const m = f.mesh(sec!, material, { ...level, keep: { from: y1 - 1e-6, anchor: y1 } });
+    const m = f.mesh(sec!, material, { ...level, keep: { from: y1 - 1e-5, anchor: y1 }, rough: { y0: all.min.y, H, from: y1 + hgt * 0.01, front: frontXZ }, foot: { to: yF + 1e-5, anchor: y0 }, merlons });
     if (!m) return;
-    m.userData.wallProfile = { l0, l1, y0, y1, mid, footHalf, topHalf, alongX, hgt, walk: walkSpec } satisfies WallProfile;
+    m.userData.wallProfile = { l0, l1, y0, y1, mid, footHalf: thick, topHalf: thick, alongX, hgt, walk: walkSpec } satisfies WallProfile;
     parent.add(m);
 
     // the model's towers (not built): each with the rubble at its foot, one piece (they show,
@@ -565,7 +608,7 @@ function mergeInto(root: Object3D, name: string, pick: (o: Object3D) => boolean)
 
 /**
  * Build the towers in place of the model's (each on its footprint, as high, under its name, the
- * rubble at its foot gone): a square tower on the plinth, its faces leaning in a hair, a stone
+ * rubble at its foot gone): a square tower on a sloped foot, its faces leaning in a hair, a stone
  * band stepped out on a sloped course under its crown, an unbroken parapet round the top and
  * arrow slits on its three outer faces — in the wall's stone. On a taller wall the crown keeps its size and the body shows more courses.
  */
@@ -579,6 +622,7 @@ function buildTowers(
     alongX: boolean,
     y0: number,
     H: number,
+    front: [number, number],
 ): void {
     const P = (l: number, y: number, d: number): P3 => (alongX ? [l, y, d] : [d, y, l]);
     const dirL = alongX ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
@@ -599,7 +643,6 @@ function buildTowers(
         const outSide = Math.sign(cl - middle) || 1;
         const f = new FaceBuilder();
         f.weather = stoneWeather(y0, H);
-        f.rows = { k, segLen: H * 0.15 };
         type Q = [[number, number], [number, number], [number, number], [number, number]];
         /** the four sides between a lower rectangle (half sizes aL, aD at yA) and an upper one */
         /** (`inward`: facing into the rectangle — a parapet's inner side) */
@@ -637,8 +680,8 @@ function buildTowers(
                 f.quad(pts.map(([l, d]) => P(l, y, d)) as [P3, P3, P3, P3], pts.map(([l, d]) => t(l, d)) as Q, 0, up);
             }
         };
-        const po = spec.plinth.out * H;
-        const yP = y0 + spec.plinth.height * H;
+        const po = spec.foot.out * H;
+        const yP = y0 + spec.foot.height * H;
         const band = ts.band * H;
         const ov = ts.overhang * H;
         const mh = ts.merlonHeight * H;
@@ -647,43 +690,50 @@ function buildTowers(
         const yC = yB2 - band;
         const yCb = yC - band * 0.9;
         const lean = 0.97;
-        // plinth, its ledge, the body (leaning in a hair), the sloped course, the band, its top
-        sides(y0, hl + po, hd + po, yP, hl + po, hd + po);
-        ring(yP, hl, hd, hl + po, hd + po);
+        // the body flat and in few pieces, the crown cut finer (it is uneven: wallDrape)
+        f.rows = { k, segLen: Infinity, ys: [y0 + H * 0.08, y0 + H * 0.2, y0 + H * 0.5] };
+        // the sloped foot (not toward the other tower: the wall or a gate's doors are there), the body (leaning in a hair), the sloped course, the band, its top
+        {
+            const la = cl - hl - (outSide < 0 ? po : 0);
+            const lb = cl + hl + (outSide > 0 ? po : 0);
+            const uv = (across: number, y: number): [number, number] => [across * k * 0.5, y * k];
+            for (const s of [1, -1]) {
+                const [d0, d1] = [cd + s * (hd + po), cd + s * hd];
+                f.quad([P(la, y0, d0), P(lb, y0, d0), P(cl + hl, yP, d1), P(cl - hl, yP, d1)], [uv(la, y0), uv(lb, y0), uv(cl + hl, yP), uv(cl - hl, yP)], 1, dirD.clone().multiplyScalar(s));
+                const l = s > 0 ? lb : la;
+                f.quad([P(l, y0, cd - hd - po), P(l, y0, cd + hd + po), P(cl + s * hl, yP, cd + hd), P(cl + s * hl, yP, cd - hd)], [uv(cd - hd - po, y0), uv(cd + hd + po, y0), uv(cd + hd, yP), uv(cd - hd, yP)], 1, dirL.clone().multiplyScalar(s));
+            }
+        }
         sides(yP, hl, hd, yCb, hl * lean, hd * lean);
         const sL = hl * lean + ov;
         const sD = hd * lean + ov;
+        f.rows = { k, segLen: H * 0.15, ys: [] };
         sides(yCb, hl * lean, hd * lean, yC, sL, sD);
         sides(yC, sL, sD, yB2, sL, sD);
         if (mh > 0) ring(yB2, 0, 0, sL, sD);
         else {
-            // no parapet: a low hipped top like the wall's merlons (as steep), its ridge along
-            // the longer side
-            const rise = Math.min(sL, sD) * 0.16;
-            const longL = sL >= sD;
-            const half = longL ? sL - sD : sD - sL;
-            const R1 = longL ? P(cl - half, yB2 + rise, cd) : P(cl, yB2 + rise, cd - half);
-            const R2 = longL ? P(cl + half, yB2 + rise, cd) : P(cl, yB2 + rise, cd + half);
-            const FL = P(cl - sL, yB2, cd + sD);
-            const FR = P(cl + sL, yB2, cd + sD);
-            const BR = P(cl + sL, yB2, cd - sD);
-            const BL = P(cl - sL, yB2, cd - sD);
-            const t = (p: P3): [number, number] => [(alongX ? p[0] : p[2]) * k * 0.5, (alongX ? p[2] : p[0]) * k];
-            const o = (l: number, d: number) => dirL.clone().multiplyScalar(l).add(up).add(dirD.clone().multiplyScalar(d));
-            if (longL) {
-                f.tri(FL, FR, R2, t(FL), t(FR), t(R2), 0, o(0, 1));
-                f.tri(FL, R2, R1, t(FL), t(R2), t(R1), 0, o(0, 1));
-                f.tri(BR, BL, R1, t(BR), t(BL), t(R1), 0, o(0, -1));
-                f.tri(BR, R1, R2, t(BR), t(R1), t(R2), 0, o(0, -1));
-                f.tri(BL, FL, R1, t(BL), t(FL), t(R1), 0, o(-1, 0));
-                f.tri(FR, BR, R2, t(FR), t(BR), t(R2), 0, o(1, 0));
-            } else {
-                f.tri(BR, FR, R2, t(BR), t(FR), t(R2), 0, o(1, 0));
-                f.tri(BR, R2, R1, t(BR), t(R2), t(R1), 0, o(1, 0));
-                f.tri(FL, BL, R1, t(FL), t(BL), t(R1), 0, o(-1, 0));
-                f.tri(FL, R1, R2, t(FL), t(R1), t(R2), 0, o(-1, 0));
-                f.tri(BL, BR, R1, t(BL), t(BR), t(R1), 0, o(0, -1));
-                f.tri(FR, FL, R2, t(FR), t(FL), t(R2), 0, o(0, 1));
+            // no parapet: a low hipped top like the wall's merlons (as steep) — cut as fine as the
+            // band under it, so its uneven edge stays closed
+            const short = Math.min(sL, sD);
+            const nl = Math.max(1, Math.ceil((2 * sL) / f.rows.segLen));
+            const nd = Math.max(1, Math.ceil((2 * sD) / f.rows.segLen));
+            const roof = (r: number, q: number): { p: P3; t: [number, number] } => {
+                const l = -sL + (2 * sL * r) / nl;
+                const d = -sD + (2 * sD * q) / nd;
+                const in_ = Math.min(1, Math.min(sL - Math.abs(l), sD - Math.abs(d)) / short);
+                return { p: P(cl + l, yB2 + short * 0.16 * in_, cd + d), t: [(cl + l) * k * 0.5, (cd + d) * k] };
+            };
+            for (let r = 0; r < nl; r++) {
+                for (let q = 0; q < nd; q++) {
+                    const [a, b, c, e] = [roof(r, q), roof(r + 1, q), roof(r + 1, q + 1), roof(r, q + 1)];
+                    if (r < nl / 2 === q < nd / 2) {
+                        f.tri(a.p, b.p, c.p, a.t, b.t, c.t, 0, up);
+                        f.tri(a.p, c.p, e.p, a.t, c.t, e.t, 0, up);
+                    } else {
+                        f.tri(a.p, b.p, e.p, a.t, b.t, e.t, 0, up);
+                        f.tri(b.p, c.p, e.p, b.t, c.t, e.t, 0, up);
+                    }
+                }
             }
         }
         // a parapet all round the top, unbroken: its outer face runs on from the band, its inner
@@ -697,7 +747,7 @@ function buildTowers(
         const sw = ts.slit.width * H;
         const sh = ts.slit.height * H;
         const sy = y0 + ts.slit.at * (yTop - y0);
-        const faceHalf = (half: number, y: number) => half * (1 + (lean - 1) * ((y - yP) / (yCb - yP))) + H * 0.002;
+        const faceHalf = (half: number, y: number) => half * (1 + (lean - 1) * ((y - yP) / (yCb - yP))) + H * 0.004;
         f.color = [0.07, 0.065, 0.06];
         const slitUv: Q = [[0, 0], [0, 0], [0, 0], [0, 0]];
         for (const s of [1, -1]) {
@@ -714,7 +764,7 @@ function buildTowers(
         f.color = [1, 1, 1];
         const material = wallStoneMaterial();
         // standing on the ground as one piece (wallDrape); on a taller wall its crown keeps its size
-        const m = f.mesh(tower.name, material, { sy1: 1, k, keep: { from: yCb - 1e-6, anchor: yCb } });
+        const m = f.mesh(tower.name, material, { sy1: 1, k, keep: { from: yCb - 1e-6, anchor: yCb }, rough: { y0, H, from: yC + band * 0.1, front }, foot: { to: yP + 1e-5, anchor: y0 } });
         if (!m) return;
         tower.removeFromParent();
         scene.add(m);

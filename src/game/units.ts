@@ -1935,9 +1935,17 @@ export class Unit {
                     : { x: originX + sign * half, z: originZ, k, kWalk },
             ];
         });
+        // a built wall runs straight between its ends and its archers' posts, which stand at the
+        // ground's height there (wallPostWorld)
+        const posts = this.type.wall?.posts;
+        const knots = [-half, half];
+        if (posts && posts.count > 1) {
+            for (let i = 0; i < posts.count; i++) knots.push((i / (posts.count - 1) * 2 - 1) * posts.spacing);
+        } else if (posts) knots.push(0);
+        knots.sort((a, b) => a - b);
         for (const m of this.members) {
             if (m.mesh.userData.dead) continue;
-            drapeWall(m.mesh, originX, originZ, this.rotated, m.mesh.position.y, ends);
+            drapeWall(m.mesh, originX, originZ, this.rotated, m.mesh.position.y, ends, knots);
         }
     }
 

@@ -424,7 +424,7 @@
           "type": "number",
           "description": "the stone texture's height (× the model's height, its towers') — its width is twice that"
         },
-        "plinth": {
+        "foot": {
           "type": "object",
           "properties": {
             "height": {
@@ -439,7 +439,7 @@
             "out"
           ],
           "additionalProperties": false,
-          "description": "the low, wider course at the foot of wall and towers: its height, how far it stands out (× the model's height)"
+          "description": "the sloped foot on the wall's outside (the enemy's) and round the towers: its height, how far it stands out at the ground (× the model's height); the same size at every level"
         },
         "merlons": {
           "type": "object",
@@ -495,7 +495,7 @@
       "required": [
         "towers",
         "tile",
-        "plinth"
+        "foot"
       ],
       "additionalProperties": false
     },

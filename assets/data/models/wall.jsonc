@@ -5,16 +5,16 @@
     "file": "models/units/wall.glb",
     "yawDeg": 90,
     "scale": 0.87,
-    // all of it built in code on the model's layout (wallBuild.ts): a clean wall on a plinth
+    // all of it built in code on the model's layout (wallBuild.ts): a wall with a sloped foot
     // with merlons, a wooden walkway behind, and the two towers — in a seamless stone texture laid
-    // by world size (textures/wall). Stone, plinth and towers are fractions of the model's height
+    // by world size (textures/wall). Stone, foot and towers are fractions of the model's height
     // (the towers'), merlons and walkway of the wall's.
     "wallBuild": {
         "sections": "center",
         "towers": ["left", "right"],
         // the stone texture (about 4½ courses) is this tall, twice as wide: ~5½ courses up the wall
         "tile": 0.64,
-        "plinth": { "height": 0.08, "out": 0.02 },
+        "foot": { "height": 0.28, "out": 0.09 },
         "merlons": { "width": 0.48, "gap": 0.48, "height": 0.2 },
         // deck: how far it reaches behind the wall, its planks' thickness; the wood texture's size
         "walk": { "depth": 0.38, "deck": 0.05, "tile": 0.5 },

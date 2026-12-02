@@ -69,6 +69,8 @@ export function attachBuildingSnow(material: MeshStandardMaterial): void {
     attached.add(material);
     material.userData.wantsBuildingSnow = true;
 
+    // the built walls' stone: only on the faces marked as tops (wallBuild), not on slanted sides
+    const tops = !!material.userData.wallStone;
     const prevCompile = material.onBeforeCompile;
     const prevKey = material.customProgramCacheKey;
 
@@ -85,7 +87,7 @@ vBuildingSnowUp = normalize(
 #else
   mat3(modelMatrix) * objectNormal
 #endif
-).y;
+).y${tops ? ' * snowTop' : ''};
 vBuildingSnowXZ = (
 #ifdef USE_INSTANCING
   (modelMatrix * instanceMatrix * vec4(transformed, 1.0))
@@ -94,7 +96,7 @@ vBuildingSnowXZ = (
 #endif
 ).xz;`,
         );
-        shader.vertexShader = `varying float vBuildingSnowUp;\nvarying vec2 vBuildingSnowXZ;\n` + shader.vertexShader;
+        shader.vertexShader = `${tops ? 'attribute float snowTop;\n' : ''}varying float vBuildingSnowUp;\nvarying vec2 vBuildingSnowXZ;\n` + shader.vertexShader;
 
         shader.fragmentShader =
             `uniform float uBuildingSnow;\nvarying float vBuildingSnowUp;\nvarying vec2 vBuildingSnowXZ;\n` +
@@ -112,7 +114,7 @@ vBuildingSnowXZ = (
     };
 
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + '|building-snow-v2';
+        return (prevKey ? prevKey.call(this) : '') + (tops ? '|building-snow-v2-tops' : '|building-snow-v2');
     };
     material.needsUpdate = true;
 }
