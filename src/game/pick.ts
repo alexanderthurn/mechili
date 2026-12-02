@@ -1,5 +1,6 @@
 import { Ray, Vector3, type Object3D, type Raycaster } from 'three';
 import type { UnitType } from './units';
+import { BATCHED_LAYER } from './batchedLayer';
 
 const _oc = new Vector3();
 
@@ -61,6 +62,8 @@ export function forEachPickSphere(
  * Used for structures with real geometry (towers) — complements collider spheres.
  */
 export function rayMeshT(raycaster: Raycaster, root: Object3D): number | null {
+    // (a wall's own meshes wait on this layer while wallBatch draws them)
+    raycaster.layers.enable(BATCHED_LAYER);
     const hits = raycaster.intersectObject(root, true);
     if (hits.length === 0) return null;
     return hits[0]!.distance;

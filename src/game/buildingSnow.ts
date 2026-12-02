@@ -84,6 +84,8 @@ export function attachBuildingSnow(material: MeshStandardMaterial): void {
 vBuildingSnowUp = normalize(
 #ifdef USE_INSTANCING
   mat3(modelMatrix * instanceMatrix) * objectNormal
+#elif defined( USE_BATCHING )
+  mat3(modelMatrix * batchingMatrix) * objectNormal
 #else
   mat3(modelMatrix) * objectNormal
 #endif
@@ -91,6 +93,8 @@ vBuildingSnowUp = normalize(
 vBuildingSnowXZ = (
 #ifdef USE_INSTANCING
   (modelMatrix * instanceMatrix * vec4(transformed, 1.0))
+#elif defined( USE_BATCHING )
+  (modelMatrix * batchingMatrix * vec4(transformed, 1.0))
 #else
   (modelMatrix * vec4(transformed, 1.0))
 #endif

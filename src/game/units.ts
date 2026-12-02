@@ -23,6 +23,7 @@ import type { BurnAffinity, FireProfile } from './fire';
 import { detAtan2, detCos, detSin } from './detMath';
 import { LEVEL_TINT_COLORS, applyLevelTintColor } from './colors';
 import { CELL, worldHeightAt, type Cell } from './map';
+import { getWallBatches } from './wallBatch';
 import { drapeWall } from './wallDrape';
 import { setWallWalkLevel, setWallWalkMeshes, walkTopScale } from './wallWalk';
 
@@ -1946,6 +1947,7 @@ export class Unit {
         for (const m of this.members) {
             if (m.mesh.userData.dead) continue;
             drapeWall(m.mesh, originX, originZ, this.rotated, m.mesh.position.y, ends, knots);
+            getWallBatches()?.track(m.mesh);
         }
     }
 

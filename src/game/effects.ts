@@ -50,6 +50,7 @@ import {
     getUnitVisualHalfWidth,
     getUnitVisualHeight,
 } from './unitModels';
+import { BATCHED_LAYER } from './batchedLayer';
 import { THEME } from '../theme';
 import { assetUrl, onAssetOverlaySwitch } from './assets';
 
@@ -1536,6 +1537,7 @@ export type StuckAttachRef = {
 };
 
 const _seatRay = new Raycaster();
+_seatRay.layers.enable(BATCHED_LAYER);
 const _seatProbe = new Mesh(
     undefined,
     new MeshBasicMaterial({ side: DoubleSide }),

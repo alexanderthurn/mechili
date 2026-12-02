@@ -204,6 +204,7 @@ import { SelectionInfoBuilder, type BuildingIntelSeat, type BuildingIntelSnapsho
 import { getUnitVisualHeight, hoofprintsOf, instancedSkinOf, modelGeometryFingerprint, modelGeometrySnapshot, usesWingFlapModel } from './unitModels';
 import { holdInstancedSkinBeam, instancedSkinBoneAt, instancedSkinFoot, playInstancedSkinLoop, updateInstancedSkins } from './instancedSkin';
 import { BirdFlocks } from './birdFlocks';
+import { setWallBatches, WallBatches } from './wallBatch';
 import { WallJoins } from './wallJoins';
 import { GateDoors } from './gateDoors';
 import { clearScreenShake, installScreenShake, screenShake, updateScreenShake } from './screenShake';
@@ -563,6 +564,7 @@ export class Game {
     private readonly birds: BirdFlocks;
     /** straight runs of walls drop the towers where they meet */
     private wallJoins!: WallJoins;
+    private wallBatches!: WallBatches;
     /** seat → its AI strength, shown after its name (ownerName) — seats AI from the match's start */
     private readonly aiStrengthLabels = new Map<SeatId, string>();
     /** gate leaves swinging open for their own side's units (render-only) */
@@ -2031,6 +2033,8 @@ export class Game {
         this.oilVisuals = new OilVisuals(this.scene, this.map);
         this.unitInstances = new UnitInstanceRenderer(this.scene);
         setUnitInstanceRenderer(this.unitInstances);
+        this.wallBatches = new WallBatches(this.scene);
+        setWallBatches(this.wallBatches);
         this.applyShadowQuality();
         this.overlays = new BattleOverlays(this.scene, this.overlaysHost());
         this.selectionInfo = new SelectionInfoBuilder(this.selectionInfoHost());
@@ -3771,6 +3775,8 @@ export class Game {
         this.blobShadows.dispose();
         this.unitInstances.dispose();
         setUnitInstanceRenderer(null);
+        this.wallBatches.dispose();
+        setWallBatches(null);
         this.rallyVisuals.dispose();
         this.spellVisuals.dispose();
         this.hammerFx.dispose();
@@ -12746,6 +12752,7 @@ export class Game {
         if (profile) cpu.end('world/ui');
         if (profile) cpu.begin();
         this.unitInstances.sync(gameDt, this.phase === 'battle');
+        this.wallBatches.sync();
         if (profile) cpu.end('instances');
         if (profile) cpu.begin();
         this.updateBlobShadows();

@@ -143,12 +143,15 @@ export function wallStoneMaterial(): MeshStandardMaterial {
 }
 
 export function wallWoodMaterial(): MeshStandardMaterial {
-    return new MeshStandardMaterial({
+    const m = new MeshStandardMaterial({
         map: texture(assetUrl('textures/wall/wood-albedo.webp'), true),
         roughness: 0.9,
         metalness: 0,
         envMapIntensity: 1.1,
     });
+    // (wallBatch draws the pieces in it together)
+    m.userData.wallWood = true;
+    return m;
 }
 
 type P3 = [number, number, number];
