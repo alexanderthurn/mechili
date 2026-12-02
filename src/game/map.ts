@@ -460,14 +460,14 @@ const FIRE_PATCHES_GLSL =
     '\t\t\tfloat emberDot = smoothstep( 0.8, 0.9, texture2D( uFirePatchTex, vBoardXZ * 0.083 + floor( uHazardTime * 0.8 ) * vec2( 0.37, 0.61 ) ).r ) * 0.5 * patchArea;\n' +
     '\t\t\tfloat burnV = clamp( inPatch * lava + emberDot, 0.0, 1.0 );\n' +
     // colour: a very dark red-orange is the fire's base tone; the veins run from deep crimson
-    // at a patch's rim to saturated orange in its hot centre — capped at orange (yellow only
-    // on the very hottest), so tone mapping doesn't wash them pale. The whole fire breathes a
+    // at a patch's rim to glowing red in its hot centre, red-orange only on the very hottest.
+    // Little green on purpose: the bloom boost and tone mapping push it toward yellow. The whole fire breathes a
     // little hotter and cooler together.
     '\t\t\tfloat patchHue = 0.5 + 0.5 * sin( uHazardTime * 1.6 );\n' +
     '\t\t\tfloat heatC = clamp( core * 0.7 + hotSpeck * 0.3 + ( patchHue - 0.5 ) * 0.3, 0.0, 1.0 );\n' +
-    '\t\t\tvec3 patchCol = mix( vec3( 0.36, 0.025, 0.0 ), vec3( 0.92, 0.14, 0.0 ), smoothstep( 0.0, 0.55, heatC ) );\n' +
-    '\t\t\tpatchCol = mix( patchCol, vec3( 1.0, 0.28, 0.01 ), smoothstep( 0.55, 0.95, heatC ) );\n' +
-    '\t\t\tpatchCol = mix( patchCol, vec3( 1.0, 0.42, 0.04 ), smoothstep( 0.92, 1.0, heatC ) * hotSpeck );\n' +
+    '\t\t\tvec3 patchCol = mix( vec3( 0.36, 0.012, 0.0 ), vec3( 0.92, 0.055, 0.0 ), smoothstep( 0.0, 0.55, heatC ) );\n' +
+    '\t\t\tpatchCol = mix( patchCol, vec3( 1.0, 0.11, 0.002 ), smoothstep( 0.55, 0.95, heatC ) );\n' +
+    '\t\t\tpatchCol = mix( patchCol, vec3( 1.0, 0.19, 0.01 ), smoothstep( 0.92, 1.0, heatC ) * hotSpeck );\n' +
     // the soil inside a burning patch: not tinted brown (that read as dry clay), only dimmed a
     // little and glowing a very dark red-orange of its own between the veins
     '\t\t\tdiffuseColor.rgb *= 1.0 - density * 0.35;\n' +
@@ -476,7 +476,7 @@ const FIRE_PATCHES_GLSL =
     // out on screen; the rest stays below it, so the fire doesn't bloom into a sheet
     '\t\t\tfloat bloomBoost = 1.0 + 1.4 * smoothstep( 0.5, 0.95, heatC ) * hotSpeck;\n' +
     // overall the fire glows at 80% of that, so it never goes too bright (the hottest veins still reach bloom)
-    '\t\t\tfirePatchEmit = ( patchCol * burnV * 1.2 * bloomBoost + vec3( 0.26, 0.025, 0.0 ) * density * lava * ( 0.4 + 0.6 * core ) * 0.55 ) * 0.8;\n' +
+    '\t\t\tfirePatchEmit = ( patchCol * burnV * 1.2 * bloomBoost + vec3( 0.26, 0.012, 0.0 ) * density * lava * ( 0.4 + 0.6 * core ) * 0.55 ) * 0.8;\n' +
     // ultra: depth — a soft deeper glow under the crust, read a little along the view ray, so
     // the embers seem to lie down in the cracks (it shifts against the veins as the camera moves)
     '\t\t\tif ( uFirePatchUltra > 0.5 ) {\n' +
@@ -484,7 +484,7 @@ const FIRE_PATCHES_GLSL =
     '\t\t\t\tvec2 firePar = -fireVd.xz / max( fireVd.y, 0.35 ) * 0.4;\n' +
     `\t\t\t\tfloat fireDeep = texture2D( uFirePatchTex, ( vBoardXZ + firePar ) * ${(1 / FIRE_PATCH_TILE).toFixed(6)}, 2.5 ).r;\n` +
     '\t\t\t\tfloat fireUnder = smoothstep( 0.35, 0.75, fireDeep ) * density * ( 1.0 - burnV ) * ( 0.4 + 0.6 * fireHeat );\n' +
-    '\t\t\t\tfirePatchEmit += vec3( 0.42, 0.05, 0.0 ) * fireUnder * lava * 0.5;\n' +
+    '\t\t\t\tfirePatchEmit += vec3( 0.42, 0.022, 0.0 ) * fireUnder * lava * 0.5;\n' +
     '\t\t\t}\n' +
     '\t\t\torangeM = burnV;\n' +
     '\t\t}\n' +
@@ -2632,7 +2632,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v94${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v95${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }
