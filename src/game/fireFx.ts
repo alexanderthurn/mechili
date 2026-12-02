@@ -125,6 +125,9 @@ export class FireFx {
         scale: number; born: number; life: number; rise: number;
     }[] = [];
 
+    /** the flashes' clock (s): game time, so they stand still in a pause and follow the battle speed */
+    private flashClock = 0;
+
     constructor(
         private readonly particles: Particles,
         scene: Scene,
@@ -145,7 +148,9 @@ export class FireFx {
             lateralDrag: 4.5,
             maxLateralSpeed: 0.22,
             fadeStart: 0.07,
-            sizeBirthScale: 0.25,
+            // comes up faint and already wide: small and black at once read as ink dots on the grass
+            fadeIn: 0.22,
+            sizeBirthScale: 0.6,
             sizeBirthPhase: 0.15,
             sizeGrowth: 2.2,
             dissolveSpread: 0.75,
@@ -204,7 +209,7 @@ export class FireFx {
      */
     muzzleFlash(x: number, y: number, z: number, dx: number, dy: number, dz: number, scale: number): void {
         if (!usesTongues(this.quality)) return;
-        const born = performance.now();
+        const born = this.flashClock;
         const life = MUZZLE_FLAME_S * (scale > 1.5 ? 1.8 : 1);
         const out = 0.3 * scale; // the flash's body sits just past the muzzle
         const fx = x + dx * out, fy = y + dy * out, fz = z + dz * out;
@@ -224,7 +229,7 @@ export class FireFx {
      */
     impactFlames(x: number, y: number, z: number, radius: number): void {
         if (!usesTongues(this.quality)) return;
-        const born = performance.now();
+        const born = this.flashClock;
         const s = Math.max(1, radius / 2);
         this.flashes.push({ x, y: y + 0.3 * s, z, d: null, scale: 4.2 * s, born, life: 0.55, rise: 0.12 });
         const ring = 6;
@@ -236,7 +241,7 @@ export class FireFx {
             this.flashes.push({
                 x: x + ox * r, y: y + 0.2 * s, z: z + oz * r,
                 d: { x: ox, y: 0.6, z: oz },
-                scale: (2.2 + Math.random() * 1.2) * s, born: born + Math.random() * 60,
+                scale: (2.2 + Math.random() * 1.2) * s, born: born + Math.random() * 0.06,
                 life: 0.38 + Math.random() * 0.2, rise: 0.15,
             });
         }
@@ -279,10 +284,10 @@ export class FireFx {
             this.flames.setProjectileTips(this.tipScratch);
             return;
         }
-        const now = performance.now();
+        const now = this.flashClock;
         for (let i = this.flashes.length - 1; i >= 0; i--) {
             const f = this.flashes[i]!;
-            const t = (now - f.born) / (f.life * 1000);
+            const t = (now - f.born) / f.life;
             if (t >= 1) {
                 this.flashes.splice(i, 1);
                 continue;
@@ -623,6 +628,7 @@ export class FireFx {
 
     /** continuous fire visuals on active cells (throttled; visual-only) */
     update(dt: number, field: HazardField | null, now: number): void {
+        this.flashClock += dt;
         if (usesTongues(this.quality)) this.flames.update(dt);
         this.groundFlames.update(dt, field, now);
         if (!field || this.quality === 'off') {

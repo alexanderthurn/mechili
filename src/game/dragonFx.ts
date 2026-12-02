@@ -292,8 +292,8 @@ export class DragonFx {
 
     /** `actors`: the battle's units — flamethrowers among them breathe the dragon's fire */
     update(simElapsed: number, actors: readonly Actor[] = []): void {
-        const t = performance.now() * 0.001;
-        this.flameTex.offset.y = (t * 2.6) % 1;
+        // on the battle clock, so it stands still in a pause
+        this.flameTex.offset.y = (simElapsed * 2.6) % 1;
         this.breathSamples.length = 0;
         const tonguesOn = breathTonguesEnabled();
         // real frame time on the battle clock (stops with a pause, never jumps)
@@ -323,7 +323,7 @@ export class DragonFx {
                 a.tube.visible = false;
                 a.jet.mouthOn = false;
                 stepJet(a.jet, dt);
-                drawDragonPuffs(this.puffs, a.jet);
+                drawDragonPuffs(this.puffs, a.jet, this.jetClock);
                 continue;
             }
             if (simElapsed >= tDone) {
@@ -511,7 +511,7 @@ export class DragonFx {
         jet.mouthY = _mouth.y;
         jet.mouthZ = _mouth.z;
         // no ground light for the dragon: over its wide patch it only blows the bloom out
-        drawDragonPuffs(this.puffs, jet);
+        drawDragonPuffs(this.puffs, jet, this.jetClock);
         return light;
     }
 
@@ -1176,12 +1176,11 @@ function appendJet(out: BreathTongueSample[], jet: Jet): void {
 /**
  * The dragon's breath: bigger puffs than a unit jet's, hot all the way — yellow most of the way,
  * orange near and on the ground, never dark — that burst wide where they hit, slide out over the
- * ground and fade to nothing there. No core glow (hundreds of them over its patch blow the bloom out).
+ * ground and fade to nothing there (`t`: the battle clock, for the flicker). No core glow (hundreds of them over its patch blow the bloom out).
  */
-function drawDragonPuffs(puffs: FlamePuffs, jet: Jet): void {
+function drawDragonPuffs(puffs: FlamePuffs, jet: Jet, t: number): void {
     if (jet.mouthOn) {
         // the flame in its mouth: where the stream leaves, a bright core and its glow
-        const t = performance.now() * 0.001;
         const fl = 0.85 + 0.15 * Math.sin(t * 23);
         puffs.fire(jet.mouthX, jet.mouthY, jet.mouthZ, 6.5 * fl, 0.18, 0.95, t * 3.1);
         puffs.glow(jet.mouthX, jet.mouthY, jet.mouthZ, 7 * fl, 1, 0.62, 0.22, 0.7, t * 2.3);

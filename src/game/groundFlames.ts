@@ -110,8 +110,8 @@ const FRAG = /* glsl */ `
         float n = n1 * 0.5 + n2 * 0.31 + n3 * 0.19;
         // fine strands drawn out along the flame: the inside is torn too, not one smooth body
         float strand = gfNoise(vec2(x * 7.5 + n1 * 3.0 + vRnd * 17.0, y * 2.2 - t * 3.2)) * 0.6 + n3 * 0.4;
-        // a drop: round at the foot, drawn out to a point
-        float w = 0.74 * sqrt(smoothstep(0.0, 0.2, y)) * pow(max(1.0 - y, 0.0), 0.8);
+        // a drop: wide at the foot, where it sits on the ground, drawn out to a point
+        float w = (0.7 + 0.2 * exp(-y * 6.0)) * sqrt(smoothstep(0.0, 0.14, y)) * pow(max(1.0 - y, 0.0), 0.85);
         float f = max(1.0 - abs(x) / max(w, 0.02), -1.0);
         f += (n - 0.5) * (0.9 + 1.5 * y);
         // going out: eaten away from the foot up, the last of it a loose lick
@@ -210,7 +210,7 @@ export class GroundFlames {
         const life = (LIFE_MIN + LIFE_VAR * Math.random()) * (0.85 + 0.08 * height);
         const h = height * tier.size;
         this.flame.setXYZW(i, x, groundSupportAt(x, z) - 0.05, z, born);
-        this.shape.setXYZW(i, life, h * (0.5 + 0.2 * Math.random()) + 0.35, h, Math.random());
+        this.shape.setXYZW(i, life, h * (0.58 + 0.22 * Math.random()) + 0.45, h, Math.random());
         this.flame.needsUpdate = true;
         this.shape.needsUpdate = true;
         this.lastOut = Math.max(this.lastOut, born + life);

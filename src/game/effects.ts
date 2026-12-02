@@ -1163,6 +1163,8 @@ export type SoftParticlePoolOptions = {
     gravity?: number;
     /** how much particles grow while fading (0 = constant size) */
     sizeGrowth?: number;
+    /** fraction of lifetime a particle takes to fade in (default 0: there at once) */
+    fadeIn?: number;
     /** spawn at this fraction of base size, ramp to full over {@link sizeBirthPhase} (default 1) */
     sizeBirthScale?: number;
     /** fraction of lifetime spent growing from {@link sizeBirthScale} → full base size (default 0) */
@@ -1208,6 +1210,7 @@ export class SoftParticlePool {
     private readonly sizeBirthScale: number;
     private readonly sizeBirthPhase: number;
     private readonly fadeStart: number;
+    private readonly fadeIn: number;
     private readonly drag: number;
     private readonly billow: number;
     private readonly lateralDrag: number;
@@ -1225,6 +1228,7 @@ export class SoftParticlePool {
         this.sizeBirthScale = opts.sizeBirthScale ?? 1;
         this.sizeBirthPhase = opts.sizeBirthPhase ?? 0;
         this.fadeStart = opts.fadeStart ?? 0.35;
+        this.fadeIn = opts.fadeIn ?? 0;
         this.drag = opts.drag ?? 2.2;
         this.billow = opts.billow ?? 0;
         this.lateralDrag = opts.lateralDrag ?? 0;
@@ -1388,7 +1392,7 @@ export class SoftParticlePool {
             this.baseSizes[i] = this.size * (0.4 + Math.random() * Math.random() * 1.5);
             const birthMul = this.sizeBirthPhase > 0 ? this.sizeBirthScale : 1;
             this.aSize[i] = this.baseSizes[i]! * birthMul;
-            this.aOpacity[i] = 1;
+            this.aOpacity[i] = this.fadeIn > 0 ? 0 : 1;
             this.life[i] = opts.life * (0.6 + Math.random() * 0.4);
             this.maxLife[i] = this.life[i]!;
             if (this.spreadDirX && this.spreadDirZ) {
@@ -1458,6 +1462,7 @@ export class SoftParticlePool {
             if (this.positions[i * 3 + 1]! < -50) this.positions[i * 3 + 1] = -50;
             // stay fully opaque through most of life, fade out only near the end
             this.aOpacity[i] = Math.min(1, fade / this.fadeStart);
+            if (this.fadeIn > 0) this.aOpacity[i]! *= Math.min(1, age / this.fadeIn);
             let sizeMul: number;
             if (this.sizeBirthPhase > 0 && growAge < this.sizeBirthPhase) {
                 const t = growAge / this.sizeBirthPhase;
