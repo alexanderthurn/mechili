@@ -298,7 +298,12 @@ export class HazardField {
         };
     }
 
+    /** the burning cells at `fireListNow`, for the visuals' many passes per frame; null = changed since (never sim state) */
+    private fireList: number[] | null = null;
+    private fireListNow = -1;
+
     clearFire(): void {
+        this.fireList = null;
         this.fireUntil.fill(0);
         this.fireDps.fill(0);
         this.fireTint.fill(0);
@@ -741,6 +746,7 @@ export class HazardField {
     }
 
     private setFireCell(i: number, until: number, intensity: number, tint: number = FIRE_TINT_NORMAL): void {
+        this.fireList = null;
         const prev = this.fireUntil[i]!;
         if (prev === 0 || until > prev) this.fireUntil[i] = until;
         const prevDps = this.fireDps[i]!;
@@ -807,6 +813,7 @@ export class HazardField {
 
     /** expire finished fire cells (call each sim step) */
     tickFire(now: number): void {
+        this.fireList = null;
         for (let i = 0; i < this.fireUntil.length; i++) {
             if (this.fireUntil[i]! !== 0 && this.fireUntil[i]! <= now) {
                 this.fireUntil[i] = 0;
@@ -836,14 +843,18 @@ export class HazardField {
         now: number,
         fn: (x: number, z: number, dps: number, until: number, tint: number) => void,
     ): void {
-        for (let cz = 0; cz < this.cellRows; cz++) {
-            for (let cx = 0; cx < this.cellCols; cx++) {
-                const i = this.index(cx, cz);
-                const until = this.fireUntil[i]!;
-                if (until <= now) continue;
-                const c = this.cellCenter(cx, cz);
-                fn(c.x, c.z, this.fireDps[i]!, until, this.fireTint[i]!);
-            }
+        let list = this.fireList;
+        if (!list || this.fireListNow !== now) {
+            list = [];
+            // row by row, as the cells are stored
+            for (let i = 0; i < this.fireUntil.length; i++) if (this.fireUntil[i]! > now) list.push(i);
+            this.fireList = list;
+            this.fireListNow = now;
+        }
+        for (const i of list) {
+            const cx = i % this.cellCols;
+            const c = this.cellCenter(cx, (i - cx) / this.cellCols);
+            fn(c.x, c.z, this.fireDps[i]!, this.fireUntil[i]!, this.fireTint[i]!);
         }
     }
 

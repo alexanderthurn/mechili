@@ -399,7 +399,7 @@ const HAZARD_NOISE_GLSL =
  * stays as it is, and the fire is many small flat patches lying on it, each flaring up and
  * dying down on its own timeline (some burn while others are out), made of a glowing vein
  * network and ember cells, crimson at a patch's rim to orange in its hot centre. Expects the
- * fire locals (gw, fireB, fireHeat, liveFireAmt, orangeM, firePatchEmit) in scope.
+ * fire locals (gw, fireB, fireHeat, orangeM, firePatchEmit) in scope.
  */
 /**
  * Helpers for {@link FIRE_PATCHES_GLSL} (outside main): the baked patch texture
@@ -430,8 +430,7 @@ const FIRE_PATCH_TEX_GLSL =
     '}\n';
 
 const FIRE_PATCHES_GLSL =
-    '\tif ( uFirePatches > 0.5 ) {\n' +
-    '\t\tliveFireAmt = 0.0;\n' +
+    '\t{\n' +
     '\t\torangeM = 0.0;\n' +
     '\t\tfloat patchArea = smoothstep( 0.1, 0.36, gw ) * ( 1.0 - fireB * 0.85 );\n' +
     '\t\tif ( patchArea > 0.001 ) {\n' +
@@ -529,18 +528,9 @@ function groundHazardColorGlsl(rich: boolean): string {
             oilFoot +
             '\tdiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.002, 0.002, 0.002), oilM * 0.995);\n' +
             oilFootAfter +
-            '\tfloat flicker = 0.55 + 0.45 * sin(uHazardTime * 9.0 + vMacroUv.x * 40.0 + vMacroUv.y * 28.0);\n' +
-            '\tvec3 orangeCol = mix(vec3(0.18, 0.03, 0.0), vec3(1.0, 0.32, 0.04), flicker);\n' +
-            '\tvec3 tongueGround = mix(vec3(0.75, 0.12, 0.02), vec3(1.0, 0.5, 0.07), flicker);\n' +
-            '\tvec3 liveFireCol = mix( orangeCol, tongueGround, uFireCharcoalGround );\n' +
-            // dying down: glowing embers on charcoal
-            '\tliveFireCol *= mix( 0.82, 1.18, fireHeat );\n' +
-            '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
-            '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
             // the fire patches (baked texture: no noise needed here)
             '\tfloat gw = haz.g;\n' +
             FIRE_PATCHES_GLSL +
-            '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
             '\tfloat bubble = 0.7 + 0.3 * sin(uHazardTime * 3.0 + vMacroUv.x * 60.0 - vMacroUv.y * 50.0);\n' +
             '\tvec3 acidCol = mix(vec3(0.04, 0.14, 0.02), vec3(0.38, 0.92, 0.12), bubble);\n' +
             acidFoot +
@@ -550,6 +540,9 @@ function groundHazardColorGlsl(rich: boolean): string {
     return (
         masks +
         // Oil: photo-like black tar — solid core, frayed rim, mild center fretting.
+        // (only where there is oil: the noise is costly and the rest of the board has none)
+        '\tfloat oilFilm = 0.0;\n' +
+        '\tif ( haz.r > 0.04 ) {\n' +
         '\tfloat oilBase = smoothstep( 0.04, 0.28, haz.r );\n' +
         '\tfloat oilEdge = smoothstep( 0.02, 0.18, oilBase ) * ( 1.0 - smoothstep( 0.28, 0.62, oilBase ) );\n' +
         '\tfloat oilChew = hazFbm( vBoardXZ * 1.55 + vec2( 3.1, 7.7 ) );\n' +
@@ -566,40 +559,15 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tfloat oilFlow = hazFbm( vBoardXZ * 0.14 + vec2( uHazardTime * 0.032, uHazardTime * 0.019 ) );\n' +
         // Sparse cool grey specular film (like wet pool reflection), rest stays black.
         '\tfloat oilFilmN = hazNoise( vBoardXZ * 0.42 + vec2( uHazardTime * 0.02, -uHazardTime * 0.015 ) );\n' +
-        '\tfloat oilFilm = smoothstep( 0.7, 0.92, oilFlow ) * smoothstep( 0.62, 0.88, oilFilmN );\n' +
+        '\toilFilm = smoothstep( 0.7, 0.92, oilFlow ) * smoothstep( 0.62, 0.88, oilFilmN );\n' +
         '\tvec3 oilCol = mix( vec3( 0.0012, 0.0012, 0.0012 ), vec3( 0.28, 0.29, 0.3 ), oilFilm * 0.35 );\n' +
         '\tdiffuseColor.rgb = mix( diffuseColor.rgb, oilCol, oilM * 0.995 );\n' +
         oilFootAfter +
-        // Fire: glowing ember flow (more alive than a flat sine puddle).
-        // in place, not scrolling: two patterns cross-fade (the glow swells and sinks where it is),
-        // with only a small wobble
-        '\tvec2 fireWob = vec2( sin( uHazardTime * 0.9 ), cos( uHazardTime * 0.7 ) ) * 0.25;\n' +
-        '\tfloat fireFlow = mix( hazFbm( vBoardXZ * 0.48 + fireWob ), hazFbm( vBoardXZ * 0.48 + vec2( 13.1, 7.7 ) - fireWob ), 0.5 + 0.5 * sin( uHazardTime * 1.3 ) );\n' +
-        '\tfloat embers = pow( clamp( fireFlow, 0.0, 1.0 ), 1.75 );\n' +
-        '\tfloat flicker = 0.38 + 0.62 * embers;\n' +
-        '\tvec3 orangeCol = mix( vec3( 0.12, 0.02, 0.0 ), vec3( 1.0, 0.38, 0.05 ), flicker );\n' +
-        '\tvec3 tongueGround = mix( vec3( 0.48, 0.07, 0.012 ), vec3( 1.0, 0.52, 0.08 ), embers );\n' +
-        '\tvec3 liveFireCol = mix( orangeCol, tongueGround, uFireCharcoalGround );\n' +
-        // A blaze is not one flat sheet: its heat (hot spots flaring in place, fireHotspot, and
-        // dying down at the end) makes it brighter or duller. At its edge (the mask's soft falloff
-        // around the burning cells) it fades to black, and the black fades out into the ground.
+        '\t}\n' +
         '\tfloat gw = haz.g;\n' +
-        // the edge: the fire fades to black (fireLit), and the black then fades out into the
-        // ground (fireIn = how much of the fire layer covers it)
-        '\tfloat fireIn = smoothstep( 0.02, 0.3, gw ) * ( 1.0 - fireB * 0.85 );\n' +
-        '\tfloat fireLit = smoothstep( 0.26, 0.5, gw );\n' +
-        // brighter in the hot spots, a little duller where it cools — the same fire right out to
-        // the edge (the mask is low there because it is the edge, not because it cools)
-        '\torangeM = fireIn;\n' +
-        '\tliveFireCol *= mix( 0.82, 1.18, fireHeat );\n' +
-        '\tliveFireCol = mix( vec3( 0.015, 0.012, 0.01 ), liveFireCol, fireLit );\n' +
-        '\tfloat liveFireAmt = orangeM * mix( 0.72, 0.94, uFireCharcoalGround );\n' +
-        '\tliveFireAmt *= mix( orangeM, 1.0, uFireCharcoalGround );\n' +
-        // the black border is see-through and thins out gradually into the ground
-        '\tliveFireAmt = mix( fireIn * 0.6, liveFireAmt, fireLit );\n' +
         FIRE_PATCHES_GLSL +
-        '\tdiffuseColor.rgb = mix( diffuseColor.rgb, liveFireCol, liveFireAmt );\n' +
-        // Acid: pulsing cells + lime rings (not oil-slow, not fire-flicker).
+        // Acid: pulsing cells + lime rings (not oil-slow, not fire-flicker). Only where there is acid.
+        '\tif ( acidM > 0.0 ) {\n' +
         '\tvec2 acidCell = floor( vBoardXZ * 0.52 );\n' +
         '\tvec2 acidF = fract( vBoardXZ * 0.52 );\n' +
         '\tfloat acidBest = 8.0;\n' +
@@ -619,7 +587,8 @@ function groundHazardColorGlsl(rich: boolean): string {
         '\tacidCol = mix( acidCol, vec3( 0.48, 0.98, 0.18 ), acidCore * 0.75 );\n' +
         '\tacidCol = mix( acidCol, vec3( 0.85, 1.0, 0.38 ), acidRing * 0.85 );\n' +
         acidFoot +
-        '\tdiffuseColor.rgb = mix( diffuseColor.rgb, acidCol, acidM * 0.88 );\n'
+        '\tdiffuseColor.rgb = mix( diffuseColor.rgb, acidCol, acidM * 0.88 );\n' +
+        '\t}\n'
     );
 }
 
@@ -1901,6 +1870,24 @@ export class BattleMap {
         this.hazardDirty = true;
     }
 
+    /** soft discs by their green value, drawn once (a gradient per burning cell and redraw was costly) */
+    private readonly fireDiscs = new Map<number, HTMLCanvasElement>();
+    private fireDisc(g: number): HTMLCanvasElement {
+        let c = this.fireDiscs.get(g);
+        if (c) return c;
+        const R = 8;
+        c = document.createElement('canvas');
+        c.width = c.height = R * 2;
+        const ctx = c.getContext('2d')!;
+        const grad = ctx.createRadialGradient(R, R, 0, R, R, R);
+        grad.addColorStop(0, `rgba(0,${g},0,1)`);
+        grad.addColorStop(1, `rgba(0,${g},0,0)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, R * 2, R * 2);
+        this.fireDiscs.set(g, c);
+        return c;
+    }
+
     /**
      * A burning cell on the hazard mask: green = its heat (`value`), its disc fading out at the
      * rim. Unlike the other stamps the value is in the colour, not the opacity, so overlapping
@@ -1911,21 +1898,17 @@ export class BattleMap {
         if (!ctx || !this.hazardMask) return;
         const cx = ((x + this.halfW) / this.width) * this.hazardW;
         const cy = ((z + this.halfH) / this.height) * this.hazardH;
-        const g = Math.round(Math.min(1, Math.max(0, value)) * 255);
+        if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+        const disc = this.fireDisc(Math.round(Math.min(1, Math.max(0, value)) * 255));
         for (const [r, a] of [
             [Math.max(0.5, radius) * (this.hazardW / this.width), 0.85],
-            // the wide, faint outer ring is the black border around the fire
+            // the wide, faint outer ring
             [Math.max(0.5, radius * 1.7) * (this.hazardW / this.width), 0.4],
         ] as const) {
-            if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
-            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-            grad.addColorStop(0, `rgba(0,${g},0,${a})`);
-            grad.addColorStop(1, `rgba(0,${g},0,0)`);
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.globalAlpha = a;
+            ctx.drawImage(disc, cx - r, cy - r, r * 2, r * 2);
         }
+        ctx.globalAlpha = 1;
         this.hazardDirty = true;
     }
 
@@ -2325,9 +2308,7 @@ export class BattleMap {
             shader.uniforms.uSnowCover = { value: 0 };
             this.snowCoverUniform = shader.uniforms.uSnowCover as { value: number };
             shader.uniforms.uDryGrass = summerDryUniform;
-            shader.uniforms.uFireCharcoalGround = fireCharcoalGroundUniform;
             shader.uniforms.uFireLive = fireLiveUniform;
-            shader.uniforms.uFirePatches = firePatchesUniform;
             shader.uniforms.uFirePatchUltra = firePatchUltraUniform;
             shader.uniforms.uFirePatchTex = firePatchTexUniform;
             shader.uniforms.uBoardHalf = { value: new Vector2(this.halfW, this.halfH) };
@@ -2361,7 +2342,7 @@ export class BattleMap {
             if (rockNormalTex) shader.uniforms.uSlopeRockNormal = { value: slopeRockNormal };
             let inject = '';
             let extraUniforms =
-                'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireCharcoalGround;\nuniform float uFireLive;\nuniform float uFirePatches;\nuniform float uFirePatchUltra;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
+                'uniform sampler2D uHazardMask;\nuniform float uHazardTime;\nuniform float uFireLive;\nuniform float uFirePatchUltra;\nuniform float uMacroStrength;\nuniform float uSnowCover;\nuniform float uDryGrass;\nuniform vec2 uBoardHalf;\nvarying vec2 vBoardXZ;\n' +
                 closeTileUniformDecls(profile);
             if (richHazards) extraUniforms += HAZARD_NOISE_GLSL;
             extraUniforms += FIRE_PATCH_TEX_GLSL;
@@ -2495,15 +2476,14 @@ export class BattleMap {
                 '\tfloat snowMask = smoothstep( snowLine - 40.0, snowLine + 15.0, 0.0 );\n' +
                 SNOW_SLOPE_HOLD_GLSL +
                 '\tsnowMask *= snowSlopeHold;\n' +
-                // A live fire burns the GROUND under it: the footprint of the fire goes to charred
-                // earth (never green grass under the flames), and a wide, weaker, patchy ring
-                // around it scorches a little and thaws part of the snow. The fire mask is redrawn
-                // from the live fire cells, so this all closes when the fire is out — what stays
-                // is the scar (wear layer). Fetches sit behind a uniform: no cost with no fire.
+                // A live fire thaws the snow under it and, weaker and patchy, in a wide ring around
+                // it. The fire mask is redrawn from the live fire cells, so this all closes when
+                // the fire is out — what stays is the scar (wear layer). Fetches sit behind
+                // uniforms: no cost with no fire, or with no snow on the board (snowLine).
                 '\tfloat snowRaw = snowMask;\n' +
                 '\tfloat fireCore = 0.0;\n' +
                 '\tfloat fireHalo = 0.0;\n' +
-                '\tif ( uFireLive > 0.5 ) {\n' +
+                '\tif ( uFireLive > 0.5 && snowLine < 40.0 ) {\n' +
                 '\t\tvec2 hpx = vec2( 1.0 ) / ( 2.0 * uBoardHalf );\n' +
                 '\t\tvec2 hr = hpx * 5.5;\n' +
                 '\t\tvec2 hd = hr * 0.7071;\n' +
@@ -2516,9 +2496,6 @@ export class BattleMap {
                 '\t\tfloat haloN = 0.55 + 0.45 * slopeNoise( vBoardXZ * 0.42 + 7.0 );\n' +
                 '\t\tfireHalo = smoothstep( 0.02, 0.22, fring * 1.7 ) * ( 1.0 - fireCore ) * haloN;\n' +
                 '\t}\n' +
-                '\tvec3 charGround = mix( vec3( 0.06, 0.05, 0.04 ), diffuseColor.rgb * 0.24, 0.4 );\n' +
-                // (not with fire patches — high / ultra fire keeps the ground as it is)
-                '\tdiffuseColor.rgb = mix( diffuseColor.rgb, charGround, ( fireCore * 0.92 + fireHalo * 0.22 ) * ( 1.0 - uFirePatches ) );\n' +
                 '\tsnowMask *= 1.0 - clamp( fireCore * 0.95 + fireHalo * 0.5, 0.0, 1.0 );\n' +
                 `\tdiffuseColor.rgb = mix( diffuseColor.rgb, ${LAWN_SNOW_COLOR_GLSL}, snowMask * 0.95 );\n` +
                 // wet, dark snow at the ring where it has half-thawed
@@ -2632,7 +2609,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v95${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v96${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }

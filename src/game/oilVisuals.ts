@@ -13,6 +13,11 @@ import {
 } from './spellMarkerIcons';
 import type { OilStamp } from './tactics';
 
+/** in battle the mask is redrawn at most this often (real ms, whatever the battle speed) … */
+const BATTLE_REDRAW_MS = 80;
+/** … and with nothing burning and no puddle gained or lost, only this often (battle s) */
+const IDLE_REDRAW_S = 0.5;
+
 /** dark oil fill / rim during deployment (intent, not yet on the hazard field) */
 const OIL_FILL = 0x2a1c0a;
 const OIL_LINE = 0x8a6a28;
@@ -33,6 +38,8 @@ export class OilVisuals {
     private draft: OilDraft | null = null;
     private lastKey = '';
     private lastNow = -1;
+    /** real time (ms) of the last mask redraw */
+    private lastDrawMs = 0;
     private readonly outline = new Group();
 
     constructor(
@@ -74,10 +81,20 @@ export class OilVisuals {
         stamps: readonly OilStamp[] = [],
         showOutlines = true,
     ): void {
+        // a running battle calls every frame, so a skipped redraw is caught up a moment later
+        const live = now > 0 && !showOutlines;
+        const ms = performance.now();
+        if (live && ms - this.lastDrawMs < BATTLE_REDRAW_MS) return;
         const key = hazardKey(field, now, this.draft, stamps, showOutlines);
         // build phase: always rebuild while dragging a draft (matches spellVisuals)
         const dragging = showOutlines && now === 0 && this.draft !== null;
-        if (!dragging && key === this.lastKey && Math.abs(now - this.lastNow) < 0.05) return;
+        let burning = false;
+        field.forEachFireCell(now, () => {
+            burning = true;
+        });
+        const every = live && !burning ? IDLE_REDRAW_S : 0.05;
+        if (!dragging && key === this.lastKey && Math.abs(now - this.lastNow) < every) return;
+        this.lastDrawMs = ms;
         this.lastKey = key;
         this.lastNow = now;
         // committed puddles only — no draft soft-stamp (outlines carry intent)
