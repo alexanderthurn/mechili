@@ -9,6 +9,10 @@
     // ballista bolts: torso and shoulders only — measured by thickness, his thighs and
     // club arm would count too (a stocky biped)
     "stickBones": ["Waist", "Spine01", "Spine02", "L_Clavicle", "R_Clavicle"],
+    // each step prints the ground (UnitType.hoofprints); lift/down = heights in GLB units of the Foot
+    // bones' soles (the heels): 0.16–0.21 up in the swing, down once per step. Not the ToeBase bones:
+    // they skim the ground in the swing too and would print twice
+    "hoofprints": { "bones": ["L_Foot", "R_Foot"], "size": 0.26, "strength": 0.6, "lift": 0.08, "down": 0.02 },
     "animation": {
         "walk": { "clip": "walk", "speed": 0.55 }, // Tripo run
         "idle": { "clip": "idle" },
