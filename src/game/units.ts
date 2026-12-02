@@ -37,6 +37,8 @@ export interface WallMeetHeight {
     corner?: number;
     /** where a tower stands at this end (its own, a stone gate's): its walkway stops there (see WallMeet.walkStop) */
     walkStop?: number;
+    /** no thicker than at level 1 at this end (see WallMeet.thin) */
+    thin?: boolean;
 }
 import { GROUND_UNIT_Y } from './groundQuality';
 import {
@@ -1952,8 +1954,8 @@ export class Unit {
             const kWalk = h.walk / ownWalk;
             return [
                 this.rotated
-                    ? { x: originX, z: originZ - sign * half, k, kWalk, corner: h.corner, walkStop: h.walkStop }
-                    : { x: originX + sign * half, z: originZ, k, kWalk, corner: h.corner, walkStop: h.walkStop },
+                    ? { x: originX, z: originZ - sign * half, k, kWalk, corner: h.corner, walkStop: h.walkStop, thin: h.thin }
+                    : { x: originX + sign * half, z: originZ, k, kWalk, corner: h.corner, walkStop: h.walkStop, thin: h.thin },
             ];
         });
         // a built wall runs straight between its ends and its archers' posts, which stand at the
@@ -1994,7 +1996,7 @@ export class Unit {
     /** where this wall meets its straight neighbours, and how high (see wallEndHeights) */
     setWallEndHeights(heights: [WallMeetHeight | null, WallMeetHeight | null]): void {
         const same = (a: WallMeetHeight | null, b: WallMeetHeight | null) =>
-            a === b || (!!a && !!b && a.wall === b.wall && a.walk === b.walk && a.corner === b.corner && a.walkStop === b.walkStop);
+            a === b || (!!a && !!b && a.wall === b.wall && a.walk === b.walk && a.corner === b.corner && a.walkStop === b.walkStop && a.thin === b.thin);
         if (same(heights[0], this.wallEndHeights[0]) && same(heights[1], this.wallEndHeights[1])) return;
         this.wallEndHeights = heights;
         this.drapeWallMembers();

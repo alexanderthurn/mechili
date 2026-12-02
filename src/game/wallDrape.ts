@@ -52,6 +52,21 @@ export const WALL_ROUGH = {
     brokenHeight: 0.5,
 };
 
+/**
+ * Higher walls are thicker, up to nearly their towers' depth (world units, render-only). The front
+ * moves out as a whole, upright, its foot with it; behind, only the stone under the walkway
+ * (wallWalk: stoneBase) does, above it the back stays. Tweak live:
+ * - front: how much further out its front stands at the full height
+ * - back / backFull: how thick the stone under the walkway is at level 1, and at the full height
+ * - full: the height (× level 1's) it is reached at: 2.5 = level 5
+ */
+export const WALL_THICK = { front: 0.44, back: 0.15, backFull: 0.44, full: 2.5 };
+
+/** how much of its full thickness a wall `tallness` × as high as at level 1 has, 0…1 */
+export function wallGrown(tallness: number): number {
+    return Math.min(1, Math.max(0, (tallness - 1) / (WALL_THICK.full - 1)));
+}
+
 /** a whole-number place's hash (32 bits) */
 function latticeHash(x: number, y: number, z: number): number {
     let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(z, 0x1b873593);
@@ -80,6 +95,8 @@ export interface WallMeet {
     corner?: number;
     /** the walkway stops this far inward from the tile's centre, against the tower there */
     walkStop?: number;
+    /** its front thins to level 1's there (WALL_THICK): a tower that can't get wider stands there */
+    thin?: boolean;
 }
 
 /** a walkway that has to reach round a corner: its last planks over this length share the way */
@@ -89,6 +106,8 @@ const WALK_STRETCH = 6;
 const SECTION_PREFIX = 'center';
 /** walkway pieces (see wallWalk.ts) — also sections, but meet at the walkways' height */
 const WALKWAY_PREFIX = 'centerWalk';
+/** the stone under it: ends like the wall, as high as the walkway */
+const BASE_PREFIX = 'centerBase';
 
 const _member = new Matrix4();
 const _rel = new Matrix4();
@@ -182,7 +201,7 @@ export function drapeWall(
         _rel.multiplyMatrices(_inv, mesh.matrixWorld);
         _key.length = 0;
         _key.push(ground, originX, originZ, alongZ ? 1 : 0, footY, mesh.scale.y, member.scale.x, member.scale.y);
-        for (const m of meets) _key.push(m.x, m.z, m.k, m.kWalk, m.corner ?? 1e6, m.walkStop ?? 1e6);
+        for (const m of meets) _key.push(m.x, m.z, m.k, m.kWalk, m.corner ?? 1e6, m.walkStop ?? 1e6, m.thin ? 1 : 0);
         _key.push(..._rel.elements, ...member.matrix.elements);
         if (alreadyLaid(mesh, _key)) return;
         const base = drapeBase(mesh);
@@ -194,6 +213,7 @@ export function drapeWall(
         const section = mesh.name.startsWith(SECTION_PREFIX);
         // the walkway meets its neighbour's walkway, not its wall
         const walkway = mesh.name.startsWith(WALKWAY_PREFIX);
+        const under = mesh.name.startsWith(BASE_PREFIX);
         let rigidDy = 0;
         // which half of the wall this section is (its middle's side of the wall's centre):
         // the model's two halves are one mesh twice, mirrored, overlapping a hair in the
@@ -247,7 +267,7 @@ export function drapeWall(
             stonesAt = placeRandom(alongZ ? lineX : lineZ, alongZ ? 1 : 0, 9) * 16 + ((alongZ ? lineZ : lineX) * ly!.k * 0.5) / perUnit;
         }
         // the wall's top faces (and its merlons'): textured by their real length, see capstones
-        const tops: TopPoint[] | null = rough && section && uvAttr ? [] : null;
+        const tops: TopPoint[] | null = rough && section && !under && uvAttr ? [] : null;
         const firstMerlon = ly?.merlons?.[0]?.from ?? Infinity;
         let mi = 0;
         for (let i = 0; i < base.length; i += 3) {
@@ -267,6 +287,11 @@ export function drapeWall(
             /** the ground's height the wall (or tower) stands on here */
             let line = footY + rigidDy;
             let clamped = false;
+            let moved = 0;
+            /** how much of its front's growth it has here (WallMeet.thin) */
+            let front = 1;
+            /** the wall's height here, × level 1's */
+            let tallness = member.scale.y / (member.scale.x || 1);
             if (section) {
                 // a joined end: the sections stop at the shared tile's centre, so the two
                 // walls butt together there instead of overlapping (no flicker, no open end)
@@ -316,6 +341,8 @@ export function drapeWall(
                 line = footY + dy;
                 // near a joined end: taller or lower toward the height the two walls meet at
                 let k = 1;
+                let kWall = 1;
+                let thin = 0;
                 for (const m of meets) {
                     // inward from the joined tile's centre; past it (where the two walls
                     // overlap) both stand at the meeting height, so they meet exactly there
@@ -324,8 +351,12 @@ export function drapeWall(
                     const level = m.corner !== undefined ? WALL_DRAPE.corner : 0;
                     const w = Math.max(0, 1 - Math.max(0, along - level) / WALL_DRAPE.blend);
                     // (a built wall's faces have no vertices in between: a straight slope)
-                    k += ((walkway ? m.kWalk : m.k) - 1) * (ly ? w : w * w * (3 - 2 * w));
+                    k += ((walkway || under ? m.kWalk : m.k) - 1) * (ly ? w : w * w * (3 - 2 * w));
+                    kWall += (m.k - 1) * w;
+                    if (m.thin) thin = Math.max(thin, w);
                 }
+                tallness *= kWall;
+                front = 1 - thin;
                 if (k !== 1 && !low) dy += (yRef - footY) * (k - 1);
             }
             if (_v.y - footY < WALL_DRAPE.bottom) {
@@ -380,6 +411,21 @@ export function drapeWall(
                     dy += (((h >>> 20) & 1023) / 511.5 - 1) * WALL_ROUGH.upDown * size;
                     clamped = true;
                 }
+                if (section && ly!.thick) {
+                    // thicker (WALL_THICK): out from the wall's middle line, the faces' other side stays
+                    const t = wallGrown(tallness);
+                    const d = (alongZ ? _v.x - lineX : _v.z - lineZ) * enemy;
+                    const b = ly!.thick.half * unit;
+                    let move: number;
+                    if (ly!.thick.base) {
+                        const built = ly!.thick.base * unit;
+                        move = -(WALL_THICK.back + (WALL_THICK.backFull - WALL_THICK.back) * t - built) * Math.min(1, Math.max(0, (-d - b) / built));
+                    } else move = WALL_THICK.front * t * front * Math.min(1, Math.max(0, (d + b) / (2 * b)));
+                    if (alongZ) _v.x += move * enemy;
+                    else _v.z += move * enemy;
+                    moved = move;
+                    clamped = true;
+                }
                 if (colAttr && colBase) {
                     // the weathering baked for the model's own place, swapped for this one's
                     const was = weatherAt((base[i]! + base[i + 2]!) / rough.H, y / rough.H, (y - rough.y0) / rough.H);
@@ -395,7 +441,7 @@ export function drapeWall(
             // little on a slope (and run on from wall to wall); other pieces keep their own, running on where they grew
             if (uvAttr && uvBase && ly!.vy[i / 3])
                 uvAttr.setY(i / 3, rough ? vPerY * (_v.y + dy - WALL_DRAPE.courses * line) : uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y) + vPerY * grown);
-            if (tops && !ly!.vy[i / 3]) tops.push({ n: i / 3, a: alongZ ? _v.z - lineZ : _v.x - lineX, y: _v.y + dy, wall: i / 3 < firstMerlon });
+            if (tops && !ly!.vy[i / 3]) tops.push({ n: i / 3, out: moved * (rough!.front[0] + rough!.front[1]), a: alongZ ? _v.z - lineZ : _v.x - lineX, y: _v.y + dy, wall: i / 3 < firstMerlon });
             pos.setY(i / 3, by + dy / scaleY);
             if (clamped) {
                 _w.copy(_v).applyMatrix4(_mInv);
@@ -440,6 +486,8 @@ function drapeBase(mesh: Mesh): Float32Array {
 /** a point of a wall's top: its vertex, its place along the wall (from the middle), its height, whether on the wall itself (not a merlon) */
 interface TopPoint {
     n: number;
+    /** how far it was moved outward (WALL_THICK), along the model's depth */
+    out: number;
     a: number;
     y: number;
     wall: boolean;
@@ -468,7 +516,7 @@ function capstones(tops: readonly TopPoint[], uv: BufferAttribute, uvBase: Float
         return p.s + ((q.s - p.s) * (a - p.a)) / (q.a - p.a);
     };
     const zero = lengthAt(0);
-    for (const t of tops) uv.setXY(t.n, uvBase[t.n * 2 + 1]! * 0.5, (middle + lengthAt(t.a) - zero) * perUnit);
+    for (const t of tops) uv.setXY(t.n, (uvBase[t.n * 2 + 1]! + t.out * perUnit) * 0.5, (middle + lengthAt(t.a) - zero) * perUnit);
 }
 
 /** each triangle's own normal from where its corners are now (built pieces: three vertices each) */

@@ -2,6 +2,7 @@ import { Quaternion, Vector3, type Mesh, type Object3D } from 'three';
 import { wallShiftOffset, type Unit, type WallMeetHeight } from './units';
 import { wallEnds } from './wallSnap';
 import { cellKey, type BattleMap, type Cell } from './map';
+import { wallGrown } from './wallDrape';
 import { WALK_END_SUFFIX, walkTopScale } from './wallWalk';
 
 /**
@@ -147,7 +148,7 @@ export class WallJoins {
             if (w.type.wall?.gate) continue;
             for (const end of [0, 1] as const) {
                 if (meet.get(w)?.[end]) continue;
-                const walkStop = this.towerReach(w, end, walls, !!hidden.get(w)?.has(end), !!moved.get(w)?.[end]);
+                const walkStop = this.towerReach(w, end, walls, !!hidden.get(w)?.has(end), moved.get(w)?.[end]?.widen?.k ?? 0);
                 setMeet(w, end, { wall: w.visualHeightScale(), walk: walkTopScale(w.wallLevelScale()), walkStop });
             }
         }
@@ -161,10 +162,10 @@ export class WallJoins {
 
     /**
      * How far the towers at this end of `w` reach inward along it from the tile's middle: its own
-     * (unless hidden, or moved to a corner), and those of walls and gates turned to it there. They
+     * (unless hidden, or moved to a corner: `moved`, × as wide), and those of walls and gates turned to it there. They
      * stand off the middle toward their own front, which is along `w`.
      */
-    private towerReach(w: Unit, end: 0 | 1, walls: readonly Unit[], hidden: boolean, moved: boolean): number {
+    private towerReach(w: Unit, end: 0 | 1, walls: readonly Unit[], hidden: boolean, moved: number): number {
         const cells = this.endsOf(w);
         const from = this.map.areaCenter(cells[end], 1, 1);
         const to = this.map.areaCenter(cells[1 - end]!, 1, 1);
@@ -176,7 +177,7 @@ export class WallJoins {
             const off = wallShiftOffset(o.facing, o.type.wall?.shift ?? 0);
             const toward = (off.x * (to.x - from.x) + off.z * (to.z - from.z)) / len;
             // a corner's one tower stands on both walls' lines, w's or the other's
-            const half = moved ? WALL_JOINS.wallTower : o.stoneGateShown ? WALL_JOINS.gateTowerDepth : WALL_JOINS.towerDepth;
+            const half = moved ? WALL_JOINS.wallTower * moved : o.stoneGateShown ? WALL_JOINS.gateTowerDepth : WALL_JOINS.towerDepth;
             reach = Math.max(reach, half + toward);
         }
         return reach === -Infinity ? 0 : reach;
@@ -217,7 +218,8 @@ export class WallJoins {
             const across = at.find((e) => turned(e) !== turned(keep))!.u;
             const off = wallShiftOffset(across.facing, across.type.wall?.shift ?? 0);
             const shifts = moved.get(keep.u) ?? {};
-            shifts[keep.end] = { x: off.x, z: off.z };
+            // (wider with the wall across, whose end it covers: WALL_THICK)
+            shifts[keep.end] = { x: off.x, z: off.z, widen: { alongX: !turned(keep), k: cornerWiden(keep.u) } };
             moved.set(keep.u, shifts);
         }
     }
@@ -258,7 +260,7 @@ export class WallJoins {
             shifts[keep.end] = {
                 x: wallOff.x / 2 + (keptIsGates ? 0 : gateOff.x - wallOff.x),
                 z: wallOff.z / 2 + (keptIsGates ? 0 : gateOff.z - wallOff.z),
-                widen: { alongX: !gateTurn, k: Math.max(1, (WALL_JOINS.wallTower + half) / own) },
+                widen: { alongX: !gateTurn, k: Math.max(1, (WALL_JOINS.wallTower * cornerWiden(wall) + half) / own) },
             };
             moved.set(keep.u, shifts);
         }
@@ -271,9 +273,9 @@ export class WallJoins {
             const toward = (o: { x: number; z: number }) => (o.x * (to.x - from.x) + o.z * (to.z - from.z)) / len;
             const walkStop =
                 turned(e) === gateTurn
-                    ? stone ? WALL_JOINS.gateTower : WALL_JOINS.wallTower + Math.max(0, toward(wallOff))
+                    ? stone ? WALL_JOINS.gateTower : WALL_JOINS.wallTower * cornerWiden(wall) + Math.max(0, toward(wallOff))
                     : (stone ? WALL_JOINS.gateTowerDepth : keptIsGates ? WALL_JOINS.towerDepth : WALL_JOINS.wallTower) + toward(gateOff);
-            setMeet(e.u, e.end, { wall: e.u.visualHeightScale(), walk: walkTopScale(e.u.wallLevelScale()), walkStop });
+            setMeet(e.u, e.end, { wall: e.u.visualHeightScale(), walk: walkTopScale(e.u.wallLevelScale()), walkStop, thin: !!stone && turned(e) !== gateTurn });
         }
     }
 
@@ -377,6 +379,11 @@ export class WallJoins {
         }
         return changed;
     }
+}
+
+/** × as wide a corner's tower is along its own wall for one across as high as `wall`: up to as wide as it is deep */
+function cornerWiden(wall: Unit): number {
+    return 1 + (WALL_JOINS.towerDepth / WALL_JOINS.wallTower - 1) * wallGrown(wall.visualHeightScale());
 }
 
 /** where a tower stands in the world: its shape's middle (a built one's own position is the wall's, see wallBuild) */

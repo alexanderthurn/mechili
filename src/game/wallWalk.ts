@@ -1,6 +1,6 @@
 import { BufferAttribute, Box3, Mesh, Vector3, type Group, type MeshStandardMaterial } from 'three';
 import { attachBuildingSnow } from './buildingSnow';
-import { FaceBuilder, WOOD_BOARDS, wallFaceAt, wallWoodMaterial, type WallProfile } from './wallBuild';
+import { FaceBuilder, WALL_CUTS, WOOD_BOARDS, stoneWeather, wallFaceAt, wallStoneMaterial, wallWoodMaterial, type LevelY, type WallProfile } from './wallBuild';
 
 /**
  * Experiment: a walkway behind a wall, for archers to stand on and shoot over
@@ -26,6 +26,8 @@ export const WALL_WALK = {
 
 const SECTION_PREFIX = 'center';
 const WALK_PREFIX = 'centerWalk';
+/** the stone under a built wall's walkway (a section to the drape, which also makes it thicker: WALL_THICK) */
+const BASE_PREFIX = 'centerBase';
 /** the towers whose low, deep copies close the walkway's open ends */
 const END_TOWERS = ['left', 'right'] as const;
 /** the end caps: "<tower>Walk", hidden with their tower at a straight join (wallJoins) */
@@ -46,7 +48,7 @@ export function setWallWalkMeshes(member: Group, on: boolean, backX: number, bac
     member.traverse((o) => {
         const mesh = o as Mesh;
         if (!mesh.isMesh) return;
-        if (mesh.name.startsWith(WALK_PREFIX) || mesh.name.endsWith(WALK_END_SUFFIX)) existing.push(mesh);
+        if (mesh.name.startsWith(WALK_PREFIX) || mesh.name.startsWith(BASE_PREFIX) || mesh.name.endsWith(WALK_END_SUFFIX)) existing.push(mesh);
         // (not the battlements: they are a section to the drape, but no walkway is made of them)
         else if (mesh.name.startsWith(SECTION_PREFIX) && !mesh.name.endsWith('Battlements')) sections.push(mesh);
         else if ((END_TOWERS as readonly string[]).includes(mesh.name)) towers.push(mesh);
@@ -80,6 +82,12 @@ export function setWallWalkMeshes(member: Group, on: boolean, backX: number, bac
             fitHeight(walk, 1);
             walk.userData.levelY.sy1 = walk.scale.y;
             parent.add(walk);
+            const base = stoneBase(profile, sign, section.userData.levelY as LevelY);
+            if (!base) return;
+            base.name = `${BASE_PREFIX}${i}`;
+            base.userData.walkFit = { sy: 1, bottom: profile.y0, minY: profile.y0 };
+            fitHeight(base, 1);
+            parent.add(base);
         });
         return;
     }
@@ -274,4 +282,65 @@ function woodWalk(p: WallProfile, sign: number): Mesh {
     // (the geometry's own heights: G of the final ones)
     const mesh = f.mesh('walk', woodMaterial, { sy1: share, k, keep: { from: G(yDeck - t), anchor: G(yTop) } })!;
     return mesh;
+}
+
+let baseMaterial: MeshStandardMaterial | null = null;
+
+/** how far the stone under the walkway stands out as built, × the wall's height (the drape sets the real one: WALL_THICK) */
+const BASE_OUT = 0.05;
+
+/**
+ * The stone under the walkway, against the wall's back: on the same sloped foot as its front, up to
+ * the planks. Its foot and top keep their size and place (LevelY: offsets in real size, as `sy1` is
+ * 1 and fitHeight's scaling counts as the level's); only the stretch between them grows.
+ */
+function stoneBase(p: WallProfile, sign: number, wall: LevelY): Mesh | null {
+    if (!wall.rough) return null;
+    // (in the geometry's heights the walkway's top is the wall's: fitHeight scales it down)
+    const yTop = p.y1;
+    const t = p.walk.deck * p.hgt;
+    // just under the planks (they are a hair uneven)
+    const top = yTop - t * 1.1;
+    const yF = p.y0 + p.foot.height;
+    const face = wallFaceAt(p, p.y0, sign);
+    const dIn = face - sign * p.hgt * 0.01;
+    const dOut = face + sign * p.hgt * BASE_OUT;
+    const toe = dOut + sign * p.foot.out;
+    const k = wall.k;
+    const P = (l: number, y: number, d: number): [number, number, number] => (p.alongX ? [l, y, d] : [d, y, l]);
+    const dirL = p.alongX ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
+    const dirD = (p.alongX ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0)).multiplyScalar(sign);
+    const f = new FaceBuilder();
+    f.weather = stoneWeather(wall.rough.y0, wall.rough.H);
+    const up = new Vector3(0, 1, 0);
+    for (let i = 0; i < WALL_CUTS; i++) {
+        const la = p.l0 + ((p.l1 - p.l0) * i) / WALL_CUTS;
+        const lb = p.l0 + ((p.l1 - p.l0) * (i + 1)) / WALL_CUTS;
+        for (const [ya, da, yb, db] of [[p.y0, toe, yF, dOut], [yF, dOut, top, dOut]] as const) {
+            f.quad([P(la, ya, da), P(lb, ya, da), P(lb, yb, db), P(la, yb, db)], [[la * k * 0.5, ya * k], [lb * k * 0.5, ya * k], [lb * k * 0.5, yb * k], [la * k * 0.5, yb * k]], 1, dirD);
+        }
+        f.quad([P(la, top, dIn), P(lb, top, dIn), P(lb, top, dOut), P(la, top, dOut)], [[la * k * 0.5, dIn * k], [lb * k * 0.5, dIn * k], [lb * k * 0.5, dOut * k], [la * k * 0.5, dOut * k]], 0, up);
+    }
+    for (const [l, s] of [[p.l0, -1], [p.l1, 1]] as const) {
+        for (const q of [[[p.y0, dIn], [p.y0, toe], [yF, dOut], [yF, dIn]], [[yF, dIn], [yF, dOut], [top, dOut], [top, dIn]]] as const) {
+            f.quad(
+                q.map(([y, d]) => P(l, y, d)) as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]],
+                q.map(([y, d]) => [d * k * 0.5, y * k]) as [[number, number], [number, number], [number, number], [number, number]],
+                1,
+                dirL.clone().multiplyScalar(s),
+            );
+        }
+    }
+    if (!baseMaterial) {
+        baseMaterial = wallStoneMaterial();
+        attachBuildingSnow(baseMaterial);
+    }
+    return f.mesh('base', baseMaterial, {
+        sy1: 1,
+        k,
+        keep: { from: top - 1e-5, anchor: yTop },
+        rough: { ...wall.rough, from: 1e6 },
+        foot: { to: yF + 1e-5, anchor: p.y0 },
+        thick: { half: p.footHalf, base: p.hgt * BASE_OUT },
+    });
 }

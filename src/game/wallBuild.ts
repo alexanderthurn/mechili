@@ -94,6 +94,9 @@ export interface LevelY {
     rough?: { y0: number; H: number; from: number; front: [number, number] };
     /** the sloped foot, up to `to`: holds its size on a taller wall, at `anchor` (the ground) */
     foot?: { to: number; anchor: number };
+    /** a wall that gets thicker with its height (wallDrape: WALL_THICK): half its thickness as built, and
+     *  (the stone under its walkway) how far that stands out behind it */
+    thick?: { half: number; base?: number };
     /** each merlon's vertices (from, to) and its middle: every one varies by its place */
     merlons?: { from: number; to: number; x: number; z: number }[];
 }
@@ -113,6 +116,8 @@ export interface WallProfile {
     alongX: boolean;
     hgt: number;
     walk: NonNullable<WallBuildSpec['walk']>;
+    /** its sloped foot: how high, how far out */
+    foot: { height: number; out: number };
 }
 
 /** a face's depth at height y (side +1 front, −1 back) */
@@ -330,7 +335,7 @@ const _v = new Vector3();
 
 /** Replace the model's plain sections under `scene` (its own root, sized) with the built wall. */
 /** pieces a wall's faces are cut into along it (20 units: every 2) — its slopes begin and end at a cut (WALL_DRAPE) */
-const WALL_CUTS = 10;
+export const WALL_CUTS = 10;
 
 export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     const sec = spec.sections;
@@ -586,9 +591,9 @@ export function buildWall(scene: Object3D, spec: WallBuildSpec): void {
     }
     // a section to the drape (it bends with the ground); on a taller wall everything from the
     // top up — the merlons — holds its own size there (the top itself only rides up with it)
-    const m = f.mesh(sec!, material, { ...level, keep: { from: y1 - 1e-5, anchor: y1 }, rough: { y0: all.min.y, H, from: y1 + hgt * 0.01, front: frontXZ }, foot: { to: yF + 1e-5, anchor: y0 }, merlons });
+    const m = f.mesh(sec!, material, { ...level, keep: { from: y1 - 1e-5, anchor: y1 }, rough: { y0: all.min.y, H, from: y1 + hgt * 0.01, front: frontXZ }, foot: { to: yF + 1e-5, anchor: y0 }, thick: { half: thick }, merlons });
     if (!m) return;
-    m.userData.wallProfile = { l0, l1, y0, y1, mid, footHalf: thick, topHalf: thick, alongX, hgt, walk: walkSpec } satisfies WallProfile;
+    m.userData.wallProfile = { l0, l1, y0, y1, mid, footHalf: thick, topHalf: thick, alongX, hgt, walk: walkSpec, foot: { height: yF - y0, out } } satisfies WallProfile;
     parent.add(m);
 
     // the model's towers (not built): each with the rubble at its foot, one piece (they show,
