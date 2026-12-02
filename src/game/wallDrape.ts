@@ -359,8 +359,10 @@ export function drapeWall(
                 }
             }
             if (rough && uvAttr && uvBase) uvAttr.setX(i / 3, uvBase[(i / 3) * 2]! + stonesAt);
+            // stone: the texture by the true height, so its courses lie level on every slope (and run
+            // on from wall to wall); other pieces keep their own, running on where they grew
             if (uvAttr && uvBase && ly!.vy[i / 3])
-                uvAttr.setY(i / 3, uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y) + vPerY * grown);
+                uvAttr.setY(i / 3, rough ? vPerY * (_v.y + dy) : uvBase[(i / 3) * 2 + 1]! + ly!.k * (by * R - y) + vPerY * grown);
             pos.setY(i / 3, by + dy / scaleY);
             if (clamped) {
                 _w.copy(_v).applyMatrix4(_mInv);
