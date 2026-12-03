@@ -291,7 +291,7 @@ import {
 } from './tactics';
 import { TechTree, effectiveFlying, levelScaleMult } from './tech';
 import { activeLoadout, openLoadout, randomLoadout, scenarioLoadout } from './loadouts';
-import { ownedCleaveTechs, ownedProduceTechs, techsForUnit, type Loadout } from './techCatalog';
+import { ownedCleaveTechs, ownedProduceTechs, selectedTechIds, techsForUnit, type Loadout } from './techCatalog';
 import { forEachPickSphere, rayMeshT, raySphereT } from './pick';
 import {
     hasAbility,
@@ -1898,6 +1898,28 @@ export class Game {
             if (!s.loadout) return { ...s, loadout: randomLoadout() };
             return s;
         });
+        // a level's talents count whatever the seat's loadout says: the scene gives them to the side
+        // (applyScenario), and a talent outside the loadout is owned but does nothing — the enemy's
+        // loadout is rolled at random, so they used to come and go with every reload
+        const sceneTechs = this.scenario?.scene.techs;
+        if (this.editorMode === 'author') {
+            // the editor swaps the sides without a reload: either side may be taught anything
+            const open = openLoadout(this.types);
+            this.seats = this.seats.map((s) => ({ ...s, loadout: open }));
+        } else if (sceneTechs) {
+            this.seats = this.seats.map((s) => {
+                const given = s.team === 'player' || s.team === 'enemy' ? sceneTechs[s.team] : undefined;
+                if (!given || Object.keys(given).length === 0) return s;
+                const techs: Record<string, readonly string[]> = { ...(s.loadout?.techs ?? {}) };
+                for (const [typeId, ids] of Object.entries(given)) {
+                    const type = this.types.byId(typeId);
+                    if (!type) continue;
+                    const own = selectedTechIds(type, this.types, s.loadout);
+                    techs[typeId] = [...own, ...ids.filter((id) => !own.includes(id))];
+                }
+                return { ...s, loadout: { ...s.loadout, techs } };
+            });
+        }
         // an AI opponent's name shows its strength ("Foe Hard") — at display (ownerName), never
         // baked into the seat's name, which goes out to rejoining seats and spectators. Seats AI
         // from the start only (not a tutorial's or an authored level's); solo play drives the

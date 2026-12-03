@@ -19,6 +19,7 @@
     "bloodColor": 9236248 /* 0x8cef18 */,
     "targets": { "ground": true, "air": false },
     "collisionRadius": 0.45,
+    "height": 1.3, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "small",
     "colliders": [{ "y": 0.3, "r": 0.5 }],
     "sandWeight": 0.15,

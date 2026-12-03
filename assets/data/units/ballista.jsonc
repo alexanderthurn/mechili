@@ -11,6 +11,7 @@
     "meshScale": 3.2,
     "targets": { "ground": true, "air": false }, // Sky Bind baked in — bolts can elevate
     "collisionRadius": 2.8,
+    "height": 5.8, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "large",
     "colliders": [{ "y": 0.9, "r": 1.1 }],
     "projectileSpeed": 50,

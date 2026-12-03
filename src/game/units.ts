@@ -770,10 +770,11 @@ export interface UnitType {
      */
     gateHuge?: boolean;
     /**
-     * Wades through water (water.ts) other ground units go round: as deep as `depth` (wu, in steps:
-     * 1.5 knee-deep, 3 waist-deep = all painted water), at `speed` × its speed there — never through a moat.
+     * How tall it stands (wu, the model as drawn at level 1: its procedural height × the model's scale ×
+     * meshScale). It walks through water up to half of it (water.ts); deeper, it drowns. Unset: twice
+     * its collision radius.
      */
-    wades?: { depth: number; speed: number };
+    height?: number;
     /** rocket extra: waits armed, then homes onto the first enemy in range */
     rocket?: { range: number; speed: number; damage: number; splash: number };
     /** flight altitude in world units — air units collide with nothing on the ground */

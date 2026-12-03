@@ -1,7 +1,7 @@
 /**
  * Water on the board: ground dug clearly under the world's water table (scenery WATER_LEVEL_Y, −1.1),
  * by the editor's water brush. Ground units can't enter it — they go round, or over a ford (shallow
- * ground is no water here) — except those that wade (UnitType.wades) as deep as it is there; one in
+ * ground is no water here) — except where it is no deeper than half their height (UnitType.height); one in
  * deeper water drowns (sim). The Stronghold's moats (moat.ts) are water like any other. Frozen over,
  * anyone crosses — until ground fire melts a hole in it (sim).
  */
@@ -13,15 +13,20 @@ const TILE = WATER_TILE;
 /** the world's water table (scenery WATER_LEVEL_Y) */
 const WATER_TABLE_Y = -1.1;
 /**
- * How deep one wades (wu under the water table), in steps — so a battle plans few ways round:
- * a ford everyone walks (to 0.5), knee-deep (to 1.5), waist-deep (to 3: all the brush digs).
- * A tile's depth is its step: 0 = dry or a ford, 1 = knee, 2 = waist, 3 = deeper still.
+ * Water depths (wu under the water table) in steps, so a battle plans few ways round. A tile's
+ * step: 0 = dry or a ford (to 0.5, everyone walks it), i = deeper than WADE_STEPS[i-1], up to
+ * WADE_STEPS[i]; past the last, deeper still. One walks what is no deeper than half its height.
  */
-export const WADE_STEPS = [0.5, 1.5, 3] as const;
+export const WADE_STEPS = [0.5, 1, 1.5, 2, 3, 4] as const;
+
+/** the step (see WADE_STEPS) of water `depth` deep */
+export function depthStep(depth: number): number {
+    let step = 0;
+    while (step < WADE_STEPS.length && depth > WADE_STEPS[step]!) step++;
+    return step;
+}
 /** a tile whose ground lies this low on average is water; above it a ford */
 export const WATER_GROUND_Y = WATER_TABLE_Y - WADE_STEPS[0];
-/** how far one in water too deep for it is put toward the shore each step (wu): it struggles out, slowly, drowning */
-const CLIMB_OUT = 0.06;
 /** water at the board's edge goes on this far outside: nobody walks round its end there */
 const BEYOND = 400;
 
@@ -34,10 +39,10 @@ export interface WaterRect {
     deep: number;
 }
 
-/** the step of water one with `depth` (UnitType.wades.depth) walks through: 0 = fords only */
-export function wadeStep(depth: number | undefined): number {
+/** the deepest step one walks that stands in water up to `depth` (half its height): 0 = fords only */
+export function wadeStep(depth: number): number {
     let s = 0;
-    for (let i = 1; i < WADE_STEPS.length; i++) if (depth !== undefined && depth >= WADE_STEPS[i]!) s = i;
+    for (let i = 1; i < WADE_STEPS.length; i++) if (depth >= WADE_STEPS[i]!) s = i;
     return s;
 }
 
@@ -60,22 +65,23 @@ export function waterOf(
     nz: number,
     halfW: number,
     halfH: number,
-    /** besides: whole tiles deeper than anyone wades (a moat's ring, from the keep's edge out — moat.ts moatRects) */
-    deepest: readonly { x0: number; x1: number; z0: number; z1: number }[] = [],
+    /** besides: whole tiles of this depth (a moat's ring, from the keep's edge out — moat.ts moatRects) */
+    ring: { depth: number; rects: readonly { x0: number; x1: number; z0: number; z1: number }[] } = { depth: 0, rects: [] },
 ): WaterMap | null {
     const cols = (nx - 1) / 2;
     const rows = (nz - 1) / 2;
     const deep = new Uint8Array(cols * rows);
     let any = false;
-    for (const b of deepest) {
+    const ringStep = depthStep(ring.depth);
+    for (const b of ring.rects) {
         for (let r = Math.max(0, Math.floor((b.z0 + halfH) / TILE)); r < Math.min(rows, Math.ceil((b.z1 + halfH) / TILE)); r++) {
             for (let c = Math.max(0, Math.floor((b.x0 + halfW) / TILE)); c < Math.min(cols, Math.ceil((b.x1 + halfW) / TILE)); c++) {
                 // whole tiles: its centre inside
                 const x = c * TILE - halfW + TILE / 2;
                 const z = r * TILE - halfH + TILE / 2;
                 if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
-                deep[r * cols + c] = WADE_STEPS.length;
-                any = true;
+                deep[r * cols + c] = ringStep;
+                any = ringStep > 0 || any;
             }
         }
     }
@@ -84,9 +90,7 @@ export function waterOf(
             // its deepest point: what is water reaches to the shore, a ford is shallow all the way
             let low = Infinity;
             for (let j = 0; j <= 2; j++) for (let i = 0; i <= 2; i++) low = Math.min(low, heights[(r * 2 + j) * nx + c * 2 + i]!);
-            const d = WATER_TABLE_Y - low;
-            let step = 0;
-            while (step < WADE_STEPS.length && d > WADE_STEPS[step]!) step++;
+            const step = depthStep(WATER_TABLE_Y - low);
             if (step <= deep[r * cols + c]!) continue;
             deep[r * cols + c] = step;
             any = true;
@@ -211,12 +215,11 @@ export function pushOutOfWater(w: WaterMap, p: { x: number; z: number }, r: numb
             return;
         }
         // just over the shore (pressed in by a crowd, or walked in): back on land at once, all of it clear
-        // of the water — only one out in it struggles
-        const quick = best <= r;
-        const step = quick ? best + 0.02 : Math.min(CLIMB_OUT, best + 0.02);
-        p.x += ((bx - p.x) / best) * step;
-        p.z += ((bz - p.z) / best) * step;
-        if (quick) pushOutOfWater(w, p, r, wades);
+        // of the water — one further out falls in (sim drownFrom) and stays
+        if (best > r) return;
+        p.x += ((bx - p.x) / best) * (best + 0.02);
+        p.z += ((bz - p.z) / best) * (best + 0.02);
+        pushOutOfWater(w, p, r, wades);
         return;
     }
     // the tiles straight beside it first: along a shore no corner catches

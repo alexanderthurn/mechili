@@ -17,6 +17,7 @@
     "hoofprints": true, // track marks instead of a body-wide wear trail
     "targets": { "ground": true, "air": false },
     "collisionRadius": 4.0,
+    "height": 7.5, // as drawn: it wades water up to half of it, deeper it drowns
     // too big for a gate's portcullis: it waits until the stone gate stands open
     "gateHuge": true,
     "soundSize": "large",

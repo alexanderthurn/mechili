@@ -5,8 +5,8 @@
  * It is dug into the board's height grid (TerrainGrid.digMoats) below the
  * world's water table (scenery WATER_LEVEL_Y, −1.1), so the lakes' own water
  * — and in winter their ice — shows in it. It is water like any other on the
- * board (water.ts): deeper than anyone wades, so ground units walk round to the
- * dam — what stands in it drowns; shots pass. In deep winter it is frozen over
+ * board (water.ts): 3.5 deep, so most ground units walk round to the dam (only
+ * the biggest wade it) — what falls in drowns; shots pass. In deep winter it is frozen over
  * until ground fire melts it. Its rectangles (moatRects) are where nothing is placed.
  *
  * The ring runs along the board's 4 wu tiles (the keep is 5 tiles wide).
@@ -34,7 +34,7 @@ const BANK_WIDTH = 3.5;
 const BANK_WAVE = 0.6;
 /** the dam's half width: 3 tiles */
 export const MOAT_DAM_HALF = 6;
-/** the bed (water) — deeper than anyone wades (water.ts WADE_STEPS) — and the ground just under the ice */
+/** the bed: 3.5 under the water table — who stands 8 tall wades it (half its height, water.ts) */
 export const MOAT_BED_Y = -4.6;
 /** the editor's water brush digs to this: waist-deep, the deepest one wades (water.ts WADE_STEPS) */
 export const WATER_BRUSH_BED_Y = -4;

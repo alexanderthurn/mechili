@@ -17,6 +17,7 @@
     "burn": { "takenMult": 0.5 },
     "targets": { "ground": true, "air": true }, // a rifle reaches the crows too
     "collisionRadius": 0.95,
+    "height": 4.4, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "medium",
     "colliders": [{ "y": 1.2, "r": 0.8 }],
     "projectileSpeed": 160, // a bullet: fast and flat

@@ -10,6 +10,7 @@
     "burn": { "takenMult": 1.1 },
     "targets": { "ground": true, "air": true }, // picks off anything
     "collisionRadius": 1.0,
+    "height": 4.0, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "medium",
     "colliders": [{ "y": 1.1, "r": 0.75 }],
     "projectileSpeed": 100,

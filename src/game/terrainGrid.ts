@@ -16,7 +16,7 @@
 import type { BufferAttribute, BufferGeometry } from 'three';
 import { detCos, detSin } from './detMath';
 import { inMoat, moatDepth, moatRects, ICE_TOP_Y, MOAT_BED_Y, MOAT_ICE_Y, MOAT_MAX_GROUND, MOAT_MAX_KEEP, MOAT_MIN_GROUND, MOAT_OUTER, type MoatSite } from './moat';
-import { waterOf, type WaterMap } from './water';
+import { WATER_TILE, waterOf, type WaterMap } from './water';
 
 /**
  * How much of a deformation heals at the start of each later battle: 1 = the
@@ -128,7 +128,9 @@ export class TerrainGrid {
      */
     digMoats(sites: readonly MoatSite[], frozen: boolean): void {
         this.reset();
+        // frozen: what stands on it stands on the ice's top (sample); the ground keeps its depth under it
         this.iceTop = frozen ? ICE_TOP_Y : null;
+        this.openIce = null;
         for (const m of sites) {
             const rect = this.nodeRect(m.x - MOAT_OUTER - 2, m.z - MOAT_OUTER - 2, m.x + MOAT_OUTER + 2, m.z + MOAT_OUTER + 2);
             if (!rect) continue;
@@ -145,11 +147,27 @@ export class TerrainGrid {
         // the water as it lies under the ice too (where it melts)
         this.wetGround = { revision: this.baseRevision, heights: this.heights.slice(), moats: sites.flatMap((m) => moatRects(m)) };
         this.waterKept.revision = -1;
-        if (frozen && (sites.length > 0 || this.hasWater())) {
-            // frozen over: the ground just under the ice, the banks above it as they are
-            for (let i = 0; i < this.heights.length; i++) if (this.heights[i]! < MOAT_ICE_Y) this.heights[i] = MOAT_ICE_Y;
-            this.noteDeformed({ x0: 0, x1: this.nx - 1, z0: 0, z1: this.nz - 1 });
-        }
+    }
+
+    /** the tiles (water.ts) whose ice has melted this battle: there one stands on the bed again; null = none */
+    private openIce: Uint8Array | null = null;
+
+    /** the ice on tile `i` (water.ts tiles, rows along +z) melted (sim meltIce): until the moats are dug again */
+    openIceTile(i: number): void {
+        const cols = (this.nx - 1) / 2;
+        this.openIce ??= new Uint8Array(cols * ((this.nz - 1) / 2));
+        this.openIce[i] = 1;
+    }
+
+    /** whether ice lies at a world point: frozen, and not melted there */
+    private iceAt(x: number, z: number): boolean {
+        if (this.iceTop === null) return false;
+        if (!this.openIce) return true;
+        const cols = (this.nx - 1) / 2;
+        const c = Math.floor((x + this.halfW) / WATER_TILE);
+        const r = Math.floor((z + this.halfH) / WATER_TILE);
+        if (c < 0 || r < 0 || c >= cols || r >= (this.nz - 1) / 2) return true;
+        return this.openIce[r * cols + c] !== 1;
     }
 
     /** the ground with its moats dug, not frozen (digMoats); stale once the relief is filled anew */
@@ -160,7 +178,7 @@ export class TerrainGrid {
     water(): WaterMap | null {
         if (this.waterKept.revision !== this.baseRevision) {
             const dug = this.wetGround?.revision === this.baseRevision ? this.wetGround : null;
-            this.waterKept = { revision: this.baseRevision, water: waterOf(dug?.heights ?? this.base, this.nx, this.nz, this.halfW, this.halfH, dug?.moats) };
+            this.waterKept = { revision: this.baseRevision, water: waterOf(dug?.heights ?? this.base, this.nx, this.nz, this.halfW, this.halfH, { depth: ICE_TOP_Y - MOAT_BED_Y, rects: dug?.moats ?? [] }) };
         }
         return this.waterKept.water;
     }
@@ -206,7 +224,7 @@ export class TerrainGrid {
     /** height at a world point — bilinear between nodes, clamped to the board edge outside it */
     sample(x: number, z: number): number {
         const y = this.blend(this.heights, x, z);
-        return this.iceTop !== null && y < this.iceTop ? this.iceTop : y;
+        return this.iceTop !== null && y < this.iceTop && this.iceAt(x, z) ? this.iceTop : y;
     }
 
     /** the bilinear blend of `h` (a lattice like heights) at a world point */
@@ -259,7 +277,7 @@ export class TerrainGrid {
         const h01 = h[i + this.nx]!;
         const h11 = h[i + this.nx + 1]!;
         const y = tx + tz <= 1 ? h00 + (h10 - h00) * tx + (h01 - h00) * tz : h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
-        return this.iceTop !== null && y < this.iceTop ? this.iceTop : y;
+        return this.iceTop !== null && y < this.iceTop && this.iceAt(x, z) ? this.iceTop : y;
     }
 
     /**

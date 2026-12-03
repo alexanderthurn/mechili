@@ -51,6 +51,8 @@ import {
     getUnitVisualHeight,
 } from './unitModels';
 import { BATCHED_LAYER } from './batchedLayer';
+import { waterGroundAt, worldHeightAt } from './map';
+import { ICE_TOP_Y } from './moat';
 import { THEME } from '../theme';
 import { assetUrl, onAssetOverlaySwitch } from './assets';
 
@@ -1519,7 +1521,12 @@ type StuckSlot = {
     root: Object3D | null;
     /** {@link attach}'s world matrix when the shaft was last placed — unchanged means nothing to do */
     last: Matrix4 | null;
+    /** afloat on open water: gone at this time (performance.now ms); undefined = it stays */
+    goneAt?: number;
 };
+
+/** how long an arrow floats on open water before it is gone (ms) */
+const AFLOAT_MS = 4000;
 
 export type StuckAttachRef = {
     mesh: Object3D;
@@ -2306,6 +2313,20 @@ export class StuckBoltRenderer {
                 attach ??= root;
             }
 
+            // into water: it doesn't stick — on the ice it lies flat where it skidded, on open water
+            // it floats flat a while (the surface, not the bed under it)
+            let afloat = false;
+            if (!root) {
+                const bed = waterGroundAt(this.pos.x, this.pos.z);
+                if (bed < ICE_TOP_Y - 0.05) {
+                    const onIce = worldHeightAt(this.pos.x, this.pos.z) > bed + 0.05;
+                    this.dir.y = 0;
+                    if (this.dir.lengthSq() < 1e-8) this.dir.set(1, 0, 0);
+                    this.dir.normalize();
+                    this.pos.y = ICE_TOP_Y + (e.style === 'largeArrow' ? 0.06 : 0.03);
+                    afloat = !onIce;
+                }
+            }
             this.quat.setFromUnitVectors(this.fwd, this.dir);
             const base = e.style === 'largeArrow' ? this.largeScale : this.arrowScale;
             applyProjectileScale(this.scratchScale, base, e.scale);
@@ -2326,6 +2347,7 @@ export class StuckBoltRenderer {
                 slot.root = null;
                 slot.last = null;
             }
+            slot.goneAt = afloat ? performance.now() + AFLOAT_MS : undefined;
             // instance i is slot i: placed now, touched again only when its unit moves
             this.mesh.setMatrixAt(this.write, this.matrix);
             this.write = (this.write + 1) % cap;
@@ -2354,8 +2376,16 @@ export class StuckBoltRenderer {
         roots.length = 0;
         let dirty = this.mesh.count !== n || this.spawned;
         this.spawned = false;
+        const now = performance.now();
         for (let i = 0; i < n; i++) {
             const slot = this.slots[i]!;
+            if (slot.goneAt !== undefined && now >= slot.goneAt) {
+                // drifted off / sank: drawn at no size from now on
+                slot.goneAt = undefined;
+                this.mesh.setMatrixAt(i, this.matrix.makeScale(0, 0, 0));
+                dirty = true;
+                continue;
+            }
             const root = slot.root;
             if (!slot.attach || !root) continue;
             const ud = root.userData;

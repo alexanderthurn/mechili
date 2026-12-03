@@ -15,6 +15,7 @@
     "burn": { "takenMult": 0 }, // a furnace on legs
     "targets": { "ground": true, "air": false }, // ground only
     "collisionRadius": 4.0, // a circle — his head and rump still reach past it (a test value)
+    "height": 13.8, // as drawn: it wades water up to half of it, deeper it drowns
     // too big for a gate's portcullis: it waits until the stone gate stands open
     "gateHuge": true,
     "soundSize": "large",
@@ -37,7 +38,6 @@
     "splashRadius": 5, // the round splash where the flame comes down (flameShape) — full damage, less behind cover
     "buildingDamageMult": 0.5, // anti-swarm: stone and timber only scorch
     "speed": 2.5,
-    "wades": { "depth": 3, "speed": 0.5 }, // waist-deep through all painted water, at half its speed
     "turnRate": 0.15, // the body turns slowly (≈ 9°/s) after the target; the head is on it first
     "turnMove": "pivot",
     "sandWeight": 1.6,

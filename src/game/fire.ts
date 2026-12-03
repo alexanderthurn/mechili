@@ -811,6 +811,20 @@ export class HazardField {
         return consumed;
     }
 
+    /** put out the burning cells whose centre `wet` says is on water (row by row: deterministic) */
+    quench(now: number, wet: (x: number, z: number) => boolean): void {
+        for (let i = 0; i < this.fireUntil.length; i++) {
+            if (this.fireUntil[i]! <= now) continue;
+            const cx = i % this.cellCols;
+            const c = this.cellCenter(cx, (i - cx) / this.cellCols);
+            if (!wet(c.x, c.z)) continue;
+            this.fireList = null;
+            this.fireUntil[i] = 0;
+            this.fireDps[i] = 0;
+            this.fireTint[i] = 0;
+        }
+    }
+
     /** expire finished fire cells (call each sim step) */
     tickFire(now: number): void {
         this.fireList = null;

@@ -34,6 +34,7 @@ import {
     type ElevationMode,
 } from './terrainCombat';
 import type { TerrainGrid } from './terrainGrid';
+import { ICE_TOP_Y } from './moat';
 import { dryLike, pushOutOfWater, WADE_STEPS, WATER_TILE, wadeStep, waterRects, waterTileAt, type WaterMap } from './water';
 import { DEFAULT_SETTINGS, type LevelingSettings, type TowerSettings } from './settings';
 import {
@@ -486,6 +487,14 @@ export interface Actor {
     climb?: { x0: number; z0: number; x1: number; z1: number; t: number; jump: boolean; cross: Crossing };
     /** a rolling tower standing at a wall */
     docked?: boolean;
+    /** fell into water deeper than half its height (sim time): it does nothing more and goes under, DROWN_SECONDS later dead */
+    drownFrom?: number;
+    /** the ice melted under it, in water it can stand in: it does nothing until then (sim time) — "oh, I'm in the water" */
+    dazedUntil?: number;
+    /** render: the ground height it is shown at, and how fast it is falling to the ground there (a sudden drop) */
+    shownGroundY?: number;
+    fallSpeed?: number;
+    fallClock?: number;
     /** it fell with a ladder (sim time), from how high (render) */
     fellAt?: number;
     fellFrom?: number;
@@ -1362,11 +1371,21 @@ interface WallBox {
     top: number;
 }
 
-/** whose the water's rectangles are in the way-round boxes — nobody's, not a wall, not a target: one per step (water.ts WADE_STEPS; [0] unused): who wades that deep walks through (UnitType.wades) */
+/** whose the water's rectangles are in the way-round boxes — nobody's, not a wall, not a target: one per step (water.ts WADE_STEPS; [0] unused): who wades that deep walks through (half its UnitType.height) */
 const WATER_OWNERS = Array.from({ length: WADE_STEPS.length + 1 }, () => ({ unit: { id: -1, type: {} }, index: -1, alive: true }) as unknown as Actor);
 const WATER_OWNER_SET = new Set(WATER_OWNERS);
 /** the share of its full health one in water too deep for it loses each second */
-const DROWN_PER_SECOND = 0.25;
+/** how long one fallen into water too deep for it takes to go under (s) */
+export const DROWN_SECONDS = 1.5;
+/** how long one stands dazed when the ice melts under it (s) */
+const WATER_DAZE_SECONDS = 0.8;
+/** render: a drop this sudden (wu in one frame) is a fall, not a slope — it falls (gravity, wu/s²) */
+const FALL_FROM = 0.4;
+const FALL_GRAVITY = 9;
+/** how deep a drowned body lies in the water it floats on (wu) */
+const DROWNED_FLOAT = 0.25;
+/** how fast one walks in water it stands in (deeper than a ford) */
+const WADE_SPEED = 0.6;
 /** how far past ground fire the ice melts (wu) */
 const MELT_REACH = 6;
 
@@ -2081,6 +2100,8 @@ export class BattleSim {
     private crushingHammer = false;
     /** set while fire deals damage (a flamethrower's flame, burn, ground fire) — its kills char (see kill) */
     private burningKill = false;
+    /** kill(): it went under in water — no gore, no body left (see drownFrom) */
+    private drowningKill = false;
     /** scratch points for pushApart's hull spines */
     private readonly spineA = { x: 0, z: 0 };
     private readonly spineB = { x: 0, z: 0 };
@@ -2542,7 +2563,7 @@ export class BattleSim {
         const step = this.waterStepUnder(a);
         // too deep for it: it can't walk, only struggle out (pushOutOfWater)
         if (step > this.wadeStepOf(a)) m = 0;
-        else if (step > 0) m *= a.unit.type.wades?.speed ?? 1;
+        else if (step > 0) m *= WADE_SPEED;
         return m;
     }
 
@@ -3461,6 +3482,14 @@ export class BattleSim {
         this.hitSeq++;
         this.hazards.tickFire(this.elapsed);
         this.meltIce();
+        // no fire on open water (it melted the ice first, above)
+        const water = this.water;
+        if (water && water.rects.length > 0) {
+            this.hazards.quench(this.elapsed, (x, z) => {
+                const i = waterTileAt(water, x, z);
+                return i >= 0 && water.deep[i]! > 0;
+            });
+        }
         // burning cells never leave oil behind when the flames go out
         this.hazards.consumeOilUnderFire(this.elapsed);
         this.hazards.igniteOilTouchingFire(this.elapsed);
@@ -3483,8 +3512,16 @@ export class BattleSim {
                 continue;
             }
             if (a.unit.type.extra) continue;
-            // in water deeper than it wades: it drowns, fast
-            if (this.waterStepUnder(a) > this.wadeStepOf(a)) this.applyDrownDamage(a, a.maxHp * DROWN_PER_SECOND * dt);
+            // in water deeper than half its height: it falls in and goes under
+            if (a.drownFrom === undefined && this.waterStepUnder(a) > this.wadeStepOf(a)) a.drownFrom = this.elapsed;
+            if (a.drownFrom !== undefined) {
+                if (this.elapsed - a.drownFrom >= DROWN_SECONDS - 1e-9) {
+                    this.drowningKill = true;
+                    this.kill(a, null, a.hp);
+                    this.drowningKill = false;
+                }
+                continue;
+            }
             if (a.unit.type.structure) {
                 // buildings stand in fire without taking any: what burns a
                 // stronghold down is an army, never a spill or a breath
@@ -3546,14 +3583,6 @@ export class BattleSim {
     }
 
     /** DoT / environmental damage: no pack XP attribution */
-    private applyDrownDamage(target: Actor, amount: number): void {
-        if (amount <= 0 || !target.alive) return;
-        this.noteTaken(target, amount, Math.min(amount, Math.max(0, target.hp)));
-        target.hp -= amount;
-        target.hurtTimer = HURT_BAR_SECONDS;
-        if (target.hp <= 0) this.kill(target, null, amount);
-    }
-
     private applyBurnDamage(
         target: Actor,
         amount: number,
@@ -5194,7 +5223,17 @@ export class BattleSim {
             // the board renders flat against sloped/hilly outer terrain. Purely
             // cosmetic (mesh.position.y only): the sim itself walks the flat
             // plane (see feetY), so this can't affect determinism.
-            const groundY = worldHeightAt(a.rx, a.rz) + GROUND_UNIT_Y;
+            let groundY = worldHeightAt(a.rx, a.rz) + GROUND_UNIT_Y;
+            // the ground dropped away under it (the ice melted): it falls in, it doesn't snap down
+            const shown = a.shownGroundY;
+            const fallDt = Math.max(0, Math.min(0.1, timeSeconds - (a.fallClock ?? timeSeconds)));
+            if (shown !== undefined && (groundY < shown - FALL_FROM || (a.fallSpeed ?? 0) > 0) && groundY < shown) {
+                a.fallSpeed = (a.fallSpeed ?? 0) + FALL_GRAVITY * fallDt;
+                groundY = Math.max(groundY, shown - a.fallSpeed * fallDt);
+                if (groundY <= worldHeightAt(a.rx, a.rz) + GROUND_UNIT_Y) a.fallSpeed = 0;
+            } else a.fallSpeed = 0;
+            a.shownGroundY = groundY;
+            a.fallClock = timeSeconds;
             if (!a.mesh.userData.animated && !a.mesh.userData.instancedSkin) {
                 const lean = a.unit.type.walkLean ?? 1;
                 const cadence = a.unit.type.walkCadence ?? 1;
@@ -5212,7 +5251,8 @@ export class BattleSim {
                 a.mesh.rotation.x = -0.06 * lean * moving;
             } else {
                 const conform = skin ? groundConformOf(a.unit.type.modelId ?? a.unit.type.id) : null;
-                if (conform && skin && a.alive) conformToGround(a.mesh, conform, skin, a.rx, a.rz, GROUND_UNIT_Y);
+                // (falling: the plain fall above — the ground it would fit lies below it yet)
+                if (conform && skin && a.alive && !(a.fallSpeed ?? 0)) conformToGround(a.mesh, conform, skin, a.rx, a.rz, GROUND_UNIT_Y);
                 else a.mesh.position.y = groundY;
             }
             if (a.climb) {
@@ -5227,6 +5267,13 @@ export class BattleSim {
                 // off a ladder that was pushed over
                 const t = (this.elapsed - a.fellAt) / 0.45;
                 if (t < 1) a.mesh.position.y += (a.fellFrom ?? 0) * (1 - t * t);
+            } else if (a.drownFrom !== undefined) {
+                // fallen in: down into the water to its chest, then up to float, tipping as it goes —
+                // ending where the drowned body lies afloat (kill: the tip-over at the surface)
+                const t = Math.min(1, Math.max(0, (this.elapsed - a.drownFrom) / DROWN_SECONDS));
+                const deep = ICE_TOP_Y - (a.unit.type.height ?? 2 * a.radius) * 0.55;
+                a.mesh.position.y = deep + (ICE_TOP_Y - DROWNED_FLOAT - deep) * t * t;
+                a.mesh.rotation.x += t * 0.6;
             }
         } else {
             // climb from deployment hover (ground + DEPLOY_AIR_Y) to the combat
@@ -5479,7 +5526,8 @@ export class BattleSim {
         const t = target.unit.type;
         // burned to death on the ground: no gore — it chars and slumps flat (see the crush branch)
         const charred = this.burningKill && !t.structure && !t.flying && target.altitude <= 0;
-        const wear = charred ? 'ash' : resolveDeathWear(t);
+        // gone under in water: no gore — it lies on the bed (the tip-over below, at the ground there)
+        const wear = charred ? 'ash' : this.drowningKill ? 'none' : resolveDeathWear(t);
         // normalize the killing-blow direction so death gore jets along it
         const klen = knockDir ? hypot(knockDir.x, knockDir.z) : 0;
         const structureHeight = t.structure
@@ -5592,7 +5640,8 @@ export class BattleSim {
                           tipX: amount * 0.28,
                           tipZ: (target.index % 2 ? 1 : -1) * (amount + (target.index % 4) * 0.05),
                       };
-            const groundY = worldHeightAt(target.x, target.z) + GROUND_UNIT_Y;
+            // drowned: it floats, lying on the surface (half in it), not on the bed
+            const groundY = this.drowningKill ? ICE_TOP_Y - DROWNED_FLOAT : worldHeightAt(target.x, target.z) + GROUND_UNIT_Y;
             const dropHeight = target.mesh.position.y - groundY;
             // Any unit currently aloft (crow, rocket, Sky Lift wizard, …) tumbles
             // down — do not key only on UnitType.flying or Sky Lift deaths snap
@@ -5783,6 +5832,12 @@ export class BattleSim {
                 continue;
             }
             if (a.docked) continue;
+            // gone into the water: it does nothing more — or fell in, for a moment
+            if (a.drownFrom !== undefined) continue;
+            if (a.dazedUntil !== undefined) {
+                if (this.elapsed < a.dazedUntil - 1e-9) continue;
+                a.dazedUntil = undefined;
+            }
             const ladder = this.pushers.get(a);
             if (ladder) {
                 faceToward(a, detAtan2(-(ladder.ax - a.x), -(ladder.az - a.z)), dt);
@@ -8315,9 +8370,9 @@ export class BattleSim {
         return `${team}${huge ? ':huge' : ''}${wades ? `:w${wades}` : ''}`;
     }
 
-    /** how deep `a` wades: the step of water it walks through (water.ts), 0 = fords only */
+    /** how deep `a` wades: the step of water it walks through (water.ts) — up to half its height */
     private wadeStepOf(a: Actor): number {
-        return wadeStep(a.unit.type.wades?.depth);
+        return wadeStep((a.unit.type.height ?? a.unit.type.collisionRadius * 2) / 2);
     }
 
     /** the water's step under one walking on the board (0 = none, a ford, or it flies, stands on a wall, walks in) */
@@ -8333,6 +8388,7 @@ export class BattleSim {
         const water = this.water;
         if (!ice || !water || !this.config.waterFrozen) return;
         let melted = false;
+        const first = this.meltedTiles.length;
         const reach = Math.ceil(MELT_REACH / WATER_TILE);
         this.hazards.forEachFireCell(this.elapsed, (x, z) => {
             const c0 = Math.floor((x + water.halfW) / WATER_TILE);
@@ -8349,12 +8405,23 @@ export class BattleSim {
                     const dz = z - Math.max(tz, Math.min(tz + WATER_TILE, z));
                     if (dx * dx + dz * dz > MELT_REACH * MELT_REACH) continue;
                     water.deep[i] = ice.deep[i]!;
+                    // what stands there stands on the bed now (TerrainGrid.sample)
+                    this.config.terrain?.openIceTile(i);
                     this.meltedTiles.push(i);
                     melted = true;
                 }
             }
         });
-        if (melted) water.rects = waterRects(water);
+        if (!melted) return;
+        water.rects = waterRects(water);
+        // who stood on it falls in: deeper than it stands, it drowns (stepHazards); else it is dazed a moment
+        const now = new Set(this.meltedTiles.slice(first));
+        for (const a of this.actors) {
+            if (!a.alive || a.drownFrom !== undefined) continue;
+            const step = this.waterStepUnder(a);
+            if (step === 0 || step > this.wadeStepOf(a) || !now.has(waterTileAt(water, a.x, a.z))) continue;
+            a.dazedUntil = this.elapsed + WATER_DAZE_SECONDS;
+        }
     }
 
     /**

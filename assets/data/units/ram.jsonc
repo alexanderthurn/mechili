@@ -10,6 +10,7 @@
     "meshScale": 1.9,
     "targets": { "ground": true, "air": false },
     "collisionRadius": 2.4,
+    "height": 5.4, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "large",
     "colliders": [{ "y": 1.2, "r": 1.2 }],
     "siege": true, // marked walls, then the nearest wall or gate, then buildings; units last

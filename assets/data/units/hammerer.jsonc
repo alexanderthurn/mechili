@@ -11,6 +11,7 @@
     "burn": { "takenMult": 0.85 },
     "targets": { "ground": true, "air": false }, // AA is a later tech (like Arclight)
     "collisionRadius": 1.1,
+    "height": 4.9, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "medium",
     "colliders": [{ "y": 1.0, "r": 0.85 }],
     "projectileSpeed": 75,

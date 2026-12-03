@@ -10,6 +10,7 @@
     "meshScale": 1.2, // half of prior 2.4
     "targets": { "ground": true, "air": false },
     "collisionRadius": 1.5,
+    "height": 2.8, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "medium",
     "colliders": [
         { "y": 0.7, "r": 0.95 },
