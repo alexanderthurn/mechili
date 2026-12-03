@@ -45,7 +45,7 @@
     "name": "弩炮"
   },
   "shield": {
-    "name": "护盾石"
+    "name": "护盾"
   },
   "rocket": {
     "name": "火焰弩矢"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "棱镜炮"
+  },
+  "wall": {
+    "name": "城墙"
+  },
+  "gate": {
+    "name": "城门"
   }
 }

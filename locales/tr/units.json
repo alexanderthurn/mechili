@@ -45,7 +45,7 @@
     "name": "Balista"
   },
   "shield": {
-    "name": "Koruma Taşı"
+    "name": "Kalkan"
   },
   "rocket": {
     "name": "Alev Oku"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Prizma Topu"
+  },
+  "wall": {
+    "name": "Sur"
+  },
+  "gate": {
+    "name": "Kapı"
   }
 }

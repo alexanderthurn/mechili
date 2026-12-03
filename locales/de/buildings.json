@@ -28,7 +28,7 @@
     "description": "+{{gain}} Vorräte jetzt. Nächster Einsatz: −{{debt}}. Einmal pro Runde."
   },
   "ward_dome": {
-    "name": "Ward-Kuppel",
+    "name": "Schutzkuppel",
     "description": "Absorbiert gegnerische Projektile, die in die Kuppel eindringen (Radius {{radius}}, Höhe {{height}}). Der Pool entspricht den HP dieser Einheit."
   },
   "homing_fire_bolt": {

@@ -181,7 +181,7 @@ export function buildingAbilities(type: UnitType): BuildingAbility[] {
     if (type.shield) {
         out.push({
             icon: 'ability-ward',
-            name: buildingAbilityName('ward_dome', 'Ward dome'),
+            name: buildingAbilityName('ward_dome', 'Shield dome'),
             description: buildingAbilityDescription(
                 'ward_dome',
                 `Absorbs enemy projectiles that cross into a dome (radius ${type.shield.radius}, height ${type.shield.height}). Pool is this unit’s HP.`,

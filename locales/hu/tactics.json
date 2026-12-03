@@ -25,7 +25,7 @@
   },
   "bigMeteor": {
     "name": "Meteor",
-    "description": "Jelölj egy kis kört bárhol. Másodpercekkel a csata kezdete után egy meteor mindent elsöpör ott – csak a ward kupolák védenek (és fizetnek érte)."
+    "description": "Jelölj egy kis kört bárhol. Másodpercekkel a csata kezdete után egy meteor mindent elsöpör ott – csak a pajzskupolák védenek (és fizetnek érte)."
   },
   "spawnCrows": {
     "name": "Varjúlovasok idézése",

@@ -45,7 +45,7 @@
     "name": "발리스타"
   },
   "shield": {
-    "name": "방호석"
+    "name": "방패"
   },
   "rocket": {
     "name": "화염 볼트"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "프리즘 캐논"
+  },
+  "wall": {
+    "name": "성벽"
+  },
+  "gate": {
+    "name": "성문"
   }
 }

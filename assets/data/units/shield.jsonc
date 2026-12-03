@@ -1,6 +1,6 @@
 {
     "id": "shield",
-    "name": "Ward Stone",
+    "name": "Shield",
     "cost": 100,
     "footprint": { "cols": 2, "rows": 2 },
     "formation": { "cols": 1, "rows": 1 },

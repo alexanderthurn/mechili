@@ -54,7 +54,7 @@
     "name": "Rammbock"
   },
   "shield": {
-    "name": "Schutzstein"
+    "name": "Schild"
   },
   "rocket": {
     "name": "Feuerblitz"
@@ -93,7 +93,7 @@
     "name": "Prismenkanone"
   },
   "wall": {
-    "name": "Steinmauer"
+    "name": "Mauer"
   },
   "gate": {
     "name": "Tor"

@@ -23,8 +23,8 @@ Game / brand terms. Prefer these over literal MT. Keep brands untranslated.
 | charge (one use on spell strip) | **Aufladung** | Ladung (cargo) | “grants one charge” |
 | supply / supplies | **Vorrat** / **Vorräte** | Lieferung | Refund / economy |
 | Matchmaking | **Spielersuche** | Partnervermittlung, Matchmaking | Locked for DE |
-| Ward dome | **Schutzkuppel** | Kuppel des Ward | Locked |
-| Ward Stone | **Schutzstein** | Ward Stone | Locked with Schutzkuppel |
+| Shield dome (once Ward dome) | **Schutzkuppel** | Kuppel des Ward, Ward-Kuppel | Locked |
+| Shield (the extra, once Ward Stone) | **Schild** | Ward Stone, Schutzstein | Short on purpose: little room on the icons |
 | Webweaver | **Netzweber** | Webweaver | DE gag/name pass |
 | Flanky Shadow | **Flankenschatten** | Flanky Shadow | |
 | Lady Lecture | **Frau Vortrag** | Lady Lecture | |

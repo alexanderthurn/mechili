@@ -45,7 +45,7 @@
     "name": "Ballista"
   },
   "shield": {
-    "name": "Beschermsteen"
+    "name": "Schild"
   },
   "rocket": {
     "name": "Vuurbout"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Prismakanon"
+  },
+  "wall": {
+    "name": "Muur"
+  },
+  "gate": {
+    "name": "Poort"
   }
 }

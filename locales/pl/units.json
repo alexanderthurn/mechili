@@ -45,7 +45,7 @@
     "name": "Balista"
   },
   "shield": {
-    "name": "Kamień ochronny"
+    "name": "Tarcza"
   },
   "rocket": {
     "name": "Ognisty bełt"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Działo pryzmatyczne"
+  },
+  "wall": {
+    "name": "Mur"
+  },
+  "gate": {
+    "name": "Brama"
   }
 }

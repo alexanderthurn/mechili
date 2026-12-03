@@ -45,7 +45,7 @@
     "name": "バリスタ"
   },
   "shield": {
-    "name": "護りの石"
+    "name": "盾"
   },
   "rocket": {
     "name": "火炎ボルト"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "プリズム砲"
+  },
+  "wall": {
+    "name": "壁"
+  },
+  "gate": {
+    "name": "門"
   }
 }

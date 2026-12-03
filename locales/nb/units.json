@@ -45,7 +45,7 @@
     "name": "Ballista"
   },
   "shield": {
-    "name": "Beskyttelsesstein"
+    "name": "Skjold"
   },
   "rocket": {
     "name": "Brannbolt"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Prismekanon"
+  },
+  "wall": {
+    "name": "Mur"
+  },
+  "gate": {
+    "name": "Port"
   }
 }

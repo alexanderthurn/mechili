@@ -45,7 +45,7 @@
     "name": "Balista"
   },
   "shield": {
-    "name": "Ochranný kámen"
+    "name": "Štít"
   },
   "rocket": {
     "name": "Ohnivá střela"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Hranolové dělo"
+  },
+  "wall": {
+    "name": "Zeď"
+  },
+  "gate": {
+    "name": "Brána"
   }
 }

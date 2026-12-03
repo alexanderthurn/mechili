@@ -45,7 +45,7 @@
     "name": "Balista"
   },
   "shield": {
-    "name": "Piedra protectora"
+    "name": "Escudo"
   },
   "rocket": {
     "name": "Rayo de fuego"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Cañón de prisma"
+  },
+  "wall": {
+    "name": "Muro"
+  },
+  "gate": {
+    "name": "Puerta"
   }
 }

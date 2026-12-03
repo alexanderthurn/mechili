@@ -63,7 +63,7 @@
     "extra": "Extra",
     "attacksGround": "Attacks ground",
     "attacksAir": "Attacks air",
-    "shield": "Ward dome",
+    "shield": "Shield dome",
     "rocket": "Homing bolt"
   },
   "spell": {

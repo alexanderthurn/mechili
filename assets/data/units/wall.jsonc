@@ -1,6 +1,6 @@
 {
     "id": "wall",
-    "name": "Stone Wall",
+    "name": "Wall",
     "cost": 50,
     // one 6-cell piece (two tower tiles, four between), lying across the battlefield
     "footprint": { "cols": 6, "rows": 1 },

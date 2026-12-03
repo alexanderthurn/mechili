@@ -45,7 +45,7 @@
     "name": "Baliste"
   },
   "shield": {
-    "name": "Pierre de garde"
+    "name": "Bouclier"
   },
   "rocket": {
     "name": "Éclair de feu"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Canon à prisme"
+  },
+  "wall": {
+    "name": "Mur"
+  },
+  "gate": {
+    "name": "Porte"
   }
 }

@@ -28,7 +28,7 @@
     "description": "+{{gain}} supply now. Next deployment: −{{debt}}. Once per round."
   },
   "ward_dome": {
-    "name": "Ward dome",
+    "name": "Shield dome",
     "description": "Absorbs enemy projectiles that cross into a dome (radius {{radius}}, height {{height}}). Absorption capacity equals this unit’s HP."
   },
   "homing_fire_bolt": {

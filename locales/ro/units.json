@@ -45,7 +45,7 @@
     "name": "Balistă"
   },
   "shield": {
-    "name": "Piatră de protecție"
+    "name": "Scut"
   },
   "rocket": {
     "name": "Fulger de Foc"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Tun cu prismă"
+  },
+  "wall": {
+    "name": "Zid"
+  },
+  "gate": {
+    "name": "Poartă"
   }
 }

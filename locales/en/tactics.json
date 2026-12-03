@@ -5,7 +5,7 @@
   },
   "oilSpill": {
     "name": "Oil Spill",
-    "description": "Place two oil circles — outline during deploy; shortly after battle starts oil drips left-to-right onto the path (ward discs stay clear). Connected oil ignites as one field when fire touches it."
+    "description": "Place two oil circles — outline during deploy; shortly after battle starts oil drips left-to-right onto the path (shield discs stay clear). Connected oil ignites as one field when fire touches it."
   },
   "sellUnit": {
     "name": "Sell Pack",
@@ -25,7 +25,7 @@
   },
   "bigMeteor": {
     "name": "Meteor",
-    "description": "Mark a small circle anywhere. Seconds into the battle a meteor obliterates everything there — only ward domes protect (and pay for it)."
+    "description": "Mark a small circle anywhere. Seconds into the battle a meteor obliterates everything there — only shield domes protect (and pay for it)."
   },
   "spawnCrows": {
     "name": "Summon Crow Riders",
@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Storm Call",
-    "description": "Mark a wide circle anywhere. Small storm clouds gather high above and hurl lightning at random spots — bolts deal no damage but hex units in a wide splash (talents shut off, move slower) unless they have golden aura. Ward domes still block the strikes."
+    "description": "Mark a wide circle anywhere. Small storm clouds gather high above and hurl lightning at random spots — bolts deal no damage but hex units in a wide splash (talents shut off, move slower) unless they have golden aura. Shield domes still block the strikes."
   },
   "meteorShower": {
     "name": "Meteor Shower",
@@ -49,11 +49,11 @@
   },
   "fireSpill": {
     "name": "Fire Spill",
-    "description": "Pour a fire capsule like oil — it drips left-to-right shortly after battle starts and sets the path ablaze (ward discs stay clear). Connected oil ignites with it. Flame lasts this battle only."
+    "description": "Pour a fire capsule like oil — it drips left-to-right shortly after battle starts and sets the path ablaze (shield discs stay clear). Connected oil ignites with it. Flame lasts this battle only."
   },
   "dragonAttack": {
     "name": "Dragon Attack",
-    "description": "Draw the dragon’s strafing path (wider and longer than oil). It dives in and breathes fire along the corridor — the beam scorches units as it passes and paints the ground ablaze. Ward domes absorb the breath (and pay for it)."
+    "description": "Draw the dragon’s strafing path (wider and longer than oil). It dives in and breathes fire along the corridor — the beam scorches units as it passes and paints the ground ablaze. Shield domes absorb the breath (and pay for it)."
   },
   "poisonCloud": {
     "name": "Poison Cloud",

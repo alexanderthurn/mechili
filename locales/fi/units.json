@@ -45,7 +45,7 @@
     "name": "Ballista"
   },
   "shield": {
-    "name": "Suojakivi"
+    "name": "Kilpi"
   },
   "rocket": {
     "name": "Palopultti"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Prismatykki"
+  },
+  "wall": {
+    "name": "Muuri"
+  },
+  "gate": {
+    "name": "Portti"
   }
 }

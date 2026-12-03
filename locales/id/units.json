@@ -45,7 +45,7 @@
     "name": "Ballista"
   },
   "shield": {
-    "name": "Batu Pelindung"
+    "name": "Perisai"
   },
   "rocket": {
     "name": "Petir"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Meriam Prisma"
+  },
+  "wall": {
+    "name": "Tembok"
+  },
+  "gate": {
+    "name": "Gerbang"
   }
 }

@@ -45,7 +45,7 @@
     "name": "Ballista"
   },
   "shield": {
-    "name": "Védőkő"
+    "name": "Pajzs"
   },
   "rocket": {
     "name": "Tűzvillám"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Prizmaágyú"
+  },
+  "wall": {
+    "name": "Fal"
+  },
+  "gate": {
+    "name": "Kapu"
   }
 }

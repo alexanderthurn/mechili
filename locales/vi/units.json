@@ -45,7 +45,7 @@
     "name": "Ballista"
   },
   "shield": {
-    "name": "Đá hộ vệ"
+    "name": "Khiên"
   },
   "rocket": {
     "name": "Tia lửa"
@@ -82,5 +82,11 @@
   },
   "prismCannon": {
     "name": "Pháo lăng kính"
+  },
+  "wall": {
+    "name": "Tường"
+  },
+  "gate": {
+    "name": "Cổng"
   }
 }

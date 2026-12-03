@@ -72,7 +72,7 @@
     "name": "Battering Ram"
   },
   "shield": {
-    "name": "Ward Stone"
+    "name": "Shield"
   },
   "rocket": {
     "name": "Fire Bolt"
@@ -93,7 +93,7 @@
     "name": "Black Brood"
   },
   "wall": {
-    "name": "Stone Wall"
+    "name": "Wall"
   },
   "gate": {
     "name": "Gate"
