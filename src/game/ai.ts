@@ -1,3 +1,4 @@
+import { MOAT_COST } from './moat';
 import { quantizeWorld, quantizeYaw, type Action } from './actions';
 import { detCos, detSin } from './detMath';
 import { unlockCostFor } from './cards';
@@ -95,6 +96,7 @@ const SPENDS: ReadonlySet<Action['kind']> = new Set<Action['kind']>([
     'buyLevel',
     'buyLevelBatch',
     'buyStrongholdArcher',
+    'digMoat',
     'buyWallPost',
     'upgradeTower',
     'makeGate',
@@ -165,6 +167,8 @@ export class AiOpponent implements Opponent, ThinkingAi {
             /** the other seat of its side (2v2), for sending supply */
             allySeat?: SeatId | null;
             /** the Command Tower's army boosts: their tiers and the ones it owns */
+            /** whether the Stronghold's moat is on offer in this match (Shift+P, while it is being tried out) */
+            moatsOffered?: () => boolean;
             armyBoosts?: () => { settings: BoostSettings; attack: number; hp: number };
             /** the level this round's buys arrive at */
             roundRecruitLevel?: () => number;
@@ -765,6 +769,11 @@ export class AiOpponent implements Opponent, ThinkingAi {
             for (const w of walls) {
                 if (left() >= (w.type.wall?.upgradeCost ?? Infinity)) dispatch({ kind: 'upgradeTower', team: this.team, seat: this.seat, unitId: w.id });
             }
+        }
+        // a Defender with twice its price in hand digs the moat
+        if (style === 'defender' && this.ctx.moatsOffered?.() && economy.balance(this.seat) >= MOAT_COST * 2) {
+            const own = placement.allUnits().find((u) => u.seat === this.seat && u.type.baseAnchor === 'stronghold' && placement.moatRefusal(u) === null && placement.unitsInMoat(u).length === 0);
+            if (own) dispatch({ kind: 'digMoat', team: this.team, seat: this.seat, unitId: own.id });
         }
         // a Defender's last use of its share: archers on the Stronghold's battlements
         if (style === 'defender') {

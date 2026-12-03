@@ -281,6 +281,8 @@ export interface SelectionInfo {
     towerUpgrade?: { cost: number; affordable: boolean; maxed: boolean; maxLevel: number };
     /** experiment: a wall's walkway — buyable, or already built */
     wallWalk?: { cost: number; affordable: boolean; built: boolean };
+    /** the Stronghold's moat (moat.ts); `blocked`: something not mine stands in the ring; `sells`: how many of mine go for nothing */
+    moat?: { cost: number; affordable: boolean; built: boolean; blocked: boolean; sells: number };
     /** experiment: archers posted on that walkway */
     wallPosts?: { cost: number; owned: number; max: number; affordable: boolean };
     /** a wall of mine: turn it into a gate (`typeId`, one way); `archers`: posted archers would go */
@@ -365,6 +367,11 @@ export class Hud {
     onRecruitLevel: (() => void) | null = null;
     onUpgradeTower: (() => void) | null = null;
     onBuildWallWalk: (() => void) | null = null;
+    onDigMoat: (() => void) | null = null;
+    /** the mouse is on the moat tile (asked each frame: the panel rebuilds its tiles under the mouse) */
+    get moatHovered(): boolean {
+        return this.panel.querySelector('[data-moat]:hover') !== null;
+    }
     onBuyWallPost: (() => void) | null = null;
     onMakeGate: (() => void) | null = null;
     /** a group panel tile (groupActions.ts) */
@@ -1140,6 +1147,7 @@ export class Hud {
             else if (button.dataset.recruit) this.onRecruitLevel?.();
             else if (button.dataset.towerupgrade) this.onUpgradeTower?.();
             else if (button.dataset.wallwalk) this.onBuildWallWalk?.();
+            else if (button.dataset.moat) this.onDigMoat?.();
             else if (button.dataset.wallpost) this.onBuyWallPost?.();
             else if (button.dataset.makegate) this.onMakeGate?.();
             else if (button.dataset.group) this.onGroupAction?.(button.dataset.group as GroupTileInfo['id']);
@@ -3423,6 +3431,22 @@ export class Hud {
                 }),
                 cost: ww.built ? undefined : ww.cost,
                 state: ww.built ? 'owned' : ww.affordable ? 'buy' : 'locked',
+            });
+        }
+        if (info.moat) {
+            const m = info.moat;
+            tiles.push({
+                data: 'data-moat="1"',
+                icon: 'ability-ward',
+                title: t('hud:moat', { defaultValue: 'Moat' }),
+                desc: m.blocked
+                    ? t('hud:moatBlocked', { defaultValue: 'Something that isn’t yours stands where the moat would run.' })
+                    : t('hud:moatDesc', {
+                          defaultValue:
+                              'Digs a moat around the Stronghold for the rest of the match. Ground units only get in over the dam at the front. In deep winter it freezes over and anyone can cross.',
+                      }) + (m.sells > 0 ? ' ' + t('hud:moatSells', { n: m.sells, defaultValue: 'What stands in the way (marked red, {{n}}) is sold for 0.' }) : ''),
+                cost: m.built ? undefined : m.cost,
+                state: m.built ? 'owned' : m.affordable && !m.blocked ? 'buy' : 'locked',
             });
         }
         if (info.wallPosts) {

@@ -220,8 +220,9 @@ import {
     outerSamplerFromMesh,
     type LandscapeData,
 } from './landscape';
-import type { Weather } from './weather';
+import { sceneFrozen, sceneIndexForRound, type Weather } from './weather';
 import { seasonsModeOption } from './seasons';
+import { MOAT_COST, type MoatSite } from './moat';
 import {
     screenToTerrain,
     PlacementController,
@@ -2173,6 +2174,7 @@ export class Game {
             }
         }
         this.placement.roster = this.seats;
+        this.placement.carriesLadder = (u) => ladderReach(u, (seat, typeId, techId) => this.unitHasTech(seat, typeId, techId), this.types) > 0;
         this.hpBars.roster = this.seats;
         this.conversionFx.roster = this.seats;
         // Before the dispatcher: its forgeSpellsOf closure narrows the shelf
@@ -2238,7 +2240,6 @@ export class Game {
         // freeze upgrade-arrow intel at phase start (survives enemy leveling mid-deploy)
         this.placement.upgradeReadyAtCapture = (unit) => this.packUpgradeReady(unit, unit.level, unit.xp);
         // world tech icons — phase-start intel while fogged, live after reveal
-        this.placement.carriesLadder = (u) => ladderReach(u, (seat, typeId, techId) => this.unitHasTech(seat, typeId, techId), this.types) > 0;
         this.placement.ownedTechIcons = (unit) => {
             if (unit.type.structure) return [];
             const selected = techsForUnit(unit.type, this.types, this.loadoutOf(unit.seat));
@@ -2852,6 +2853,11 @@ export class Game {
             const unit = this.placement.selectedUnit;
             if (!unit || this.phase !== 'build' || unit.team !== 'player' || !unit.type.wall) return;
             this.dispatchPlayer({ kind: 'buildWallWalk', team: 'player', unitId: unit.id });
+        };
+        this.hud.onDigMoat = () => {
+            const unit = this.placement.selectedUnit;
+            if (!unit || this.phase !== 'build' || unit.team !== 'player') return;
+            this.dispatchPlayer({ kind: 'digMoat', team: 'player', unitId: unit.id });
         };
         this.hud.onUpgradeTower = () => {
             const unit = this.placement.selectedUnit;
@@ -4440,6 +4446,44 @@ export class Game {
         this.weather?.onRound(sceneRound, immediate, seasons);
     }
 
+    /** whether the moats are frozen over this round — from the match's seasons, never the live (cheatable) weather */
+    private moatsFrozen(): boolean {
+        const fixed = this.rules.fixedAtmosphere;
+        if (fixed) return fixed.season === 'winter';
+        const round = roundsVictory(this.settings) ? Math.min(this.round, this.settings.climb!.rounds) : this.round;
+        return sceneFrozen(sceneIndexForRound(round, { mode: seasonsModeOption(this.settings.seasons), pick: seedFrom(this.seed, 'seasons') }));
+    }
+
+    private moatKey = '';
+    /** the ground as the moats have it (moat.ts); `shown`: without those the enemy digs behind the fog */
+    private syncMoats(shown: boolean): void {
+        const sites = this.placement.moats(shown);
+        const frozen = sites.length > 0 && this.moatsFrozen();
+        const key = `${this.map.terrain.baseRevision}|${frozen}|${sites.map((m) => `${m.x},${m.z}`).join(';')}`;
+        if (key === this.moatKey) return;
+        const none = sites.length === 0 && !this.moatKey.includes(',');
+        this.moatKey = key;
+        if (none) return;
+        this.map.terrain.digMoats(sites, frozen);
+        this.scenery.resampleLakes();
+    }
+
+    /** the ground dug as this battle has it, and the moats ground units can't cross in it */
+    private battleMoats(): MoatSite[] {
+        this.syncMoats(false);
+        return this.moatsFrozen() ? [] : this.placement.moats();
+    }
+
+    /** the moat tile: only after Shift+P while it is being tried out, and where a moat can be at all */
+    private moatOffer(u: Unit): SelectionInfo['moat'] {
+        if (u.type.baseAnchor !== 'stronghold') return undefined;
+        const built = u.moatRound !== null;
+        if (!built && (!this.secretUnits[this.humanSeat] || seatIdsOf(this.seats, 'player').length !== 1)) return undefined;
+        const refusal = built ? null : this.placement.moatRefusal(u);
+        if (refusal === 'never') return undefined;
+        return { cost: MOAT_COST, affordable: this.economy.balance(this.humanSeat) >= MOAT_COST, built, blocked: refusal === 'blocked', sells: built ? 0 : this.placement.unitsInMoat(u).length };
+    }
+
     /** A new round: place freely, hidden from the opponent, until timer or button. */
     private startBuildPhase(): void {
         // watching: keep whatever playback speed the viewer picked instead
@@ -5296,6 +5340,7 @@ export class Game {
             loadoutOf: (s) => this.loadoutOf(s),
             seatRank: (s) => this.seatRank(s),
             battleSeconds: () => this.battleSeconds(),
+            battleMoats: () => this.battleMoats(),
             chat: (from, text) => {
                 const name = this.seats[from]?.name ?? 'AI';
                 const item = { kind: 'text' as const, text };
@@ -5356,6 +5401,7 @@ export class Game {
         sideHp: () => number;
         hpCarriesOver: boolean;
         allySeat: SeatId | null;
+        moatsOffered: () => boolean;
         armyBoosts: () => { settings: BoostSettings; attack: number; hp: number };
         roundRecruitLevel: () => number;
         upgradeCostOf: (building: Unit) => number | null;
@@ -5416,6 +5462,7 @@ export class Game {
             // a Rounds match fights every round from fixed HP: nothing to save there
             hpCarriesOver: !roundsVictory(this.settings),
             allySeat: this.seats[seat] ? (seatIdsOf(this.seats, this.seats[seat]!.team).find((s) => s !== seat) ?? null) : null,
+            moatsOffered: () => this.secretUnits[this.humanSeat]!,
             armyBoosts: () => ({ settings: this.settings.boosts, attack: this.boostState.attack[seat] ?? 0, hp: this.boostState.hp[seat] ?? 0 }),
             roundRecruitLevel: () => this.recruitLevel[seat] ?? 1,
             upgradeCostOf: (building: Unit) => {
@@ -11049,8 +11096,10 @@ export class Game {
         // (TERRAIN_HEAL_PER_ROUND); done here, at battle start, so a spectator
         // or reconnect replaying the match arrives at the same ground
         this.map.terrain.heal(TERRAIN_HEAL_PER_ROUND);
+        const moats = this.battleMoats();
         this.sim = new BattleSim(this.placement.allUnits(), {
             terrain: this.map.terrain,
+            moats,
             towers: this.settings.towers,
             leveling: this.settings.leveling,
             battleSeconds: this.battleSeconds(),
@@ -12356,6 +12405,11 @@ export class Game {
         if (this.disposed) return;
         // not before the match-start warm-up is done (see warmUpForMatchStart)
         if (!this.warmedUp) return;
+        if (this.phase === 'build') this.syncMoats(true);
+        {
+            const keep = this.phase === 'build' && this.hud.moatHovered ? this.placement.selectedUnit : null;
+            this.placement.showMoatPreview(keep && this.moatOffer(keep)?.built === false ? keep : null);
+        }
         // the board relief may have changed since last frame (battle reset, editor)
         this.syncTerrainMeshes();
         // The sim's OWN elapsed time must be the TRUE, unclamped wall-clock
@@ -13270,6 +13324,7 @@ export class Game {
     private selectionInfoHost(): SelectionInfoHost {
         const game = this;
         return {
+            moatOffer: (u) => game.moatOffer(u),
             get phase() { return game.phase; },
             get round() { return game.round; },
             get sim() { return game.sim; },

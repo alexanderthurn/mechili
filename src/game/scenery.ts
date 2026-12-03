@@ -3194,6 +3194,12 @@ export class Scenery {
         return this.terrainHeight(x, z);
     }
 
+    /** the water's depth map and boxes are read from the ground again on next use (a sculpt, a moat) */
+    resampleLakes(): void {
+        this.lakeBoxes = null;
+        this.lakeDepthDirty = true;
+    }
+
     /**
      * After the ground changed (a sculpt, a hammer's flattening): move trees,
      * bushes and meadow props onto the current {@link worldHeightAt} while
@@ -3209,10 +3215,7 @@ export class Scenery {
             area.maxX > this.map.halfW ||
             area.minZ < -this.map.halfH ||
             area.maxZ > this.map.halfH;
-        if (beyondBoard) {
-            this.lakeBoxes = null;
-            this.lakeDepthDirty = true;
-        }
+        if (beyondBoard) this.resampleLakes();
         const WATER_Y = -1.1;
         let anyMoved = false;
         this.forEachDecorationMesh((mesh) => {

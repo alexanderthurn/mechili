@@ -78,6 +78,7 @@ function fight(job: ThinkJob, list: readonly ThinkUnit[], terrain: TerrainGrid |
         towers: job.towers,
         leveling: job.leveling,
         battleSeconds: job.battleSeconds,
+        moats: job.moats,
         seatRank: (seat) => job.seatRanks[seat] ?? seat,
         costOf: (type) => job.costs[type.id] ?? type.cost,
         statsOf: (u) =>

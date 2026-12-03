@@ -1816,6 +1816,8 @@ export class Unit {
     private wallEndHeights: [WallMeetHeight | null, WallMeetHeight | null] = [null, null];
     /** experiment: this wall has the walkway behind it (bought; see wallWalk.ts) */
     wallWalk = false;
+    /** this Stronghold has its moat (moat.ts): the round it was dug in; null = none */
+    moatRound: number | null = null;
     /**
      * Per seat: whether that seat's units attack it — a mark (setTargetMark)
      * set against the type's default (`type.target`). Unset = the default.

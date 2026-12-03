@@ -23,13 +23,14 @@ import type { CameraRig } from '../engine/cameraRig';
 import { THEME } from '../theme';
 import type { Action } from './actions';
 import { getUnitVisualHeight } from './unitModels';
+import { inMoat, moatRects, moatSite, type MoatSite } from './moat';
 import { CELL, cellKey, groundHeightAt, worldHeightAt, type BattleMap, type Cell } from './map';
 import type { Economy } from './settings';
 import {
     TargetPreviewVisuals,
     type TargetPreviewRoute,
 } from './targetPreviewVisuals';
-import { drapeDiskGeometry, setDrapedMeshPosition, DRAPE_RENDER_ORDER } from './groundMarkers';
+import { drapeDiskGeometry, drapeRectGeometry, setDrapedMeshPosition, DRAPE_RENDER_ORDER } from './groundMarkers';
 import { hasAbility, isFixture, nextWallTurn, STRONGHOLD_ARCHER_FOV_HALF, Unit, type BattleTeam, type GridExtent, type Team, type UnitType } from './units';
 import { classicSeats, isSecondarySeat, primarySeatOf, seatLane, type SeatDef, type SeatId } from './seats';
 import { effectiveTargets, effectiveFlying } from './tech';
@@ -3260,6 +3261,8 @@ export class PlacementController {
      * Zones are the caller's (deployCellOk).
      */
     private cellFree(type: UnitType, cell: Cell, self: Unit | null, group: readonly Unit[] = []): boolean {
+        // nothing stands in a moat, frozen or not (it thaws) — shields and rockets aside
+        if ((type.wall || !type.extra) && this.inAnyMoat(cell)) return false;
         const key = cellKey(cell);
         const holder = this.occupied.get(key);
         const mine = holder === undefined || holder === self || group.includes(holder);
@@ -3290,6 +3293,83 @@ export class PlacementController {
             if (wallFits(o, rest) && !wallFits(o, [...rest, placed])) return false;
         }
         return true;
+    }
+
+    private inAnyMoat(cell: Cell): boolean {
+        for (const u of this.units) {
+            if (u.moatRound === null) continue;
+            const c = this.map.cellCenter(cell.col, cell.row);
+            if (inMoat(moatSite(u.world.x, u.world.z), c.x, c.z)) return true;
+        }
+        return false;
+    }
+
+    /** every moat dug so far, a fallen Stronghold's too (`shown`: less those the enemy dug this round behind the fog) */
+    moats(shown = false): MoatSite[] {
+        return this.units
+            .filter((u) => u.moatRound !== null && !(shown && u.moatRound === this.currentRound && this.isIntelFogged(u)))
+            .sort((a, b) => a.world.z - b.world.z)
+            .map((u) => moatSite(u.world.x, u.world.z));
+    }
+
+    /**
+     * Why this Stronghold can't get a moat now: 'never' (no Stronghold, has one, or the ground lies
+     * too high), 'blocked' (something in the ring that isn't its seat's to sell) — null: it can.
+     */
+    moatRefusal(unit: Unit): 'never' | 'blocked' | null {
+        if (unit.type.baseAnchor !== 'stronghold' || unit.destroyed || unit.moatRound !== null) return 'never';
+        if (!this.map.terrain.moatFits(moatSite(unit.world.x, unit.world.z))) return 'never';
+        const foreign = (u: Unit) => u.seat !== unit.seat || u.team !== unit.team || (u.type.structure && !u.type.extra);
+        return this.unitsInMoat(unit).some(foreign) ? 'blocked' : null;
+    }
+
+    /** the packs and walls (with the archers posted on them) that stand where this Stronghold's moat would run */
+    unitsInMoat(keep: Unit): Unit[] {
+        const site = moatSite(keep.world.x, keep.world.z);
+        const standing = this.units.filter((u) => {
+            if (u === keep || u.hostUnitId !== null || (u.type.extra && !u.type.wall)) return false;
+            const cells = this.coveredCells(this.footprintOf(u.type, u.rotated), u.cell) ?? [];
+            return cells.some((cell) => {
+                const c = this.map.cellCenter(cell.col, cell.row);
+                return inMoat(site, c.x, c.z);
+            });
+        });
+        return standing.flatMap((u) => [u, ...this.units.filter((p) => p.hostUnitId === u.id)]);
+    }
+
+    private moatPreview: { key: string; group: Group } | null = null;
+    /** the moat tile is hovered: the ring in faint red, and in strong red what digging it would sell (null: off) */
+    showMoatPreview(keep: Unit | null): void {
+        const lost = keep ? this.unitsInMoat(keep).filter((u) => u.hostUnitId === null) : [];
+        const key = keep ? `${keep.id}|${lost.map((u) => `${u.id}:${u.cell.col},${u.cell.row},${u.rotated}`).join(';')}` : '';
+        if (key === (this.moatPreview?.key ?? '')) return;
+        if (this.moatPreview) {
+            this.scene.remove(this.moatPreview.group);
+            for (const m of this.moatPreview.group.children as Mesh[]) {
+                m.geometry.dispose();
+                (m.material as MeshBasicMaterial).dispose();
+            }
+            this.moatPreview = null;
+        }
+        if (!keep) return;
+        const group = new Group();
+        const plate = (x: number, z: number, halfX: number, halfZ: number, opacity: number, lift: number) => {
+            const material = new MeshBasicMaterial({ color: INVALID_COLOR, transparent: true, opacity, depthWrite: false, ...GROUND_DECAL_OFFSET });
+            const mesh = new Mesh(drapeRectGeometry(halfX, halfZ, 0, x, z), material);
+            setDrapedMeshPosition(mesh, x, z, lift);
+            mesh.renderOrder = DRAPE_RENDER_ORDER;
+            group.add(mesh);
+        };
+        for (const r of moatRects(moatSite(keep.world.x, keep.world.z))) {
+            plate((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, (r.x1 - r.x0) / 2, (r.z1 - r.z0) / 2, 0.25, 0);
+        }
+        for (const u of lost) {
+            const fp = this.footprintOf(u.type, u.rotated);
+            const c = this.map.areaCenter(u.cell, fp.cols, fp.rows);
+            plate(c.x, c.z, (fp.cols * CELL) / 2, (fp.rows * CELL) / 2, 0.7, 0.05);
+        }
+        this.scene.add(group);
+        this.moatPreview = { key, group };
     }
 
     /** the tiles my-or-their walls cover (not `self` / `group`, which are moving) */

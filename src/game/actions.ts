@@ -40,6 +40,7 @@ import {
     type SpellStamp,
 } from './tactics';
 import type { Cell } from './map';
+import { MOAT_COST } from './moat';
 import type { PlacementController } from './placement';
 import type {
     BoostSettings,
@@ -172,6 +173,12 @@ export interface SetTargetMarkAction {
 /** experiment: a walkway behind one of my walls (archers' place later) */
 export interface BuildWallWalkAction {
     kind: 'buildWallWalk';
+    team: Team;
+    unitId: number;
+}
+/** digs the moat round my Stronghold, for the rest of the match (moat.ts) */
+export interface DigMoatAction {
+    kind: 'digMoat';
     team: Team;
     unitId: number;
 }
@@ -418,6 +425,7 @@ type ActionVariant =
     | RecruitLevelAction
     | UpgradeTowerAction
     | BuildWallWalkAction
+    | DigMoatAction
     | MakeGateAction
     | SetTargetMarkAction
     | BuyWallPostAction
@@ -1271,6 +1279,27 @@ export class ActionDispatcher {
                 unit.setWallWalk(true);
                 return true;
             }
+            case 'digMoat': {
+                const unit = placement.unitById(action.unitId);
+                if (!unit || unit.team !== action.team || unit.seat !== seat) return false;
+                // a shared side: an ally's pack may be on its way into the ring on another machine
+                if (seatIdsOf(this.ctx.seats, action.team).length !== 1) return false;
+                if (placement.moatRefusal(unit) !== null) return false;
+                if (!economy.spend(seat, MOAT_COST)) return false;
+                entry.paid = MOAT_COST;
+                // what stands in the ring is sold for nothing; its runes go back to the bag
+                entry.units = placement.unitsInMoat(unit);
+                entry.clearedPackItems = [];
+                for (const u of entry.units) {
+                    entry.clearedPackItems.push({ unitId: u.id, items: [...u.items], itemRounds: [...u.itemAppliedRound] });
+                    this.ctx.items[seat]!.push(...u.items);
+                    u.items.length = 0;
+                    u.itemAppliedRound.length = 0;
+                    placement.removeUnit(u);
+                }
+                unit.moatRound = placement.currentRound;
+                return true;
+            }
             case 'buySellAbility': {
                 if (this.ctx.sellState.owned[seat]) return false; // already unlocked
                 if (!economy.spend(seat, this.ctx.sellSettings.abilityCost)) return false;
@@ -2031,6 +2060,22 @@ export class ActionDispatcher {
                 economy.credit(seat, e.paid!);
                 break;
             }
+            case 'digMoat':
+                placement.unitById(action.unitId)!.moatRound = null;
+                for (let i = (e.units?.length ?? 0) - 1; i >= 0; i--) {
+                    const u = e.units![i]!;
+                    const snap = e.clearedPackItems![i]!;
+                    const bag = this.ctx.items[seat]!;
+                    for (let k = snap.items.length - 1; k >= 0; k--) {
+                        const at = bag.lastIndexOf(snap.items[k]!);
+                        if (at >= 0) bag.splice(at, 1);
+                    }
+                    u.items.push(...snap.items);
+                    u.itemAppliedRound.push(...snap.itemRounds);
+                }
+                for (const u of e.units ?? []) placement.restoreUnit(u);
+                economy.credit(seat, e.paid!);
+                break;
             case 'buySellAbility':
                 this.ctx.sellState.owned[seat] = false;
                 economy.credit(seat, e.paid!);

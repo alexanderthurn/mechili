@@ -435,6 +435,12 @@ export function sceneIndexForRound(round: number, plan: SeasonsPlan): number {
     }
 }
 
+/** whether the lakes are solid ice in this scene: deep winter — the first snow is still freezing them */
+export function sceneFrozen(index: number): boolean {
+    const a = ATMOSPHERE_SCENES[index]?.atmosphere;
+    return a?.season === 'winter' && a.weatherIntensity >= 1;
+}
+
 /** Named year-tour beat: coherent season × time × weather (hotkey N). */
 export interface AtmosphereScene {
     label: string;

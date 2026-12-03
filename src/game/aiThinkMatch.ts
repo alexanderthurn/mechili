@@ -10,6 +10,7 @@ import type { ActionDispatcher, TacticIdSource } from './actions';
 import { thinkUnitOf, type AiThinkHost, type Board } from './aiThink';
 import type { TypeRegistry } from './content/typeRegistry';
 import type { BattleMap } from './map';
+import type { MoatSite } from './moat';
 import type { PlacementController } from './placement';
 import type { SeatDef, SeatId } from './seats';
 import type { Economy, LevelingSettings, TowerSettings } from './settings';
@@ -43,6 +44,8 @@ export interface AiThinkMatchDeps {
     loadoutOf: (seat: SeatId) => Loadout | undefined;
     seatRank: (seat: SeatId) => number;
     battleSeconds: () => number;
+    /** digs the board as the battle will have it and returns the moats that block */
+    battleMoats: () => readonly MoatSite[];
     /** a chat line from `seat` (shown here, sent to the others) */
     chat: (seat: SeatId, text: string) => void;
 }
@@ -146,6 +149,7 @@ export class AiThinkMatch {
         });
         const costs: Record<string, number> = {};
         for (const type of all) costs[type.id] = m.economy.costOf(type);
+        const moats = m.battleMoats();
         const terrain = m.map.terrain;
         return {
             units,
@@ -158,6 +162,7 @@ export class AiThinkMatch {
             towers: structuredClone(m.settings.towers),
             leveling: structuredClone(m.settings.leveling),
             battleSeconds: m.battleSeconds(),
+            moats,
             boardHalfW: m.map.halfW,
             boardHalfZ: m.map.halfH,
             strongholdLifeline: m.settings.strongholdMode === 'lifeline',

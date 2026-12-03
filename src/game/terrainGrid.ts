@@ -15,6 +15,7 @@
  */
 import type { BufferAttribute, BufferGeometry } from 'three';
 import { detCos, detSin } from './detMath';
+import { inMoat, moatDepth, MOAT_BED_Y, MOAT_ICE_Y, MOAT_MAX_GROUND, MOAT_MAX_KEEP, MOAT_MIN_GROUND, MOAT_OUTER, type MoatSite } from './moat';
 
 /**
  * How much of a deformation heals at the start of each later battle: 1 = the
@@ -91,6 +92,7 @@ export class TerrainGrid {
             }
         }
         this.heights.set(this.base);
+        this.baseRevision++;
         this.deformed = null;
         this.markDirty({ x0: 0, z0: 0, x1: this.nx - 1, z1: this.nz - 1 });
     }
@@ -114,6 +116,49 @@ export class TerrainGrid {
             }
         }
         this.markDirty(r);
+    }
+
+    /** bumps when the undeformed relief is filled anew (the moats have to be dug again) */
+    baseRevision = 0;
+
+    /**
+     * The ground as it is with exactly these moats (see moat.ts): everything else dug is undone —
+     * nothing else deforms the board while sim.ts LIVE_TERRAIN_DEFORMATION is off.
+     */
+    digMoats(sites: readonly MoatSite[], frozen: boolean): void {
+        this.reset();
+        for (const m of sites) {
+            const rect = this.nodeRect(m.x - MOAT_OUTER - 2, m.z - MOAT_OUTER - 2, m.x + MOAT_OUTER + 2, m.z + MOAT_OUTER + 2);
+            if (!rect) continue;
+            for (let iz = rect.z0; iz <= rect.z1; iz++) {
+                for (let ix = rect.x0; ix <= rect.x1; ix++) {
+                    const w = moatDepth(m, -this.halfW + ix * this.cellX, -this.halfH + iz * this.cellZ);
+                    if (w <= 0) continue;
+                    const i = iz * this.nx + ix;
+                    const y = this.base[i]! + (MOAT_BED_Y - this.base[i]!) * w;
+                    // frozen: the ground just under the ice, the banks above it as they are
+                    this.heights[i] = frozen && y < MOAT_ICE_Y ? MOAT_ICE_Y : y;
+                }
+            }
+            this.noteDeformed(rect);
+        }
+    }
+
+    /** whether the undeformed ground there lies near enough to the water table (mounds in the ring are dug through), all of it on the board */
+    moatFits(m: MoatSite): boolean {
+        if (Math.abs(m.x) + MOAT_OUTER > this.halfW || Math.abs(m.z) + MOAT_OUTER > this.halfH) return false;
+        const rect = this.nodeRect(m.x - MOAT_OUTER, m.z - MOAT_OUTER, m.x + MOAT_OUTER, m.z + MOAT_OUTER);
+        if (!rect) return false;
+        const keep = this.nodeRect(m.x - 1, m.z - 1, m.x + 1, m.z + 1);
+        if (!keep || this.base[keep.z0 * this.nx + keep.x0]! > MOAT_MAX_KEEP) return false;
+        for (let iz = rect.z0; iz <= rect.z1; iz++) {
+            for (let ix = rect.x0; ix <= rect.x1; ix++) {
+                if (!inMoat(m, -this.halfW + ix * this.cellX, -this.halfH + iz * this.cellZ, true)) continue;
+                const h = this.base[iz * this.nx + ix]!;
+                if (h > MOAT_MAX_GROUND || h < MOAT_MIN_GROUND) return false;
+            }
+        }
+        return true;
     }
 
     /** undo every deformation */

@@ -83,6 +83,8 @@ export interface SelectionInfoHost {
     readonly buildingIntelSnapshot: BuildingIntelSnapshot | null;
     /** the round's buys my seat has left (packs and posted units alike) */
     deployLeft(): number;
+    /** the moat tile of this Stronghold, if it is on offer */
+    moatOffer(unit: Unit): SelectionInfo['moat'];
     resolvedStats(unit: Unit): ResolvedStats;
     /** {@link resolvedStats}, or the fogged view of an enemy pack */
     resolvedStatsView(unit: Unit): ResolvedStats;
@@ -211,6 +213,7 @@ export class SelectionInfoBuilder {
                 };
             })(),
             // no walkway tile: every wall comes with its walkway (autoWalk), a gate never has one
+            moat: ownInteractive ? this.host.moatOffer(u) : undefined,
             wallPosts: (() => {
                 const posts = u.type.wall?.posts;
                 if (!ownInteractive || !posts || !u.wallWalk) return undefined;

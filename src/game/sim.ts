@@ -34,6 +34,7 @@ import {
     type ElevationMode,
 } from './terrainCombat';
 import type { TerrainGrid } from './terrainGrid';
+import { moatRects, pushOutOfMoat, type MoatSite } from './moat';
 import { DEFAULT_SETTINGS, type LevelingSettings, type TowerSettings } from './settings';
 import {
     METEOR_GREAT_FALL_SEC,
@@ -142,6 +143,8 @@ export interface SimConfig {
      * battles (healing per TERRAIN_HEAL_PER_ROUND). Omit to leave the ground as it is.
      */
     terrain?: TerrainGrid;
+    /** the moats ground units can't cross this battle (none while frozen), see moat.ts */
+    moats?: readonly MoatSite[];
     towers: TowerSettings;
     leveling: LevelingSettings;
     /** the battle's fixed length — the sim refuses to step past it */
@@ -1356,6 +1359,9 @@ interface WallBox {
     /** its crown above the ground: a shot below it stops in the stone */
     top: number;
 }
+
+/** whose the moats' rectangles are in the way-round boxes: nobody's — not a wall, not a target */
+const MOAT_OWNER = { unit: { id: -1, type: {} }, index: -1, alive: true } as unknown as Actor;
 
 /** a way over a wall: a ladder, or a rolling tower at it — for one side's small ground units, both ways */
 interface Crossing {
@@ -7833,6 +7839,7 @@ export class BattleSim {
                 } else this.pushApart(a, s);
             }
             if (a.unit.type.vehicle?.hull) this.pushHullOut(a, a.unit.type.vehicle.hull);
+            if (a.unit.pinnedY == null) for (const m of this.config.moats ?? []) pushOutOfMoat(m, a, a.radius);
         }
     }
 
@@ -8350,7 +8357,7 @@ export class BattleSim {
     /** whether a point is in some wall's walkers' box (walkway included), grown by `pad` */
     private inWallMoveBox(team: BattleTeam, huge: boolean, x: number, z: number, pad: number): boolean {
         for (const r of this.routeBoxesFor(team, huge)) {
-            if (r.owner.unit.type.wall && insideBox(x, z, r, pad)) return true;
+            if ((r.owner.unit.type.wall || r.owner === MOAT_OWNER) && insideBox(x, z, r, pad)) return true;
         }
         return false;
     }
@@ -8396,7 +8403,7 @@ export class BattleSim {
      */
     private wallWaypoint(a: Actor, goalX: number, goalZ: number): RoutePoint | null {
         // without walls, buildings keep their own simple swerve (see steerToward)
-        if (this.wallBoxes.length === 0) return null;
+        if (!this.waysBlocked()) return null;
         const pad = a.radius * 0.95;
         // what its side goes round (its own gates it walks through)
         const team = actorTeam(a);
@@ -8704,9 +8711,14 @@ export class BattleSim {
         return spot.corner < 0 ? -1 : this.routeGroups(graph, boxes)[spot.corner]!;
     }
 
+    /** whether anything stands that has to be planned round: a wall, a moat */
+    private waysBlocked(): boolean {
+        return this.wallBoxes.length > 0 || !!this.config.moats?.length;
+    }
+
     /** whether walls and buildings can shut `a` off from anyone at all */
     private walksRoundWalls(a: Actor): boolean {
-        return this.wallBoxes.length > 0 && a.altitude === 0 && a.unit.pinnedY == null && !a.unit.type.vehicle && !a.unit.type.structure;
+        return this.waysBlocked() && a.altitude === 0 && a.unit.pinnedY == null && !a.unit.type.vehicle && !a.unit.type.structure;
     }
 
     private walkView(a: Actor): WalkView {
@@ -9162,6 +9174,9 @@ export class BattleSim {
                 const r = a.radius;
                 this.routeBoxes.push({ owner: a, x0: a.x - r, x1: a.x + r, z0: a.z - r, z1: a.z + r, top: 0 });
             }
+        }
+        for (const m of this.config.moats ?? []) {
+            for (const r of moatRects(m)) this.routeBoxes.push({ owner: MOAT_OWNER, ...r, top: 0 });
         }
         // a wall or building fell (or one stands elsewhere): the way-round graphs are stale
         const sig = this.routeSig;
