@@ -93,6 +93,10 @@
     "name": "Veteran Aim",
     "description": "Each level above 1: +12% damage and +10% range (on top of normal veterancy)."
   },
+  "ladder": {
+    "name": "Ladder",
+    "description": "Each pack sets up one ladder at an enemy wall up to level 3. Small ground units of your side climb over it."
+  },
   "regeneration": {
     "name": "Regeneration",
     "description": "Regenerates 2% of max HP per second in battle."

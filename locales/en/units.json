@@ -65,6 +65,12 @@
   "ballista": {
     "name": "Ballista"
   },
+  "siegeTower": {
+    "name": "Siege Tower"
+  },
+  "ram": {
+    "name": "Battering Ram"
+  },
   "shield": {
     "name": "Ward Stone"
   },

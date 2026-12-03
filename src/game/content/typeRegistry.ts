@@ -105,7 +105,7 @@ export class TypeRegistry {
         this.commanderIndex = new Map([...pack.commanders, ...pack.hiddenCommanders].map((c) => [c.id, c]));
         const factionUnits = [...pack.commanders, ...pack.hiddenCommanders].flatMap((c) => c.shop ?? []);
         this.allShopUnitIds = [...new Set([...this.shopUnitIds, ...factionUnits])];
-        const runeCards: RoundCard[] = advanced.map((rune) => ({
+        const runeCards: RoundCard[] = advanced.filter((r) => r.offered !== false).map((rune) => ({
             id: rune.id,
             title: rune.name,
             cost: rune.cardCost ?? 50,

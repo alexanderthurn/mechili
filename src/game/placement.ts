@@ -18,6 +18,7 @@ import {
     Vector3,
     type Scene,
 } from 'three';
+import { carriedLadderSize, showCarriedLadder } from './crossingMesh';
 import type { CameraRig } from '../engine/cameraRig';
 import { THEME } from '../theme';
 import type { Action } from './actions';
@@ -1899,10 +1900,17 @@ export class PlacementController {
         }
     }
 
+    /** whether this pack has a ladder to carry (rune or talent; set by the game) */
+    carriesLadder: (unit: Unit) => boolean = () => false;
+
     update(timeSeconds: number, dtSeconds: number): void {
         for (const unit of this.units) {
             unit.tickFlight(dtSeconds);
             unit.update(timeSeconds);
+            // in battle the sim shows it (showLadders)
+            if (unit.inDeployment && unit.team === 'player') {
+                showCarriedLadder(unit.view, this.carriesLadder(unit) ? (unit.members[0]?.mesh ?? null) : null, carriedLadderSize(unit.type.collisionRadius));
+            }
         }
         this.updateMovablePlates(timeSeconds);
         this.updateStatusBadges();

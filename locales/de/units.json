@@ -47,6 +47,12 @@
   "ballista": {
     "name": "Ballista"
   },
+  "siegeTower": {
+    "name": "Belagerungsturm"
+  },
+  "ram": {
+    "name": "Rammbock"
+  },
   "shield": {
     "name": "Schutzstein"
   },

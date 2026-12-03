@@ -533,6 +533,14 @@
           "type": "number",
           "description": "× this unit's damage against buildings and walls — a siege weapon. Omit = 1."
         },
+        "siege": {
+          "type": "boolean",
+          "description": "A ram: goes for the enemy's walls and buildings, not for units — first a wall its seat marked, then the nearest wall or gate it can walk to, then buildings. Only when none of these is left does it turn on units."
+        },
+        "bridge": {
+          "type": "boolean",
+          "description": "A rolling tower: rolls to the nearest enemy wall (a marked one first; no gates) and stops there for as long as both stand. Its side's small ground units then cross the wall over it."
+        },
         "projectileLaunchAngleDeg": {
           "type": "number",
           "description": "Ballistic launch elevation in degrees (e.g. 40). When set, muzzle speed is derived from range so the lob angle stays constant."
@@ -712,7 +720,7 @@
             "braceSec"
           ],
           "additionalProperties": false,
-          "description": "A flamethrower (the Brazen Bull): no shots — it braces for `braceSec`, then pours flame onto its target for as long as a foe is in reach (attackInterval is not used). The head aims on its own, as a turret (ModelSpec.turret), up to `headArcDeg` either side of the facing, while the body turns after the target at its own turnRate . The flame runs from the snout down onto the target's spot and splashes there (flameShape — the same shape the render draws); every step it pours, each enemy on the ground it touches takes damage per second (and a fire talent's burn); buildings and walls take buildingDamageMult of it. Walls don't block it (the flame rolls over them), wards do. A ground-fire talent (a tech `fire.ground`) sets the landing spot alight."
+          "description": "A flamethrower (the Brazen Bull): no shots — it braces for `braceSec`, then pours flame onto its target for as long as a foe is in reach (attackInterval is not used). The head aims on its own, as a turret (ModelSpec.turret), up to `headArcDeg` either side of the facing, while the body turns after the target at its own turnRate . The flame runs from the snout down onto the target's spot and splashes there (flameShape — the same shape the render draws); every step it pours, each enemy on the ground it touches takes damage per second (and a fire talent's burn); buildings and walls take buildingDamageMult of it. Hills, buildings and walls block it like a beam (from the snout's height: over a low wall it reaches), wards too. A ground-fire talent (a tech `fire.ground`) sets the landing spot alight."
         },
         "sandWeight": {
           "type": "number",
@@ -1198,6 +1206,8 @@
         "archer",
         "wizard",
         "ballista",
+        "ram",
+        "siegeTower",
         "crowRider",
         "bat",
         "mortar",

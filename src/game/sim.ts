@@ -1,4 +1,6 @@
 import { conformToGround } from './groundConform';
+import { WALL_THICK, wallGrown } from './wallDrape';
+import { buildBridge, buildLadder, carriedLadderSize, poseLadder, showCarriedLadder } from './crossingMesh';
 import type { Group } from 'three';
 import {
     ACID_DPS_PERCENT,
@@ -409,7 +411,7 @@ export interface Actor {
      * it was planned for, and the sim time it is planned again. Absent until
      * a wall first stands in its way; null waypoint = no way round.
      */
-    wallRoute?: { x: number; z: number } | null;
+    wallRoute?: RoutePoint | null;
     wallRouteGoalX?: number;
     wallRouteGoalZ?: number;
     wallRouteUntil?: number;
@@ -419,7 +421,7 @@ export interface Actor {
      * The last answer of wallWaypoint (a corner, or null: straight on), the goal it was for and
      * the step it was asked in — reused for a few steps (see WALL_LINE_EVERY_STEPS).
      */
-    wallLineAnswer?: { x: number; z: number } | null;
+    wallLineAnswer?: RoutePoint | null;
     wallLineGoalX?: number;
     wallLineGoalZ?: number;
     /**
@@ -475,6 +477,13 @@ export interface Actor {
     cachedEnemy: Actor | null;
     /** walls shut off every foe: the enemy wall in its way, which it attacks until a foe can be reached (see closestEnemy) */
     breachWall?: Actor | null;
+    /** on its way over a wall: from where to where, how much of it is done (0–1), and whether it jumps down at the end (not on the way back) */
+    climb?: { x0: number; z0: number; x1: number; z1: number; t: number; jump: boolean; cross: Crossing };
+    /** a rolling tower standing at a wall */
+    docked?: boolean;
+    /** it fell with a ladder (sim time), from how high (render) */
+    fellAt?: number;
+    fellFrom?: number;
     /** …and no such wall either: it waits, and looks again from this step on */
     shutUntilStep?: number;
     /**
@@ -647,10 +656,167 @@ export interface Actor {
     stompTz?: number;
 }
 
+// (a class, not an object literal: one of more than 128 fields is a dictionary to the JS engine, and
+// so is one that gets many added while fighting — every read in the battle then takes twice as long)
+interface ActorRecord extends Actor {}
+class ActorRecord {
+    constructor(init: {
+    unit: Unit;
+    mesh: Group;
+    x: number;
+    z: number;
+    maxHp: number;
+    shieldMax: number;
+    cooldown: number;
+    index: number;
+    /** also the starting foot height — callers that need the real ground re-derive it (feetY) */
+    altitude: number;
+    facing: number;
+}) {
+        this.unit = init.unit;
+        this.mesh = init.mesh;
+        this.x = init.x;
+        this.z = init.z;
+        this.prevX = init.x;
+        this.prevZ = init.z;
+        this.rx = init.x;
+        this.rz = init.z;
+        this.hp = init.maxHp;
+        this.maxHp = init.maxHp;
+        this.shieldHp = init.shieldMax;
+        this.shieldMaxHp = init.shieldMax;
+        this.cooldown = init.cooldown;
+        this.alive = true;
+        this.radius = init.unit.type.collisionRadius;
+        this.index = init.index;
+        this.hurtTimer = 0;
+        this.altitude = init.altitude;
+        this.prevAltitude = init.altitude;
+        this.footY = init.altitude;
+        this.rocketTarget = null;
+        this.goldenUntil = 0;
+        this.stormDebuffUntil = 0;
+        this.spawnUntil = 0;
+        this.spawnDamaged = false;
+        this.pathDestX = null;
+        this.pathDestZ = null;
+        this.pathNextX = null;
+        this.pathNextZ = null;
+        this.pathRouteId = null;
+        this.pathStuck = 0;
+        this.pathBestDist = Infinity;
+        this.mvX = 0;
+        this.mvZ = 0;
+        this.facing = init.facing;
+        this.prevFacing = init.facing;
+        this.turretYaw = init.facing;
+        this.prevTurretYaw = init.facing;
+        this.cachedEnemy = null;
+        this.approachOx = 0;
+        this.approachOz = 0;
+        this.approachOffsetUntil = 0;
+        this.terrainHinderedAt = -1e9;
+        this.slideFlip = false;
+        this.progressTarget = null;
+        this.progressBest = Infinity;
+        this.progressAt = 0;
+        this.shunTarget = null;
+        this.shunUntil = 0;
+        this.burnUntil = 0;
+        this.burnDps = 0;
+        this.fireExposure = 0;
+        this.empUntil = 0;
+        this.empSpeedMult = 1;
+        this.corrodedUntil = 0;
+        this.appearAt = 0;
+        this.appeared = true;
+        this.allegiance = null;
+        this.allegianceSeat = init.unit.seat;
+        this.convertTarget = null;
+        this.convertTargets = [];
+        this.convertProgress = 0;
+        this.convertBy = null;
+        this.convertCooldown = 0;
+        this.convertRayTipX = 0;
+        this.convertRayTipY = 0;
+        this.convertRayTipZ = 0;
+        this.convertRayActive = false;
+        this.rampBeamTargets = [];
+        this.rampBeamLockTs = [];
+        this.rampBeamTarget = null;
+        this.beamAims = [];
+        this.flameStart = -1;
+        this.flameEndAt = -1;
+        this.flameActive = false;
+        this.flameYaw = 0;
+        this.flameRange = 0;
+        this.flameDist = 0;
+        this.flameSplash = 0;
+        this.flameStamps = 0;
+        this.flameScorches = 0;
+        this.flameLandT = 0;
+        this.flameLastOn = -1;
+        this.flameHist = [];
+        this.flameHistAt = 0;
+        this.meleePendingDamage = 0;
+        this.meleePendingAt = 0;
+        this.meleePendingFocus = 0;
+        this.meleeRetreatGoal = 0;
+        this.flyPassPhase = 0;
+        this.flyPassUntil = 0;
+        this.flyPassHx = 0;
+        this.flyPassHz = -1;
+        this.flyPassStruck = false;
+        this.flyPassTurnYaw = 0;
+        this.flightPitch = 0;
+        this.prevFlightPitch = 0;
+        // the optional ones too, so none is added later (see above)
+        this.wallRoute = undefined;
+        this.wallRouteGoalX = undefined;
+        this.wallRouteGoalZ = undefined;
+        this.wallRouteUntil = undefined;
+        this.wallRouteEpoch = undefined;
+        this.wallLineAnswer = undefined;
+        this.wallLineGoalX = undefined;
+        this.wallLineGoalZ = undefined;
+        this.gateOpen = undefined;
+        this.gateOpenUntil = undefined;
+        this.gateLift = undefined;
+        this.gateLiftAt = undefined;
+        this.gateHugeIn = undefined;
+        this.cover = undefined;
+        this.unaimable = undefined;
+        this.rootedUntil = undefined;
+        this.crushHitAt = undefined;
+        this.scrapeAt = undefined;
+        this.breachWall = undefined;
+        this.climb = undefined;
+        this.docked = undefined;
+        this.fellAt = undefined;
+        this.fellFrom = undefined;
+        this.shutUntilStep = undefined;
+        this.targetBy = undefined;
+        this.recoil = undefined;
+        this.impulseX = undefined;
+        this.impulseZ = undefined;
+        this.gaitPhase = undefined;
+        this.gaitTime = undefined;
+        this.prevCooldown = undefined;
+        this.skinCountingDown = undefined;
+        this.skinFireStarted = undefined;
+        this.stompAt = undefined;
+        this.stompAir = undefined;
+        this.stompVictim = undefined;
+        this.stompTx = undefined;
+        this.stompTy = undefined;
+        this.stompTz = undefined;
+    }
+}
+
 /**
  * A fresh battle actor: where it stands, its health, first cooldown, index,
  * altitude and facing come from the caller (battle start or a mid-battle
- * spawn); every other runtime field starts at its rest value. One literal for
+ * spawn); every other runtime field starts at its rest value. One constructor for
  * both, so a new Actor field can't get two different start values.
  */
 function newActor(init: {
@@ -666,105 +832,7 @@ function newActor(init: {
     altitude: number;
     facing: number;
 }): Actor {
-    return {
-        unit: init.unit,
-        mesh: init.mesh,
-        x: init.x,
-        z: init.z,
-        prevX: init.x,
-        prevZ: init.z,
-        rx: init.x,
-        rz: init.z,
-        hp: init.maxHp,
-        maxHp: init.maxHp,
-        shieldHp: init.shieldMax,
-        shieldMaxHp: init.shieldMax,
-        cooldown: init.cooldown,
-        alive: true,
-        radius: init.unit.type.collisionRadius,
-        index: init.index,
-        hurtTimer: 0,
-        altitude: init.altitude,
-        prevAltitude: init.altitude,
-        footY: init.altitude,
-        rocketTarget: null,
-        goldenUntil: 0,
-        stormDebuffUntil: 0,
-        spawnUntil: 0,
-        spawnDamaged: false,
-        pathDestX: null,
-        pathDestZ: null,
-        pathNextX: null,
-        pathNextZ: null,
-        pathRouteId: null,
-        pathStuck: 0,
-        pathBestDist: Infinity,
-        mvX: 0,
-        mvZ: 0,
-        facing: init.facing,
-        prevFacing: init.facing,
-        turretYaw: init.facing,
-        prevTurretYaw: init.facing,
-        cachedEnemy: null,
-        approachOx: 0,
-        approachOz: 0,
-        approachOffsetUntil: 0,
-        terrainHinderedAt: -1e9,
-        slideFlip: false,
-        progressTarget: null,
-        progressBest: Infinity,
-        progressAt: 0,
-        shunTarget: null,
-        shunUntil: 0,
-        burnUntil: 0,
-        burnDps: 0,
-        fireExposure: 0,
-        empUntil: 0,
-        empSpeedMult: 1,
-        corrodedUntil: 0,
-        appearAt: 0,
-        appeared: true,
-        allegiance: null,
-        allegianceSeat: init.unit.seat,
-        convertTarget: null,
-        convertTargets: [],
-        convertProgress: 0,
-        convertBy: null,
-        convertCooldown: 0,
-        convertRayTipX: 0,
-        convertRayTipY: 0,
-        convertRayTipZ: 0,
-        convertRayActive: false,
-        rampBeamTargets: [],
-        rampBeamLockTs: [],
-        rampBeamTarget: null,
-        beamAims: [],
-        flameStart: -1,
-        flameEndAt: -1,
-        flameActive: false,
-        flameYaw: 0,
-        flameRange: 0,
-        flameDist: 0,
-        flameSplash: 0,
-        flameStamps: 0,
-        flameScorches: 0,
-        flameLandT: 0,
-        flameLastOn: -1,
-        flameHist: [],
-        flameHistAt: 0,
-        meleePendingDamage: 0,
-        meleePendingAt: 0,
-        meleePendingFocus: 0,
-        meleeRetreatGoal: 0,
-        flyPassPhase: 0,
-        flyPassUntil: 0,
-        flyPassHx: 0,
-        flyPassHz: -1,
-        flyPassStruck: false,
-        flyPassTurnYaw: 0,
-        flightPitch: 0,
-        prevFlightPitch: 0,
-    };
+    return new ActorRecord(init);
 }
 
 /** Combat team for targeting / scoring — honors mid-battle converts. */
@@ -1289,19 +1357,152 @@ interface WallBox {
     top: number;
 }
 
+/** a way over a wall: a ladder, or a rolling tower at it — for one side's small ground units, both ways */
+interface Crossing {
+    team: BattleTeam;
+    wall: Actor;
+    /** the rolling tower; null = a ladder */
+    host: Actor | null;
+    /** the two ends: on the side it was set up from, and the far one */
+    ax: number;
+    az: number;
+    bx: number;
+    bz: number;
+    /** how high it goes (render) */
+    top: number;
+    /** along the way over, from (ax, az): where it starts to rise and where it is up, at the stone's visible face */
+    footAt: number;
+    wallAt: number;
+    /** when the last unit started over it */
+    lastAt: number;
+    /** when it was set up */
+    since: number;
+    /** a ladder: how far the archers on the wall have pushed it (1 = it falls), and how often it fell */
+    push: number;
+    falls: number;
+    /** …lying at the wall: since when, and how far it is up again (1 = it stands; last raised in step `raisedStep`) */
+    downAt: number;
+    raise: number;
+    raisedStep: number;
+    /** render: the ladder, or the bridge that comes down */
+    mesh?: Group;
+}
+
+/** a corner to walk to; `climb`: the way goes on over this crossing from there */
+interface RoutePoint {
+    x: number;
+    z: number;
+    climb?: Crossing;
+}
+
+/** the widest unit that crosses (collisionRadius) */
+const CLIMB_MAX_RADIUS = 1.25;
+
+/** up to which wall level this pack's ladder reaches (its rune's or talent's); 0 = it has none, or is too big to carry one */
+export function ladderReach(unit: Unit, hasTech: (seat: SeatId, typeId: string, techId: string) => boolean, types: TypeRegistry): number {
+    const t = unit.type;
+    if (unit.summoned || unit.pinnedY != null || t.structure || t.vehicle || t.gateHuge || t.collisionRadius > CLIMB_MAX_RADIUS || t.flying) return 0;
+    let max = 0;
+    for (const id of unit.items) max = Math.max(max, types.rune(id)?.ladderMaxLevel ?? 0);
+    for (const tech of types.talentsOf(t)) {
+        if (tech.ladderMaxLevel && hasTech(unit.seat, t.id, tech.id)) max = Math.max(max, tech.ladderMaxLevel);
+    }
+    return max;
+}
+/** its ends stand this far off the stone (or the tower) */
+const CLIMB_OFF = 2.2;
+/** climbing: world units per second */
+const CLIMB_SPEED = 2.6;
+/** one after the other, seconds: up a ladder, and through a rolling tower (wider) */
+const CLIMB_EVERY = 0.3;
+const CLIMB_EVERY_TOWER = 0.2;
+/** how far to each side of its middle they walk over */
+const CLIMB_SIDE = 0.4;
+const CLIMB_SIDE_TOWER = 1.4;
+/** this near its end a unit starts over */
+const CLIMB_NEAR = 2.4;
+/** one archer on the wall pushes a ladder over in this many seconds, two in half */
+const LADDER_PUSH_SECONDS = 3;
+/** units at it put it up again in this many */
+const LADDER_RAISE_SECONDS = 2;
+/** the fall that breaks it */
+const LADDER_FALLS = 3;
+/** who falls with it loses this much of its max HP, but never its last */
+const LADDER_FALL_DAMAGE = 0.5;
+/** other packs this near put a fallen one up again */
+const LADDER_PICK_REACH = 25;
+/** the shares of the time over: to the foot, up the ladder (or through the tower), across the wall; then down */
+const CLIMB_FOOT = 0.08;
+const LADDER_PART = 0.4;
+const CLIMB_ACROSS = 0.75;
+/** a wall's visible front face at level 1, from its middle line (the box is as deep as its towers) */
+const WALL_FACE = 0.7;
+/** a ladder leans out this much of its height */
+const LADDER_LEAN = 0.3;
+/** render: a ladder tips or is set up this fast, and lies by its dead carrier this long */
+const LADDER_TIP_SECONDS = 0.7;
+const LADDER_DROPPED_SECONDS = 0.8;
+
+/** what a crossing counts as, as a stretch of way, per world unit — plus the wait */
+const CLIMB_COST = 2.4;
+const CLIMB_COST_WAIT = 8;
+/** a ladder goes up when it saves at least this much way */
+const LADDER_SAVES = 25;
+
+const crossingLength = (c: Crossing): number => hypot(c.bx - c.ax, c.bz - c.az);
+
+/** how much of the way over is done after share `t` of the time: slowly up, then across, then down */
+function climbShare(c: Crossing, t: number): number {
+    const len = crossingLength(c);
+    const s: readonly (readonly [number, number])[] = [
+        [0, 0],
+        [CLIMB_FOOT, c.footAt / len],
+        [LADDER_PART, c.wallAt / len],
+        [CLIMB_ACROSS, 1 - CLIMB_OFF / len],
+        [1, 1],
+    ];
+    for (let i = 1; i < s.length; i++) {
+        const [t1, f1] = s[i]!;
+        if (t > t1) continue;
+        const [t0, f0] = s[i - 1]!;
+        return f0 + ((f1 - f0) * (t - t0)) / (t1 - t0);
+    }
+    return 1;
+}
+
+const crossingCost = (c: Crossing): number => hypot(c.bx - c.ax, c.bz - c.az) * CLIMB_COST + CLIMB_COST_WAIT;
+
 /** the way-round graph of one side and walker size (BattleSim.routeGraphFor) */
 interface RouteGraph {
     /** half the walker's size it was laid for, as boxes are grown by it */
     pad: number;
     nodes: { x: number; z: number }[];
-    /** which corner sees which: 0 = not asked yet, 1 = clear, 2 = blocked */
+    /** which corner sees which: 0 = not asked yet, 1 = clear, 2 = blocked, 3 = joined by a crossing */
     seen: Uint8Array;
+    /** per corner: the way from it to every corner (Infinity = none), worked out when first asked */
+    ways: (Float64Array | null)[];
+    /** per corner that is a crossing's end: the corner at its other end */
+    links: Map<number, { to: number; cross: Crossing }>;
     /** per corner: its group of corners that reach each other (worked out when first asked) */
     group: Int32Array | null;
     /** per actor index: the corner it sees (-1 = none), from where and the step that was asked (BattleSim.regionOf) */
     spots: Map<number, { corner: number; step: number; x: number; z: number }>;
+    /** per pack (unit id): the ways its members planned last (BattleSim.packPlan) */
+    plans: Map<number, PackPlan[]>;
+    /** per pack (unit id): whom its members chose last by the way on foot (BattleSim.nearestOnFoot) */
+    picks: Map<number, { x: number; z: number; foe: Actor; step: number }[]>;
     /** per pack (unit id) whose member found every foe shut off: from which group of corners, until which step that holds, and the wall to break (null: wait) */
     shut: Map<number, { region: number; until: number; wall: Actor | null }>;
+}
+
+/** a way round a pack's member planned: from where, to where, its first corner (null = no way) */
+interface PackPlan {
+    x: number;
+    z: number;
+    goalX: number;
+    goalZ: number;
+    next: RoutePoint | null;
+    step: number;
 }
 
 /** one walker's look at who it can reach (BattleSim.walkView) */
@@ -1450,7 +1651,7 @@ const COVER_PROBE_RADIUS = 0.6;
 const WALL_GOAL_CLEAR = 0.3;
 
 /** seconds a unit keeps its way round walls before planning it again */
-const WALL_ROUTE_REPLAN = 5;
+const WALL_ROUTE_REPLAN = 1;
 
 /** world units the goal may drift before the way round walls is planned again (at least) */
 const WALL_ROUTE_GOAL_SLACK = 4;
@@ -1460,6 +1661,10 @@ const WALL_ROUTE_GOAL_SLACK_SHARE = 0.15;
 const WALL_ROUTE_RADIUS_STEP = 0.5;
 /** world units from the corner it heads for that count as reached */
 const WALL_ROUTE_REACHED = 1;
+/** …and this near it asks for the way on already: a crowd may shove it past the corner, and it would turn back to touch it */
+const WALL_ROUTE_NEAR = 3.5;
+/** no wall's walkers' box reaches further than this from its middle (half its length, its walkway) */
+const WALL_PUSH_REACH = 13;
 /** how far past its own reach a shut-off pack's units still look for foes (their size) */
 const SHUT_SCAN_MARGIN = 12;
 /** world units one must have moved before it is asked again which corners it stands among */
@@ -1543,6 +1748,18 @@ const WALL_ROUTE_EPOCH_SPREAD = perSeconds(1);
 /** at most this many way-round plans per step that could wait (a stale timer, a moved goal, a
  *  fallen wall) — the rest keep their old way a few steps longer, in fixed actor order */
 const ROUTE_PLANS_PER_STEP = 12;
+/** a pack-mate's plan is taken over when it is at most this old (steps), made this near, for a goal this near (world units) */
+const PACK_PLAN_STEPS = perSeconds(0.5);
+const PACK_PLAN_NEAR = 8;
+const PACK_PLAN_GOAL = 6;
+/** …of the pack's last so many */
+const PACK_PLANS_KEPT = 6;
+/** the opening beat's steps the units' first choice is spread over */
+const FREEZE_PARTS = Math.max(1, Math.floor(BATTLE_START_FREEZE * SIM_HZ) - 1);
+/** foes behind a wall: so many enemy packs' nearest are compared by the way on foot */
+const FOOT_PACKS = 6;
+/** …and the one it goes for already counts as this much nearer: no hopping to and fro */
+const FOOT_KEEP = 0.85;
 /** wall layout changes remembered for the fall check (older: plan again to be safe) */
 const ROUTE_CHANGES_KEPT = 32;
 /** how far past its size a fallen box may lie from a unit's way and still count as touching it */
@@ -1680,6 +1897,18 @@ export class BattleSim {
     private gates = false;
     /** counts the walls' layout changes (a wall fell): ways round planned before are stale */
     private routeEpoch = 0;
+    /** ladders and rolling towers at walls */
+    private crossings: Crossing[] = [];
+    /** ladders pushed over, lying at their wall */
+    private fallen: Crossing[] = [];
+    /** archers pushing a ladder this step */
+    private readonly pushers = new Map<Actor, Crossing>();
+    /** render: packs with a ladder and who carries it (showLadders) */
+    private ladderPacks: { unit: Unit; actors: Actor[]; carrier: Actor | null; from: number }[] | null = null;
+    /** per pack (unit id): ladderLevel's answer */
+    private readonly ladderLevels = new Map<number, number>();
+    /** per pack (unit id) with a ladder: where it goes up (null: nowhere, asked again from `until`), or done */
+    private readonly ladders = new Map<number, { site: Crossing | null; until: number; done: boolean }>();
     /** the last layout changes: which boxes went (a fall), or `all` when boxes came or moved */
     private readonly routeChanges: {
         epoch: number;
@@ -1688,6 +1917,8 @@ export class BattleSim {
     }[] = [];
     /** way-round plans made this step — capped at {@link ROUTE_PLANS_PER_STEP} for the ones that can wait */
     private routePlansThisStep = 0;
+    /** steps of the opening beat so far (chooseFirstFoes) */
+    private freezeStep = 0;
     /** the walled-in check ran (once, on the battle's first step) */
     private autoMarked = false;
     /** this battle's auto-marks (autoMarkWalledIn): which seat goes for which wall — for the overlay */
@@ -4946,6 +5177,19 @@ export class BattleSim {
                 if (conform && skin && a.alive) conformToGround(a.mesh, conform, skin, a.rx, a.rz, GROUND_UNIT_Y);
                 else a.mesh.position.y = groundY;
             }
+            if (a.climb) {
+                // up the ladder (or through the tower), across, then a drop off the far side — by where it is shown
+                const c = a.climb.cross;
+                const len = crossingLength(c);
+                const s = ((a.rx - c.ax) * (c.bx - c.ax) + (a.rz - c.az) * (c.bz - c.az)) / len;
+                const up = Math.min(1, Math.max(0, (s - c.footAt) / (c.wallAt - c.footAt)));
+                const fall = Math.min(1, Math.max(0, (s - (len - CLIMB_OFF)) / CLIMB_OFF));
+                a.mesh.position.y += c.top * Math.min(up, a.climb.jump ? 1 - fall * fall : 1 - fall);
+            } else if (a.fellAt !== undefined) {
+                // off a ladder that was pushed over
+                const t = (this.elapsed - a.fellAt) / 0.45;
+                if (t < 1) a.mesh.position.y += (a.fellFrom ?? 0) * (1 - t * t);
+            }
         } else {
             // climb from deployment hover (ground + DEPLOY_AIR_Y) to the combat
             // air layer via unit.flightLift — battle used to snap to altitude
@@ -5449,7 +5693,10 @@ export class BattleSim {
         this.updateFlankSpawning();
 
         // opening beat: no movement, attacks, rockets, or projectiles yet
-        if (this.elapsed < BATTLE_START_FREEZE) return;
+        if (this.elapsed < BATTLE_START_FREEZE) {
+            this.chooseFirstFoes();
+            return;
+        }
 
         this.stepSummonAppearances();
         this.stepProductionReleases();
@@ -5474,6 +5721,7 @@ export class BattleSim {
         this.rebuildHash();
         this.rebuildTargetHash();
         this.rebuildStructureList();
+        this.stepLadders(dt);
         if (!this.autoMarked) {
             this.autoMarked = true;
             this.autoMarkWalledIn();
@@ -5492,13 +5740,33 @@ export class BattleSim {
                 continue;
             }
             if (this.isSpawning(a)) continue;
+            if (a.climb) {
+                this.stepClimb(a, a.climb, dt);
+                continue;
+            }
+            if (a.docked) continue;
+            const ladder = this.pushers.get(a);
+            if (ladder) {
+                faceToward(a, detAtan2(-(ladder.ax - a.x), -(ladder.az - a.z)), dt);
+                continue;
+            }
 
             const onPath = this.updatePathProgress(a, dt);
             const stats = this.statsOf(a);
 
             let canAttack = true;
             let target = this.closestEnemy(a);
-            if (!target) {
+            if (a.unit.type.bridge) {
+                if (!target) continue;
+                if (this.inReachOf(a, target, stats.range)) {
+                    const c = this.crossingAt(a, target, a.x, a.z, a);
+                    if (c) {
+                        a.docked = true;
+                        this.setUpCrossing(c, a);
+                    }
+                    continue;
+                }
+            } else if (!target) {
                 canAttack = false;
                 target = this.closestEnemy(a, true);
             }
@@ -5649,7 +5917,9 @@ export class BattleSim {
                 rangedWeapon(a.unit.type) &&
                 tDist <= reach &&
                 !this.attackLineOpen(a, target);
-            if (lineBlocked) a.terrainHinderedAt = this.elapsed;
+            // (a flamethrower on its way round a wall isn't stuck at a hill: it keeps its foe)
+            const roundWall = lineBlocked && !!a.unit.type.flame && !!this.losCache.get(a.index * 1048576 + target.index)?.wall;
+            if (lineBlocked && !roundWall) a.terrainHinderedAt = this.elapsed;
             this.trackProgress(a, target, tDist, tDist <= reach && !lineBlocked);
 
             if (this.tryMeleeRetreat(a, target, stats, d, bigs, dt, canAttack)) {
@@ -5688,7 +5958,9 @@ export class BattleSim {
             const dz = goal.z - a.z;
             const dist = hypot(dx, dz) || 1e-6;
             // blocked: keep closing in (over or around the hill) instead of halting at range
-            const stopMargin = lineBlocked ? Math.min(reach * 0.95, a.radius + target.radius + 1) : reach * 0.95;
+            // (a flamethrower: in reach or not yet — else it turns back at the edge of its reach)
+            const walled = !!a.unit.type.flame && tDist > reach && this.wallBoxes.length > 0 && !this.attackLineOpen(a, target);
+            const stopMargin = lineBlocked || walled ? Math.min(reach * 0.95, a.radius + target.radius + 1) : reach * 0.95;
             this.steerToward(a, dx / dist, dz / dist, tDist, dt, stats, d, target, bigs, stopMargin);
         }
         add('ai');
@@ -5947,12 +6219,34 @@ export class BattleSim {
             // …unless that spot is in a wall (a foe right across it): out of the
             // stone it would come on this unit's own side, with nothing left to
             // walk round — plan to the foe himself, who stands on his side
+            // (nor is it one in front of the stone for a short weapon: an archer on a wall is reached from behind)
+            if (routeDist < goalDist && avoid?.cover && this.wallBlocksMelee(a, avoid)) routeDist = goalDist;
             if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), !!a.unit.type.gateHuge, a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95)) {
                 routeDist = goalDist;
             }
-            const goalX = a.x + seekX * routeDist;
-            const goalZ = a.z + seekZ * routeDist;
+            let goalX = a.x + seekX * routeDist;
+            let goalZ = a.z + seekZ * routeDist;
+            const site = this.wallBoxes.length > 0 ? this.ladderSite(a, goalX, goalZ) : null;
+            if (site) {
+                goalX = site.ax;
+                goalZ = site.az;
+                const sd = hypot(goalX - a.x, goalZ - a.z);
+                if (sd <= CLIMB_NEAR && this.fallen.includes(site)) {
+                    this.raiseLadder(site, dt);
+                    return;
+                }
+                if (sd <= CLIMB_NEAR) {
+                    this.ladders.set(a.unit.id, { site: null, until: 0, done: true });
+                    this.setUpCrossing(site, a);
+                    return;
+                }
+                seekX = (goalX - a.x) / sd;
+                seekZ = (goalZ - a.z) / sd;
+                goalDist = sd;
+                stopMargin = 0;
+            }
             const detour = this.wallWaypoint(a, goalX, goalZ);
+            if (detour && this.tryClimb(a, detour)) return;
             if (detour) {
                 const ddx = detour.x - a.x;
                 const ddz = detour.z - a.z;
@@ -6483,7 +6777,7 @@ export class BattleSim {
     /** whether this unit's attack (shot or beam) can reach the target over the terrain */
     private attackLineOpen(a: Actor, target: Actor): boolean {
         if (a.unit.type.projectileSpeed) return this.shotLoft(a, target) > 0;
-        if (a.unit.type.convertRay || a.unit.type.rampBeam) return this.rayLineOpen(a, target);
+        if (a.unit.type.convertRay || a.unit.type.rampBeam || a.unit.type.flame) return this.rayLineOpen(a, target);
         return true;
     }
 
@@ -7513,12 +7807,13 @@ export class BattleSim {
         // soft mech-vs-mech is staggered across steps — one pass per involved mech
         for (const a of this.actors) {
             if (!a.alive || a.unit.type.structure || a.unit.marchIn) continue;
+            if (a.climb) continue; // on a ladder or a bridge
             // an archer posted on a wall or keep stands at a flyer's height but is fixed to its
             // post: the crowd (crow riders overhead, the next archer on the walkway) must not
             // shove it off into the field
             if (a.unit.pinnedY == null && this.softCrowdActive(a)) {
                 for (const b of this.nearby(a)) {
-                    if (b.index <= a.index || !b.alive || b.unit.type.structure || b.unit.pinnedY != null) continue;
+                    if (b.index <= a.index || !b.alive || b.climb || b.unit.type.structure || b.unit.pinnedY != null) continue;
                     if (a.unit.type.freeFlight || b.unit.type.freeFlight) continue; // ghost pierce
                     if ((b.altitude > 0) !== (a.altitude > 0)) continue; // air passes over ground
                     this.pushApart(a, b);
@@ -7530,6 +7825,8 @@ export class BattleSim {
             for (const s of this.structures) {
                 if (!s.alive) continue;
                 if (s.unit.type.wall) {
+                    // (most stand far off: nothing to ask)
+                    if (Math.abs(a.x - s.x) > WALL_PUSH_REACH + a.radius || Math.abs(a.z - s.z) > WALL_PUSH_REACH + a.radius) continue;
                     // archers posted on its walkway stand there on purpose
                     // …and its own side walks through its gates
                     if (a.unit.pinnedY == null && !this.letsThrough(s, a)) this.pushOutOfWall(a, s, s.unit.type.wall);
@@ -8097,7 +8394,7 @@ export class BattleSim {
      * Planned again every WALL_ROUTE_REPLAN seconds, when the goal moves, or
      * once the corner is reached; deterministic (fixed order, plain math).
      */
-    private wallWaypoint(a: Actor, goalX: number, goalZ: number): { x: number; z: number } | null {
+    private wallWaypoint(a: Actor, goalX: number, goalZ: number): RoutePoint | null {
         // without walls, buildings keep their own simple swerve (see steerToward)
         if (this.wallBoxes.length === 0) return null;
         const pad = a.radius * 0.95;
@@ -8158,7 +8455,7 @@ export class BattleSim {
         goalZ: number,
         pad: number,
         boxes: WallBox[],
-    ): { x: number; z: number } | null {
+    ): RoutePoint | null {
         // a goal on or against a wall (an archer on its walkway, a foe hugging it) is
         // reached on its own side: out of the stone there, then round like any other
         // goal — else the wall it stands in would be skipped below, and the unit
@@ -8198,7 +8495,7 @@ export class BattleSim {
             a.wallRouteEpoch = this.routeEpoch;
             layoutOk = true;
         }
-        const reached = wp !== null && (wp === undefined || hypot(wp.x - a.x, wp.z - a.z) <= WALL_ROUTE_REACHED);
+        const reached = wp !== null && (wp === undefined || hypot(wp.x - a.x, wp.z - a.z) <= WALL_ROUTE_NEAR);
         const fresh =
             a.wallRouteUntil !== undefined &&
             this.elapsed < a.wallRouteUntil &&
@@ -8206,6 +8503,11 @@ export class BattleSim {
             !reached &&
             layoutOk;
         if (fresh) return wp ?? null;
+        const shared = this.packPlan(a, goalX, goalZ, pad, boxes);
+        if (shared !== undefined) {
+            this.keepRoute(a, shared, goalX, goalZ);
+            return shared;
+        }
         // over this step's budget: a plan that can wait does (it has a way, not yet at its corner)
         if (a.wallRouteUntil !== undefined && !reached && this.routePlansThisStep >= ROUTE_PLANS_PER_STEP) {
             return wp ?? null;
@@ -8220,12 +8522,42 @@ export class BattleSim {
         }
         // no way round (walled in): straight on, against the stone — stuck,
         // unless a marked wall in the way is its target (see autoMarkWalledIn)
-        a.wallRoute = planned.next;
+        const { plans } = this.routeGraphFor(a);
+        const pack = plans.get(a.unit.id) ?? [];
+        if (pack.length === 0) plans.set(a.unit.id, pack);
+        if (pack.length >= PACK_PLANS_KEPT) pack.shift();
+        pack.push({ x: a.x, z: a.z, goalX, goalZ, next: planned.next, step: this.stepIndex });
+        this.keepRoute(a, planned.next, goalX, goalZ);
+        return planned.next;
+    }
+
+    private keepRoute(a: Actor, next: RoutePoint | null, goalX: number, goalZ: number): void {
+        a.wallRoute = next;
         a.wallRouteGoalX = goalX;
         a.wallRouteGoalZ = goalZ;
-        a.wallRouteUntil = this.elapsed + WALL_ROUTE_REPLAN;
+        // (not all that planned together again together)
+        a.wallRouteUntil = this.elapsed + WALL_ROUTE_REPLAN * (0.75 + ((a.index * 7) % 16) / 32);
         a.wallRouteEpoch = this.routeEpoch;
-        return planned.next;
+    }
+
+    /**
+     * The first corner a pack-mate beside `a` just planned for about the same goal, when `a` sees
+     * it too (null: he found no way) — or undefined: it plans its own.
+     */
+    private packPlan(a: Actor, goalX: number, goalZ: number, pad: number, boxes: readonly WallBox[]): RoutePoint | null | undefined {
+        const pack = this.routeGraphFor(a).plans.get(a.unit.id);
+        if (!pack) return undefined;
+        for (let i = pack.length - 1; i >= 0; i--) {
+            const p = pack[i]!;
+            if (this.stepIndex - p.step > PACK_PLAN_STEPS) break;
+            if (hypot(p.x - a.x, p.z - a.z) > PACK_PLAN_NEAR || hypot(p.goalX - goalX, p.goalZ - goalZ) > PACK_PLAN_GOAL) continue;
+            const { next } = p;
+            // (at that corner already: it needs the one after it)
+            if (next && hypot(next.x - a.x, next.z - a.z) <= WALL_ROUTE_NEAR) continue;
+            const to = next ?? p;
+            if (!segmentHitsWall(a.x, a.z, to.x, to.z, boxes, pad)) return next;
+        }
+        return undefined;
     }
 
     /**
@@ -8264,7 +8596,8 @@ export class BattleSim {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
         const size = Math.ceil(a.radius / WALL_ROUTE_RADIUS_STEP) * WALL_ROUTE_RADIUS_STEP;
-        const key = this.gates ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`;
+        const climbs = this.crossings.length > 0 && this.climber(a);
+        const key = (this.gates || climbs ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`) + (climbs ? ':over' : '');
         let graph = this.routeGraphs.get(key);
         if (!graph) {
             const boxes = this.routeBoxesFor(team, huge);
@@ -8282,7 +8615,19 @@ export class BattleSim {
                     if (!insideWallBox(x, z, boxes, pad)) corners.push({ x, z });
                 }
             }
-            graph = { pad, nodes: corners, seen: new Uint8Array(corners.length * corners.length), group: null, spots: new Map(), shut: new Map() };
+            const links: RouteGraph['links'] = new Map();
+            if (climbs) {
+                for (const c of this.crossings) {
+                    if (c.team !== team) continue;
+                    const i = corners.length;
+                    corners.push({ x: c.ax, z: c.az }, { x: c.bx, z: c.bz });
+                    links.set(i, { to: i + 1, cross: c });
+                    links.set(i + 1, { to: i, cross: c });
+                }
+            }
+            const seen = new Uint8Array(corners.length * corners.length);
+            for (const [i, l] of links) seen[i * corners.length + l.to] = 3;
+            graph = { pad, links, nodes: corners, seen, ways: new Array<Float64Array | null>(corners.length).fill(null), group: null, spots: new Map(), shut: new Map(), plans: new Map(), picks: new Map() };
             this.routeGraphs.set(key, graph);
         }
         return graph;
@@ -8305,6 +8650,7 @@ export class BattleSim {
                     const e = u * m + v;
                     if (seen[e] === 0) {
                         seen[e] = segmentHitsWall(nodes[u]!.x, nodes[u]!.z, nodes[v]!.x, nodes[v]!.z, boxes, pad, null) ? 2 : 1;
+                        seen[v * m + u] = seen[e]!;
                     }
                     if (seen[e] === 2) continue;
                     group[v] = i;
@@ -8409,6 +8755,65 @@ export class BattleSim {
         return !segmentHitsWall(from.x, from.z, to.x, to.z, boxes, pad, inside.length > 0 ? inside : null);
     }
 
+    /** how far `a` walks to `t` (a shooter: to where it would shoot from) round the walls; Infinity = no way */
+    private footLength(a: Actor, t: Actor, range: number, boxes: readonly WallBox[]): number {
+        const d = hypot(t.x - a.x, t.z - a.z) || 1e-6;
+        const k = range > 0 ? Math.max(0, d - this.reachOf(a, t, range) * 0.95) / d : 1;
+        const pad = a.radius * 0.95;
+        const goal = { x: 0, z: 0 };
+        this.outOfWalls(a.x + (t.x - a.x) * k, a.z + (t.z - a.z) * k, boxes, pad, goal);
+        return this.planWallRoute(a, goal.x, goal.z, pad).len;
+    }
+
+    /**
+     * `best` is the nearest foe as the crow flies (its distance²: `bestD`). With a wall between, one
+     * of another pack may be nearer on foot: that one then. Pack-mates side by side share the choice.
+     */
+    private nearestOnFoot(from: Actor, best: Actor, bestD: number, range: number, view: WalkView, ok: (t: Actor) => boolean): Actor {
+        const { boxes, graph, own } = view;
+        const d = Math.sqrt(bestD) || 1e-6;
+        const k = range > 0 ? Math.max(0, d - this.reachOf(from, best, range) * 0.95) / d : 1;
+        if (this.straightTo(from, boxes, from.x + (best.x - from.x) * k, from.z + (best.z - from.z) * k)) return best;
+        const picks = graph.picks.get(from.unit.id) ?? [];
+        if (picks.length === 0) graph.picks.set(from.unit.id, picks);
+        for (let i = picks.length - 1; i >= 0; i--) {
+            const p = picks[i]!;
+            if (this.stepIndex - p.step > PACK_PLAN_STEPS) break;
+            if (hypot(p.x - from.x, p.z - from.z) <= PACK_PLAN_NEAR && p.foe.alive && ok(p.foe) && this.regionOf(graph, boxes, p.foe) === own) return p.foe;
+        }
+        const keep = (t: Actor) => (t === from.cachedEnemy ? FOOT_KEEP : 1);
+        let pick = best;
+        let len = this.footLength(from, best, range, boxes) * keep(best);
+        // the nearest of each other pack that could still be nearer on foot
+        const near = new Map<number, { foe: Actor; d: number }>();
+        const reach = range > 0 ? range : 0;
+        const bound = len < Infinity ? (len / FOOT_KEEP + reach) ** 2 : Infinity;
+        this.scanFoes(
+            from,
+            (t, t2) => {
+                if (t2 > bound || t.unit === best.unit || t.unit.type.wall || !ok(t)) return;
+                const had = near.get(t.unit.id);
+                if (had && (had.d < t2 || (had.d === t2 && had.foe.index < t.index))) return;
+                if (this.airborne(t) || own < 0 || this.regionOf(graph, boxes, t) !== own) return;
+                near.set(t.unit.id, { foe: t, d: t2 });
+            },
+            () => bound,
+        );
+        const others = [...near.values()].sort((p, q) => p.d - q.d || p.foe.index - q.foe.index).slice(0, FOOT_PACKS);
+        for (const o of others) {
+            // (no way is shorter than the straight line)
+            if ((Math.sqrt(o.d) - reach) * FOOT_KEEP >= len) break;
+            const l = this.footLength(from, o.foe, range, boxes) * keep(o.foe);
+            if (l < len) {
+                len = l;
+                pick = o.foe;
+            }
+        }
+        if (picks.length >= PACK_PLANS_KEPT) picks.shift();
+        picks.push({ x: from.x, z: from.z, foe: pick, step: this.stepIndex });
+        return pick;
+    }
+
     /**
      * No foe can be reached: the enemy wall to break — the one it is at already, else the first one
      * on its line to `foe` (the nearest) it can walk up to. Null: none (its own walls shut it in).
@@ -8440,55 +8845,84 @@ export class BattleSim {
         goalX: number,
         goalZ: number,
         pad: number,
-    ): { next: { x: number; z: number } | 'direct' | null; len: number } {
+    ): { next: RoutePoint | 'direct' | null; len: number } {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
         const boxes = this.routeBoxesFor(team, huge);
         const graph = this.routeGraphFor(a);
-        const sizePad = graph.pad;
         const nodes = graph.nodes;
-        const seen = graph.seen;
         const m = nodes.length;
         // the start or the goal pressed into a wall (a crowd shove, a foe hugging
         // the far side): that wall doesn't block the stretch leaving / reaching it
         const startIn = boxes.filter((r) => insideBox(a.x, a.z, r, pad));
         const goalIn = boxes.filter((r) => insideBox(goalX, goalZ, r, pad));
-        // 0 = start, 1…n = corners, n+1 = goal
-        const pts = [{ x: a.x, z: a.z }, ...nodes, { x: goalX, z: goalZ }];
-        const n = pts.length;
-        const dist = new Array<number>(n).fill(Infinity);
-        const prev = new Array<number>(n).fill(-1);
-        const done = new Array<boolean>(n).fill(false);
-        dist[0] = 0;
-        for (;;) {
-            let u = -1;
-            for (let i = 0; i < n; i++) if (!done[i] && dist[i]! < Infinity && (u < 0 || dist[i]! < dist[u]!)) u = i;
-            if (u < 0 || u === n - 1) break;
-            done[u] = true;
-            const pu = pts[u]!;
-            for (let v = 1; v < n; v++) {
-                if (done[v]) continue;
-                const pv = pts[v]!;
-                const nd = dist[u]! + hypot(pv.x - pu.x, pv.z - pu.z);
-                if (nd >= dist[v]!) continue;
-                if (u > 0 && v < n - 1) {
-                    // corner to corner: asked once per graph (see routeGraphs)
-                    const e = (u - 1) * m + (v - 1);
-                    if (seen[e] === 0) seen[e] = segmentHitsWall(pu.x, pu.z, pv.x, pv.z, boxes, sizePad, null) ? 2 : 1;
-                    if (seen[e] === 2) continue;
-                } else {
-                    const skip = u === 0 ? startIn : v === n - 1 ? goalIn : null;
-                    if (segmentHitsWall(pu.x, pu.z, pv.x, pv.z, boxes, pad, skip)) continue;
-                }
-                dist[v] = nd;
-                prev[v] = u;
+        // nothing between: no corner is needed
+        if (!segmentHitsWall(a.x, a.z, goalX, goalZ, boxes, pad, startIn)) {
+            return { next: 'direct', len: hypot(goalX - a.x, goalZ - a.z) };
+        }
+        // the corners the goal is seen from
+        const ends: { ways: Float64Array; d: number }[] = [];
+        for (let i = 0; i < m; i++) {
+            const n = nodes[i]!;
+            if (segmentHitsWall(n.x, n.z, goalX, goalZ, boxes, pad, goalIn)) continue;
+            ends.push({ ways: this.waysFrom(graph, boxes, i), d: hypot(goalX - n.x, goalZ - n.z) });
+        }
+        // the way over each first corner, the shortest first: the first one seen is it
+        const starts: { i: number; len: number }[] = [];
+        const ons = graph.links.size > 0 ? new Float64Array(m).fill(Infinity) : null;
+        for (let i = 0; i < m; i++) {
+            let on = Infinity;
+            for (const e of ends) {
+                const len = e.ways[i]! + e.d;
+                if (len < on) on = len;
+            }
+            if (ons) ons[i] = on;
+            if (on < Infinity) starts.push({ i, len: hypot(nodes[i]!.x - a.x, nodes[i]!.z - a.z) + on });
+        }
+        starts.sort((p, q) => p.len - q.len || p.i - q.i);
+        for (const c of starts) {
+            const n = nodes[c.i]!;
+            if (!segmentHitsWall(a.x, a.z, n.x, n.z, boxes, pad, startIn)) {
+                const link = graph.links.get(c.i);
+                const over = link && ons && ons[c.i]! >= ons[link.to]! + crossingCost(link.cross) - 1e-6;
+                return { next: over ? { x: n.x, z: n.z, climb: link.cross } : { x: n.x, z: n.z }, len: c.len };
             }
         }
-        if (prev[n - 1] === -1) return { next: null, len: Infinity }; // walled in
-        // walk back to the step right after the start
-        let v = n - 1;
-        while (prev[v] !== 0 && prev[v] !== -1) v = prev[v]!;
-        return { next: v === n - 1 ? 'direct' : { x: pts[v]!.x, z: pts[v]!.z }, len: dist[n - 1]! };
+        return { next: null, len: Infinity }; // walled in
+    }
+
+    /** the shortest ways from corner `from` to every corner (Dijkstra), kept with the graph */
+    private waysFrom(graph: RouteGraph, boxes: readonly WallBox[], from: number): Float64Array {
+        const kept = graph.ways[from];
+        if (kept) return kept;
+        const { nodes, seen, pad } = graph;
+        const m = nodes.length;
+        const dist = new Float64Array(m).fill(Infinity);
+        const done = new Uint8Array(m);
+        dist[from] = 0;
+        for (;;) {
+            let u = -1;
+            for (let i = 0; i < m; i++) if (!done[i] && dist[i]! < Infinity && (u < 0 || dist[i]! < dist[u]!)) u = i;
+            if (u < 0) break;
+            done[u] = 1;
+            const pu = nodes[u]!;
+            for (let v = 0; v < m; v++) {
+                if (done[v]) continue;
+                const pv = nodes[v]!;
+                const e = u * m + v;
+                const nd = dist[u]! + (seen[e] === 3 ? crossingCost(graph.links.get(u)!.cross) : hypot(pv.x - pu.x, pv.z - pu.z));
+                if (nd >= dist[v]!) continue;
+                // corner to corner: asked once per graph, the same both ways
+                if (seen[e] === 0) {
+                    seen[e] = segmentHitsWall(pu.x, pu.z, pv.x, pv.z, boxes, pad, null) ? 2 : 1;
+                    seen[v * m + u] = seen[e]!;
+                }
+                if (seen[e] === 2) continue;
+                dist[v] = nd;
+            }
+        }
+        graph.ways[from] = dist;
+        return dist;
     }
 
     private pushApart(a: Actor, b: Actor): void {
@@ -8591,7 +9025,8 @@ export class BattleSim {
             const p = this.aimAt(target, a.x, a.z);
             return { x: p.x, z: p.z };
         }
-        if (a.cachedEnemy !== target || a.approachOffsetUntil <= this.elapsed) {
+        // (an archer on a wall: a lane beside him may lie on the wall's other side)
+        if (target.cover || a.cachedEnemy !== target || a.approachOffsetUntil <= this.elapsed) {
             a.approachOx = 0;
             a.approachOz = 0;
             a.approachOffsetUntil = 0;
@@ -8621,6 +9056,11 @@ export class BattleSim {
      */
     syncMeshes(): void {
         const alpha = this.alpha;
+        this.showLadders();
+        // a rolling tower's bridge comes down
+        for (const c of this.crossings) {
+            if (c.host && c.mesh) c.mesh.rotation.x = -(Math.PI / 2) * (1 - Math.min(1, (this.elapsed - c.since) / 0.8) ** 2);
+        }
         for (const a of this.actors) {
             // Structures stay snap-placed — except Fire Bolt rockets, which fly
             // like mechs and need the same xz lerp or they stutter at low SIM_HZ.
@@ -8692,6 +9132,18 @@ export class BattleSim {
         this.gates = false;
         // a gate opening or shutting changes who walks where: plan the ways again (below)
         const gatesChanged = this.updateGates();
+        if (this.crossings.length > 0) {
+            const standing = this.crossings.filter((c) => c.wall.alive && !c.wall.gateOpen && (!c.host || (c.host.alive && actorTeam(c.host) === c.team)));
+            if (standing.length !== this.crossings.length) {
+                for (const c of this.crossings) {
+                    if (standing.includes(c)) continue;
+                    if (c.host) c.host.docked = undefined;
+                    c.mesh?.removeFromParent();
+                }
+                this.crossings = standing;
+                this.crossingsChanged();
+            }
+        }
         for (const a of this.actors) {
             // board extras take no space — except a wall, which is all about space
             if (!a.alive || !a.unit.type.structure || (a.unit.type.extra && !a.unit.type.wall)) continue;
@@ -9309,9 +9761,9 @@ export class BattleSim {
      * move step. With a foe in reach it braces `braceSec`, then pours without a break until no
      * foe is left in reach: every step, everything hostile on the ground inside the cone around
      * the head's aim takes damage per second and catches the unit's burn. No friendly fire —
-     * only a ground-fire talent's burning ground hurts both sides. Walls don't stop the flame
-     * (it rolls over them) but are burned like buildings ({@link UnitType.buildingDamageMult});
-     * a ward in the way soaks it.
+     * only a ground-fire talent's burning ground hurts both sides. Hills, buildings and
+     * walls block it like a beam ({@link rayLineOpen}, from the snout's height); an enemy wall in
+     * the way is burned like a building ({@link UnitType.buildingDamageMult}); a ward soaks it.
      */
     private stepFlames(dt: number): void {
         const d = this.config.towers.debuffPerLostTower;
@@ -9409,7 +9861,7 @@ export class BattleSim {
                     const landR = flameLandRadius(fl.halfAngleDeg, out.dist);
                     if (inFlame(along, across, target.radius, snout, out.dist, landR, 0) === 'strip') where = 'strip';
                 }
-                if (!where) continue;
+                if (!where || !this.rayLineOpen(caster, target)) continue;
                 const aim = this.beamAim(caster, target);
                 const block = this.enemyShieldHitOnSegment(from.x, from.y, from.z, aim.x - from.x, aim.y - from.y, aim.z - from.z, team);
                 const amount = this.hitDamage(caster, target, stats.damage, d.attackMult) * dt;
@@ -9523,6 +9975,8 @@ export class BattleSim {
                 (inArc && !bestInArc) ||
                 (inArc === bestInArc && (dist < bestD || (dist === bestD && best !== null && target.index < best.index)))
             ) {
+                // a hill, a building or a wall's stone between
+                if (!this.rayLineOpen(caster, target)) continue;
                 best = target;
                 bestD = dist;
                 bestInArc = inArc;
@@ -9723,6 +10177,23 @@ export class BattleSim {
         return this.inFieldOfFire(from, t);
     }
 
+    /**
+     * The opening beat: each step some of the units already choose whom they go for. Nobody moves
+     * yet, so it is the choice they'd make at its end — all at once then, which was a hitch.
+     */
+    private chooseFirstFoes(): void {
+        if (this.freezeStep === 0) {
+            this.rebuildTargetHash();
+            this.rebuildStructureList();
+        }
+        const part = this.freezeStep++ % FREEZE_PARTS;
+        for (const a of this.actors) {
+            if (a.index % FREEZE_PARTS !== part) continue;
+            if (!a.alive || a.unit.type.structure || a.unit.marchIn || this.isSpawning(a)) continue;
+            this.closestEnemy(a);
+        }
+    }
+
     /** squared distance from `from` to `t` — a wall's to its nearest face ({@link aimAt}) */
     private gap2(from: Actor, t: Actor): number {
         const p = this.aimAt(t, from.x, from.z);
@@ -9795,6 +10266,361 @@ export class BattleSim {
         }
     }
 
+    /** a way over a wall came or went: all plan again */
+    private crossingsChanged(): void {
+        this.routeGraphs.clear();
+        this.routeEpoch++;
+        this.routeChanges.push({ epoch: this.routeEpoch, removed: [], all: true });
+        if (this.routeChanges.length > ROUTE_CHANGES_KEPT) this.routeChanges.shift();
+    }
+
+    /** small enough to cross a wall by ladder or tower */
+    private climber(a: Actor): boolean {
+        const t = a.unit.type;
+        return a.radius <= CLIMB_MAX_RADIUS && a.altitude === 0 && !t.structure && !t.vehicle && !t.gateHuge && a.unit.pinnedY == null;
+    }
+
+    /** the way over `wall` from `from`'s side, about where (x, z) is — null: no room at one of its ends */
+    private crossingAt(from: Actor, wall: Actor, x: number, z: number, host: Actor | null): Crossing | null {
+        const box = this.wallMoveBox(wall, wall.unit.type.wall!, { owner: wall, x0: 0, x1: 0, z0: 0, z1: 0, top: 0 });
+        const alongX = box.x1 - box.x0 > box.z1 - box.z0;
+        // clear of the towers at its ends
+        const inset = 3;
+        const near = CLIMB_OFF + (host ? host.radius * 2 + 0.5 : 0);
+        const c: Crossing = {
+            team: actorTeam(from),
+            wall,
+            host,
+            ax: 0,
+            az: 0,
+            bx: 0,
+            bz: 0,
+            top: wall.unit.type.wall!.height * wall.unit.visualHeightScale() * (host ? 0.95 : 0.82), // over the merlons : between them
+            footAt: 0,
+            wallAt: 0,
+            lastAt: -1,
+            since: this.elapsed,
+            push: 0,
+            falls: 0,
+            downAt: 0,
+            raise: 0,
+            raisedStep: -1,
+        };
+        if (alongX) {
+            c.ax = c.bx = Math.max(box.x0 + inset, Math.min(box.x1 - inset, x));
+            const before = from.z < wall.z;
+            c.az = before ? box.z0 - near : box.z1 + near;
+            c.bz = before ? box.z1 + CLIMB_OFF : box.z0 - CLIMB_OFF;
+        } else {
+            c.az = c.bz = Math.max(box.z0 + inset, Math.min(box.z1 - inset, z));
+            const before = from.x < wall.x;
+            c.ax = before ? box.x0 - near : box.x1 + near;
+            c.bx = before ? box.x1 + CLIMB_OFF : box.x0 - CLIMB_OFF;
+        }
+        if (host) {
+            c.footAt = CLIMB_OFF * 0.7;
+            c.wallAt = CLIMB_OFF + host.radius;
+        } else {
+            // its front face, thicker with its level — or on the walkway's side, the walkway's edge
+            const back = (c.ax - c.bx) * detSin(wall.unit.facing) + (c.az - c.bz) * detCos(wall.unit.facing) > 0;
+            const depth = wall.unit.type.wall!.halfDepth;
+            const face = WALL_FACE + WALL_THICK.front * wallGrown(wall.unit.visualHeightScale() / wall.unit.type.meshScale);
+            c.wallAt = CLIMB_OFF + (back ? 0 : Math.max(0, depth - face));
+            c.footAt = Math.max(0.2, c.wallAt - c.top * LADDER_LEAN);
+        }
+        const pad = CLIMB_MAX_RADIUS * 0.95;
+        if (insideWallBox(c.ax, c.az, this.routeBoxes, pad) || insideWallBox(c.bx, c.bz, this.routeBoxes, pad)) return null;
+        return c;
+    }
+
+    /** up to which wall level this pack's ladder reaches: its rune's or talent's; 0 = it has none (asked once a battle) */
+    private ladderLevel(unit: Unit): number {
+        let max = this.ladderLevels.get(unit.id);
+        if (max === undefined) {
+            max = ladderReach(unit, this.config.hasTech, this.config.types);
+            this.ladderLevels.set(unit.id, max);
+        }
+        return max;
+    }
+
+    /** where `a`'s pack puts its ladder on the way to (x, z); null = it has none, or needs none */
+    private ladderSite(a: Actor, x: number, z: number): Crossing | null {
+        const max = this.ladderLevel(a.unit);
+        if ((max === 0 && this.fallen.length === 0) || !this.climber(a)) return null;
+        const had = this.ladders.get(a.unit.id);
+        const team = actorTeam(a);
+        // its own one still carried, or ones lying on this side of their wall near by
+        const own = max > 0 && !had?.done;
+        const lying = this.fallen.filter(
+            (c) => c.team === team && hypot(c.ax - a.x, c.az - a.z) <= LADDER_PICK_REACH && (a.x - c.wall.x) * (c.ax - c.bx) + (a.z - c.wall.z) * (c.az - c.bz) > 0,
+        );
+        if (!own && lying.length === 0) return null;
+        const pad = a.radius * 0.95;
+        const boxes = this.routeBoxesFor(team);
+        // an archer on a wall, or who hugs it: he is reached from his own side of the stone
+        const goal = { x: 0, z: 0 };
+        this.outOfWalls(x, z, boxes, pad, goal);
+        x = goal.x;
+        z = goal.z;
+        const kept = had?.site;
+        if (kept && kept.wall.alive && !kept.wall.gateOpen && this.crossings.every((c) => c.wall !== kept.wall) && (kept.falls === 0 ? own : lying.includes(kept))) {
+            // (whose own way is free goes it)
+            return segmentHitsWall(a.x, a.z, x, z, boxes, pad) ? kept : null;
+        }
+        if (had && !kept && this.elapsed < had.until) return null;
+        let site: Crossing | null = null;
+        const crossed: { r: WallBox; t: number }[] = [];
+        for (const r of boxes) {
+            if (!r.owner.unit.type.wall) continue;
+            const t = segmentEntry(a.x, a.z, x - a.x, z - a.z, r, pad);
+            if (t !== null) crossed.push({ r, t });
+        }
+        if (crossed.length > 0) {
+            crossed.sort((p, q) => p.t - q.t || p.r.owner.index - q.r.owner.index);
+            const { r, t } = crossed[0]!;
+            const w = r.owner;
+            // the ones lying about first, then its own at the wall in the way
+            const options = [...lying];
+            if (own && !w.unit.type.wall!.gate && actorTeam(w) !== team && w.unit.level <= max && this.crossings.every((c) => c.wall !== w)) {
+                const s = this.crossingAt(a, w, a.x + (x - a.x) * t, a.z + (z - a.z) * t, null);
+                if (s) options.push(s);
+            }
+            if (options.length > 0) {
+                const view = this.walkView(a);
+                let best = this.planWallRoute(a, x, z, pad).len - LADDER_SAVES;
+                for (const s of options) {
+                    const over = hypot(s.ax - a.x, s.az - a.z) + crossingCost(s) + hypot(x - s.bx, z - s.bz);
+                    if (over >= best || !this.spotReached(a, view.own, view.graph, boxes, s.ax, s.az)) continue;
+                    best = over;
+                    site = s;
+                }
+            }
+        }
+        this.ladders.set(a.unit.id, { site, until: this.elapsed + 1, done: had?.done ?? false });
+        return site;
+    }
+
+    /** ladders at walls: archers posted there push them over, and they fall */
+    private stepLadders(dt: number): void {
+        this.pushers.clear();
+        if (this.fallen.length > 0) {
+            // its wall fell: it's of no use
+            this.fallen = this.fallen.filter((c) => {
+                if (c.wall.alive && !c.wall.gateOpen) return true;
+                c.mesh?.removeFromParent();
+                return false;
+            });
+        }
+        let down = false;
+        for (const c of this.crossings) {
+            if (c.host) continue;
+            let hands = 0;
+            let first: Actor | null = null;
+            for (const p of this.actors) {
+                if (!p.alive || !p.cover || p.unit.hostUnitId !== c.wall.unit.id || actorTeam(p) === c.team || this.isSpawning(p)) continue;
+                if (hands >= 2) break;
+                hands++;
+                first ??= p;
+                this.pushers.set(p, c);
+            }
+            if (!first) {
+                c.push = 0;
+                continue;
+            }
+            c.push += (dt * hands) / LADDER_PUSH_SECONDS;
+            if (c.push < 1 - 1e-9) continue;
+            down = true;
+            c.push = 0;
+            c.falls++;
+            c.downAt = this.elapsed;
+            c.raise = 0;
+            for (const a of this.actors) {
+                const on = a.climb;
+                if (!a.alive || !on || on.cross !== c || (on.jump ? on.t >= LADDER_PART : on.t <= 1 - LADDER_PART)) continue;
+                a.fellAt = this.elapsed;
+                a.fellFrom = c.top * Math.min(1, Math.max(0, (on.jump ? on.t : 1 - on.t) - CLIMB_FOOT) / (LADDER_PART - CLIMB_FOOT));
+                this.endClimb(a);
+                const hurt = Math.min(a.hp - 1, a.maxHp * LADDER_FALL_DAMAGE);
+                if (hurt > 0) this.applyDamage(first.unit, a, hurt, undefined, 'direct');
+            }
+        }
+        if (!down) return;
+        for (const c of this.crossings) {
+            if (c.host || c.downAt !== this.elapsed) continue;
+            if (c.falls < LADDER_FALLS) this.fallen.push(c);
+            else c.mesh?.removeFromParent();
+        }
+        this.crossings = this.crossings.filter((c) => c.host || c.downAt !== this.elapsed);
+        this.crossingsChanged();
+        this.ladderNews();
+    }
+
+    /** a ladder fell or stands again: every pack thinks again about where it goes up */
+    private ladderNews(): void {
+        for (const l of this.ladders.values()) if (!l.site) l.until = 0;
+    }
+
+    /** a unit at a fallen ladder: up it goes, bit by bit (more hands aren't faster) */
+    private raiseLadder(c: Crossing, dt: number): void {
+        if (c.raisedStep === this.stepIndex) return;
+        c.raisedStep = this.stepIndex;
+        c.raise += dt / LADDER_RAISE_SECONDS;
+        if (c.raise < 1 - 1e-9) return;
+        this.fallen = this.fallen.filter((f) => f !== c);
+        c.raise = 0;
+        c.downAt = -1;
+        c.lastAt = -1;
+        c.since = this.elapsed - LADDER_TIP_SECONDS;
+        this.crossings.push(c);
+        this.crossingsChanged();
+        this.ladderNews();
+    }
+
+    /** render: ladders on backs, going up, pushed, falling */
+    private showLadders(): void {
+        for (const c of this.crossings) {
+            if (c.host || !c.mesh) continue;
+            const up = Math.min(1, (this.elapsed - c.since) / LADDER_TIP_SECONDS);
+            poseLadder(c.mesh, up - 0.15 * c.push * c.push);
+        }
+        for (const c of this.fallen) {
+            if (!c.mesh) continue;
+            const t = Math.min(1, (this.elapsed - c.downAt) / LADDER_TIP_SECONDS);
+            poseLadder(c.mesh, Math.max(0.85 * (1 - t * t), c.raise));
+        }
+        if (!this.ladderPacks) {
+            const packs = new Map<Unit, Actor[]>();
+            for (const a of this.actors) {
+                if (this.ladderLevel(a.unit) === 0 || !this.climber(a)) continue;
+                const list = packs.get(a.unit);
+                if (list) list.push(a);
+                else packs.set(a.unit, [a]);
+            }
+            this.ladderPacks = [...packs].map(([unit, actors]) => ({ unit, actors, carrier: actors[0]!, from: 0 }));
+        }
+        for (const p of this.ladderPacks) {
+            const { view } = p.unit;
+            if (this.ladders.get(p.unit.id)?.done) {
+                showCarriedLadder(view, null);
+                continue;
+            }
+            const size = carriedLadderSize(p.unit.type.collisionRadius);
+            const was = p.carrier;
+            if (was && !was.alive) {
+                // his ladder lies there a moment, then the nearest mate takes it
+                if (p.from === 0) p.from = this.elapsed;
+                if (this.elapsed - p.from < LADDER_DROPPED_SECONDS) {
+                    showCarriedLadder(view, was.mesh, size, true);
+                    continue;
+                }
+                let best: Actor | null = null;
+                for (const a of p.actors) {
+                    if (a.alive && (!best || hypot(a.x - was.x, a.z - was.z) < hypot(best.x - was.x, best.z - was.z))) best = a;
+                }
+                p.carrier = best;
+                p.from = 0;
+            }
+            showCarriedLadder(view, p.carrier?.mesh ?? null, size);
+        }
+    }
+
+    private setUpCrossing(c: Crossing, carrier: Actor): void {
+        c.since = this.elapsed;
+        this.crossings.push(c);
+        this.crossingsChanged();
+        // the look of it (render only)
+        const dx = c.bx - c.ax;
+        const dz = c.bz - c.az;
+        const len = hypot(dx, dz);
+        const ux = dx / len;
+        const uz = dz / len;
+        const yaw = detAtan2(ux, uz);
+        const view = carrier.unit.view;
+        if (c.host) {
+            // hinged at the tower's front, it lands on the wall
+            const off = carrier.radius;
+            const m = buildBridge(Math.max(2, Math.abs((c.wall.x - carrier.x) * ux + (c.wall.z - carrier.z) * uz) - off + 0.5));
+            m.position.set(carrier.x + ux * off - view.position.x, worldHeightAt(carrier.x, carrier.z) + c.top - view.position.y, carrier.z + uz * off - view.position.z);
+            m.rotation.y = yaw;
+            c.mesh = m;
+        } else {
+            const fx = c.ax + ux * c.footAt;
+            const fz = c.az + uz * c.footAt;
+            const ground = worldHeightAt(fx, fz);
+            // (the wall follows the ground under it)
+            const rise = worldHeightAt(c.ax + ux * c.wallAt, c.az + uz * c.wallAt) + c.top - ground;
+            const m = buildLadder(c.wallAt - c.footAt, Math.max(1, rise));
+            m.position.set(fx - view.position.x, ground - view.position.y, fz - view.position.z);
+            m.rotation.y = yaw;
+            c.mesh = m;
+        }
+        view.add(c.mesh);
+    }
+
+    /** at a crossing's end its way leads over: up it goes, or it waits for its turn */
+    private tryClimb(a: Actor, p: RoutePoint): boolean {
+        const c = p.climb;
+        if (!c || !this.crossings.includes(c) || hypot(p.x - a.x, p.z - a.z) > CLIMB_NEAR) return false;
+        const every = c.host ? CLIMB_EVERY_TOWER : CLIMB_EVERY;
+        if (this.elapsed - c.lastAt < every - 1e-9) return true;
+        // (what a step came too late counts toward the next one)
+        c.lastAt = Math.max(c.lastAt + every, this.elapsed - BattleSim.STEP);
+        const there = p.x === c.ax && p.z === c.az;
+        // (side by side, not one inside the other)
+        const side = ((((a.index * 7) % 5) - 2) / 2) * (c.host ? CLIMB_SIDE_TOWER : CLIMB_SIDE);
+        const len = hypot(c.bx - c.ax, c.bz - c.az);
+        const sx = ((c.bz - c.az) / len) * side;
+        const sz = (-(c.bx - c.ax) / len) * side;
+        a.climb = { x0: a.x, z0: a.z, x1: (there ? c.bx : c.ax) + sx, z1: (there ? c.bz : c.az) + sz, t: 0, jump: there, cross: c };
+        return true;
+    }
+
+    private stepClimb(a: Actor, c: NonNullable<Actor['climb']>, dt: number): void {
+        const dx = c.x1 - c.x0;
+        const dz = c.z1 - c.z0;
+        c.t = Math.min(1, c.t + (dt * CLIMB_SPEED) / Math.max(1, hypot(dx, dz)));
+        const f = c.jump ? climbShare(c.cross, c.t) : 1 - climbShare(c.cross, 1 - c.t);
+        a.x = c.x0 + dx * f;
+        a.z = c.z0 + dz * f;
+        faceToward(a, detAtan2(-dx, -dz), dt);
+        if (c.t >= 1) this.endClimb(a);
+    }
+
+    private endClimb(a: Actor): void {
+        a.climb = undefined;
+        a.wallRoute = undefined;
+        a.wallRouteUntil = undefined;
+        a.wallLineAnswer = undefined;
+        a.cachedEnemy = null;
+        a.shutUntilStep = undefined;
+    }
+
+    /** what a ram goes for ({@link UnitType.siege}): a marked wall, else the nearest wall or gate, else a building; null = none it can walk to */
+    private siegeTarget(from: Actor): Actor | null {
+        const view = this.walkView(from);
+        const reach = this.statsOf(from).range;
+        const kept = from.cachedEnemy;
+        const open = (t: Actor): boolean => t.alive && !t.gateOpen && actorTeam(t) !== actorTeam(from);
+        const bridge = !!from.unit.type.bridge;
+        const room = (t: Actor): boolean => !bridge || this.crossingAt(from, t, from.x, from.z, from) !== null;
+        if (kept && kept.unit.type.structure && open(kept) && this.inReachOf(from, kept, reach) && room(kept)) return kept;
+        const found: { t: Actor; rank: number; d: number }[] = [];
+        this.scanFoes(
+            from,
+            (t, d) => {
+                const type = t.unit.type;
+                if (!type.structure || !open(t) || this.unaimable(t)) return;
+                if (from.unit.type.bridge && (!type.wall || type.wall.gate || this.crossings.some((c) => c.wall === t))) return;
+                if (type.wall) found.push({ t, rank: this.targetFor(t, from) ? 0 : 1, d });
+                else if (!type.extra && this.targetFor(t, from)) found.push({ t, rank: 2, d });
+            },
+            () => Infinity,
+        );
+        found.sort((p, q) => p.rank - q.rank || p.d - q.d || p.t.index - q.t.index);
+        for (const f of found) if (room(f.t) && this.canWalkTo(from, f.t, 0, view)) return f.t;
+        return null;
+    }
+
     /**
      * Prefer a sticky attack target: while the cached enemy is still alive and
      * in weapon range, keep shooting it (do not hop to a closer foe). Only
@@ -9862,6 +10688,25 @@ export class BattleSim {
             }
         }
 
+        if ((from.unit.type.siege || from.unit.type.bridge) && !anyLayer) {
+            const s = this.siegeTarget(from);
+            if (s) {
+                from.breachWall = s.unit.type.wall ? s : null;
+                if (from.cachedEnemy !== s) {
+                    from.approachOx = 0;
+                    from.approachOz = 0;
+                    from.approachOffsetUntil = 0;
+                }
+                from.cachedEnemy = s;
+                return s;
+            }
+            // a rolling tower fights nobody
+            if (from.unit.type.bridge) {
+                from.cachedEnemy = null;
+                return null;
+            }
+        }
+
         // `best` = closest foe outside the dead zone (fire at / walk toward).
         // `bestAny` = closest foe including inside min range — flee fallback
         // only when `best` is empty. For minRange 0 they're always identical.
@@ -9921,6 +10766,14 @@ export class BattleSim {
                         aside = d <= reach * reach && !this.attackLineOpen(from, a);
                     }
                 }
+                // a flamethrower goes round the stone in its line; with no way round, its foe is shut off
+                if (aside && view && from.unit.type.flame && (mates !== null || !this.canWalkTo(from, a, 0, view))) {
+                    if (d < bestShutD || (d === bestShutD && bestShut !== null && a.index < bestShut.index)) {
+                        bestShutD = d;
+                        bestShut = a;
+                    }
+                    return;
+                }
                 if (aside) {
                     if (d < bestAsideD || (d === bestAsideD && bestAside !== null && a.index < bestAside.index)) {
                         bestAsideD = d;
@@ -9947,7 +10800,8 @@ export class BattleSim {
         let result: Actor | null = best ?? bestAside ?? bestAny;
         // nothing clear to shoot, but a foe in reach behind an enemy wall: the wall is the target
         // (a beam may hold it too: beamHolds)
-        if (!best && bestAside && ranged && !anyLayer && native.ground) {
+        // — not a flame's: it only scorches stone, and walks round instead
+        if (!best && bestAside && ranged && !anyLayer && native.ground && !from.unit.type.flame) {
             result = this.wallInTheWay(from, bestAside, stats.range, minRange) ?? result;
         }
         let breach: Actor | null = null;
@@ -9957,7 +10811,10 @@ export class BattleSim {
             let known = mates;
             if (!known && shut) {
                 const goal = this.approachGoal(from, shut);
-                if (this.planWallRoute(from, goal.x, goal.z, from.radius * 0.95).next !== null) {
+                if (this.ladderSite(from, shut.x, shut.z)) {
+                    // its ladder goes up in the way
+                    result = shut;
+                } else if (this.planWallRoute(from, goal.x, goal.z, from.radius * 0.95).next !== null) {
                     // the planner finds a way after all (a squeeze the corners don't show)
                     result = shut;
                 } else {
@@ -9975,6 +10832,15 @@ export class BattleSim {
                 result = breach ?? (close ? near : null);
                 // (each in its own step, as the searches)
                 if (!result) from.shutUntilStep = this.stepIndex + TARGET_REFRESH_STEPS - ((this.stepIndex + from.index) % TARGET_REFRESH_STEPS);
+            }
+        }
+        // the nearest one is round a wall: perhaps another is nearer on foot
+        const first = best as Actor | null;
+        if (view && first && result === first && !anyLayer && !first.unit.type.wall && !this.airborne(first)) {
+            const reach = this.reachOf(from, first, stats.range);
+            if (bestD > reach * reach) {
+                const shoots = ranged ? stats.range : 0;
+                result = this.nearestOnFoot(from, first, bestD, shoots, view, (t) => t !== from.breachWall && from.shunTarget !== t && this.foeFor(from, t, native, wantAir, wantGround) && !inDeadZone(t));
             }
         }
         from.breachWall = breach;

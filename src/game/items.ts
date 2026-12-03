@@ -46,6 +46,11 @@ export interface ItemDef {
     /** grants every mech in the pack a shield pool equal to its max HP */
     grantsShieldHp?: boolean;
     /**
+     * A pack of small ground units carries one ladder: when an enemy wall up to this level shuts
+     * it off, or the way round is long, it sets the ladder up there, for its whole side's small units.
+     */
+    ladderMaxLevel?: number;
+    /**
      * Optional forge recipe producing this rune (exact multiset of oven
      * ingredients). Unused for advanced runes — they come from cards.
      */
@@ -61,5 +66,7 @@ export interface ItemDef {
     forgeCost?: number;
     /** supply price as a between-round card (default 50) */
     cardCost?: number;
+    /** `false` = never among the between-round cards (still being tuned) */
+    offered?: boolean;
     description: string;
 }

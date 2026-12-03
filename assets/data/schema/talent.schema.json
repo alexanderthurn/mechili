@@ -97,6 +97,14 @@
           ],
           "description": "Owning it changes flight: `lift` makes a ground unit a combat flyer, `ground` keeps it on the ground — `ground` wins over `lift` and natural flight. Structures and board extras are never affected."
         },
+        "ladderMaxLevel": {
+          "type": "number",
+          "description": "Owning it gives each pack one ladder, for an enemy wall up to this level — like the Ladder rune (ItemDef.ladderMaxLevel); both together are still one."
+        },
+        "noAi": {
+          "type": "boolean",
+          "description": "`true` = never in a bot's talent picks"
+        },
         "grantsShieldHp": {
           "type": "boolean",
           "description": "Owning it gives every mech of the pack a shield pool equal to its max HP (Aegis)."

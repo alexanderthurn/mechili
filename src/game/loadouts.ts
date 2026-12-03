@@ -162,7 +162,10 @@ export function normalizeLoadout(raw: unknown): Loadout {
 export function randomLoadout(rand: () => number = Math.random): Loadout {
     const techs: Record<string, string[]> = {};
     for (const type of loadoutUnitTypes()) {
-        const picks = allowedTechIds(type).filter((id) => BASE_TYPES.talent(id) !== null);
+        const picks = allowedTechIds(type).filter((id) => {
+            const tech = BASE_TYPES.talent(id);
+            return tech !== null && !tech.noAi;
+        });
         for (let i = picks.length - 1; i > 0; i--) {
             const j = Math.floor(rand() * (i + 1));
             const tmp = picks[i]!;

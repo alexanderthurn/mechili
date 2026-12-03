@@ -260,6 +260,7 @@ import { HORDE_RING_NEAR, HORDE_RING_SPAN, findHordeSpotNear, hordeCampSpots, ty
 import {
     BattleSim,
     BATTLE_START_FREEZE,
+    ladderReach,
     type Actor,
     type SimEvent,
     SOFT_CROWD_LIMIT,
@@ -2237,6 +2238,7 @@ export class Game {
         // freeze upgrade-arrow intel at phase start (survives enemy leveling mid-deploy)
         this.placement.upgradeReadyAtCapture = (unit) => this.packUpgradeReady(unit, unit.level, unit.xp);
         // world tech icons — phase-start intel while fogged, live after reveal
+        this.placement.carriesLadder = (u) => ladderReach(u, (seat, typeId, techId) => this.unitHasTech(seat, typeId, techId), this.types) > 0;
         this.placement.ownedTechIcons = (unit) => {
             if (unit.type.structure) return [];
             const selected = techsForUnit(unit.type, this.types, this.loadoutOf(unit.seat));

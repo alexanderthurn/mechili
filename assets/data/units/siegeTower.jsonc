@@ -1,0 +1,33 @@
+// Rolling siege tower: stops at an enemy wall, small units of its side cross over it. First stats, not balanced yet.
+{
+    "id": "siegeTower",
+    "name": "Siege Tower",
+    "cost": 200,
+    "unlockCost": 50,
+    "secret": true, // still being tuned: in the unlock dialog only after Shift+P; never the AI
+    "footprint": { "cols": 3, "rows": 3 },
+    "formation": { "cols": 1, "rows": 1 },
+    "meshScale": 2.1,
+    "targets": { "ground": true, "air": false },
+    "collisionRadius": 2.4,
+    "soundSize": "large",
+    "colliders": [
+        { "y": 1.0, "r": 1.1 },
+        { "y": 2.6, "r": 1.1 },
+    ],
+    "bridge": true,
+    "sandWeight": 1.1,
+    "deathWear": "ash",
+    "deathAshScorch": { "radius": 1, "strength": 0.2 },
+    "burn": { "takenMult": 3 }, // timber
+    "hp": 4000,
+    "damage": 0, // it never fights
+    "range": 1,
+    "attackInterval": 3,
+    "speed": 4,
+    "turnRate": 1.2,
+    "walkLean": 0,
+    "proceduralModel": "siegeTower",
+    "talents": ["armor"],
+    "talentSlots": 1,
+}

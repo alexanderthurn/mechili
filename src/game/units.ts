@@ -1,4 +1,5 @@
 import { conformToGround } from './groundConform';
+import { CROSSING_MESH, showCarriedLadder } from './crossingMesh';
 import {
     Box3,
     BoxGeometry,
@@ -149,6 +150,13 @@ export interface TechDef {
      * Structures and board extras are never affected.
      */
     flight?: 'lift' | 'ground';
+    /**
+     * Owning it gives each pack one ladder, for an enemy wall up to this level — like the Ladder
+     * rune (ItemDef.ladderMaxLevel); both together are still one.
+     */
+    ladderMaxLevel?: number;
+    /** `true` = never in a bot's talent picks */
+    noAi?: boolean;
     /** Owning it gives every mech of the pack a shield pool equal to its max HP (Aegis). */
     grantsShieldHp?: boolean;
     /**
@@ -891,6 +899,17 @@ export interface UnitType {
      */
     buildingDamageMult?: number;
     /**
+     * A ram: goes for the enemy's walls and buildings, not for units — first a wall its seat
+     * marked, then the nearest wall or gate it can walk to, then buildings. Only when none of
+     * these is left does it turn on units.
+     */
+    siege?: boolean;
+    /**
+     * A rolling tower: rolls to the nearest enemy wall (a marked one first; no gates) and stops
+     * there for as long as both stand. Its side's small ground units then cross the wall over it.
+     */
+    bridge?: boolean;
+    /**
      * Ballistic launch elevation in degrees (e.g. 40). When set, muzzle speed
      * is derived from range so the lob angle stays constant.
      */
@@ -996,8 +1015,8 @@ export interface UnitType {
      * flame runs from the snout down onto the target's spot and splashes there (flameShape —
      * the same shape the render draws); every step it pours, each enemy on the ground it
      * touches takes {@link damage} per second (and a fire talent's burn); buildings and walls
-     * take {@link buildingDamageMult} of it. Walls don't block it (the flame rolls over them),
-     * wards do. A ground-fire talent (a tech `fire.ground`) sets the landing spot alight.
+     * take {@link buildingDamageMult} of it. Hills, buildings and walls block it like a
+     * beam (from the snout's height: over a low wall it reaches), wards too. A ground-fire talent (a tech `fire.ground`) sets the landing spot alight.
      */
     flame?: {
         /** how wide the flame is where it comes down: half-width = tan(this) × the distance out */
@@ -1245,6 +1264,8 @@ function accentMaterial(_team: BattleTeam): MeshStandardMaterial {
     });
 }
 
+type PartKind = 'hull' | 'dark' | 'light' | 'accent' | 'wood' | 'iron';
+
 /** Small helper handed to unit builders: adds primitives with shadows enabled. */
 class PartFactory {
     constructor(
@@ -1260,19 +1281,19 @@ class PartFactory {
         return mesh;
     }
 
-    box(w: number, h: number, d: number, x: number, y: number, z: number, kind: 'hull' | 'dark' | 'light' | 'accent' = 'hull'): Mesh {
+    box(w: number, h: number, d: number, x: number, y: number, z: number, kind: PartKind = 'hull'): Mesh {
         const mesh = new Mesh(new BoxGeometry(w, h, d), this.pick(kind));
         mesh.position.set(x, y, z);
         return this.add(mesh);
     }
 
-    cylinder(rTop: number, rBottom: number, h: number, x: number, y: number, z: number, kind: 'hull' | 'dark' | 'light' | 'accent' = 'hull'): Mesh {
+    cylinder(rTop: number, rBottom: number, h: number, x: number, y: number, z: number, kind: PartKind = 'hull'): Mesh {
         const mesh = new Mesh(new CylinderGeometry(rTop, rBottom, h, 12), this.pick(kind));
         mesh.position.set(x, y, z);
         return this.add(mesh);
     }
 
-    sphere(r: number, x: number, y: number, z: number, kind: 'hull' | 'dark' | 'light' | 'accent' = 'hull'): Mesh {
+    sphere(r: number, x: number, y: number, z: number, kind: PartKind = 'hull'): Mesh {
         const mesh = new Mesh(new SphereGeometry(r, 12, 10), this.pick(kind));
         mesh.position.set(x, y, z);
         return this.add(mesh);
@@ -1285,7 +1306,9 @@ class PartFactory {
         return mesh;
     }
 
-    private pick(kind: 'hull' | 'dark' | 'light' | 'accent'): MeshStandardMaterial {
+    private pick(kind: PartKind): MeshStandardMaterial {
+        if (kind === 'wood') return material('wood', () => new MeshStandardMaterial({ color: 0x7a5230, roughness: 0.9, metalness: 0 }));
+        if (kind === 'iron') return material('iron', () => new MeshStandardMaterial({ color: 0x4b4d52, roughness: 0.55, metalness: 0.5 }));
         if (kind === 'accent') return accentMaterial(this.team);
         if (kind === 'light') return lightMaterial();
         return kind === 'dark' ? darkMaterial() : hullMaterial();
@@ -1362,6 +1385,38 @@ function buildBallista(parts: PartFactory): void {
     parts.box(2.0, 0.18, 0.2, 0, 0.55, 1.25, 'accent'); // rear brace
 }
 
+/** a battering ram: four wheels, a pitched roof on posts, the iron-headed beam below it (no GLB yet) */
+function buildRam(parts: PartFactory): void {
+    for (const side of [-1, 1]) {
+        for (const z of [-1.2, 1.2]) {
+            const wheel = parts.cylinder(0.5, 0.5, 0.22, side * 1.05, 0.5, z, 'wood');
+            wheel.rotation.z = Math.PI / 2;
+            parts.box(0.14, 1.5, 0.14, side * 0.8, 1.3, z, 'wood');
+        }
+        parts.box(0.2, 0.22, 3.4, side * 0.8, 0.62, 0, 'wood'); // frame
+        const roof = parts.box(1.35, 0.12, 3.7, side * 0.5, 2.3, 0, 'wood');
+        roof.rotation.z = -side * 0.75;
+    }
+    parts.box(0.16, 0.16, 3.8, 0, 2.78, 0, 'iron'); // ridge
+    const beam = parts.cylinder(0.28, 0.28, 4.2, 0, 1.25, -0.4, 'wood');
+    beam.rotation.x = Math.PI / 2;
+    const head = parts.cylinder(0.4, 0.34, 0.6, 0, 1.25, -2.6, 'iron');
+    head.rotation.x = Math.PI / 2;
+}
+
+/** a rolling siege tower: wheels, a tall timber box, its top open toward the wall (no GLB yet) */
+function buildSiegeTower(parts: PartFactory): void {
+    for (const side of [-1, 1]) {
+        for (const z of [-0.8, 0.8]) {
+            const wheel = parts.cylinder(0.4, 0.4, 0.2, side * 1.1, 0.4, z, 'wood');
+            wheel.rotation.z = Math.PI / 2;
+        }
+    }
+    parts.box(2, 2.9, 2, 0, 1.85, 0, 'wood');
+    for (const y of [0.6, 1.9, 3.2]) parts.box(2.15, 0.14, 2.15, 0, y, 0, 'iron');
+    for (const side of [-1, 1]) parts.box(0.15, 0.8, 2, side * 0.95, 3.6, 0, 'wood'); // parapet, front and back open
+}
+
 function buildCrowRider(parts: PartFactory): void {
     parts.sphere(0.5, 0, 0, 0, 'light'); // body
     parts.box(0.3, 0.2, 0.9, 0, 0.05, -0.5, 'light'); // beak boom
@@ -1426,6 +1481,8 @@ const PROCEDURAL_MODELS: Record<ProceduralModelId, (parts: PartFactory) => void>
     archer: buildArcher,
     wizard: buildWizard,
     ballista: buildBallista,
+    ram: buildRam,
+    siegeTower: buildSiegeTower,
     crowRider: buildCrowRider,
     bat: buildBat,
     mortar: buildMortar,
@@ -1443,6 +1500,8 @@ export type ProceduralModelId =
     | 'archer'
     | 'wizard'
     | 'ballista'
+    | 'ram'
+    | 'siegeTower'
     | 'crowRider'
     | 'bat'
     | 'mortar'
@@ -2005,6 +2064,9 @@ export class Unit {
     setDeployment(deploy: boolean): void {
         this.inDeployment = deploy;
         if (deploy) {
+            // ladders and bridges of the battle before
+            for (const c of this.view.children.filter((o) => o.name === CROSSING_MESH)) this.view.remove(c);
+            showCarriedLadder(this.view, null);
             // rockets stay armed at altitude; other flyers drop to ground-hug
             this.flightLift = this.type.rocket ? 1 : 0;
         }

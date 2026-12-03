@@ -1,0 +1,13 @@
+// Advanced rune, still being tuned.
+{
+    "id": "ladder",
+    "name": "Ladder",
+    "tier": "advanced",
+    // TODO: placeholder art — wants its own ladder rune icon
+    "icon": "ability-ward",
+    "mods": {},
+    "ladderMaxLevel": 3,
+    "cardCost": 50,
+    "offered": false, // not among the round cards yet (bots would draw it too)
+    "description": "The pack sets up a ladder at an enemy wall up to level 3. Small ground units of your side climb over it. Only small units can carry it.",
+}

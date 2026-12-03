@@ -1,0 +1,12 @@
+// Every pack of the type carries one ladder (the Ladder rune's, as a talent).
+{
+    "id": "ladder",
+    "name": "Ladder",
+    "cost": 100,
+    "mods": {},
+    "ladderMaxLevel": 3,
+    "noAi": true,
+    // TODO: placeholder art — wants its own ladder icon
+    "icon": "ability-ward",
+    "description": "Each pack sets up one ladder at an enemy wall up to level 3. Small ground units of your side climb over it.",
+}

@@ -1,0 +1,31 @@
+// Battering ram: goes for walls, gates and buildings (siege), hardly hurts units. First stats, not balanced yet.
+{
+    "id": "ram",
+    "name": "Battering Ram",
+    "cost": 200,
+    "unlockCost": 50,
+    "secret": true, // still being tuned: in the unlock dialog only after Shift+P; never the AI
+    "footprint": { "cols": 3, "rows": 3 },
+    "formation": { "cols": 1, "rows": 1 },
+    "meshScale": 1.9,
+    "targets": { "ground": true, "air": false },
+    "collisionRadius": 2.4,
+    "soundSize": "large",
+    "colliders": [{ "y": 1.2, "r": 1.2 }],
+    "siege": true, // marked walls, then the nearest wall or gate, then buildings; units last
+    "buildingDamageMult": 45, // 100 × 45 every 3 s = 1500 a second against walls and buildings
+    "sandWeight": 1.1,
+    "deathWear": "ash",
+    "deathAshScorch": { "radius": 1, "strength": 0.2 },
+    "burn": { "takenMult": 3 }, // timber
+    "hp": 2600,
+    "damage": 100,
+    "range": 3,
+    "attackInterval": 3,
+    "meleeHitDelay": 0.4,
+    "speed": 5,
+    "turnRate": 1.6,
+    "proceduralModel": "ram",
+    "talents": ["armor"],
+    "talentSlots": 1,
+}

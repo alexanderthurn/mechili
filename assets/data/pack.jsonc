@@ -19,6 +19,8 @@
         "teutonicTank",
         "brazenBull", // new: flamethrower giant, still being tuned
         "ballista",
+        "siegeTower", // new: small units cross enemy walls over it; no model yet (procedural)
+        "ram", // new: breaks walls and buildings; no model yet (procedural), still being tuned
         "shield",
         "rocket",
         "wall",
@@ -55,7 +57,7 @@
     // tent: The Year attacker only (no baseAnchor — spawned in game.ts).
     "buildings": ["command-tower", "research-center", "stronghold", "tent"],
     // Runes in catalog order: inventories, shop and round-card lists sort by it.
-    "runes": ["earth", "fire", "water", "wind", "addi", "power", "vigor", "colossus", "wrath", "golden", "bulwark"],
+    "runes": ["earth", "fire", "water", "wind", "addi", "power", "vigor", "colossus", "wrath", "golden", "bulwark", "ladder"],
     // Commanders a player can be offered, in draw order (offers are dealt from this list by seed).
     "commanders": ["air", "cost", "elite", "archer", "addi", "meteor", "speed", "giant", "tutor", "money", "flanky", "cursed"],
     // Loaded and addressable by id, never offered (tutorial lessons and scenarios pick them).

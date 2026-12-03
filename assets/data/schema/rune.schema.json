@@ -53,6 +53,10 @@
           "type": "boolean",
           "description": "grants every mech in the pack a shield pool equal to its max HP"
         },
+        "ladderMaxLevel": {
+          "type": "number",
+          "description": "A pack of small ground units carries one ladder: when an enemy wall up to this level shuts it off, or the way round is long, it sets the ladder up there, for its whole side's small units."
+        },
         "forge": {
           "type": "object",
           "properties": {
@@ -80,6 +84,10 @@
         "cardCost": {
           "type": "number",
           "description": "supply price as a between-round card (default 50)"
+        },
+        "offered": {
+          "type": "boolean",
+          "description": "`false` = never among the between-round cards (still being tuned)"
         },
         "description": {
           "type": "string"
