@@ -487,7 +487,7 @@ export interface Actor {
     climb?: { x0: number; z0: number; x1: number; z1: number; t: number; jump: boolean; cross: Crossing };
     /** a rolling tower standing at a wall */
     docked?: boolean;
-    /** fell into water deeper than half its height (sim time): it does nothing more and goes under, DROWN_SECONDS later dead */
+    /** drowned (sim time): died in water deeper than half its height; its body sinks, then floats up */
     drownFrom?: number;
     /** the ice melted under it, in water it can stand in: it does nothing until then (sim time) — "oh, I'm in the water" */
     dazedUntil?: number;
@@ -1374,9 +1374,10 @@ interface WallBox {
 /** whose the water's rectangles are in the way-round boxes — nobody's, not a wall, not a target: one per step (water.ts WADE_STEPS; [0] unused): who wades that deep walks through (half its UnitType.height) */
 const WATER_OWNERS = Array.from({ length: WADE_STEPS.length + 1 }, () => ({ unit: { id: -1, type: {} }, index: -1, alive: true }) as unknown as Actor);
 const WATER_OWNER_SET = new Set(WATER_OWNERS);
-/** the share of its full health one in water too deep for it loses each second */
-/** how long one fallen into water too deep for it takes to go under (s) */
-export const DROWN_SECONDS = 1.5;
+/** render, a drowned body: down into the water (s), then up to float (s); how deep it goes (share of its height) */
+const DROWN_SINK_SECONDS = 0.6;
+const DROWN_RISE_SECONDS = 1.8;
+const DROWN_SINK_DEPTH = 0.6;
 /** how long one stands dazed when the ice melts under it (s) */
 const WATER_DAZE_SECONDS = 0.8;
 /** render: a drop this sudden (wu in one frame) is a fall, not a slope — it falls (gravity, wu/s²) */
@@ -3513,13 +3514,14 @@ export class BattleSim {
             }
             if (a.unit.type.extra) continue;
             // in water deeper than half its height: it falls in and goes under
-            if (a.drownFrom === undefined && this.waterStepUnder(a) > this.wadeStepOf(a)) a.drownFrom = this.elapsed;
-            if (a.drownFrom !== undefined) {
-                if (this.elapsed - a.drownFrom >= DROWN_SECONDS - 1e-9) {
-                    this.drowningKill = true;
-                    this.kill(a, null, a.hp);
-                    this.drowningKill = false;
-                }
+            // in water deeper than half its height: it drowns at once (the body sinks and floats up)
+            if (this.waterStepUnder(a) > this.wadeStepOf(a)) {
+                a.drownFrom = this.elapsed;
+                this.drowningKill = true;
+                // no blow to fall away from: each body its own way (fixed per unit, not random)
+                const turn = (((a.unit.id * 2654435761 + a.index * 40503) >>> 0) % 6283) / 1000;
+                this.kill(a, null, a.hp, { x: detCos(turn), z: detSin(turn) });
+                this.drowningKill = false;
                 continue;
             }
             if (a.unit.type.structure) {
@@ -5091,6 +5093,24 @@ export class BattleSim {
             const fall = a.mesh.userData.deathFall as DeathFallState | undefined;
             const tip = a.mesh.userData.deathTip as DeathTipState | undefined;
             const deathClip = a.mesh.userData.deathClip as DeathClipState | undefined;
+            const drownedY = this.drownedBodyY(a);
+            if (drownedY !== null) {
+                // it falls over as it sinks (its tip or death clip), then floats up to lie on the water
+                if (tip) tip.groundY = drownedY;
+                if (deathClip) deathClip.groundY = drownedY;
+                if (tip && !tickDeathTip(a.mesh, tip, timeSeconds)) {
+                    settleCorpsePose(a.mesh);
+                    clearDeathTip(a.mesh);
+                } else if (deathClip && !tickDeathClip(a.mesh, deathClip, timeSeconds)) {
+                    settleCorpseFlat(a.mesh);
+                    clearDeathClip(a.mesh);
+                } else if (!tip && !deathClip && !a.mesh.userData.corpseSettled) settleCorpsePose(a.mesh);
+                a.mesh.position.y = drownedY;
+                if (!tip && !deathClip && this.elapsed - a.drownFrom! >= DROWN_SINK_SECONDS + DROWN_RISE_SECONDS) {
+                    a.mesh.userData.corpseFitted = true;
+                }
+                continue;
+            }
             if (fall) {
                 if (!tickDeathFall(a.mesh, fall, timeSeconds, (wx, wz) => worldHeightAt(wx, wz) + GROUND_UNIT_Y)) {
                     crashLands.push(crashLandFromFall(fall));
@@ -5267,13 +5287,6 @@ export class BattleSim {
                 // off a ladder that was pushed over
                 const t = (this.elapsed - a.fellAt) / 0.45;
                 if (t < 1) a.mesh.position.y += (a.fellFrom ?? 0) * (1 - t * t);
-            } else if (a.drownFrom !== undefined) {
-                // fallen in: down into the water to its chest, then up to float, tipping as it goes —
-                // ending where the drowned body lies afloat (kill: the tip-over at the surface)
-                const t = Math.min(1, Math.max(0, (this.elapsed - a.drownFrom) / DROWN_SECONDS));
-                const deep = ICE_TOP_Y - (a.unit.type.height ?? 2 * a.radius) * 0.55;
-                a.mesh.position.y = deep + (ICE_TOP_Y - DROWNED_FLOAT - deep) * t * t;
-                a.mesh.rotation.x += t * 0.6;
             }
         } else {
             // climb from deployment hover (ground + DEPLOY_AIR_Y) to the combat
@@ -5640,7 +5653,8 @@ export class BattleSim {
                           tipX: amount * 0.28,
                           tipZ: (target.index % 2 ? 1 : -1) * (amount + (target.index % 4) * 0.05),
                       };
-            // drowned: it floats, lying on the surface (half in it), not on the bed
+            // drowned: its height is drownedBodyY's (sinks from where it stood, then floats up)
+            if (this.drowningKill) target.mesh.userData.drownStartY = target.mesh.position.y;
             const groundY = this.drowningKill ? ICE_TOP_Y - DROWNED_FLOAT : worldHeightAt(target.x, target.z) + GROUND_UNIT_Y;
             const dropHeight = target.mesh.position.y - groundY;
             // Any unit currently aloft (crow, rocket, Sky Lift wizard, …) tumbles
@@ -5710,6 +5724,8 @@ export class BattleSim {
             }
             target.mesh.userData.dead = true;
             clearBattleTint(target.mesh);
+            // drowned: the dead pool draws it cold and bluish (UnitInstanceRenderer) until the round resets
+            if (this.drowningKill) target.mesh.userData.drowned = true;
             if (usesWingFlapModel(t.modelId ?? t.id)) setCrowWingRateOnProxy(target.mesh, 0);
             getUnitInstanceRenderer()?.setDead(target.mesh);
         }
@@ -5832,8 +5848,7 @@ export class BattleSim {
                 continue;
             }
             if (a.docked) continue;
-            // gone into the water: it does nothing more — or fell in, for a moment
-            if (a.drownFrom !== undefined) continue;
+            // fell in, for a moment
             if (a.dazedUntil !== undefined) {
                 if (this.elapsed < a.dazedUntil - 1e-9) continue;
                 a.dazedUntil = undefined;
@@ -8371,6 +8386,26 @@ export class BattleSim {
     }
 
     /** how deep `a` wades: the step of water it walks through (water.ts) — up to half its height */
+    /**
+     * Render: where a drowned body is now — from where it stood down into the water (no deeper than
+     * the bed), then up to float on the surface. Null for any other body.
+     */
+    private drownedBodyY(a: Actor): number | null {
+        if (a.drownFrom === undefined) return null;
+        const t = this.elapsed - a.drownFrom;
+        const start = (a.mesh.userData.drownStartY as number | undefined) ?? (a.mesh.userData.drownStartY = a.mesh.position.y);
+        const bed = worldHeightAt(a.x, a.z) + GROUND_UNIT_Y;
+        const deep = Math.max(bed, ICE_TOP_Y - (a.unit.type.height ?? 2 * a.radius) * DROWN_SINK_DEPTH);
+        const afloat = ICE_TOP_Y - DROWNED_FLOAT;
+        if (t < DROWN_SINK_SECONDS) {
+            const u = t / DROWN_SINK_SECONDS;
+            return start + (Math.min(start, deep) - start) * u * (2 - u);
+        }
+        const u = Math.min(1, (t - DROWN_SINK_SECONDS) / DROWN_RISE_SECONDS);
+        const from = Math.min(start, deep);
+        return from + (afloat - from) * u * u * (3 - 2 * u);
+    }
+
     private wadeStepOf(a: Actor): number {
         return wadeStep((a.unit.type.height ?? a.unit.type.collisionRadius * 2) / 2);
     }

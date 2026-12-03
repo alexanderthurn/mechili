@@ -85,6 +85,8 @@ interface PoolMeta {
  */
 /** how dark a unit burned to death is drawn (× its colour) */
 const CHARRED_SHADE = 0.12;
+/** drowned (BattleSim.kill): a cold, bluish body */
+const DROWNED_TINT = new Color(0.55, 0.75, 1.15);
 
 export class UnitInstanceRenderer {
     private readonly pools = new Map<PoolKey, Pool>();
@@ -125,6 +127,7 @@ export class UnitInstanceRenderer {
     /** Round reset: wreck → living formation again. */
     setAlive(proxy: Group): void {
         delete proxy.userData.charred;
+        delete proxy.userData.drowned;
         const meta = this.ownerPool.get(proxy);
         if (!meta || meta.life === 'alive') return;
         this.removeFromPool(proxy, meta);
@@ -259,6 +262,7 @@ export class UnitInstanceRenderer {
         levelTintMultiplier(_color, levelOf(proxy));
         // burned to death (BattleSim.kill): a black husk
         if (proxy.userData.charred) _color.multiplyScalar(CHARRED_SHADE);
+        else if (proxy.userData.drowned) _color.multiply(DROWNED_TINT);
         for (const mesh of pool.parts) {
             mesh.setColorAt(index, _color);
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
