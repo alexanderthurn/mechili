@@ -68,8 +68,8 @@ const PRISM_ATTACK_HDR = 1.85;
 const PRISM_BLOOM_GAIN = 0.9;
 /** convert bolt gain with bloom on (bloom off uses 1): lower, since bloom adds the glow */
 const CONVERT_BLOOM_GAIN = 0.9;
-/** brightest a prism pipe channel gets (soft cap): just over the bloom threshold with bloom on; effectively none without */
-const PRISM_BLOOM_CAP = 1.6;
+/** brightest one card of a prism pipe gets per channel (soft cap) with bloom on; the pipe's 6 cards add up, to about 1.3 in the middle (the bloom threshold is 0.9). Effectively none without bloom */
+const PRISM_BLOOM_CAP = 0.27;
 const PRISM_CAP_OFF = 1000;
 /** Sky shaft: much wider / much fainter than the attack pipe. */
 const PRISM_SKY_W = PRISM_ATTACK_W * 27;
