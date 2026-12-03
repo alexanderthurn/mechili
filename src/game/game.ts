@@ -10405,10 +10405,21 @@ export class Game {
         return placed > 0;
     }
 
-    /** the Stronghold (with its forge) is the one selected unit: shop runes go into the forge */
+    /**
+     * The Stronghold (with its forge) is the one selected unit: shop runes go
+     * into the forge. Not while it can't take one (my slots full, or fired):
+     * then the shop buys into the bag, as with a pack whose slots are full.
+     */
     private forgeSelectedForRunes(): boolean {
         const sel = this.placement.selectedUnit;
-        return !!sel && this.placement.selectionGroup.length === 0 && sel.team === 'player' && hasAbility(sel.type, 'forge');
+        return (
+            !!sel &&
+            this.placement.selectionGroup.length === 0 &&
+            sel.team === 'player' &&
+            hasAbility(sel.type, 'forge') &&
+            this.forgeLitBy.player === null &&
+            forgeSeatCanInsert(this.forgeSlots.player, this.humanSeat, seatIdsOf(this.seats, 'player'))
+        );
     }
 
     /**
