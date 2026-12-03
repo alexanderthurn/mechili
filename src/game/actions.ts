@@ -1287,16 +1287,7 @@ export class ActionDispatcher {
                 if (placement.moatRefusal(unit) !== null) return false;
                 if (!economy.spend(seat, MOAT_COST)) return false;
                 entry.paid = MOAT_COST;
-                // what stands in the ring is sold for nothing; its runes go back to the bag
-                entry.units = placement.unitsInMoat(unit);
-                entry.clearedPackItems = [];
-                for (const u of entry.units) {
-                    entry.clearedPackItems.push({ unitId: u.id, items: [...u.items], itemRounds: [...u.itemAppliedRound] });
-                    this.ctx.items[seat]!.push(...u.items);
-                    u.items.length = 0;
-                    u.itemAppliedRound.length = 0;
-                    placement.removeUnit(u);
-                }
+                // what of mine stands in the ring stays: in the water, it sinks in the battle (sim drowning)
                 unit.moatRound = placement.currentRound;
                 return true;
             }
@@ -2062,18 +2053,6 @@ export class ActionDispatcher {
             }
             case 'digMoat':
                 placement.unitById(action.unitId)!.moatRound = null;
-                for (let i = (e.units?.length ?? 0) - 1; i >= 0; i--) {
-                    const u = e.units![i]!;
-                    const snap = e.clearedPackItems![i]!;
-                    const bag = this.ctx.items[seat]!;
-                    for (let k = snap.items.length - 1; k >= 0; k--) {
-                        const at = bag.lastIndexOf(snap.items[k]!);
-                        if (at >= 0) bag.splice(at, 1);
-                    }
-                    u.items.push(...snap.items);
-                    u.itemAppliedRound.push(...snap.itemRounds);
-                }
-                for (const u of e.units ?? []) placement.restoreUnit(u);
                 economy.credit(seat, e.paid!);
                 break;
             case 'buySellAbility':

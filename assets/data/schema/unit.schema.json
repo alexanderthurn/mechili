@@ -347,6 +347,23 @@
           "type": "boolean",
           "description": "Too big for a stone gate's portcullis (UnitType.wall.stoneGate): the whole gate has to swing open for it, slowly (sim: Actor.gateLift) — its own side's it waits for, an enemy's it passes only fully open."
         },
+        "wades": {
+          "type": "object",
+          "properties": {
+            "depth": {
+              "type": "number"
+            },
+            "speed": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "depth",
+            "speed"
+          ],
+          "additionalProperties": false,
+          "description": "Wades through water (water.ts) other ground units go round: as deep as `depth` (wu, in steps: 1.5 knee-deep, 3 waist-deep = all painted water), at `speed` × its speed there — never through a moat."
+        },
         "rocket": {
           "type": "object",
           "properties": {

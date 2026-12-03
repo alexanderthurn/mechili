@@ -10,7 +10,7 @@ import type { ActionDispatcher, TacticIdSource } from './actions';
 import { thinkUnitOf, type AiThinkHost, type Board } from './aiThink';
 import type { TypeRegistry } from './content/typeRegistry';
 import type { BattleMap } from './map';
-import type { MoatSite } from './moat';
+import type { WaterMap } from './water';
 import type { PlacementController } from './placement';
 import type { SeatDef, SeatId } from './seats';
 import type { Economy, LevelingSettings, TowerSettings } from './settings';
@@ -44,8 +44,8 @@ export interface AiThinkMatchDeps {
     loadoutOf: (seat: SeatId) => Loadout | undefined;
     seatRank: (seat: SeatId) => number;
     battleSeconds: () => number;
-    /** digs the board as the battle will have it and returns the moats that block */
-    battleMoats: () => readonly MoatSite[];
+    /** digs the board as the battle will have it and returns its water (painted and the moats), frozen or not */
+    battleWater: () => { water: WaterMap | undefined; frozen: boolean };
     /** a chat line from `seat` (shown here, sent to the others) */
     chat: (seat: SeatId, text: string) => void;
 }
@@ -149,7 +149,7 @@ export class AiThinkMatch {
         });
         const costs: Record<string, number> = {};
         for (const type of all) costs[type.id] = m.economy.costOf(type);
-        const moats = m.battleMoats();
+        const water = m.battleWater();
         const terrain = m.map.terrain;
         return {
             units,
@@ -162,12 +162,13 @@ export class AiThinkMatch {
             towers: structuredClone(m.settings.towers),
             leveling: structuredClone(m.settings.leveling),
             battleSeconds: m.battleSeconds(),
-            moats,
+            water: water.water,
+            waterFrozen: water.frozen,
             boardHalfW: m.map.halfW,
             boardHalfZ: m.map.halfH,
             strongholdLifeline: m.settings.strongholdMode === 'lifeline',
             terrain: terrain
-                ? { cols: (terrain.nx - 1) / 2, rows: (terrain.nz - 1) / 2, halfW: terrain.halfW, halfH: terrain.halfH, heights: terrain.heights.slice() }
+                ? { cols: (terrain.nx - 1) / 2, rows: (terrain.nz - 1) / 2, halfW: terrain.halfW, halfH: terrain.halfH, heights: terrain.heights.slice(), iceTop: terrain.iceTop }
                 : null,
         };
     }

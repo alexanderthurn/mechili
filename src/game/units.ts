@@ -769,6 +769,11 @@ export interface UnitType {
      * (sim: Actor.gateLift) — its own side's it waits for, an enemy's it passes only fully open.
      */
     gateHuge?: boolean;
+    /**
+     * Wades through water (water.ts) other ground units go round: as deep as `depth` (wu, in steps:
+     * 1.5 knee-deep, 3 waist-deep = all painted water), at `speed` × its speed there — never through a moat.
+     */
+    wades?: { depth: number; speed: number };
     /** rocket extra: waits armed, then homes onto the first enemy in range */
     rocket?: { range: number; speed: number; damage: number; splash: number };
     /** flight altitude in world units — air units collide with nothing on the ground */

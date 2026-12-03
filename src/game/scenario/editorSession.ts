@@ -26,6 +26,7 @@ import type { VegetationKind } from '../sceneryVegetation';
 import { isFixture, type Unit } from '../units';
 import { ScenarioEditor, TestBattleBar, type EditorTerrain, type ScenarioEditorHost, type TestBattleSummary } from '../../ui/scenarioEditor';
 import { TerrainPanel } from '../../ui/terrainPanel';
+import { wadeStep, waterCrossable, waterStepAt } from '../water';
 import { storeDraft } from './editorDraft';
 import type { ScenarioIssue } from './normalize';
 import type { ScenarioDef } from './scenarioDef';
@@ -91,6 +92,8 @@ export interface EditorSessionHost {
     };
     /** the ground changed: rebind sim heights, the deploy grid, what stands on it */
     landscapeChanged(): void;
+    /** the draft's season, weather or time may have changed: show it */
+    atmosphereChanged(atmosphere: ScenarioDef['rules']['atmosphere']): void;
     /** the board height at a world point, as the sim reads it */
     heightAt(x: number, z: number): number;
 }
@@ -150,9 +153,10 @@ export class EditorSession {
         this.editor = new ScenarioEditor(
             {
                 ...host.board,
-                issues: (def) => [...host.board.issues(def), ...this.steepIssues()],
+                issues: (def) => [...host.board.issues(def), ...this.steepIssues(), ...this.waterIssues()],
                 saveInto: (def, packageName) => links()?.saveInto(def, packageName) ?? Promise.resolve({ status: '', id: def.id, reopen: null }),
                 autosave: (def) => {
+                    host.atmosphereChanged(def.rules.atmosphere);
                     storeDraft(def, host.level, draftTerrainSnapshot());
                     this.persistSoon(def);
                 },
@@ -341,6 +345,24 @@ export class EditorSession {
                 }),
             } as ScenarioIssue,
         ];
+    }
+
+    /** units standing in water, and water that cuts the board in two */
+    private waterIssues(): ScenarioIssue[] {
+        const water = this.host.map.terrain.water();
+        if (!water) return [];
+        const issues: ScenarioIssue[] = [];
+        const warn = (message: string) => issues.push({ level: 'warning', message } as ScenarioIssue);
+        const wet = this.host.board.placement
+            .allUnits()
+            .filter((u) => !u.gridless && u.pinnedY === null && !isFixture(u) && !u.type.flying && waterStepAt(water, u.world.x, u.world.z) > wadeStep(u.type.wades?.depth));
+        if (wet.length > 0) {
+            warn(t('editor:waterUnits', { defaultValue: '{{n}} standing in water: {{names}}', n: wet.length, names: [...new Set(wet.map((u) => u.type.name))].join(', ') }));
+        }
+        if (!waterCrossable(water)) {
+            warn(t('editor:waterCuts', { defaultValue: 'Water cuts the board in two: only units that wade deep enough reach the other side (or anyone, frozen)' }));
+        }
+        return issues;
     }
 
     /** the ground under a unit's footprint rises more than a walkable grade anywhere */

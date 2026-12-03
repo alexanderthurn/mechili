@@ -435,10 +435,24 @@ export function sceneIndexForRound(round: number, plan: SeasonsPlan): number {
     }
 }
 
-/** whether the lakes are solid ice in this scene: deep winter — the first snow is still freezing them */
+/** whether the lakes are solid ice in this atmosphere: deep winter — the first snow is still freezing them */
+export function atmosphereFrozen(a: Atmosphere | undefined): boolean {
+    return a?.season === 'winter' && a.weatherKind === 'snow' && a.weatherIntensity >= 1;
+}
+
 export function sceneFrozen(index: number): boolean {
-    const a = ATMOSPHERE_SCENES[index]?.atmosphere;
-    return a?.season === 'winter' && a.weatherIntensity >= 1;
+    return atmosphereFrozen(ATMOSPHERE_SCENES[index]?.atmosphere);
+}
+
+/** a scenario's fixed atmosphere as the weather plays it: snow in winter is deep winter, so the water is ice */
+export function fixedScene(fixed: { season: Season; weather?: WeatherKind; time?: TimeOfDay }): Atmosphere {
+    const weatherKind = fixed.weather ?? 'clear';
+    return {
+        season: fixed.season,
+        weatherKind,
+        weatherIntensity: weatherKind === 'clear' ? 0 : weatherKind === 'snow' && fixed.season === 'winter' ? 1 : 0.7,
+        timeOfDay: fixed.time ?? 'day',
+    };
 }
 
 /** Named year-tour beat: coherent season × time × weather (hotkey N). */

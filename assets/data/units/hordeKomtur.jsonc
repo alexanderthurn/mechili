@@ -35,6 +35,7 @@
     "range": 8,
     "attackInterval": 0.85,
     "speed": 8,
+    "wades": { "depth": 3, "speed": 0.5 }, // waist-deep through all painted water, at half its speed
     "turnRate": 2.2,
     "turnMove": "cruise",
     "proceduralModel": "dwarf",

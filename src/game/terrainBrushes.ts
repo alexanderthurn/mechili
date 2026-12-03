@@ -35,6 +35,7 @@ import {
     type LandscapeBoard,
     type LandscapeData,
 } from './landscape';
+import { WATER_BRUSH_BED_Y } from './moat';
 import { clampBoardY } from './terrainGrid';
 import { ensureOuterMaterialAttrs, paintOuterMaterial, type OuterMaterialKind } from './landscapeMaterials';
 import {
@@ -50,6 +51,7 @@ export type TerrainBrush =
     | 'raise'
     | 'lower'
     | 'flatten'
+    | 'water'
     | 'lean'
     | 'mat-grass'
     | 'mat-rock'
@@ -67,7 +69,7 @@ export type MouseSlot = 'left' | 'right' | 'middle';
 /** what a new left tool puts on the other buttons (a panel right/middle click overrides it) */
 function companions(left: TerrainBrush): Partial<Record<Exclude<MouseSlot, 'left'>, TerrainBrush>> {
     if (left === 'raise') return { right: 'lower', middle: 'flatten' };
-    if (left === 'lower') return { right: 'raise', middle: 'flatten' };
+    if (left === 'lower' || left === 'water') return { right: 'raise', middle: 'flatten' };
     if (left === 'flatten' || left === 'lean') return { right: 'lower', middle: 'flatten' };
     if (left.startsWith('obj-') && left !== 'obj-erase') return { right: 'obj-erase' };
     return {};
@@ -356,7 +358,8 @@ export class TerrainBrushes {
     }
 
     private onKeyDown(e: KeyboardEvent): void {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        // (Shift+letter is the game's debug keys — Shift+T the wireframe view — not a brush)
+        if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
         const t = e.target as HTMLElement | null;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
         if (!this.editing) return;
@@ -365,6 +368,7 @@ export class TerrainBrushes {
             '1': 'raise',
             '2': 'lower',
             '3': 'flatten',
+            '4': 'water',
             // (Lean and the material paints are no tools any more — the brushes
             // still read and write a loaded scenario's painted materials)
             o: 'obj-oak',
@@ -509,7 +513,7 @@ export class TerrainBrushes {
         return hit;
     }
 
-    /** raise / lower / flatten / lean move the surface itself (paint and plants don't) */
+    /** raise / lower / flatten / water / lean move the surface itself (paint and plants don't) */
     private changesHeight(): boolean {
         return !this.isMaterialBrush() && !this.isObjectBrush();
     }
@@ -688,6 +692,9 @@ export class TerrainBrushes {
                 yWorld += str * w;
             } else if (this.brush === 'lower') {
                 yWorld -= str * w;
+            } else if (this.brush === 'water') {
+                // down to the bed, under the world's water table (ground already lower stays)
+                yWorld = Math.min(yWorld, Math.max(WATER_BRUSH_BED_Y, yWorld - str * w));
             } else if (this.brush === 'flatten') {
                 yWorld = yWorld * (1 - w * 0.85) + avgWorldY * (w * 0.85);
             } else if (this.brush === 'lean') {
@@ -702,7 +709,8 @@ export class TerrainBrushes {
                 z -= fwdZ * lean;
             }
             // the board (and the outer ground over it, so the edge stays seamless) stays between sea level and the board ceiling
-            if (Math.abs(pos.getX(i)) <= this.halfW && Math.abs(pos.getZ(i)) <= this.halfH) {
+            // — only the water brush digs the board below sea level
+            if (this.brush !== 'water' && Math.abs(pos.getX(i)) <= this.halfW && Math.abs(pos.getZ(i)) <= this.halfH) {
                 yWorld = clampBoardY(pos.getY(i) + yOff, yWorld);
             }
             pos.setXYZ(i, x, yWorld - yOff, z);

@@ -33,6 +33,7 @@
     "meleeLunge": 5,
     "meleePress": 0.85, // keep closing while swinging (the charge feel)
     "speed": 8.5, // faster than dwarf (6) — Rhino closes gaps
+    "wades": { "depth": 3, "speed": 0.5 }, // waist-deep through all painted water, at half its speed
     "turnRate": 4, // heavy body — was 9 (too snappy for a big melee)
     "sandWeight": 1.5,
     "proceduralModel": "ogre",

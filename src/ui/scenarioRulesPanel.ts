@@ -91,7 +91,8 @@ export function rulesHtml(def: ScenarioDef, types: TypeRegistry): string {
         row(t('editor:ruleSeason', { defaultValue: 'Season / weather / time' }),
             sel('atmosphere.season', plain(SEASONS), r.atmosphere.season) +
             sel('atmosphere.weather', plain(WEATHERS), r.atmosphere.weather ?? 'clear') +
-            sel('atmosphere.time', plain(TIMES), r.atmosphere.time ?? 'day')) +
+            sel('atmosphere.time', plain(TIMES), r.atmosphere.time ?? 'day'),
+            t('editor:ruleSeasonTip', { defaultValue: 'Winter with snow: the water is ice' })) +
         row(t('editor:ruleRotate', { defaultValue: 'Weather changes each round' }), `<input type="checkbox" data-rule="atmosphere.rotate"${r.atmosphere.rotate ? ' checked' : ''}>`) +
         row(t('editor:ruleShop', { defaultValue: 'Shop' }), sel('unlockedMode', [
             { value: 'commander', label: t('editor:shopCommander', { defaultValue: 'what the commander gives' }) },

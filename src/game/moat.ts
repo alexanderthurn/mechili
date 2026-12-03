@@ -4,9 +4,10 @@
  *
  * It is dug into the board's height grid (TerrainGrid.digMoats) below the
  * world's water table (scenery WATER_LEVEL_Y, −1.1), so the lakes' own water
- * — and in winter their ice — shows in it. The sim reads the rectangles:
- * ground units walk round them (over the dam), shots pass. In deep winter it is
- * frozen: the ground lies just under the ice and nothing blocks.
+ * — and in winter their ice — shows in it. It is water like any other on the
+ * board (water.ts): deeper than anyone wades, so ground units walk round to the
+ * dam — what stands in it drowns; shots pass. In deep winter it is frozen over
+ * until ground fire melts it. Its rectangles (moatRects) are where nothing is placed.
  *
  * The ring runs along the board's 4 wu tiles (the keep is 5 tiles wide).
  */
@@ -33,9 +34,13 @@ const BANK_WIDTH = 3.5;
 const BANK_WAVE = 0.6;
 /** the dam's half width: 3 tiles */
 export const MOAT_DAM_HALF = 6;
-/** the bed (water), and the ground just under the ice */
-export const MOAT_BED_Y = -4;
+/** the bed (water) — deeper than anyone wades (water.ts WADE_STEPS) — and the ground just under the ice */
+export const MOAT_BED_Y = -4.6;
+/** the editor's water brush digs to this: waist-deep, the deepest one wades (water.ts WADE_STEPS) */
+export const WATER_BRUSH_BED_Y = -4;
 export const MOAT_ICE_Y = -1.25;
+/** the ice's top (scenery WATER_LEVEL_Y): frozen, what is walked on — the ground itself stays just under it */
+export const ICE_TOP_Y = -1.1;
 /** the keep itself may stand this high: else the water table is out of reach */
 export const MOAT_MAX_KEEP = 1.5;
 /** the ground where the ring runs: mounds up to this are dug through, below that it is under water already */
@@ -104,33 +109,4 @@ export function moatRects(m: MoatSite): { x0: number; x1: number; z0: number; z1
         rect(-N, -D, N, O),
         rect(D, N, N, O),
     ];
-}
-
-/** (p.x, p.z) with radius `r` out of the ring: onto the dam or out over the far bank, whichever is nearer */
-export function pushOutOfMoat(m: MoatSite, p: { x: number; z: number }, r: number): void {
-    const dx = p.x - m.x;
-    const dz = p.z - m.z;
-    const ax = Math.abs(dx);
-    const az = Math.abs(dz);
-    const out = MOAT_OUTER + r;
-    const notch = MOAT_NOTCH + r;
-    if (Math.max(ax, az) <= MOAT_INNER - r || ax >= out || az >= out || (ax >= notch && az >= notch)) return;
-    const damHalf = Math.max(0, MOAT_DAM_HALF - r);
-    const front = dz * m.front > 0 && az >= ax;
-    if (front && ax <= damHalf) return; // on the dam
-    const sx = dx >= 0 ? 1 : -1;
-    const sz = dz >= 0 ? 1 : -1;
-    const toX = out - ax;
-    const toZ = out - az;
-    // out over the rounded corner
-    const toCorner = hypot(Math.max(0, notch - ax), Math.max(0, notch - az));
-    const toDam = front ? ax - damHalf : Infinity;
-    const least = Math.min(toX, toZ, toCorner, toDam);
-    if (least === toDam) p.x = m.x + sx * damHalf;
-    else if (least === toZ) p.z = m.z + sz * out;
-    else if (least === toX) p.x = m.x + sx * out;
-    else {
-        p.x = m.x + sx * Math.max(ax, notch);
-        p.z = m.z + sz * Math.max(az, notch);
-    }
 }

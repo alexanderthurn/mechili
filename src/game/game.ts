@@ -220,9 +220,10 @@ import {
     outerSamplerFromMesh,
     type LandscapeData,
 } from './landscape';
-import { sceneFrozen, sceneIndexForRound, type Weather } from './weather';
+import { atmosphereFrozen, fixedScene, sceneFrozen, sceneIndexForRound, type Weather } from './weather';
 import { seasonsModeOption } from './seasons';
-import { MOAT_COST, type MoatSite } from './moat';
+import { MOAT_COST } from './moat';
+import type { WaterMap } from './water';
 import {
     screenToTerrain,
     PlacementController,
@@ -1216,7 +1217,8 @@ export class Game {
         }
         if (e.code === 'KeyT' && e.shiftKey) {
             // Shift+T cycles material debug: clay → wireframe → normals → off
-            this.cycleMaterialDebug();
+            // (held down, the key repeats: once per press, or it flips through the views at random)
+            if (!e.repeat) this.cycleMaterialDebug();
             return;
         }
         if (e.code === 'KeyE' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1390,17 +1392,22 @@ export class Game {
         this.hud.flashCinemaHint(this.weather?.sceneStatus() ?? '—', durationMs);
     }
 
+    /** the material every mesh is drawn with in the Shift+T debug view (null = their own) */
+    private materialDebugOverride(): Material | null {
+        const m = this.materialDebug;
+        return m === 'clay' ? this.clayOverride : m === 'wire' ? this.wireOverride : m === 'normals' ? this.normalsOverride : null;
+    }
+
     /** Shift+T debug: cycle clay → wireframe → normals → off for every mesh. */
     private cycleMaterialDebug(): void {
         const order = ['clay', 'wire', 'normals', 'off'] as const;
         const i = order.indexOf(this.materialDebug);
         const next = order[(i + 1) % order.length]!;
         this.materialDebug = next;
-        this.scene.overrideMaterial =
-            next === 'clay' ? this.clayOverride
-            : next === 'wire' ? this.wireOverride
-            : next === 'normals' ? this.normalsOverride
-            : null;
+        this.scene.overrideMaterial = this.materialDebugOverride();
+        const label = { clay: 'clay', wire: 'wireframe', normals: 'normals', off: 'off' }[next];
+        console.info(`[fx] Shift+T material debug: ${label}`);
+        this.hud.flashCinemaHint(`Materials · ${label}`, 1400);
     }
 
     /** the board ground shader, feature by feature (each row rebuilds it without that one) */
@@ -3831,6 +3838,8 @@ export class Game {
         // the stats count the whole frame — reflection, shadows, scene, post passes — not only
         // its last pass (autoReset off, see the renderer setup)
         this.renderer.info.reset();
+        // set again each frame: the AO pass (GTAOPass) leaves scene.overrideMaterial null after its own draw
+        this.scene.overrideMaterial = this.materialDebugOverride();
         // ultra water: the mirrored view has to exist before the frame that shows it
         this.scenery.renderWaterReflection(this.renderer, this.scene, this.rig.camera);
         if (this.postFx.enabled) {
@@ -4027,6 +4036,12 @@ export class Game {
                 setAll: (plants, clears) => game.scenery.setAuthoredPlants(plants, clears),
             },
             landscapeChanged: () => this.bindLandscapeHeights(),
+            atmosphereChanged: (a) => {
+                const fixed = a.rotate ? null : a;
+                if (JSON.stringify(fixed) === JSON.stringify(this.rules.fixedAtmosphere)) return;
+                this.rules.fixedAtmosphere = fixed && { ...fixed };
+                this.applyRoundScene(Math.max(1, this.round), true);
+            },
             heightAt: (x, z) => this.map.heightAt(x, z),
         });
     }
@@ -4428,16 +4443,7 @@ export class Game {
         const atmosphere = this.rules.fixedAtmosphere;
         if (atmosphere) {
             if (round > 1) return;
-            this.weather?.setScene(
-                {
-                    season: atmosphere.season,
-                    weatherKind: atmosphere.weather ?? 'clear',
-                    weatherIntensity: (atmosphere.weather ?? 'clear') === 'clear' ? 0 : 0.7,
-                    timeOfDay: atmosphere.time ?? 'day',
-                },
-                undefined,
-                true,
-            );
+            this.weather?.setScene(fixedScene(atmosphere), undefined, true);
             return;
         }
         // The Year's final stand stays in its last round's winter
@@ -4449,7 +4455,7 @@ export class Game {
     /** whether the moats are frozen over this round — from the match's seasons, never the live (cheatable) weather */
     private moatsFrozen(): boolean {
         const fixed = this.rules.fixedAtmosphere;
-        if (fixed) return fixed.season === 'winter';
+        if (fixed) return atmosphereFrozen(fixedScene(fixed));
         const round = roundsVictory(this.settings) ? Math.min(this.round, this.settings.climb!.rounds) : this.round;
         return sceneFrozen(sceneIndexForRound(round, { mode: seasonsModeOption(this.settings.seasons), pick: seedFrom(this.seed, 'seasons') }));
     }
@@ -4458,20 +4464,22 @@ export class Game {
     /** the ground as the moats have it (moat.ts); `shown`: without those the enemy digs behind the fog */
     private syncMoats(shown: boolean): void {
         const sites = this.placement.moats(shown);
-        const frozen = sites.length > 0 && this.moatsFrozen();
+        // (not while a board is edited: the next stroke would keep the lifted ground as the draft's)
+        const water = this.editorMode !== 'author' && this.map.terrain.hasWater();
+        const frozen = (sites.length > 0 || water) && this.moatsFrozen();
         const key = `${this.map.terrain.baseRevision}|${frozen}|${sites.map((m) => `${m.x},${m.z}`).join(';')}`;
         if (key === this.moatKey) return;
-        const none = sites.length === 0 && !this.moatKey.includes(',');
+        const none = sites.length === 0 && !frozen && !this.moatKey.includes(',') && !this.moatKey.includes('|true|');
         this.moatKey = key;
         if (none) return;
         this.map.terrain.digMoats(sites, frozen);
         this.scenery.resampleLakes();
     }
 
-    /** the ground dug as this battle has it, and the moats ground units can't cross in it */
-    private battleMoats(): MoatSite[] {
+    /** the ground dug as this battle has it, and its water (painted and the moats) — frozen over or not */
+    private battleWater(): { water: WaterMap | undefined; frozen: boolean } {
         this.syncMoats(false);
-        return this.moatsFrozen() ? [] : this.placement.moats();
+        return { water: this.map.terrain.water() ?? undefined, frozen: this.moatsFrozen() };
     }
 
     /** the moat tile: only after Shift+P while it is being tried out, and where a moat can be at all */
@@ -4481,7 +4489,7 @@ export class Game {
         if (!built && (!this.secretUnits[this.humanSeat] || seatIdsOf(this.seats, 'player').length !== 1)) return undefined;
         const refusal = built ? null : this.placement.moatRefusal(u);
         if (refusal === 'never') return undefined;
-        return { cost: MOAT_COST, affordable: this.economy.balance(this.humanSeat) >= MOAT_COST, built, blocked: refusal === 'blocked', sells: built ? 0 : this.placement.unitsInMoat(u).length };
+        return { cost: MOAT_COST, affordable: this.economy.balance(this.humanSeat) >= MOAT_COST, built, blocked: refusal === 'blocked', sinks: built ? 0 : this.placement.unitsInMoat(u).length };
     }
 
     /** A new round: place freely, hidden from the opponent, until timer or button. */
@@ -5340,7 +5348,7 @@ export class Game {
             loadoutOf: (s) => this.loadoutOf(s),
             seatRank: (s) => this.seatRank(s),
             battleSeconds: () => this.battleSeconds(),
-            battleMoats: () => this.battleMoats(),
+            battleWater: () => this.battleWater(),
             chat: (from, text) => {
                 const name = this.seats[from]?.name ?? 'AI';
                 const item = { kind: 'text' as const, text };
@@ -11096,10 +11104,11 @@ export class Game {
         // (TERRAIN_HEAL_PER_ROUND); done here, at battle start, so a spectator
         // or reconnect replaying the match arrives at the same ground
         this.map.terrain.heal(TERRAIN_HEAL_PER_ROUND);
-        const moats = this.battleMoats();
+        const water = this.battleWater();
         this.sim = new BattleSim(this.placement.allUnits(), {
             terrain: this.map.terrain,
-            moats,
+            water: water.water,
+            waterFrozen: water.frozen,
             towers: this.settings.towers,
             leveling: this.settings.leveling,
             battleSeconds: this.battleSeconds(),
@@ -11556,6 +11565,8 @@ export class Game {
         }
         audio.stopBeamLoops();
         this.sim = null;
+        // the ice closes again for the next round
+        this.scenery.setIceHoles(undefined, []);
         this.selectedActor = null;
         this.projectileRenderer.clear();
         this.stuckBolts.clear();
@@ -12546,6 +12557,7 @@ export class Game {
                     this.sim.profileEnabled = false;
                 }
                 const battleEvents = this.sim.consumeEvents();
+                this.scenery.setIceHoles(this.sim.waterNow, this.sim.meltedTiles);
                 this.particles.spawnFromEvents(battleEvents);
                 audio.spawnFromEvents(battleEvents);
                 audio.syncBeamLoops(this.sim.actors);

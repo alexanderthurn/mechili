@@ -258,7 +258,7 @@
   "moat": "Moat",
   "moatDesc": "Digs a moat around the Stronghold for the rest of the match. Ground units only get in over the dam at the front. In deep winter it freezes over and anyone can cross.",
   "moatBlocked": "Something that isn’t yours stands where the moat would run.",
-  "moatSells": "What stands in the way (marked red, {{n}}) is sold for 0.",
+  "moatSinks": "What of yours stands in the ring (marked red, {{n}}) may sink in the water.",
   "wallWalk": "Walkway",
   "wallWalkDesc": "Build a walkway behind this wall, high enough to shoot over it.",
   "wallPosts": "Wall archers {{n}}/{{m}}",

@@ -21,6 +21,7 @@
     "range": 2,
     "attackInterval": 0.7,
     "speed": 6,
+    "wades": { "depth": 1.5, "speed": 0.6 }, // knee-deep water, a bit slower
     // short legs — taller lean + quicker steps than other walkers
     "walkLean": 1,
     "walkCadence": 1.5,

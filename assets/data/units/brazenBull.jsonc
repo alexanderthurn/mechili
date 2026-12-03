@@ -37,6 +37,7 @@
     "splashRadius": 5, // the round splash where the flame comes down (flameShape) — full damage, less behind cover
     "buildingDamageMult": 0.5, // anti-swarm: stone and timber only scorch
     "speed": 2.5,
+    "wades": { "depth": 3, "speed": 0.5 }, // waist-deep through all painted water, at half its speed
     "turnRate": 0.15, // the body turns slowly (≈ 9°/s) after the target; the head is on it first
     "turnMove": "pivot",
     "sandWeight": 1.6,

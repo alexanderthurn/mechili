@@ -34,7 +34,7 @@ import {
     type ElevationMode,
 } from './terrainCombat';
 import type { TerrainGrid } from './terrainGrid';
-import { moatRects, pushOutOfMoat, type MoatSite } from './moat';
+import { dryLike, pushOutOfWater, WADE_STEPS, WATER_TILE, wadeStep, waterRects, waterTileAt, type WaterMap } from './water';
 import { DEFAULT_SETTINGS, type LevelingSettings, type TowerSettings } from './settings';
 import {
     METEOR_GREAT_FALL_SEC,
@@ -143,8 +143,10 @@ export interface SimConfig {
      * battles (healing per TERRAIN_HEAL_PER_ROUND). Omit to leave the ground as it is.
      */
     terrain?: TerrainGrid;
-    /** the moats ground units can't cross this battle (none while frozen), see moat.ts */
-    moats?: readonly MoatSite[];
+    /** the board's water — painted and the moats dug (water.ts): who doesn't wade that deep goes round, or drowns in it */
+    water?: WaterMap;
+    /** the water is frozen over: anyone walks on it, until ground fire melts a hole (for the rest of the battle) */
+    waterFrozen?: boolean;
     towers: TowerSettings;
     leveling: LevelingSettings;
     /** the battle's fixed length — the sim refuses to step past it */
@@ -1360,8 +1362,13 @@ interface WallBox {
     top: number;
 }
 
-/** whose the moats' rectangles are in the way-round boxes: nobody's — not a wall, not a target */
-const MOAT_OWNER = { unit: { id: -1, type: {} }, index: -1, alive: true } as unknown as Actor;
+/** whose the water's rectangles are in the way-round boxes — nobody's, not a wall, not a target: one per step (water.ts WADE_STEPS; [0] unused): who wades that deep walks through (UnitType.wades) */
+const WATER_OWNERS = Array.from({ length: WADE_STEPS.length + 1 }, () => ({ unit: { id: -1, type: {} }, index: -1, alive: true }) as unknown as Actor);
+const WATER_OWNER_SET = new Set(WATER_OWNERS);
+/** the share of its full health one in water too deep for it loses each second */
+const DROWN_PER_SECOND = 0.25;
+/** how far past ground fire the ice melts (wu) */
+const MELT_REACH = 6;
 
 /** a way over a wall: a ladder, or a rolling tower at it — for one side's small ground units, both ways */
 interface Crossing {
@@ -1862,6 +1869,15 @@ export class BattleSim {
      * After the battle, the game adopts remaining oil via {@link hazards}.
      */
     readonly hazards: HazardField;
+    /** the water as it is now (config.water): frozen, only the holes ground fire melted — see meltIce */
+    private readonly water: WaterMap | undefined;
+    /** the tiles of the water (water.ts) melted so far, in the order they melted — for the scene */
+    readonly meltedTiles: number[] = [];
+
+    /** the water as it is now — frozen, its melted holes only */
+    get waterNow(): WaterMap | undefined {
+        return this.water;
+    }
     /** fixed-step time simulated so far — the deterministic battle clock */
     elapsed = 0;
     private events: SimEvent[] = [];
@@ -2112,6 +2128,7 @@ export class BattleSim {
         private readonly config: SimConfig,
     ) {
         this.hazards = config.oilField?.cloneForBattle() ?? new HazardField();
+        this.water = config.water && config.waterFrozen ? dryLike(config.water) : config.water;
         for (const unit of units) {
             if (unit.destroyed) {
                 // a razed tower owes nothing here either — see Unit.razed
@@ -2522,6 +2539,10 @@ export class BattleSim {
     private moveSpeedFactor(a: Actor, towerSpeedMult: number): number {
         let m = this.debuff(a, towerSpeedMult);
         if (this.isEmpd(a)) m *= a.empSpeedMult;
+        const step = this.waterStepUnder(a);
+        // too deep for it: it can't walk, only struggle out (pushOutOfWater)
+        if (step > this.wadeStepOf(a)) m = 0;
+        else if (step > 0) m *= a.unit.type.wades?.speed ?? 1;
         return m;
     }
 
@@ -3439,6 +3460,7 @@ export class BattleSim {
         // a step's burn and acid: one hit per pack
         this.hitSeq++;
         this.hazards.tickFire(this.elapsed);
+        this.meltIce();
         // burning cells never leave oil behind when the flames go out
         this.hazards.consumeOilUnderFire(this.elapsed);
         this.hazards.igniteOilTouchingFire(this.elapsed);
@@ -3461,6 +3483,8 @@ export class BattleSim {
                 continue;
             }
             if (a.unit.type.extra) continue;
+            // in water deeper than it wades: it drowns, fast
+            if (this.waterStepUnder(a) > this.wadeStepOf(a)) this.applyDrownDamage(a, a.maxHp * DROWN_PER_SECOND * dt);
             if (a.unit.type.structure) {
                 // buildings stand in fire without taking any: what burns a
                 // stronghold down is an army, never a spill or a breath
@@ -3522,6 +3546,14 @@ export class BattleSim {
     }
 
     /** DoT / environmental damage: no pack XP attribution */
+    private applyDrownDamage(target: Actor, amount: number): void {
+        if (amount <= 0 || !target.alive) return;
+        this.noteTaken(target, amount, Math.min(amount, Math.max(0, target.hp)));
+        target.hp -= amount;
+        target.hurtTimer = HURT_BAR_SECONDS;
+        if (target.hp <= 0) this.kill(target, null, amount);
+    }
+
     private applyBurnDamage(
         target: Actor,
         amount: number,
@@ -6227,7 +6259,7 @@ export class BattleSim {
             // walk round — plan to the foe himself, who stands on his side
             // (nor is it one in front of the stone for a short weapon: an archer on a wall is reached from behind)
             if (routeDist < goalDist && avoid?.cover && this.wallBlocksMelee(a, avoid)) routeDist = goalDist;
-            if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), !!a.unit.type.gateHuge, a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95)) {
+            if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95)) {
                 routeDist = goalDist;
             }
             let goalX = a.x + seekX * routeDist;
@@ -7839,7 +7871,9 @@ export class BattleSim {
                 } else this.pushApart(a, s);
             }
             if (a.unit.type.vehicle?.hull) this.pushHullOut(a, a.unit.type.vehicle.hull);
-            if (a.unit.pinnedY == null) for (const m of this.config.moats ?? []) pushOutOfMoat(m, a, a.radius);
+            if (a.unit.pinnedY == null) {
+                if (this.water) pushOutOfWater(this.water, a, a.radius, this.wadeStepOf(a));
+            }
         }
     }
 
@@ -7982,7 +8016,7 @@ export class BattleSim {
         const t0 = this.profileEnabled ? performance.now() : 0;
         for (const r of reps.values()) {
             const team = actorTeam(r);
-            const groupKey = `${actorSeat(r)}:${r.radius}`;
+            const groupKey = `${actorSeat(r)}:${r.radius}:w${this.wadeStepOf(r)}`;
             let reach = reaches.get(groupKey);
             if (reach === undefined) {
                 // foes on the ground it would go for: units and buildings, no walls
@@ -7997,7 +8031,7 @@ export class BattleSim {
                 );
                 // in its way: walls and buildings, less the walls its seat marked
                 // (its own side's gates it walks through anyway)
-                const boxes = this.routeBoxesFor(team).filter((b) => !(b.owner.unit.type.wall && this.targetFor(b.owner, r)));
+                const boxes = this.routeBoxesFor(team, false, this.wadeStepOf(r)).filter((b) => !(b.owner.unit.type.wall && this.targetFor(b.owner, r)));
                 reach = foes.length > 0 ? this.wallReach(r.radius, foes, boxes) : null;
                 reaches.set(groupKey, reach);
             }
@@ -8262,15 +8296,65 @@ export class BattleSim {
      * What `team`'s walkers go round: walls and buildings — less the gates
      * of its own side, which it walks through.
      */
-    private routeBoxesFor(team: BattleTeam, huge = false): WallBox[] {
-        if (!this.gates) return this.routeBoxes;
-        const key = huge ? `${team}:huge` : team;
+    private routeBoxesFor(team: BattleTeam, huge = false, wades = 0): WallBox[] {
+        const through = wades > 0 && this.water !== undefined;
+        if (!this.gates && !through) return this.routeBoxes;
+        const key = this.walkKey(team, huge, wades);
         let boxes = this.sideRouteBoxes.get(key);
         if (!boxes) {
-            boxes = this.routeBoxes.filter((r) => !this.opensFor(r.owner, team, huge));
+            // water no deeper than it wades it walks through
+            const shallow = WATER_OWNERS.slice(1, wades + 1);
+            boxes = this.routeBoxes.filter((r) => !(through && shallow.includes(r.owner)) && !this.opensFor(r.owner, team, huge));
             this.sideRouteBoxes.set(key, boxes);
         }
         return boxes;
+    }
+
+    /** what routeBoxesFor tells apart */
+    private walkKey(team: BattleTeam, huge: boolean, wades: number): string {
+        return `${team}${huge ? ':huge' : ''}${wades ? `:w${wades}` : ''}`;
+    }
+
+    /** how deep `a` wades: the step of water it walks through (water.ts), 0 = fords only */
+    private wadeStepOf(a: Actor): number {
+        return wadeStep(a.unit.type.wades?.depth);
+    }
+
+    /** the water's step under one walking on the board (0 = none, a ford, or it flies, stands on a wall, walks in) */
+    private waterStepUnder(a: Actor): number {
+        if (!this.water || a.altitude !== 0 || a.unit.pinnedY != null || a.unit.marchIn || a.unit.type.structure) return 0;
+        const i = waterTileAt(this.water, a.x, a.z);
+        return i < 0 ? 0 : this.water.deep[i]!;
+    }
+
+    /** ground fire on the ice melts it: that water is open for the rest of the battle (ways round planned anew with the walls') */
+    private meltIce(): void {
+        const ice = this.config.water;
+        const water = this.water;
+        if (!ice || !water || !this.config.waterFrozen) return;
+        let melted = false;
+        const reach = Math.ceil(MELT_REACH / WATER_TILE);
+        this.hazards.forEachFireCell(this.elapsed, (x, z) => {
+            const c0 = Math.floor((x + water.halfW) / WATER_TILE);
+            const r0 = Math.floor((z + water.halfH) / WATER_TILE);
+            // the warmth reaches past the flames: every tile whose nearest point lies within MELT_REACH
+            for (let r = r0 - reach; r <= r0 + reach; r++) {
+                for (let c = c0 - reach; c <= c0 + reach; c++) {
+                    if (c < 0 || r < 0 || c >= water.cols || r >= water.rows) continue;
+                    const i = r * water.cols + c;
+                    if (ice.deep[i] === 0 || water.deep[i] !== 0) continue;
+                    const tx = c * WATER_TILE - water.halfW;
+                    const tz = r * WATER_TILE - water.halfH;
+                    const dx = x - Math.max(tx, Math.min(tx + WATER_TILE, x));
+                    const dz = z - Math.max(tz, Math.min(tz + WATER_TILE, z));
+                    if (dx * dx + dz * dz > MELT_REACH * MELT_REACH) continue;
+                    water.deep[i] = ice.deep[i]!;
+                    this.meltedTiles.push(i);
+                    melted = true;
+                }
+            }
+        });
+        if (melted) water.rects = waterRects(water);
     }
 
     /**
@@ -8355,9 +8439,9 @@ export class BattleSim {
     }
 
     /** whether a point is in some wall's walkers' box (walkway included), grown by `pad` */
-    private inWallMoveBox(team: BattleTeam, huge: boolean, x: number, z: number, pad: number): boolean {
-        for (const r of this.routeBoxesFor(team, huge)) {
-            if ((r.owner.unit.type.wall || r.owner === MOAT_OWNER) && insideBox(x, z, r, pad)) return true;
+    private inWallMoveBox(team: BattleTeam, huge: boolean, wades: number, x: number, z: number, pad: number): boolean {
+        for (const r of this.routeBoxesFor(team, huge, wades)) {
+            if ((r.owner.unit.type.wall || WATER_OWNER_SET.has(r.owner)) && insideBox(x, z, r, pad)) return true;
         }
         return false;
     }
@@ -8408,10 +8492,11 @@ export class BattleSim {
         // what its side goes round (its own gates it walks through)
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
-        const boxes = this.routeBoxesFor(team, huge);
+        const wades = this.wadeStepOf(a);
+        const boxes = this.routeBoxesFor(team, huge, wades);
         // far from every wall and building (its line to the goal clears the rectangle round them
         // all): straight on, nothing to ask
-        const bb = this.routeBoundsFor(huge ? `${team}:huge` : team, boxes);
+        const bb = this.routeBoundsFor(this.walkKey(team, huge, wades), boxes);
         if (
             Math.max(a.x, goalX) + pad < bb.x0 ||
             Math.min(a.x, goalX) - pad > bb.x1 ||
@@ -8602,12 +8687,13 @@ export class BattleSim {
     private routeGraphFor(a: Actor): RouteGraph {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
+        const wades = this.wadeStepOf(a);
         const size = Math.ceil(a.radius / WALL_ROUTE_RADIUS_STEP) * WALL_ROUTE_RADIUS_STEP;
         const climbs = this.crossings.length > 0 && this.climber(a);
-        const key = (this.gates || climbs ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`) + (climbs ? ':over' : '');
+        const key = (this.gates || climbs ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`) + (climbs ? ':over' : '') + (wades ? `:w${wades}` : '');
         let graph = this.routeGraphs.get(key);
         if (!graph) {
-            const boxes = this.routeBoxesFor(team, huge);
+            const boxes = this.routeBoxesFor(team, huge, wades);
             const pad = size * 0.95;
             const out = size + AVOID_MARGIN;
             const corners: { x: number; z: number }[] = [];
@@ -8711,9 +8797,9 @@ export class BattleSim {
         return spot.corner < 0 ? -1 : this.routeGroups(graph, boxes)[spot.corner]!;
     }
 
-    /** whether anything stands that has to be planned round: a wall, a moat */
+    /** whether anything stands that has to be planned round: a wall, a moat, water */
     private waysBlocked(): boolean {
-        return this.wallBoxes.length > 0 || !!this.config.moats?.length;
+        return this.wallBoxes.length > 0 || (this.water?.rects.length ?? 0) > 0;
     }
 
     /** whether walls and buildings can shut `a` off from anyone at all */
@@ -8722,7 +8808,7 @@ export class BattleSim {
     }
 
     private walkView(a: Actor): WalkView {
-        const boxes = this.routeBoxesFor(actorTeam(a), !!a.unit.type.gateHuge);
+        const boxes = this.routeBoxesFor(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a));
         const graph = this.routeGraphFor(a);
         return { boxes, graph, own: this.regionOf(graph, boxes, a) };
     }
@@ -8860,7 +8946,8 @@ export class BattleSim {
     ): { next: RoutePoint | 'direct' | null; len: number } {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
-        const boxes = this.routeBoxesFor(team, huge);
+        const wades = this.wadeStepOf(a);
+        const boxes = this.routeBoxesFor(team, huge, wades);
         const graph = this.routeGraphFor(a);
         const nodes = graph.nodes;
         const m = nodes.length;
@@ -9175,9 +9262,7 @@ export class BattleSim {
                 this.routeBoxes.push({ owner: a, x0: a.x - r, x1: a.x + r, z0: a.z - r, z1: a.z + r, top: 0 });
             }
         }
-        for (const m of this.config.moats ?? []) {
-            for (const r of moatRects(m)) this.routeBoxes.push({ owner: MOAT_OWNER, ...r, top: 0 });
-        }
+        for (const r of this.water?.rects ?? []) this.routeBoxes.push({ owner: WATER_OWNERS[r.deep]!, x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, top: 0 });
         // a wall or building fell (or one stands elsewhere): the way-round graphs are stale
         const sig = this.routeSig;
         if (gatesChanged) {
@@ -10371,7 +10456,7 @@ export class BattleSim {
         );
         if (!own && lying.length === 0) return null;
         const pad = a.radius * 0.95;
-        const boxes = this.routeBoxesFor(team);
+        const boxes = this.routeBoxesFor(team, false, this.wadeStepOf(a));
         // an archer on a wall, or who hugs it: he is reached from his own side of the stone
         const goal = { x: 0, z: 0 };
         this.outOfWalls(x, z, boxes, pad, goal);

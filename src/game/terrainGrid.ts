@@ -15,7 +15,8 @@
  */
 import type { BufferAttribute, BufferGeometry } from 'three';
 import { detCos, detSin } from './detMath';
-import { inMoat, moatDepth, MOAT_BED_Y, MOAT_ICE_Y, MOAT_MAX_GROUND, MOAT_MAX_KEEP, MOAT_MIN_GROUND, MOAT_OUTER, type MoatSite } from './moat';
+import { inMoat, moatDepth, moatRects, ICE_TOP_Y, MOAT_BED_Y, MOAT_ICE_Y, MOAT_MAX_GROUND, MOAT_MAX_KEEP, MOAT_MIN_GROUND, MOAT_OUTER, type MoatSite } from './moat';
+import { waterOf, type WaterMap } from './water';
 
 /**
  * How much of a deformation heals at the start of each later battle: 1 = the
@@ -127,6 +128,7 @@ export class TerrainGrid {
      */
     digMoats(sites: readonly MoatSite[], frozen: boolean): void {
         this.reset();
+        this.iceTop = frozen ? ICE_TOP_Y : null;
         for (const m of sites) {
             const rect = this.nodeRect(m.x - MOAT_OUTER - 2, m.z - MOAT_OUTER - 2, m.x + MOAT_OUTER + 2, m.z + MOAT_OUTER + 2);
             if (!rect) continue;
@@ -135,13 +137,41 @@ export class TerrainGrid {
                     const w = moatDepth(m, -this.halfW + ix * this.cellX, -this.halfH + iz * this.cellZ);
                     if (w <= 0) continue;
                     const i = iz * this.nx + ix;
-                    const y = this.base[i]! + (MOAT_BED_Y - this.base[i]!) * w;
-                    // frozen: the ground just under the ice, the banks above it as they are
-                    this.heights[i] = frozen && y < MOAT_ICE_Y ? MOAT_ICE_Y : y;
+                    this.heights[i] = this.base[i]! + (MOAT_BED_Y - this.base[i]!) * w;
                 }
             }
             this.noteDeformed(rect);
         }
+        // the water as it lies under the ice too (where it melts)
+        this.wetGround = { revision: this.baseRevision, heights: this.heights.slice(), moats: sites.flatMap((m) => moatRects(m)) };
+        this.waterKept.revision = -1;
+        if (frozen && (sites.length > 0 || this.hasWater())) {
+            // frozen over: the ground just under the ice, the banks above it as they are
+            for (let i = 0; i < this.heights.length; i++) if (this.heights[i]! < MOAT_ICE_Y) this.heights[i] = MOAT_ICE_Y;
+            this.noteDeformed({ x0: 0, x1: this.nx - 1, z0: 0, z1: this.nz - 1 });
+        }
+    }
+
+    /** the ground with its moats dug, not frozen (digMoats); stale once the relief is filled anew */
+    private wetGround: { revision: number; heights: Float32Array; moats: { x0: number; x1: number; z0: number; z1: number }[] } | null = null;
+
+    private waterKept: { revision: number; water: WaterMap | null } = { revision: -1, water: null };
+    /** the board's water (water.ts): painted, and the moats last dug — frozen or not; null = none */
+    water(): WaterMap | null {
+        if (this.waterKept.revision !== this.baseRevision) {
+            const dug = this.wetGround?.revision === this.baseRevision ? this.wetGround : null;
+            this.waterKept = { revision: this.baseRevision, water: waterOf(dug?.heights ?? this.base, this.nx, this.nz, this.halfW, this.halfH, dug?.moats) };
+        }
+        return this.waterKept.water;
+    }
+
+    private waterSeen = { revision: -1, water: false };
+    /** whether the undeformed ground goes under the water table anywhere (the editor's water brush) */
+    hasWater(): boolean {
+        if (this.waterSeen.revision !== this.baseRevision) {
+            this.waterSeen = { revision: this.baseRevision, water: this.base.some((h) => h < MOAT_ICE_Y) };
+        }
+        return this.waterSeen.water;
     }
 
     /** whether the undeformed ground there lies near enough to the water table (mounds in the ring are dug through), all of it on the board */
@@ -175,6 +205,12 @@ export class TerrainGrid {
 
     /** height at a world point — bilinear between nodes, clamped to the board edge outside it */
     sample(x: number, z: number): number {
+        const y = this.blend(this.heights, x, z);
+        return this.iceTop !== null && y < this.iceTop ? this.iceTop : y;
+    }
+
+    /** the bilinear blend of `h` (a lattice like heights) at a world point */
+    private blend(h: Float32Array, x: number, z: number): number {
         const fx = (x + this.halfW) / this.cellX;
         const fz = (z + this.halfH) / this.cellZ;
         const maxX = this.nx - 2;
@@ -183,12 +219,23 @@ export class TerrainGrid {
         const z0 = fz < 0 ? 0 : fz >= maxZ ? maxZ : Math.floor(fz);
         const tx = fx - x0 < 0 ? 0 : fx - x0 > 1 ? 1 : fx - x0;
         const tz = fz - z0 < 0 ? 0 : fz - z0 > 1 ? 1 : fz - z0;
-        const h = this.heights;
         const i = z0 * this.nx + x0;
         const y0 = h[i]! + (h[i + 1]! - h[i]!) * tx;
         const y1 = h[i + this.nx]! + (h[i + this.nx + 1]! - h[i + this.nx]!) * tx;
         return y0 + (y1 - y0) * tz;
     }
+
+    /** {@link sample} without the ice: the bed as dug, frozen or not (where water lies and how deep, for the scenery) */
+    sampleGround(x: number, z: number): number {
+        const dug = this.wetGround?.revision === this.baseRevision ? this.wetGround.heights : this.heights;
+        return this.blend(dug, x, z);
+    }
+
+    /**
+     * Frozen water's top (moat.ts ICE_TOP_Y), null = none: lower ground is sampled at it — what
+     * stands there stands on the ice, the drawn ground lies just under it (digMoats)
+     */
+    iceTop: number | null = null;
 
     /**
      * Height of the RENDERED board surface: the flat triangle of the ground mesh the point lies
@@ -211,8 +258,8 @@ export class TerrainGrid {
         const h10 = h[i + 1]!;
         const h01 = h[i + this.nx]!;
         const h11 = h[i + this.nx + 1]!;
-        if (tx + tz <= 1) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
-        return h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
+        const y = tx + tz <= 1 ? h00 + (h10 - h00) * tx + (h01 - h00) * tz : h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
+        return this.iceTop !== null && y < this.iceTop ? this.iceTop : y;
     }
 
     /**

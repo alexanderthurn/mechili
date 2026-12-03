@@ -22,7 +22,7 @@ import type { ResolvedStats } from './tech';
 import type { Loadout } from './techCatalog';
 import type { LevelingSettings, TowerSettings } from './settings';
 import type { SeatId } from './seats';
-import type { MoatSite } from './moat';
+import type { WaterMap } from './water';
 import type { Team, Unit } from './units';
 import { mulberry32 } from './map';
 import { describePlan, mutatePlan, placedName, placementsOf, planKey, positionSpots, withPlacement, withSwap, type EnemyPack, type MutationContext, type MutationSize, type Placed, type Plan, type PlacementRef } from './aiPlan';
@@ -105,9 +105,10 @@ export interface ThinkJob {
     boardHalfW: number;
     boardHalfZ: number;
     strongholdLifeline: boolean;
-    /** the moats that block this battle (none while frozen) */
-    moats: readonly MoatSite[];
-    terrain: { cols: number; rows: number; halfW: number; halfH: number; heights: Float32Array } | null;
+    /** the board's water, painted and the moats (sim config.water) */
+    water?: WaterMap;
+    waterFrozen: boolean;
+    terrain: { cols: number; rows: number; halfW: number; halfH: number; heights: Float32Array; iceTop: number | null } | null;
 }
 
 /** a board as the job carries it — the rest of a job is the test's own */

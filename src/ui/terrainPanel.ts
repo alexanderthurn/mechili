@@ -16,6 +16,7 @@ const TOOLS: { group: string; groupLabel: string; tools: { brush: TerrainBrush; 
             { brush: 'raise', key: '1', label: 'terrainRaise', fallback: 'Raise' },
             { brush: 'lower', key: '2', label: 'terrainLower', fallback: 'Lower' },
             { brush: 'flatten', key: '3', label: 'terrainFlatten', fallback: 'Flatten' },
+            { brush: 'water', key: '4', label: 'terrainWater', fallback: 'Water' },
         ],
     },
     {

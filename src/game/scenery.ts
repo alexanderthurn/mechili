@@ -36,6 +36,7 @@ import {
     Color,
     Vector2,
     Vector3,
+    Vector4,
     type DirectionalLight,
     type HemisphereLight,
     type PerspectiveCamera,
@@ -45,6 +46,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Weather, TRANSITION_TAU, type Season } from './weather';
 import { WaterReflection } from './waterReflection';
+import { WATER_TILE, type WaterMap } from './water';
 import { createVolumetricCloudMaterial, sceneryVolumetricClouds, type VolumetricCloudMaterial } from './volumetricClouds';
 import { THEME } from '../theme';
 import type { EffectToggles } from './effectToggles';
@@ -57,6 +59,7 @@ import {
     summerDryUniform,
     hazardTimeShared,
     fireCharcoalGroundUniform, firePatchesUniform,
+    waterGroundAt,
     worldHeightAt,
     type BattleMap,
 } from './map';
@@ -662,6 +665,11 @@ export class Scenery {
     private waterTexture: CanvasTexture | null = null;
     private waterMaterial: MeshStandardMaterial | MeshLambertMaterial | null = null;
     private waterFreezeUniform: { value: number } | null = null;
+    /** the holes melted in the ice this battle (sim meltedTiles): R = open water, per board tile */
+    private readonly thawUniform: { value: DataTexture } = { value: new DataTexture(new Uint8Array(2), 1, 1, RGFormat, UnsignedByteType) };
+    /** the board's tiles in world space: x0, z0, width, depth (0 wide = no holes) */
+    private readonly thawRectUniform = { value: new Vector4(0, 0, 0, 0) };
+    private thawShown = 0;
     /** drives the ripple normals of the ultra water (seconds) */
     private waterTimeUniform: { value: number } | null = null;
     private waterMesh: Mesh | null = null;
@@ -2056,7 +2064,25 @@ export class Scenery {
                         `#include <map_fragment>${WATER_DEPTH_SNIPPET}`,
                     );
             }
-            shader.fragmentShader = 'uniform float uFreeze;\nuniform sampler2D uIce;\n' + frag;
+            // melted holes (setIceHoles): the ice's own freeze, less where it is open
+            shader.uniforms.uThaw = this.thawUniform;
+            shader.uniforms.uThawRect = this.thawRectUniform;
+            shader.vertexShader =
+                'varying vec2 vThawXZ;\n' +
+                shader.vertexShader.replace(
+                    '#include <project_vertex>',
+                    `#include <project_vertex>
+	vThawXZ = (modelMatrix * vec4(transformed, 1.0)).xz;`,
+                );
+            frag = frag.replaceAll('uFreeze', 'wFreeze').replace(
+                'void main() {',
+                `void main() {
+	vec2 thawUv = (vThawXZ - uThawRect.xy) / max(uThawRect.zw, vec2(1e-3));
+	float thawed = uThawRect.z > 0.0 && thawUv.x >= 0.0 && thawUv.y >= 0.0 && thawUv.x <= 1.0 && thawUv.y <= 1.0 ? texture2D(uThaw, thawUv).r : 0.0;
+	float wFreeze = uFreeze * (1.0 - thawed);`,
+            );
+            shader.fragmentShader =
+                'uniform float uFreeze;\nuniform sampler2D uIce;\nuniform sampler2D uThaw;\nuniform vec4 uThawRect;\nvarying vec2 vThawXZ;\n' + frag;
         };
         void loadWorldTexture(iceAlbedoUrl()).then((ice) => {
             if (!ice) return;
@@ -2073,6 +2099,37 @@ export class Scenery {
         mesh.receiveShadow = true;
         this.waterMesh = mesh;
         return mesh;
+    }
+
+    /**
+     * The holes ground fire melted in the ice (sim meltedTiles, tiles of `water`): open water there.
+     * Call with what the sim has so far — only new ones are drawn; null (or none) closes them all.
+     */
+    setIceHoles(water: WaterMap | undefined, tiles: readonly number[]): void {
+        if (!water || tiles.length === 0) {
+            if (this.thawShown === 0) return;
+            this.thawShown = 0;
+            this.thawRectUniform.value.set(0, 0, 0, 0);
+            (this.thawUniform.value.image.data as Uint8Array).fill(0);
+            this.thawUniform.value.needsUpdate = true;
+            return;
+        }
+        let tex = this.thawUniform.value;
+        if (tex.image.width !== water.cols || tex.image.height !== water.rows || this.thawShown > tiles.length) {
+            tex.dispose();
+            tex = new DataTexture(new Uint8Array(water.cols * water.rows * 2), water.cols, water.rows, RGFormat, UnsignedByteType);
+            // soft edges between a hole and the ice round it
+            tex.magFilter = LinearFilter;
+            tex.minFilter = LinearFilter;
+            this.thawUniform.value = tex;
+            this.thawShown = 0;
+        }
+        if (this.thawShown === tiles.length) return;
+        const data = tex.image.data as Uint8Array;
+        for (let k = this.thawShown; k < tiles.length; k++) data[tiles[k]! * 2] = 255;
+        tex.needsUpdate = true;
+        this.thawShown = tiles.length;
+        this.thawRectUniform.value.set(-water.halfW, -water.halfH, water.cols * WATER_TILE, water.rows * WATER_TILE);
     }
 
     /** how see-through the unfrozen water is: ultra shows the lake bed most, medium stays dense */
@@ -2163,7 +2220,7 @@ export class Scenery {
                 for (let xi = x0; xi <= x1; xi++) {
                     const x = -span + (xi + 0.5) * TEXEL;
                     const z = -span + (zi + 0.5) * TEXEL;
-                    const d = WATER_LEVEL_Y - worldHeightAt(x, z);
+                    const d = WATER_LEVEL_Y - waterGroundAt(x, z);
                     depth[zi * n + xi] = Math.round(Math.min(1, Math.max(0, d / 8)) * 255);
                 }
             }
@@ -2262,7 +2319,7 @@ export class Scenery {
                     for (let j = 0; j < 3 && !wet; j++) {
                         const x = x0 + ((i + 0.5) * CELL_SIZE) / 3;
                         const z = z0 + ((j + 0.5) * CELL_SIZE) / 3;
-                        wet = worldHeightAt(x, z) < WATER_LEVEL_Y;
+                        wet = waterGroundAt(x, z) < WATER_LEVEL_Y;
                     }
                 }
                 if (!wet) continue;

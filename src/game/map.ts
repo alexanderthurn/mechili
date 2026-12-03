@@ -164,6 +164,7 @@ export function groundSurfaceAt(x: number, z: number): number {
 }
 
 let outerHeightFn: (x: number, z: number) => number = () => 0;
+let groundUnderIceFn: (x: number, z: number) => number = (x, z) => groundHeightFn(x, z);
 
 /** the scenery registers its outer-terrain height here (0 inside the board) */
 export function registerOuterHeight(fn: (x: number, z: number) => number): void {
@@ -179,6 +180,11 @@ export function outerHeightAt(x: number, z: number): number {
 /** total visual terrain height anywhere: board relief + outer world */
 export function worldHeightAt(x: number, z: number): number {
     return groundHeightFn(x, z) + outerHeightFn(x, z);
+}
+
+/** {@link worldHeightAt} under frozen water: the ground itself, not the ice's top that is walked on — where water lies */
+export function waterGroundAt(x: number, z: number): number {
+    return groundUnderIceFn(x, z) + outerHeightFn(x, z);
 }
 
 /**
@@ -792,6 +798,7 @@ export class BattleMap {
         this.terrain.setBase((x, z) => this.proceduralHeightAt(x, z));
         groundHeightFn = (x, z) => this.terrain.sample(x, z);
         groundSurfaceFn = (x, z) => this.terrain.sampleSurface(x, z);
+        groundUnderIceFn = (x, z) => this.terrain.sampleGround(x, z);
         groundRevisionFn = () => this.terrain.revision;
         heightSources++;
     }

@@ -78,7 +78,8 @@ function fight(job: ThinkJob, list: readonly ThinkUnit[], terrain: TerrainGrid |
         towers: job.towers,
         leveling: job.leveling,
         battleSeconds: job.battleSeconds,
-        moats: job.moats,
+        water: job.water,
+        waterFrozen: job.waterFrozen,
         seatRank: (seat) => job.seatRanks[seat] ?? seat,
         costOf: (type) => job.costs[type.id] ?? type.cost,
         statsOf: (u) =>
@@ -132,6 +133,7 @@ function run(job: ThinkJob): ThinkResult {
     if (job.terrain) {
         terrain = new TerrainGrid(job.terrain);
         terrain.heights.set(job.terrain.heights);
+        terrain.iceTop = job.terrain.iceTop;
         const grid = terrain;
         registerSimGroundHeight((x, z) => grid.sample(x, z));
     } else {

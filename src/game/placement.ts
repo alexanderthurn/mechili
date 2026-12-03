@@ -24,6 +24,7 @@ import { THEME } from '../theme';
 import type { Action } from './actions';
 import { getUnitVisualHeight } from './unitModels';
 import { inMoat, moatRects, moatSite, type MoatSite } from './moat';
+import { inWater } from './water';
 import { CELL, cellKey, groundHeightAt, worldHeightAt, type BattleMap, type Cell } from './map';
 import type { Economy } from './settings';
 import {
@@ -3261,8 +3262,8 @@ export class PlacementController {
      * Zones are the caller's (deployCellOk).
      */
     private cellFree(type: UnitType, cell: Cell, self: Unit | null, group: readonly Unit[] = []): boolean {
-        // nothing stands in a moat, frozen or not (it thaws) — shields and rockets aside
-        if ((type.wall || !type.extra) && this.inAnyMoat(cell)) return false;
+        // nothing stands in water or a moat, frozen or not (it thaws) — shields and rockets aside
+        if ((type.wall || !type.extra) && (this.inWater(cell) || this.inAnyMoat(cell))) return false;
         const key = cellKey(cell);
         const holder = this.occupied.get(key);
         const mine = holder === undefined || holder === self || group.includes(holder);
@@ -3293,6 +3294,13 @@ export class PlacementController {
             if (wallFits(o, rest) && !wallFits(o, [...rest, placed])) return false;
         }
         return true;
+    }
+
+    private inWater(cell: Cell): boolean {
+        const water = this.map.terrain.water();
+        if (!water) return false;
+        const c = this.map.cellCenter(cell.col, cell.row);
+        return inWater(water, c.x, c.z);
     }
 
     private inAnyMoat(cell: Cell): boolean {

@@ -281,8 +281,8 @@ export interface SelectionInfo {
     towerUpgrade?: { cost: number; affordable: boolean; maxed: boolean; maxLevel: number };
     /** experiment: a wall's walkway — buyable, or already built */
     wallWalk?: { cost: number; affordable: boolean; built: boolean };
-    /** the Stronghold's moat (moat.ts); `blocked`: something not mine stands in the ring; `sells`: how many of mine go for nothing */
-    moat?: { cost: number; affordable: boolean; built: boolean; blocked: boolean; sells: number };
+    /** the Stronghold's moat (moat.ts); `blocked`: something not mine stands in the ring; `sinks`: how many of mine stand in its water (they may drown) */
+    moat?: { cost: number; affordable: boolean; built: boolean; blocked: boolean; sinks: number };
     /** experiment: archers posted on that walkway */
     wallPosts?: { cost: number; owned: number; max: number; affordable: boolean };
     /** a wall of mine: turn it into a gate (`typeId`, one way); `archers`: posted archers would go */
@@ -3444,7 +3444,7 @@ export class Hud {
                     : t('hud:moatDesc', {
                           defaultValue:
                               'Digs a moat around the Stronghold for the rest of the match. Ground units only get in over the dam at the front. In deep winter it freezes over and anyone can cross.',
-                      }) + (m.sells > 0 ? ' ' + t('hud:moatSells', { n: m.sells, defaultValue: 'What stands in the way (marked red, {{n}}) is sold for 0.' }) : ''),
+                      }) + (m.sinks > 0 ? ' ' + t('hud:moatSinks', { n: m.sinks, defaultValue: 'What of yours stands in the ring (marked red, {{n}}) may sink in the water.' }) : ''),
                 cost: m.built ? undefined : m.cost,
                 state: m.built ? 'owned' : m.affordable && !m.blocked ? 'buy' : 'locked',
             });
