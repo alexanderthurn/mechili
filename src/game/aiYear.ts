@@ -595,7 +595,7 @@ export class YearBrain {
                 .sort((a, b) => b.type.cost - a.type.cost);
             for (const unit of packs) {
                 // the purse it may spend (an easier level sets part of it aside), before the rules' own check
-                if (levelCost(unit.type, this.host.economy, this.host.leveling) > this.host.economy.balance(this.seat)) continue;
+                if (levelCost(unit.type, this.host.leveling) > this.host.economy.balance(this.seat)) continue;
                 if (this.host.dispatch({ kind: 'buyLevel', team: this.team, seat: this.seat, unitId: unit.id })) bought = true;
             }
         }

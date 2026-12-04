@@ -787,6 +787,8 @@ export class Scenery {
         index: number;
         matrix: Matrix4;
     }[] = [];
+    /** crushRestore's instances by mesh, to look them up without walking the list */
+    private readonly crushedIndices = new Map<InstancedMesh, Set<number>>();
 
     // weather hooks, wired up by the create* builders below
     private repaintSky!: (zenith: string, mid: string, horizon: string) => void;
@@ -1144,7 +1146,7 @@ export class Scenery {
         if (this.detailed) this.createForestFog(map, rng);
         if (this.quality === 'ultra') {
             this.createMountainMist(map, rng);
-            this.createSnowPlumes(map, rng);
+            this.createSnowPlumes(rng);
         }
         if (this.quality === 'off') {
             for (const c of this.clouds) c.mesh.visible = false;
@@ -1329,7 +1331,7 @@ export class Scenery {
      * downwind. Fine weather leaves a small cap that comes and goes; fog, rain and snow bury the
      * peak in it. Camera-facing sprites: no card edges or crossings from any side.
      */
-    private createSnowPlumes(map: BattleMap, rng: () => number): void {
+    private createSnowPlumes(rng: () => number): void {
         // one peak only: the super mountain
         const chosen: { x: number; z: number; h: number }[] = [];
         if (this.superPeak) {
@@ -1697,12 +1699,23 @@ export class Scenery {
             const mesh = o as InstancedMesh;
             if (!mesh.isInstancedMesh || mesh.count <= 0) return;
             if (mesh.parent === this.skyGroup) return;
+            // the board's water plants are made anew from the water (their indices don't last), the
+            // fish swim on every frame: neither is crushed (nor restored over something else later)
+            if (mesh.userData.boardWater || mesh.userData.lakeFish) return;
+            const drowned = this.drownedPlants.get(mesh);
+            let crushed = this.crushedIndices.get(mesh);
+            if (!crushed) this.crushedIndices.set(mesh, (crushed = new Set()));
             for (let i = 0; i < mesh.count; i++) {
+                if (drowned?.has(i)) continue;
+                // where it stands first, straight from the buffer (the forest is tens of
+                // thousands of instances: no matrix copy and decompose for each)
+                const at = mesh.instanceMatrix.array;
+                if (!inside(at[i * 16 + 12]!, at[i * 16 + 14]!)) continue;
                 mesh.getMatrixAt(i, mat);
                 mat.decompose(pos, quat, scl);
-                if (!inside(pos.x, pos.z)) continue;
                 if (underWard(pos.x, pos.z)) continue;
-                if (this.crushRestore.some((r) => r.mesh === mesh && r.index === i)) continue;
+                if (crushed.has(i)) continue;
+                crushed.add(i);
                 this.crushRestore.push({ mesh, index: i, matrix: mat.clone() });
                 scl.x *= 1.2;
                 scl.z *= 1.2;
@@ -1720,11 +1733,14 @@ export class Scenery {
     clearHammerCrush(): void {
         const touched = new Set<InstancedMesh>();
         for (const r of this.crushRestore) {
+            // gone under water since (it was shrunk away there): it stays away
+            if (this.drownedPlants.get(r.mesh)?.has(r.index)) continue;
             r.mesh.setMatrixAt(r.index, r.matrix);
             touched.add(r.mesh);
         }
         for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
         this.crushRestore.length = 0;
+        this.crushedIndices.clear();
     }
 
     /** 0..1 how much snow currently lies on the ground (drives the board's own snow blend too) */
@@ -2812,7 +2828,8 @@ export class Scenery {
         }
         reeds.count = reedI;
         this.reeds = reeds;
-        reeds.castShadow = true;
+        // ~180 triangles a clump, hundreds of clumps: their shadows only where the shadows are best
+        reeds.castShadow = this.quality === 'ultra';
 
         const PADS = scaleCount(70, this.density.lake);
         const padGeo = makeLilyPadGeometry();
@@ -3011,6 +3028,9 @@ export class Scenery {
         for (const mesh of [reeds, pads, blossoms]) {
             mesh.instanceMatrix.needsUpdate = true;
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+            // they stand still until the next rebuild: bound them, so off screen they are not drawn
+            mesh.computeBoundingSphere();
+            mesh.frustumCulled = mesh.count > 0;
         }
         // the frost on the new reeds now: the season's update only repaints when the cover moves
         this.reedSnowApplied = -1;
@@ -3536,6 +3556,25 @@ export class Scenery {
         return this.terrainHeight(x, z);
     }
 
+    /**
+     * Does a ground change in `area` (none: anywhere) touch water — the water there was
+     * (the lake boxes from before) or is now (sampled every 4 m, a little past its edge)?
+     */
+    private touchesWater(area?: { minX: number; maxX: number; minZ: number; maxZ: number }): boolean {
+        if (!area) return true;
+        const pad = 4;
+        for (const box of this.lakeBoxes ?? []) {
+            if (box.max.x >= area.minX - pad && box.min.x <= area.maxX + pad && box.max.z >= area.minZ - pad && box.min.z <= area.maxZ + pad) return true;
+        }
+        if (!this.lakeBoxes) return true;
+        for (let x = area.minX - pad; x <= area.maxX + pad; x += 4) {
+            for (let z = area.minZ - pad; z <= area.maxZ + pad; z += 4) {
+                if (waterGroundAt(x, z) < WATER_LEVEL_Y + PLANT_WET_MARGIN) return true;
+            }
+        }
+        return false;
+    }
+
     /** the water's depth map and boxes are read from the ground again on next use (a sculpt, a moat) */
     resampleLakes(): void {
         this.lakeBoxes = null;
@@ -3551,8 +3590,11 @@ export class Scenery {
      */
     reseatGroundedDecorations(area?: { minX: number; maxX: number; minZ: number; maxZ: number }): void {
         // the ground may have moved under the water (a sculpt, painted water, a moat on the
-        // board too) — the depth image is resampled on next use (at most twice a second)
-        this.resampleLakes();
+        // board too) — the depth image, the board's water plants and the fish are made anew.
+        // Only if the change touches water: a crater on dry ground (many a battle second) must
+        // not cost all that
+        const wetChange = this.touchesWater(area);
+        if (wetChange) this.resampleLakes();
         const WATER_Y = -1.1;
         let anyMoved = false;
         this.forEachDecorationMesh((mesh) => {
@@ -3599,7 +3641,7 @@ export class Scenery {
             }
         });
         this.reseatAuthoredPlants();
-        this.rebuildBoardWaterPlants();
+        if (wetChange) this.rebuildBoardWaterPlants();
         // the tree shadows only need rebuilding if a tree actually moved (a change on the
         // board's bare ground moves none of the forest)
         if (!anyMoved && area) return;

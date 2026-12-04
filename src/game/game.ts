@@ -4428,7 +4428,6 @@ export class Game {
                         const need = xpThresholdFor(
                             unit.type,
                             unit.level,
-                            this.economy,
                             this.settings.leveling,
                         );
                         unit.xp = Math.random() < 0.45 ? need : Math.floor(Math.random() * need);
@@ -9667,7 +9666,7 @@ export class Game {
             if (unit.type.structure || unit.level >= this.settings.leveling.maxLevel) return false;
             return (
                 unit.xp <
-                xpThresholdFor(unit.type, unit.level, this.economy, this.settings.leveling)
+                xpThresholdFor(unit.type, unit.level, this.settings.leveling)
             );
         }
         if (tacticId === SELL_UNIT_ID) {
@@ -10207,7 +10206,7 @@ export class Game {
         return (
             !unit.type.structure &&
             level < this.settings.leveling.maxLevel &&
-            xp >= xpThresholdFor(unit.type, level, this.economy, this.settings.leveling)
+            xp >= xpThresholdFor(unit.type, level, this.settings.leveling)
         );
     }
 
@@ -10232,7 +10231,7 @@ export class Game {
         const packs = this.allLevelablePacks();
         if (packs.length === 0) return null;
         const cost = packs.reduce(
-            (sum, u) => sum + levelCost(u.type, this.economy, this.settings.leveling),
+            (sum, u) => sum + levelCost(u.type, this.settings.leveling),
             0,
         );
         return {
@@ -10250,7 +10249,7 @@ export class Game {
         if (u.seat !== this.humanSeat || !this.playerCanAct || u.type.structure || lv.xpNext < 0) {
             return undefined;
         }
-        const cost = levelCost(u.type, this.economy, this.settings.leveling);
+        const cost = levelCost(u.type, this.settings.leveling);
         const readyPacks = this.levelablePacksOf(u.type);
         return {
             cost,
@@ -10339,7 +10338,7 @@ export class Game {
         const extra = this.recruitLevel[this.humanSeat]! - 1;
         return (
             this.economy.costOf(type) +
-            extra * levelCost(type, this.economy, this.settings.leveling)
+            extra * levelCost(type, this.settings.leveling)
         );
     }
 
@@ -10583,7 +10582,7 @@ export class Game {
             towers: this.settings.towers,
             allUnits: () => this.placement.allUnits(),
             packReady: (u) => this.canLevel(u),
-            levelCost: (u) => levelCost(u.type, this.economy, this.settings.leveling),
+            levelCost: (u) => levelCost(u.type, this.settings.leveling),
             postCost: (type) => postPrice(this.types, type, this.settings.postedUnits),
             postTakesBuy: postedUnitsRules(this.settings.postedUnits).takesBuy,
         });
@@ -13557,7 +13556,7 @@ export class Game {
         const xpNext =
             level >= maxLevel
                 ? -1
-                : xpThresholdFor(u.type, level, this.economy, this.settings.leveling);
+                : xpThresholdFor(u.type, level, this.settings.leveling);
         return { level, xp, xpNext, statMult: 1 + (level - 1) * statBonusPerLevel };
     }
 

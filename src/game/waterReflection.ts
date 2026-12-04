@@ -32,7 +32,14 @@ import {
 /** reflection buffer size as a fraction of the drawing buffer */
 const RESOLUTION = 0.5;
 /** render the mirrored view every Nth frame (the image is reused in between) */
-const EVERY_NTH_FRAME = 2;
+const EVERY_NTH_FRAME = 3;
+/**
+ * When even the shallowest view ray on screen (the top edge) looks down steeper than this
+ * (radians below the horizon), the mirror is not drawn: water seen from that steeply shows what
+ * is in it, hardly what it mirrors (the shader's fresnel leaves a few percent) — and the whole
+ * second picture of the world is spared. The default view (55° pitch) still draws it.
+ */
+const STEEP_VIEW = (50 * Math.PI) / 180;
 /** clip bias, as in three's Reflector — keeps the waterline from z-fighting */
 const CLIP_BIAS = 0.003;
 
@@ -101,6 +108,15 @@ export class WaterReflection {
         camera.updateMatrixWorld();
         if (!WaterReflection.anyVisible(camera, lakeBoxes, this.frustum, this.viewProj)) {
             // nothing to show: keep the last picture, spend nothing
+            this.frame = 0;
+            return;
+        }
+        // looking steeply down: nothing worth mirroring (see STEEP_VIEW)
+        // (the camera looks along −z: its downward share is e[9])
+        const down = Math.asin(Math.min(1, Math.max(-1, camera.matrixWorld.elements[9]!)));
+        if (down - (camera.fov * Math.PI) / 360 > STEEP_VIEW) {
+            this.uniforms.uReflOn.value = 0;
+            this.valid = false;
             this.frame = 0;
             return;
         }

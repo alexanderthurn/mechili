@@ -881,7 +881,7 @@ export class Hud {
                 ? allExtras
                 : allExtras.filter((t) => this.boardExtraIdSet!.has(t.id));
 
-        const makeShopTile = (type: UnitType, index: number): HTMLButtonElement => {
+        const makeShopTile = (type: UnitType): HTMLButtonElement => {
             const button = document.createElement('button');
             button.className = 'shop-tile';
             const name = unitName(type.id, type.name);
@@ -959,8 +959,7 @@ export class Hud {
         // Level-all stays in this row even when Campaign hides Ward Stone / Fire Bolt.
         this.extrasRow.append(this.levelAllGlobalBtn);
         for (const type of extraTypes) {
-            const i = this.types.roster.indexOf(type);
-            const tile = makeShopTile(type, i);
+            const tile = makeShopTile(type);
             this.boardExtraButtons.push(tile);
             this.extrasRow.appendChild(tile);
         }
@@ -1007,8 +1006,7 @@ export class Hud {
         this.shopGrid = shopGrid;
         window.addEventListener('resize', this.onShopResize);
         for (const type of shopUnits) {
-            const i = this.types.roster.indexOf(type);
-            const tile = makeShopTile(type, i);
+            const tile = makeShopTile(type);
             tile.style.display = 'none';
             this.shopUnitTiles.set(type.id, tile);
             shopGrid.appendChild(tile);

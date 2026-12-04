@@ -784,7 +784,6 @@ export function tutorial2SummonNearKeep(
     map: BattleMap,
     keepX: number,
     keepZ: number,
-    midX: number,
     midZ: number,
 ): TutorialWorldZone {
     const spellRadius = 4 * CELL;

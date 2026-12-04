@@ -56,7 +56,9 @@ function livePose(u: Unit): WallPose {
 }
 
 export class WallJoins {
-    private key = '';
+    /** what the joins were worked out for: per wall id, col, row, flags, level (numbers: no string each frame) */
+    private readonly key: number[] = [];
+    private keyed = false;
     /** this update's walls and where they are seen */
     private readonly poses = new Map<Unit, WallPose>();
 
@@ -75,15 +77,24 @@ export class WallJoins {
             const pose = seenPose(u);
             if (pose) this.poses.set(u, pose);
         }
+        const key = this.key;
+        let unchanged = this.keyed && key.length === this.poses.size * 5;
+        let k = 0;
+        const put = (v: number) => {
+            if (unchanged && key[k] !== v) unchanged = false;
+            key[k++] = v;
+        };
+        for (const [u, p] of this.poses) {
+            put(u.id);
+            put(p.cell.col);
+            put(p.cell.row);
+            put((p.rotated ? 1 : 0) | (p.flipped ? 2 : 0) | (u.stoneGateShown ? 4 : 0) | (u.wallWalk ? 8 : 0));
+            put(u.level);
+        }
+        key.length = k;
+        if (unchanged) return;
+        this.keyed = true;
         const walls = [...this.poses.keys()];
-        const key = walls
-            .map((u) => {
-                const p = this.poses.get(u)!;
-                return `${u.id}:${p.cell.col},${p.cell.row},${p.rotated ? 1 : 0},${p.flipped ? 1 : 0},${u.level},${u.stoneGateShown ? 1 : 0},${u.wallWalk ? 1 : 0}`;
-            })
-            .join('|');
-        if (key === this.key) return;
-        this.key = key;
 
         // which end tiles of which walls meet another wall straight on
         const hidden = new Map<Unit, Set<number>>();

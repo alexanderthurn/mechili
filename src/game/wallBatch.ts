@@ -121,8 +121,8 @@ export class WallBatches {
                 this.members.delete(member);
                 continue;
             }
-            member.updateWorldMatrix(true, false);
-            member.updateMatrixWorld();
+            // its parents, itself and all its pieces in one pass (the pieces' world matrices are copied below)
+            member.updateWorldMatrix(true, true);
             visit(member, where.visible, (mesh, visible) => {
                 const piece = this.pieceOf(mesh);
                 if (!piece) return;

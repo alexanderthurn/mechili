@@ -1,6 +1,6 @@
 /** The match HUD's CSS: generated from the theme and the match's team colors. */
 import { HORDE_COLOR, shadeCss, teamColors } from '../game/colors';
-import { THEME, gamepadCursorStyles, POLE, PARCHMENT_FILL, INK, INK_MUTED, INK_RUST, PARCHMENT_EDGE, WOOD_BUTTON, materialStyles, hpTubeTrack, hpTubeFill, hpTubeVal, fontFaceCss, dialogFadeStyles, cardSpellTipStyles, iconBaseStyles, chatFloatStyles, chatBarStyles, type BarAssets } from '../theme';
+import { THEME, gamepadCursorStyles, POLE, PARCHMENT_FILL, INK, INK_MUTED, INK_RUST, PARCHMENT_EDGE, WOOD_BUTTON, materialStyles, hpTubeTrack, hpTubeFill, hpTubeVal, fontFaceCss, dialogFadeStyles, cardSpellTipStyles, iconBaseStyles, chatFloatStyles, chatBarStyles } from '../theme';
 
 /** frayed cloth edge for the health banner: a jagged band, tiled along it */
 const FRAY_SVG =
@@ -12,7 +12,7 @@ const GRAIN_SVG =
 
 /** CSS block for the HTML HUD — generated from {@link THEME} + the match's
  *  canonical team colors (assign those BEFORE the HUD is built). */
-export function hudStyles(bars?: BarAssets): string {
+export function hudStyles(): string {
     const u = THEME.ui;
     const pc = teamColors.player.css;
     const ec = teamColors.enemy.css;

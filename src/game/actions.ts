@@ -717,7 +717,7 @@ export interface ActionContext {
 }
 
 /** supply price of raising a pack of this type by one level */
-export function levelCost(type: UnitType, economy: Economy, leveling: LevelingSettings): number {
+export function levelCost(type: UnitType, leveling: LevelingSettings): number {
     // levelBasisOf, not costOf: a spawn-only unit is free but must not level free
     return Math.round(levelBasisOf(type) * leveling.levelCostFactor);
 }
@@ -726,15 +726,14 @@ export function levelCost(type: UnitType, economy: Economy, leveling: LevelingSe
 export function xpThresholdFor(
     type: UnitType,
     level: number,
-    economy: Economy,
     leveling: LevelingSettings,
 ): number {
     return levelBasisOf(type) * leveling.xpThresholdFactor * level;
 }
 
 /** banked XP a pack needs before its next level can be bought */
-export function xpForNextLevel(unit: Unit, economy: Economy, leveling: LevelingSettings): number {
-    return xpThresholdFor(unit.type, unit.level, economy, leveling);
+export function xpForNextLevel(unit: Unit, leveling: LevelingSettings): number {
+    return xpThresholdFor(unit.type, unit.level, leveling);
 }
 
 /** supply price of a base building's next level: baseCost, then +costStep per level taken */
@@ -1019,7 +1018,7 @@ export class ActionDispatcher {
                 // (the elite specialist pays it too — only the SWITCH is free
                 // for them); extras never recruit levels
                 const level = type.extra ? 1 : recruitLevel[seat]!;
-                const premium = level > 1 ? levelCost(type, economy, leveling) * (level - 1) : 0;
+                const premium = level > 1 ? levelCost(type, leveling) * (level - 1) : 0;
                 if (economy.balance(seat) < economy.costOf(type) + premium) return false;
                 const unit = placement.placeUnit(action.team, type, action.anchor, action.rotated, seat);
                 if (!unit) return false;
@@ -1094,8 +1093,8 @@ export class ActionDispatcher {
             }
             case 'buyLevel': {
                 const unit = placement.unitById(action.unitId);
-                const cost = unit ? levelCost(unit.type, economy, leveling) : -1;
-                const threshold = unit ? xpForNextLevel(unit, economy, leveling) : -1;
+                const cost = unit ? levelCost(unit.type, leveling) : -1;
+                const threshold = unit ? xpForNextLevel(unit, leveling) : -1;
                 this.ctx.debugLog('buylevel', {
                     unitId: action.unitId,
                     seat,
@@ -1162,9 +1161,9 @@ export class ActionDispatcher {
                     const unit = placement.unitById(unitId);
                     if (!unit || unit.team !== action.team || unit.seat !== seat || unit.type.structure) break;
                     if (unit.level >= leveling.maxLevel) break;
-                    const threshold = xpForNextLevel(unit, economy, leveling);
+                    const threshold = xpForNextLevel(unit, leveling);
                     if (unit.xp < threshold) break;
-                    const cost = levelCost(unit.type, economy, leveling);
+                    const cost = levelCost(unit.type, leveling);
                     if (!economy.spend(seat, cost)) break;
                     batch.push({ unitId, paid: cost, xpBefore: unit.xp });
                     unit.xp = Math.max(0, unit.xp - threshold);
@@ -1409,7 +1408,7 @@ export class ActionDispatcher {
                 if (!unit || unit.team !== action.team || unit.seat !== seat) return false;
                 if (unit.type.structure) return false;
                 if (unit.level >= leveling.maxLevel) return false; // nothing left to teach
-                const threshold = xpForNextLevel(unit, economy, leveling);
+                const threshold = xpForNextLevel(unit, leveling);
                 if (unit.xp >= threshold) return false; // already full — don't burn the charge
                 if (!this.consumeTacticCharge(entry, seat, TUTOR_ID)) return false;
                 entry.unit = unit;

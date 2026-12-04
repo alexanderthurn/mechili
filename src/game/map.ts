@@ -663,7 +663,11 @@ export type GroundBenchFeature =
 function boardLakeBedGlsl(rich: boolean): string {
     return `
 	{
-		float bwDepth = ${LAKE_WATER_Y.toFixed(2)} - vGroundWorld.y;
+		float bwDepth = ${LAKE_WATER_Y.toFixed(2)} - vGroundWorld.y;${rich ? `
+		// the slope, for the foam below — taken out here: screen derivatives are undefined inside
+		// a branch that neighbouring pixels may not take (seams along the water's edge)
+		float bwRise = length(vec2(dFdx(vGroundWorld.y), dFdy(vGroundWorld.y)));
+		float bwRun = max(length(vec2(dFdx(vBoardXZ.x), dFdy(vBoardXZ.y))), 1e-4);` : ''}
 		if (bwDepth > -0.8) {
 			float bwN = lfNoise(vBoardXZ * 0.21) * 0.6 + lfNoise(vBoardXZ * 0.73 + 11.0) * 0.4;
 			float bwLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -688,8 +692,6 @@ function boardLakeBedGlsl(rich: boolean): string {
 			// broken foam where the water laps at the bank. lakeFoam measures in depth: on a
 			// gentle painted bank that is a wide white rim, so the depth is given as if the bank
 			// were as steep as a lake's (the line stays about a metre wide however flat it runs)
-			float bwRise = length(vec2(dFdx(vGroundWorld.y), dFdy(vGroundWorld.y)));
-			float bwRun = max(length(vec2(dFdx(vBoardXZ.x), dFdy(vBoardXZ.y))), 1e-4);
 			float bwSteep = max(bwRise / bwRun, 0.02);
 			float bwAsLake = bwDepth * max(1.0, 0.35 / bwSteep);
 			float bwFoam = lakeFoam(vBoardXZ, uLakeTime, bwAsLake, lakeShoreSurge(vBoardXZ, uLakeTime) * min(1.0, bwSteep / 0.35)) * 0.18;

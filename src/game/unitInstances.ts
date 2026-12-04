@@ -116,7 +116,7 @@ export class UnitInstanceRenderer {
         if (!meta || meta.life === 'dead') return;
         // every death path lands here — one without a death clip (a crush) must not keep running
         freezeInstancedSkin(proxy);
-        this.removeFromPool(proxy, meta);
+        this.removeFromPool(meta);
         this.moveTo(proxy, meta.typeId, meta.team, 'dead');
         // Hammer pancakes stay drawn even when the "render dead units" pref is off
         proxy.visible = prefs().renderDeadUnits || !!proxy.userData.hammerCrushed;
@@ -130,7 +130,7 @@ export class UnitInstanceRenderer {
         delete proxy.userData.drowned;
         const meta = this.ownerPool.get(proxy);
         if (!meta || meta.life === 'alive') return;
-        this.removeFromPool(proxy, meta);
+        this.removeFromPool(meta);
         proxy.visible = true;
         this.moveTo(proxy, meta.typeId, meta.team, 'alive');
     }
@@ -138,7 +138,7 @@ export class UnitInstanceRenderer {
     unregister(proxy: Group): void {
         const meta = this.ownerPool.get(proxy);
         if (!meta) return;
-        this.removeFromPool(proxy, meta);
+        this.removeFromPool(meta);
         this.ownerPool.delete(proxy);
         delete proxy.userData.instanced;
     }
@@ -154,7 +154,7 @@ export class UnitInstanceRenderer {
     ensureTeam(proxy: Group, team: BattleTeam): void {
         const meta = this.ownerPool.get(proxy);
         if (!meta || meta.team === team) return;
-        this.removeFromPool(proxy, meta);
+        this.removeFromPool(meta);
         this.moveTo(proxy, meta.typeId, team, meta.life);
         const next = this.ownerPool.get(proxy);
         if (next) this.writeMatrix(proxy, this.pools.get(next.key)!, next.index);
@@ -415,7 +415,7 @@ export class UnitInstanceRenderer {
         this.writeLevelColor(proxy, pool, index);
     }
 
-    private removeFromPool(proxy: Group, meta: PoolMeta): void {
+    private removeFromPool(meta: PoolMeta): void {
         const pool = this.pools.get(meta.key);
         if (!pool) return;
         const last = pool.owners.length - 1;

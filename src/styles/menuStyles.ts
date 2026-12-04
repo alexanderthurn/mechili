@@ -1,8 +1,8 @@
 /** The menu screens' CSS (title, lobby, settings, tutorials, Year screens): generated from the theme. */
 import { teamColors } from '../game/colors';
-import { THEME, gamepadCursorStyles, PARCHMENT_FILL, INK, INK_MUTED, INK_RUST, PARCHMENT_EDGE, WOOD_BUTTON, materialStyles, hpTubeTrack, hpTubeFill, hpTubeVal, fontFaceCss, dialogFadeStyles, cardSpellTipStyles, iconBaseStyles, chatFloatStyles, chatBarStyles, type BarAssets } from '../theme';
+import { THEME, gamepadCursorStyles, PARCHMENT_FILL, INK, INK_MUTED, INK_RUST, PARCHMENT_EDGE, WOOD_BUTTON, materialStyles, hpTubeTrack, hpTubeFill, hpTubeVal, fontFaceCss, dialogFadeStyles, cardSpellTipStyles, iconBaseStyles, chatFloatStyles, chatBarStyles } from '../theme';
 
-export function menuStyles(bars?: BarAssets): string {
+export function menuStyles(): string {
     const u = THEME.ui;
     const pc = teamColors.player.css;
     // only used by the shared chat styles below — a lobby has no teams, but

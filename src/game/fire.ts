@@ -272,6 +272,7 @@ export class HazardField {
         (f as { fireUntil: Float32Array }).fireUntil = new Float32Array(n);
         (f as { fireDps: Float32Array }).fireDps = new Float32Array(n);
         (f as { fireTint: Uint8Array }).fireTint = new Uint8Array(n);
+        (f as unknown as { fireLatest: number }).fireLatest = 0;
         (f as { acidExpires: Uint16Array }).acidExpires = new Uint16Array(n);
         return f;
     }
@@ -301,9 +302,20 @@ export class HazardField {
     /** the burning cells at `fireListNow`, for the visuals' many passes per frame; null = changed since (never sim state) */
     private fireList: number[] | null = null;
     private fireListNow = -1;
+    /**
+     * The latest time any cell was set to burn until; 0 = every cell is out and swept (tickFire).
+     * Lets the per-step passes over the whole grid stop while nothing burns.
+     */
+    private fireLatest = 0;
+
+    /** something burns at `now` (false: no cell does — the grid need not be walked) */
+    anyFire(now: number): boolean {
+        return this.fireLatest > now;
+    }
 
     clearFire(): void {
         this.fireList = null;
+        this.fireLatest = 0;
         this.fireUntil.fill(0);
         this.fireDps.fill(0);
         this.fireTint.fill(0);
@@ -749,6 +761,7 @@ export class HazardField {
         this.fireList = null;
         const prev = this.fireUntil[i]!;
         if (prev === 0 || until > prev) this.fireUntil[i] = until;
+        if (until > this.fireLatest) this.fireLatest = until;
         const prevDps = this.fireDps[i]!;
         if (intensity > prevDps) {
             this.fireDps[i] = intensity;
@@ -813,6 +826,7 @@ export class HazardField {
 
     /** put out the burning cells whose centre `wet` says is on water (row by row: deterministic) */
     quench(now: number, wet: (x: number, z: number) => boolean): void {
+        if (!this.anyFire(now)) return;
         for (let i = 0; i < this.fireUntil.length; i++) {
             if (this.fireUntil[i]! <= now) continue;
             const cx = i % this.cellCols;
@@ -827,6 +841,8 @@ export class HazardField {
 
     /** expire finished fire cells (call each sim step) */
     tickFire(now: number): void {
+        // every cell out and swept already: nothing to do (fireLatest 0 ⇒ all cells 0)
+        if (this.fireLatest === 0) return;
         this.fireList = null;
         for (let i = 0; i < this.fireUntil.length; i++) {
             if (this.fireUntil[i]! !== 0 && this.fireUntil[i]! <= now) {
@@ -835,6 +851,8 @@ export class HazardField {
                 this.fireTint[i] = 0;
             }
         }
+        // all burnt out: this sweep zeroed the last of them
+        if (this.fireLatest <= now) this.fireLatest = 0;
     }
 
     /** strongest active fire DPS under a world point (0 if none) */

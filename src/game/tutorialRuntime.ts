@@ -946,7 +946,6 @@ export class TutorialRuntime {
             host.map,
             enemyKeep.world.x,
             enemyKeep.world.z,
-            (mid.startX + mid.endX) / 2,
             (mid.startZ + mid.endZ) / 2,
         );
     }

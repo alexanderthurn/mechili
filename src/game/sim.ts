@@ -1979,6 +1979,8 @@ export class BattleSim {
     private readonly routeGraphs = new Map<string, RouteGraph>();
     /** routeBoxes' rectangles the routeGraphs were worked out for (x0, x1, z0, z1 per box) */
     private readonly routeSig: number[] = [];
+    /** the owners of routeBoxes when the per-side lists were last made (see rebuildStructureList) */
+    private readonly routeSigOwners: Actor[] = [];
     /** wallWaypoint's boxes the walker or its goal stands in (scratch) */
     private readonly routeEnds: WallBox[] = [];
     /** scratch buffers to avoid per-call allocations in hot paths */
@@ -2796,7 +2798,6 @@ export class BattleSim {
      * everyone on the ground — including allies.
      */
     private applyFireAt(
-        source: Unit,
         x: number,
         z: number,
         radius: number,
@@ -3474,7 +3475,7 @@ export class BattleSim {
             a.stompAir = false;
             a.stompVictim = undefined;
         }
-        this.applyFireAt(a.unit, a.x, a.z, radius, this.fireProfileOf(a.unit));
+        this.applyFireAt(a.x, a.z, radius, this.fireProfileOf(a.unit));
     }
 
     /** burn DoT + standing in ground fire (both friendly-fire) */
@@ -3485,7 +3486,7 @@ export class BattleSim {
         this.meltIce();
         // no fire on open water (it melted the ice first, above)
         const water = this.water;
-        if (water && water.rects.length > 0) {
+        if (water && water.rects.length > 0 && this.hazards.anyFire(this.elapsed)) {
             this.hazards.quench(this.elapsed, (x, z) => {
                 const i = waterTileAt(water, x, z);
                 return i >= 0 && water.deep[i]! > 0;
@@ -7506,7 +7507,7 @@ export class BattleSim {
                         bloodScale: hit.unit.type.bloodScale,
                     });
                     this.emitStuckAtImpact(p.style, ix, iy, iz, sx, sy, sz, hit, p.scale);
-                    this.applyFireAt(p.source, ix, iz, hit.radius, this.fireProfileOf(p.source), {
+                    this.applyFireAt(ix, iz, hit.radius, this.fireProfileOf(p.source), {
                         shotDir: { x: sx, z: sz },
                     });
                     this.applyCorrodeOnHit(p.source, hit);
@@ -7565,7 +7566,7 @@ export class BattleSim {
                         ...stoneDropFields(p),
                     });
                     this.emitStuckAtImpact(p.style, nx, groundY + 0.12, nz, sx, sy, sz, undefined, p.scale);
-                    this.applyFireAt(p.source, nx, nz, 0, this.fireProfileOf(p.source), {
+                    this.applyFireAt(nx, nz, 0, this.fireProfileOf(p.source), {
                         shotDir: { x: sx, z: sz },
                     });
                 }
@@ -7673,7 +7674,7 @@ export class BattleSim {
             });
         }
         if (first && splash <= 0) {
-            this.applyFireAt(p.source, nx, nz, 0, this.fireProfileOf(p.source), { shotDir: { x: sx, z: sz } });
+            this.applyFireAt(nx, nz, 0, this.fireProfileOf(p.source), { shotDir: { x: sx, z: sz } });
         }
         if (first && grade < STONE_MIN_GRADE) {
             // flat lawn swallows it, as ever
@@ -7907,7 +7908,7 @@ export class BattleSim {
         const crater = p.source.type.impactCrater;
         if (crater) this.digImpactCrater(x, z, radius * crater.radius, crater.depth, 0, IMPACT_CRATER_FLOOR);
         // burn + ground fire (friendly fire) — after kinetic hits
-        this.applyFireAt(p.source, x, z, radius, this.fireProfileOf(p.source), { shotDir });
+        this.applyFireAt(x, z, radius, this.fireProfileOf(p.source), { shotDir });
     }
 
     /** mass-based push-out: heavy units shove light ones aside, structures never move */
@@ -8385,7 +8386,6 @@ export class BattleSim {
         return `${team}${huge ? ':huge' : ''}${wades ? `:w${wades}` : ''}`;
     }
 
-    /** how deep `a` wades: the step of water it walks through (water.ts) — up to half its height */
     /**
      * Render: where a drowned body is now — from where it stood down into the water (no deeper than
      * the bed), then up to float on the surface. Null for any other body.
@@ -8406,6 +8406,7 @@ export class BattleSim {
         return from + (afloat - from) * u * u * (3 - 2 * u);
     }
 
+    /** how deep `a` wades: the step of water it walks through (water.ts) — up to half its height */
     private wadeStepOf(a: Actor): number {
         return wadeStep((a.unit.type.height ?? a.unit.type.collisionRadius * 2) / 2);
     }
@@ -8421,7 +8422,7 @@ export class BattleSim {
     private meltIce(): void {
         const ice = this.config.water;
         const water = this.water;
-        if (!ice || !water || !this.config.waterFrozen) return;
+        if (!ice || !water || !this.config.waterFrozen || !this.hazards.anyFire(this.elapsed)) return;
         let melted = false;
         const first = this.meltedTiles.length;
         const reach = Math.ceil(MELT_REACH / WATER_TILE);
@@ -9328,8 +9329,6 @@ export class BattleSim {
         this.structures.length = 0;
         this.wallBoxes.length = 0;
         this.routeBoxes.length = 0;
-        this.sideRouteBoxes.clear();
-        this.sideRouteBounds.clear();
         this.gates = false;
         // a gate opening or shutting changes who walks where: plan the ways again (below)
         const gatesChanged = this.updateGates();
@@ -9377,6 +9376,11 @@ export class BattleSim {
             if (this.routeChanges.length > ROUTE_CHANGES_KEPT) this.routeChanges.shift();
         }
         let changed = sig.length !== this.routeBoxes.length * 4;
+        // the per-side lists (routeBoxesFor) hold this step's boxes: kept only while nothing they
+        // filter by can have changed — the same rectangles of the same owners, and no gate (whose
+        // open/shut, and the stone's lift, change from step to step)
+        let sameOwners = this.routeSigOwners.length === this.routeBoxes.length;
+        for (let i = 0; sameOwners && i < this.routeBoxes.length; i++) sameOwners = this.routeSigOwners[i] === this.routeBoxes[i]!.owner;
         if (!changed) {
             let k = 0;
             for (const r of this.routeBoxes) {
@@ -9415,6 +9419,13 @@ export class BattleSim {
             this.routeChanges.push({ epoch: this.routeEpoch, removed, all: added });
             if (this.routeChanges.length > ROUTE_CHANGES_KEPT) this.routeChanges.shift();
         }
+        if (changed || !sameOwners || gatesChanged || this.gates || this.sideRouteBoxes.size === 0) {
+            this.sideRouteBoxes.clear();
+            this.sideRouteBounds.clear();
+            this.routeSigOwners.length = 0;
+            for (const b of this.routeBoxes) this.routeSigOwners.push(b.owner);
+        }
+        // (else the kept lists hold last step's box objects: the same rectangles, owners and tops)
     }
 
     /** mobile mechs in the 3x3 cells around an actor.
@@ -10120,7 +10131,7 @@ export class BattleSim {
                     const side = (((k * 7) % 5) / 2 - 1) * splashR * 0.5;
                     const x = caster.x + fx * r - fz * side;
                     const z = caster.z + fz * r + fx * side;
-                    this.applyFireAt(caster.unit, x, z, 0, { ground });
+                    this.applyFireAt(x, z, 0, { ground });
                 }
             }
         }

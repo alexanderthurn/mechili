@@ -73,11 +73,29 @@ export class LakeFish {
 
     /**
      * Put the shoals into the water again (it changed): `spots` are candidate points,
-     * `depthAt` how deep the water is anywhere (negative on land).
+     * `depthAt` how deep the water is anywhere (negative on land). The fish whose water is
+     * still deep enough swim on where they are; only the rest are placed anew.
      */
     respawn(spots: readonly { x: number; z: number }[], depthAt: (x: number, z: number) => number): void {
-        this.count = 0;
         const color = new Color();
+        let kept = 0;
+        for (let i = 0; i < this.count; i++) {
+            if (depthAt(this.x[i]!, this.z[i]!) < FISH_MIN_DEPTH) continue;
+            if (kept !== i) {
+                this.x[kept] = this.x[i]!;
+                this.z[kept] = this.z[i]!;
+                this.heading[kept] = this.heading[i]!;
+                this.speed[kept] = this.speed[i]!;
+                this.phase[kept] = this.phase[i]!;
+                this.turn[kept] = this.turn[i]!;
+                this.dartUntil[kept] = this.dartUntil[i]!;
+                this.size[kept] = this.size[i]!;
+                this.mesh.getColorAt(i, color);
+                this.mesh.setColorAt(kept, color);
+            }
+            kept++;
+        }
+        this.count = kept;
         const wet = spots.filter((p) => depthAt(p.x, p.z) >= FISH_MIN_DEPTH + 0.3);
         for (let tries = 0; tries < 200 && this.count < this.capacity && wet.length > 0; tries++) {
             const at = wet[Math.floor(Math.random() * wet.length)]!;
