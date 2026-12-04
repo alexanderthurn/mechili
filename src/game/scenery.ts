@@ -49,6 +49,7 @@ import { WaterReflection } from './waterReflection';
 import { WATER_TILE, type WaterMap } from './water';
 import { createVolumetricCloudMaterial, sceneryVolumetricClouds, type VolumetricCloudMaterial } from './volumetricClouds';
 import { THEME } from '../theme';
+import { LAKE_FOAM_FNS_GLSL, lakeShared } from './lakeGlsl';
 import type { EffectToggles } from './effectToggles';
 import { prefs, sceneryDetailed, sceneryHeightFog, type SceneryQuality } from './prefs';
 import {
@@ -370,8 +371,9 @@ const FLAT_WATER_ICE = new Color(0xdde8ee);
 /** what the lake reeds fade toward under snow */
 const REED_FROST = new Color(0xe6ebe8);
 // ---- high water: analytic sky reflection (tune here) ----
-const WATER_SKY_F0 = '0.22';
-const WATER_SKY_POWER = '3.0';
+// looking down into water little is mirrored (real water: 2 %); toward the horizon nearly all
+const WATER_SKY_F0 = '0.05';
+const WATER_SKY_POWER = '5.0';
 /** how much of the fresnel-weighted sky replaces the water colour (1 = fully) */
 const WATER_SKY_STRENGTH = '0.85';
 /** high keeps a denser surface than ultra: its sky reflection is flat colour, not a picture */
@@ -406,61 +408,10 @@ const WATER_WAVE_SLOPE = '0.85';
 /** how strongly a ripple tilts the surface normal (sun sparkle) */
 const WATER_NORMAL_TILT = '1.0';
 /** mirror share looking straight down; fresnel raises it toward the horizon */
-const WATER_REFLECT_F0 = '0.32';
-const WATER_REFLECT_POWER = '2.6';
+const WATER_REFLECT_F0 = '0.06';
+const WATER_REFLECT_POWER = '5.0';
 /** how far a ripple bends the mirrored image (texture-coordinate units) */
 const WATER_REFLECT_DISTORT = '0.028';
-/**
- * Shore foam for the ultra lake beds (meadow ground shader). Value noise gives
- * each stretch of coast its own rhythm; the foam line sits where the ground
- * meets the water table, moves up and down the bank with a slow surge, and
- * breaks up into flecks that drift. `depth` is water-table height minus ground
- * height (positive = under water).
- */
-const LAKE_FOAM_FNS_GLSL = `
-float lfHash(vec2 p) {
-	p = fract(p * vec2(233.34, 851.73));
-	p += dot(p, p + 23.45);
-	return fract(p.x * p.y);
-}
-float lfNoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(lfHash(i), lfHash(i + vec2(1.0, 0.0)), u.x),
-		mix(lfHash(i + vec2(0.0, 1.0)), lfHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-// how far ABOVE the static waterline the swash reaches right now (metres of
-// height): about -0.09 (drawn back into the water) .. +0.25 (up the bank)
-float lakeShoreSurge(vec2 p, float t) {
-	float phase = lfNoise(p * 0.09) * 6.2831;
-	return 0.08 + 0.17 * sin(t * 0.85 + phase);
-}
-// Caustics on the shallow bed: bright lines where two drifting noise fields
-// cross (their difference is zero), at two scales — a moving net of light with
-// no axis to line up on.
-float lakeCaustics(vec2 p, float t) {
-	float a = lfNoise(p * 0.85 + vec2(t * 0.16, t * 0.11));
-	float b = lfNoise(p * 0.85 + vec2(17.3, 5.1) + vec2(-t * 0.13, t * 0.17));
-	float r1 = 1.0 - smoothstep(0.0, 0.07, abs(a - b));
-	float c = lfNoise(p * 1.7 + vec2(9.1, 9.1) + vec2(-t * 0.22, t * 0.15));
-	float d = lfNoise(p * 1.7 + vec2(3.7, 21.9) + vec2(t * 0.19, t * 0.21));
-	float r2 = 1.0 - smoothstep(0.0, 0.06, abs(c - d));
-	return max(r1, r2 * 0.7);
-}
-float lakeFoam(vec2 p, float t, float depth, float surge) {
-	// distance below the swash tip: 0 at the tip, positive on the water side
-	float d = depth + surge;
-	// the foam sits from the tip down a little way into the water
-	float line = smoothstep(-0.02, 0.05, d) * (1.0 - smoothstep(0.10, 0.36, d));
-	// flecks: two drifting noise layers, thresholded so the line reads as broken foam
-	float n = 0.6 * lfNoise(p * 2.6 + vec2(t * 0.20, -t * 0.13)) + 0.4 * lfNoise(p * 6.4 + vec2(-t * 0.35, t * 0.22));
-	float flecks = smoothstep(0.34, 0.62, n);
-	// a thin bright edge right at the swash tip, unbroken
-	float edge = (1.0 - smoothstep(0.0, 0.05, abs(d))) * 0.6;
-	return clamp(line * flecks + edge, 0.0, 1.0);
-}
-`;
 
 /**
  * Declarations for the high/ultra water shader: the ripple field, returned as
@@ -492,11 +443,13 @@ varying vec3 vWaterWorld;
 const WATER_DEPTH_SNIPPET = `
 	{
 		float wDepth = texture2D(uLakeDepthTex, (vWaterWorld.xz + uLakeDepthSpan) / (2.0 * uLakeDepthSpan)).r * 8.0;
-		float wDeepK = smoothstep(0.25, 5.0, wDepth);
+		float wDeepK = smoothstep(0.2, 3.5, wDepth);
 		float wThaw = 1.0 - smoothstep(0.0, 0.6, uFreeze);
-		vec3 wCol = mix(vec3(0.30, 0.58, 0.52), vec3(0.03, 0.16, 0.30), wDeepK);
-		diffuseColor.rgb = mix(diffuseColor.rgb, wCol, 0.78 * wThaw);
-		float wAlpha = mix(0.62, 1.35, wDeepK) * smoothstep(0.0, 0.30, wDepth);
+		// green-tinted glass over the shallows, a dark blue-green deep
+		vec3 wCol = mix(vec3(0.22, 0.42, 0.36), vec3(0.02, 0.10, 0.16), wDeepK);
+		diffuseColor.rgb = mix(diffuseColor.rgb, wCol, mix(0.7, 0.95, wDeepK) * wThaw);
+		// clear over the shallows (the light bed shows: wadeable), dense over the deep
+		float wAlpha = mix(0.5, 1.5, wDeepK) * smoothstep(0.0, 0.25, wDepth);
 		diffuseColor.a *= mix(1.0, wAlpha, wThaw);
 	}`;
 const WATER_RIPPLE_DECLS = `
@@ -547,6 +500,90 @@ const OUTER_PAST_BOARD = MOUNTAIN_PEAK_END;
  * world was shortened, so those verts go into the mountain climb instead.
  */
 const OUTER_PAST_BOARD_BUDGET = 780;
+
+/**
+ * A clump of reeds, standing on its origin: blades leaning out every way at their own
+ * height, a few straight stems with a brown cattail head. Vertex colours: the blades
+ * pale at the tip (the instance colour greens them), the heads brown.
+ */
+function makeReedClumpGeometry(): BufferGeometry {
+    const rng = mulberry32(77);
+    const parts: BufferGeometry[] = [];
+    const paint = (geo: BufferGeometry, base: Color, tip: Color, h: number) => {
+        const pos = geo.getAttribute('position');
+        const col = new Float32Array(pos.count * 3);
+        const c = new Color();
+        for (let i = 0; i < pos.count; i++) {
+            c.copy(base).lerp(tip, Math.min(1, Math.max(0, pos.getY(i) / h)));
+            col.set([c.r, c.g, c.b], i * 3);
+        }
+        geo.setAttribute('color', new BufferAttribute(col, 3));
+        return geo;
+    };
+    const bladeBase = new Color(0.72, 0.78, 0.66);
+    const bladeTip = new Color(1.25, 1.2, 0.95);
+    for (let i = 0; i < 9; i++) {
+        const h = 1.3 + rng() * 1.4;
+        const blade = new ConeGeometry(0.035 + rng() * 0.02, h, 3, 2);
+        blade.translate(0, h / 2, 0);
+        blade.rotateX((0.08 + rng() * 0.32) * (rng() < 0.5 ? -1 : 1));
+        blade.rotateZ((rng() - 0.5) * 0.5);
+        blade.rotateY(rng() * Math.PI * 2);
+        blade.translate((rng() - 0.5) * 0.35, 0, (rng() - 0.5) * 0.35);
+        parts.push(paint(blade.toNonIndexed(), bladeBase, bladeTip, h));
+    }
+    const headCol = new Color(0.95, 0.55, 0.62);
+    for (let i = 0; i < 2; i++) {
+        const h = 2.0 + rng() * 0.6;
+        const lean = (rng() - 0.5) * 0.12;
+        const ox = (rng() - 0.5) * 0.25;
+        const oz = (rng() - 0.5) * 0.25;
+        const stem = new CylinderGeometry(0.018, 0.025, h, 3);
+        stem.translate(0, h / 2, 0);
+        const head = new CylinderGeometry(0.075, 0.075, 0.38, 6);
+        head.translate(0, h - 0.32, 0);
+        for (const g of [stem, head]) {
+            g.rotateZ(lean);
+            g.translate(ox, 0, oz);
+        }
+        parts.push(paint(stem.toNonIndexed(), bladeBase, bladeTip, h));
+        parts.push(paint(head.toNonIndexed(), headCol, headCol, 1));
+    }
+    return mergeGeometries(parts)!;
+}
+
+const PAD_DARK = new Color(0x2c5424);
+const PAD_LIGHT = new Color(0x4c7c34);
+const PAD_OLD = new Color(0x7a6a2c);
+/** a lily pad's green: dark to fresh, now and then yellowing (`t`, `age` 0..1) */
+function padColor(out: Color, t: number, age: number): Color {
+    out.copy(PAD_DARK).lerp(PAD_LIGHT, t);
+    if (age > 0.85) out.lerp(PAD_OLD, (age - 0.85) / 0.15 * 0.6);
+    return out;
+}
+
+/** a lily pad: a flat round leaf with its notch, lying on the water */
+function makeLilyPadGeometry(): BufferGeometry {
+    const notch = 0.55;
+    const geo = new CircleGeometry(0.6, 16, notch / 2, Math.PI * 2 - notch);
+    geo.rotateX(-Math.PI / 2);
+    return geo;
+}
+
+/** value noise for the ragged edge of a hole melted in the ice (water shader) */
+const THAW_NOISE_GLSL = `
+float thawHash(vec2 p) {
+	p = fract(p * vec2(213.71, 517.33));
+	p += dot(p, p + 31.7);
+	return fract(p.x * p.y);
+}
+float thawNoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(thawHash(i), thawHash(i + vec2(1.0, 0.0)), u.x), mix(thawHash(i + vec2(0.0, 1.0)), thawHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+`;
 
 function outerWorldSize(halfW: number, halfH: number, scale: number): number {
     return 2 * (Math.max(halfW, halfH) + OUTER_PAST_BOARD * scale);
@@ -699,6 +736,11 @@ export class Scenery {
     };
     private lakeDepthBuiltAt = 0;
     private reeds: InstancedMesh | null = null;
+    /** reeds, lily pads and their blossoms in the board's own water (painted, moats) — rebuilt when it changes */
+    private boardReeds: InstancedMesh | null = null;
+    private boardReedBase: Color[] = [];
+    private boardPads: InstancedMesh | null = null;
+    private boardBlossoms: InstancedMesh | null = null;
     private reedBaseColors: Color[] = [];
     private reedSnowApplied = -1;
     /** lily pads and blossoms on the lakes — they fade out as the water freezes */
@@ -1744,6 +1786,7 @@ export class Scenery {
             const snowLine = 220 - (220 - -15) * cover;
             const freeze = Math.min(1, Math.max(0, (0 - (snowLine - 40)) / 55));
             this.waterFreezeUniform.value = freeze;
+            lakeShared.freeze.value = freeze;
             // the matte (medium) water has no gloss to lose
             if (this.waterMaterial instanceof MeshStandardMaterial) {
                 this.waterMaterial.roughness = this.waterRoughness + freeze * 0.55;
@@ -1760,6 +1803,7 @@ export class Scenery {
         if (this.waterTimeUniform) this.waterTimeUniform.value = this.time;
         if (this.lakeDepthUsed) this.ensureLakeDepth();
         this.lakeTimeUniform.value = this.time;
+        lakeShared.time.value = this.time;
         if (this.volumetricCloudMaterial) {
             this.volumetricCloudMaterial.uniforms.uTime.value = this.time;
             if (this.sunLight) {
@@ -1892,10 +1936,12 @@ export class Scenery {
         ctx.fillStyle = '#3d7fb4';
         ctx.fillRect(0, 0, 256, 256);
         const rng = mulberry32(1234);
-        // light wavy ripple strokes, drawn twice with an offset so they tile
-        ctx.strokeStyle = 'rgba(210, 235, 255, 0.16)';
+        // light wavy ripple strokes, drawn twice with an offset so they tile — only where the
+        // surface has no moving ripples of its own (high and ultra: they read as a busy pattern)
+        const strokes = this.quality === 'ultra' || this.quality === 'high' ? 0 : 26;
+        ctx.strokeStyle = this.quality === 'medium' ? 'rgba(210, 235, 255, 0.07)' : 'rgba(210, 235, 255, 0.16)';
         ctx.lineWidth = 2;
-        for (let i = 0; i < 26; i++) {
+        for (let i = 0; i < strokes; i++) {
             const y0 = rng() * 256;
             const amp = 2 + rng() * 3;
             const len = 40 + rng() * 80;
@@ -1971,6 +2017,7 @@ export class Scenery {
 	if (uFreeze > 0.001) {
 		vec3 iceCol = texture2D(uIce, vMapUv).rgb;
 		diffuseColor.rgb = mix(diffuseColor.rgb, iceCol, uFreeze);
+		diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 0.98), thawRim * uFreeze * 0.6);
 	}`,
             );
             if (rich) {
@@ -2082,11 +2129,25 @@ export class Scenery {
                 'void main() {',
                 `void main() {
 	vec2 thawUv = (vThawXZ - uThawRect.xy) / max(uThawRect.zw, vec2(1e-3));
-	float thawed = uThawRect.z > 0.0 && thawUv.x >= 0.0 && thawUv.y >= 0.0 && thawUv.x <= 1.0 && thawUv.y <= 1.0 ? texture2D(uThaw, thawUv).r : 0.0;
+	float thawed = 0.0;
+	float thawRim = 0.0;
+	if (uThawRect.z > 0.0 && thawUv.x >= -0.02 && thawUv.y >= -0.02 && thawUv.x <= 1.02 && thawUv.y <= 1.02) {
+		// the sim melts whole tiles (4 m squares); drawn, a hole is round and ragged: the mask
+		// blurred over about a tile, its edge pushed in and out by noise in the world
+		vec2 px = 0.7 / vec2(textureSize(uThaw, 0));
+		float m = texture2D(uThaw, thawUv).r * 0.36
+			+ (texture2D(uThaw, thawUv + vec2(px.x, px.y)).r + texture2D(uThaw, thawUv + vec2(-px.x, px.y)).r
+			+ texture2D(uThaw, thawUv + vec2(px.x, -px.y)).r + texture2D(uThaw, thawUv - px).r) * 0.16;
+		float edge = thawNoise(vThawXZ * 0.35) * 0.65 + thawNoise(vThawXZ * 1.3 + 7.1) * 0.35;
+		float k = m + (edge - 0.5) * 0.45;
+		thawed = smoothstep(0.42, 0.5, k);
+		// a thin band of broken, whiter ice left round the hole
+		thawRim = smoothstep(0.30, 0.42, k) * (1.0 - thawed);
+	}
 	float wFreeze = uFreeze * (1.0 - thawed);`,
             );
             shader.fragmentShader =
-                'uniform float uFreeze;\nuniform sampler2D uIce;\nuniform sampler2D uThaw;\nuniform vec4 uThawRect;\nvarying vec2 vThawXZ;\n' + frag;
+                'uniform float uFreeze;\nuniform sampler2D uIce;\nuniform sampler2D uThaw;\nuniform vec4 uThawRect;\nvarying vec2 vThawXZ;\n' + THAW_NOISE_GLSL + frag;
         };
         void loadWorldTexture(iceAlbedoUrl()).then((ice) => {
             if (!ice) return;
@@ -2280,6 +2341,14 @@ export class Scenery {
             reeds.setColorAt(i, c);
         }
         reeds.instanceColor.needsUpdate = true;
+        const board = this.boardReeds;
+        if (board?.instanceColor) {
+            for (let i = 0; i < board.count; i++) {
+                c.copy(this.boardReedBase[i]!).lerp(frost, k * 0.85);
+                board.setColorAt(i, c);
+            }
+            board.instanceColor.needsUpdate = true;
+        }
     }
 
     /** dev toggle (Shift+9): the ultra lake-bed sand and depth shading on or off */
@@ -2713,18 +2782,20 @@ export class Scenery {
 
         const REEDS = scaleCount(160, this.density.lake);
         const reeds = new InstancedMesh(
-            new CylinderGeometry(0.05, 0.09, 2.4, 4),
-            new MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
+            makeReedClumpGeometry(),
+            new MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, vertexColors: true }),
             REEDS,
         );
+        // snow settles on the leaning blades and the heads, as on the trees
+        attachVegetationSnow(reeds.material as MeshStandardMaterial, { strength: 0.6 });
         let reedI = 0;
         for (let i = 0; i < REEDS; i++) {
             const spot = lakeSpot(0.2, -1.5, -0.1); // shoreline band
             if (!spot) break;
             const sc = 0.7 + rng() * 0.6;
-            dummy.position.set(spot.x, spot.h + 1.2 * sc, spot.z);
+            dummy.position.set(spot.x, spot.h - 0.05, spot.z);
             dummy.scale.setScalar(sc);
-            dummy.rotation.set((rng() - 0.5) * 0.2, 0, (rng() - 0.5) * 0.2);
+            dummy.rotation.set((rng() - 0.5) * 0.15, rng() * Math.PI * 2, (rng() - 0.5) * 0.15);
             dummy.updateMatrix();
             reeds.setMatrixAt(reedI, dummy.matrix);
             color.set(0x6a8a3e).lerp(new Color(0x9a8a52), rng());
@@ -2736,8 +2807,7 @@ export class Scenery {
         reeds.castShadow = true;
 
         const PADS = scaleCount(70, this.density.lake);
-        const padGeo = new CircleGeometry(0.6, 8);
-        padGeo.rotateX(-Math.PI / 2);
+        const padGeo = makeLilyPadGeometry();
         const pads = new InstancedMesh(
             padGeo,
             new MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, transparent: true }),
@@ -2766,7 +2836,7 @@ export class Scenery {
             dummy.rotation.set(0, rng() * Math.PI * 2, 0);
             dummy.updateMatrix();
             pads.setMatrixAt(padI, dummy.matrix);
-            color.set(0x3e7a34).lerp(new Color(0x5a9a48), rng());
+            padColor(color, rng(), rng());
             pads.setColorAt(padI++, color);
             if (rng() < 0.35) {
                 dummy.position.y = WATER_Y + 0.09;
@@ -2782,6 +2852,129 @@ export class Scenery {
 
         this.lakeSurfacePlants = [pads, blossoms];
         this.group.add(reeds, pads, blossoms);
+
+        // the same, for the water on the board: placed from where it is (rebuildBoardWaterPlants)
+        const boardMesh = (from: InstancedMesh, capacity: number, name: string) => {
+            const mesh = new InstancedMesh(from.geometry, from.material, capacity);
+            mesh.count = 0;
+            mesh.name = name;
+            mesh.castShadow = from.castShadow;
+            mesh.frustumCulled = false;
+            mesh.userData.boardWater = true;
+            this.group.add(mesh);
+            return mesh;
+        };
+        this.boardReeds = boardMesh(reeds, 500, 'board-reeds');
+        this.boardPads = boardMesh(pads, 240, 'board-pads');
+        this.boardBlossoms = boardMesh(blossoms, 240, 'board-blossoms');
+        // fade with the ice like the lakes' own
+        this.lakeSurfacePlants.push(this.boardPads, this.boardBlossoms);
+        this.rebuildBoardWaterPlants();
+    }
+
+    /**
+     * Reeds along the banks and lily pads (some flowering) out on the water, for
+     * the board's painted water and moats — as the lakes outside have them. From
+     * the ground as it is now, the same every time (each spot's own hash); erased
+     * plant disks stay empty. Called again whenever the ground changes.
+     */
+    private rebuildBoardWaterPlants(): void {
+        const reeds = this.boardReeds;
+        const pads = this.boardPads;
+        const blossoms = this.boardBlossoms;
+        if (!reeds || !pads || !blossoms) return;
+        reeds.count = pads.count = blossoms.count = 0;
+        this.boardReedBase = [];
+        const water = this.map.terrain.water();
+        if (water) {
+            const hash = (x: number, z: number, k: number) => {
+                const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453;
+                return v - Math.floor(v);
+            };
+            const dummy = new Object3D();
+            const color = new Color();
+            const reedDry = new Color(0x9a8a52);
+            const flowerTones = THEME.terrain.flowers;
+            const { cols, rows, deep } = water;
+            const wetNear = (c: number, r: number) => {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        const cc = c + dc;
+                        const rr = r + dr;
+                        if (cc >= 0 && rr >= 0 && cc < cols && rr < rows && deep[rr * cols + cc]! > 0) return true;
+                    }
+                }
+                return false;
+            };
+            const STEP = 1.6;
+            const per = Math.round(WATER_TILE / STEP);
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (!wetNear(c, r)) continue;
+                    for (let j = 0; j < per; j++) {
+                        for (let i = 0; i < per; i++) {
+                            const gx = -water.halfW + c * WATER_TILE + i * STEP;
+                            const gz = -water.halfH + r * WATER_TILE + j * STEP;
+                            const x = gx + hash(gx, gz, 1) * STEP;
+                            const z = gz + hash(gx, gz, 2) * STEP;
+                            const ground = waterGroundAt(x, z);
+                            const depth = WATER_LEVEL_Y - ground;
+                            if (depth < -0.15 || pointInPlantClear(this.plantClears, x, z)) continue;
+                            const roll = hash(gx, gz, 3);
+                            if (depth < 0.7) {
+                                // reeds stand in stands along the bank and in the shallows, sparse between them
+                                const stand = this.noise(x / 9 + 3.1, z / 9 + 9.4);
+                                if (roll > (stand > 0.55 ? 0.45 : 0.04)) continue;
+                                if (reeds.count >= reeds.instanceMatrix.count) continue;
+                                const sc = 0.65 + hash(gx, gz, 4) * 0.55;
+                                dummy.position.set(x, ground - 0.05, z);
+                                dummy.scale.setScalar(sc);
+                                dummy.rotation.set((hash(gx, gz, 5) - 0.5) * 0.15, hash(gx, gz, 9) * Math.PI * 2, (hash(gx, gz, 6) - 0.5) * 0.15);
+                                dummy.updateMatrix();
+                                reeds.setMatrixAt(reeds.count, dummy.matrix);
+                                color.set(0x6a8a3e).lerp(reedDry, hash(gx, gz, 7));
+                                this.boardReedBase.push(color.clone());
+                                reeds.setColorAt(reeds.count++, color);
+                            } else if (depth > 0.6 && depth < 2.4 && roll < 0.03 && this.noise(x / 12 + 5.3, z / 12 + 1.7) > 0.55) {
+                                // lily pads: a colony of a few, out from the reeds where the water
+                                // is still not deep, one now and then in flower
+                                const n = 3 + Math.floor(hash(gx, gz, 4) * 5);
+                                for (let k = 0; k < n && pads.count < pads.instanceMatrix.count; k++) {
+                                    const a = hash(gx, gz, 10 + k) * Math.PI * 2;
+                                    const d = k === 0 ? 0 : 0.6 + hash(gx, gz, 20 + k) * 1.6;
+                                    const px = x + Math.cos(a) * d;
+                                    const pz = z + Math.sin(a) * d;
+                                    if (WATER_LEVEL_Y - waterGroundAt(px, pz) < 0.4) continue;
+                                    const sc = 0.55 + hash(gx, gz, 30 + k) * 0.75;
+                                    dummy.position.set(px, WATER_LEVEL_Y + 0.03 + k * 0.002, pz);
+                                    dummy.scale.setScalar(sc);
+                                    dummy.rotation.set(0, hash(gx, gz, 40 + k) * Math.PI * 2, 0);
+                                    dummy.updateMatrix();
+                                    pads.setMatrixAt(pads.count, dummy.matrix);
+                                    padColor(color, hash(gx, gz, 50 + k), hash(gx, gz, 60 + k));
+                                    pads.setColorAt(pads.count++, color);
+                                    if (hash(gx, gz, 70 + k) < 0.12 && blossoms.count < blossoms.instanceMatrix.count) {
+                                        dummy.position.y = WATER_LEVEL_Y + 0.09;
+                                        dummy.scale.setScalar(sc * 0.55);
+                                        dummy.updateMatrix();
+                                        blossoms.setMatrixAt(blossoms.count, dummy.matrix);
+                                        color.set(flowerTones[Math.floor(hash(gx, gz, 80 + k) * flowerTones.length)]!);
+                                        blossoms.setColorAt(blossoms.count++, color);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (const mesh of [reeds, pads, blossoms]) {
+            mesh.instanceMatrix.needsUpdate = true;
+            if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        }
+        // the frost on the new reeds now: the season's update only repaints when the cover moves
+        this.reedSnowApplied = -1;
+        this.updateReedFrost(this.groundSnowCover);
     }
 
     /** big back-side sphere with a painted zenith-to-horizon gradient */
@@ -3194,7 +3387,7 @@ export class Scenery {
         this.group.traverse((o) => {
             const mesh = o as InstancedMesh;
             if (!mesh.isInstancedMesh || mesh.count <= 0) return;
-            if (mesh.userData.authoredPlants || mesh.userData.treeShadows) return;
+            if (mesh.userData.authoredPlants || mesh.userData.treeShadows || mesh.userData.boardWater) return;
             for (let p: Object3D | null = mesh; p; p = p.parent) {
                 if (p === this.skyGroup) return;
             }
@@ -3316,15 +3509,9 @@ export class Scenery {
      * the decorations standing in that world rectangle.
      */
     reseatGroundedDecorations(area?: { minX: number; maxX: number; minZ: number; maxZ: number }): void {
-        // the ground may have moved under the lakes (sculpt) — resample on next use.
-        // A change that stays on the board (a hammer, an acid pit) cannot touch a lake.
-        const beyondBoard =
-            !area ||
-            area.minX < -this.map.halfW ||
-            area.maxX > this.map.halfW ||
-            area.minZ < -this.map.halfH ||
-            area.maxZ > this.map.halfH;
-        if (beyondBoard) this.resampleLakes();
+        // the ground may have moved under the water (a sculpt, painted water, a moat on the
+        // board too) — the depth image is resampled on next use (at most twice a second)
+        this.resampleLakes();
         const WATER_Y = -1.1;
         let anyMoved = false;
         this.forEachDecorationMesh((mesh) => {
@@ -3371,6 +3558,7 @@ export class Scenery {
             }
         });
         this.reseatAuthoredPlants();
+        this.rebuildBoardWaterPlants();
         // the tree shadows only need rebuilding if a tree actually moved (a change on the
         // board's bare ground moves none of the forest)
         if (!anyMoved && area) return;

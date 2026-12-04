@@ -64,6 +64,7 @@ export const hazardTimeShared = { value: 0 };
 export const CELL = 4;
 
 import { THEME } from '../theme';
+import { LAKE_FOAM_FNS_GLSL, LAKE_WATER_Y, lakeShared } from './lakeGlsl';
 import { teamColors } from './colors';
 import { prefs, type GroundEffectsQuality } from './prefs';
 
@@ -650,6 +651,53 @@ export type GroundBenchFeature =
     | 'slopeEarth'
     | 'wear'
     | 'aniso';
+
+/**
+ * The board's ground under painted water and moats, as the lakes outside have it
+ * (scenery's meadow shader): the bank wet and dark, sand in the shallows, stones
+ * below, brown silt in the deep, everything darker and cooler the deeper it lies —
+ * so the depth reads from above. The ground's own texture stays in it as grain.
+ * `rich` (high, ultra): a foam line at the water's edge and caustics on the
+ * shallow bed, both gone under ice.
+ */
+function boardLakeBedGlsl(rich: boolean): string {
+    return `
+	{
+		float bwDepth = ${LAKE_WATER_Y.toFixed(2)} - vGroundWorld.y;
+		if (bwDepth > -0.8) {
+			float bwN = lfNoise(vBoardXZ * 0.21) * 0.6 + lfNoise(vBoardXZ * 0.73 + 11.0) * 0.4;
+			float bwLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+			// the bank: wet and darker just above the water line
+			float bwWet = smoothstep(-0.8, 0.0, bwDepth) * (1.0 - smoothstep(0.0, 0.3, bwDepth));
+			diffuseColor.rgb *= 1.0 - 0.3 * bwWet;
+			// the bed: sand, then stones, then silt — the edges ragged with noise
+			// (wet sand: darker than dry, a little green from the water over it)
+			vec3 bwBed = mix(vec3(0.50, 0.46, 0.33), vec3(0.40, 0.40, 0.34), smoothstep(0.45, 1.2, bwDepth + (bwN - 0.5) * 0.5));
+			bwBed = mix(bwBed, vec3(0.30, 0.25, 0.18), smoothstep(1.3, 2.7, bwDepth + (bwN - 0.5) * 0.8));
+			bwBed *= mix(0.8, 1.2, clamp(bwLum * 2.5, 0.0, 1.0)) * (0.85 + 0.3 * bwN);
+			// under water: the water takes the light — even the first hand's depth is greener and
+			// darker, the deep dark and cool
+			bwBed *= mix(vec3(0.78, 0.86, 0.80), vec3(0.40, 0.54, 0.62), smoothstep(0.0, 3.5, bwDepth));
+			diffuseColor.rgb = mix(diffuseColor.rgb, bwBed, smoothstep(-0.05, 0.25, bwDepth));${rich ? `
+			float bwThaw = 1.0 - smoothstep(0.0, 0.5, uLakeFreeze);
+			// sunlit net on the shallow bed
+			// (a finer net than the lakes', faint: thick bright lines read as white noodles)
+			float bwCaus = lakeCaustics(vBoardXZ * 1.8, uLakeTime);
+			bwCaus *= bwCaus * smoothstep(0.15, 0.6, bwDepth) * (1.0 - smoothstep(1.2, 3.5, bwDepth));
+			diffuseColor.rgb += bwCaus * bwThaw * vec3(0.16, 0.16, 0.11);
+			// broken foam where the water laps at the bank. lakeFoam measures in depth: on a
+			// gentle painted bank that is a wide white rim, so the depth is given as if the bank
+			// were as steep as a lake's (the line stays about a metre wide however flat it runs)
+			float bwRise = length(vec2(dFdx(vGroundWorld.y), dFdy(vGroundWorld.y)));
+			float bwRun = max(length(vec2(dFdx(vBoardXZ.x), dFdy(vBoardXZ.y))), 1e-4);
+			float bwSteep = max(bwRise / bwRun, 0.02);
+			float bwAsLake = bwDepth * max(1.0, 0.35 / bwSteep);
+			float bwFoam = lakeFoam(vBoardXZ, uLakeTime, bwAsLake, lakeShoreSurge(vBoardXZ, uLakeTime) * min(1.0, bwSteep / 0.35)) * 0.18;
+			diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 0.96), bwFoam * bwThaw);` : ''}
+		}
+	}
+`;
+}
 
 export class BattleMap {
     readonly cols: number;
@@ -2558,6 +2606,11 @@ export class BattleMap {
                     // Feed hazard pass so oil/acid keep readable footstep tracks.
                     '\tfootWear = sandM;\n';
             }
+            // painted water and moats: the same lake bed as the lakes outside the board
+            shader.uniforms.uLakeTime = lakeShared.time;
+            shader.uniforms.uLakeFreeze = lakeShared.freeze;
+            extraUniforms += 'uniform float uLakeTime;\nuniform float uLakeFreeze;\n' + LAKE_FOAM_FNS_GLSL;
+            inject += boardLakeBedGlsl(richHazards);
             // oil / fire / acid — always readable; high/ultra add motion
             inject += groundHazardColorGlsl(richHazards);
             let frag =

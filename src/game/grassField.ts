@@ -1,4 +1,5 @@
 import { WIND_CACHE_KEY, WIND_GLSL, windStrengthUniform } from './wind';
+import { LAKE_WATER_Y } from './lakeGlsl';
 /**
  * Ultra: a lawn of real grass blades around the board.
  *
@@ -318,6 +319,9 @@ float boardHeight(vec2 p) {
     // burnt: down to stubble, and on the worst of it most blades are gone
     float h = aShape.y * mix(1.0, 0.22, burn) * (1.0 - squash) * camFade;
     float gone = step(0.35 + 0.6 * bladeHash(root.xz), burn * burn);
+    // no grass in the water (painted, a moat — under its ice too, which a fire may melt open):
+    // read off the ground as it is now, so it follows every change of the water
+    if (onBoard) gone = max(gone, step(root.y, ${(LAKE_WATER_Y + 0.25).toFixed(2)}));
     h *= 1.0 - gone;
     // the blade bends over along its facing: the lean grows with the square of the height
     vec3 local = vec3(position.x * aShape.x * (1.0 - gone) * camFade, t * h, t * t * aShape.z * (1.0 - burn * 0.7) * camFade);
@@ -429,7 +433,7 @@ varying float vSnow;
     nonPerturbedNormal = normal;`,
                     );
         };
-        mat.customProgramCacheKey = () => `grass-field-v18-tufts-${WIND_CACHE_KEY}`;
+        mat.customProgramCacheKey = () => `grass-field-v19-tufts-${WIND_CACHE_KEY}`;
         return mat;
     }
 
