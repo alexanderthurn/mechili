@@ -361,6 +361,8 @@ const MIST_SNOW_WHITE = new Color(0xf4f7fb);
 
 /** World height of the water table: one flat plane, hidden wherever the ground is above it. */
 const WATER_LEVEL_Y = -1.1;
+/** nothing grows where the ground lies lower than this over the water line: not in the water, not at its very edge */
+const PLANT_WET_MARGIN = 0.25;
 // ---- ultra water: mirrored world + ripples (tune here) ----
 /** low water: one flat colour, and what it eases to when the lake freezes */
 const FLAT_WATER_COLOR = new Color(0x3f86bd);
@@ -661,6 +663,8 @@ export class Scenery {
     private readonly reseatPos = new Vector3();
     private readonly reseatQuat = new Quaternion();
     private readonly reseatScale = new Vector3();
+    /** plants under water now (painted water, a moat): shrunk away, with the scale that brings them back */
+    private readonly drownedPlants = new Map<InstancedMesh, Map<number, Vector3>>();
 
     private waterTexture: CanvasTexture | null = null;
     private waterMaterial: MeshStandardMaterial | MeshLambertMaterial | null = null;
@@ -3023,6 +3027,12 @@ export class Scenery {
         }
         // instance i of an authored mesh is the i-th plant of its kind (see reseatAuthoredPlants)
         placeVegetationInstance(mesh, x, worldHeightAt(x, z) - BILLBOARD_Y_SINK, z, sc * BILLBOARD_SCALE, yaw, this.plantDummy);
+        const i = mesh.count - 1;
+        mesh.getMatrixAt(i, this.reseatMat);
+        this.reseatMat.decompose(this.reseatPos, this.reseatQuat, this.reseatScale);
+        if (this.drownPlant(mesh, i, x, z, this.reseatScale)) {
+            mesh.setMatrixAt(i, this.reseatMat.compose(this.reseatPos, this.reseatQuat, this.reseatScale));
+        }
         mesh.instanceMatrix.needsUpdate = true;
     }
 
@@ -3051,7 +3061,39 @@ export class Scenery {
     }
 
     private plantClearedAt(x: number, z: number): boolean {
-        return pointInPlantClear(this.plantClears, x, z);
+        return pointInPlantClear(this.plantClears, x, z) || this.underWater(x, z);
+    }
+
+    /** the ground here lies in water (or right at its edge) — the real ground, under any ice */
+    private underWater(x: number, z: number): boolean {
+        return waterGroundAt(x, z) < WATER_LEVEL_Y + PLANT_WET_MARGIN;
+    }
+
+    /**
+     * Instance `i` of `mesh` stands at (x, z) with `scale`: under water it shrinks away (its
+     * scale kept), out of it again it comes back. Changes `scale` in place; true if it did.
+     */
+    private drownPlant(mesh: InstancedMesh, i: number, x: number, z: number, scale: Vector3): boolean {
+        let drowned = this.drownedPlants.get(mesh);
+        const kept = drowned?.get(i);
+        const wet = this.underWater(x, z);
+        if (wet && !kept) {
+            if (!drowned) this.drownedPlants.set(mesh, (drowned = new Map()));
+            drowned.set(i, scale.clone());
+            scale.setScalar(1e-4);
+            return true;
+        }
+        if (!wet && kept) {
+            scale.copy(kept);
+            drowned!.delete(i);
+            return true;
+        }
+        return false;
+    }
+
+    /** reeds and lake-surface plants belong in the water */
+    private growsInWater(mesh: InstancedMesh): boolean {
+        return mesh === this.reeds || this.lakeSurfacePlants.includes(mesh);
     }
 
     /**
@@ -3110,6 +3152,7 @@ export class Scenery {
         // a newer rebuild supersedes this one — only the latest may add meshes
         const gen = ++this.authoredRebuildGen;
         for (const mesh of this.authoredMeshes.values()) {
+            this.drownedPlants.delete(mesh);
             this.group.remove(mesh);
             mesh.dispose(); // instance buffers only; geometry + material are the shared billboard asset
         }
@@ -3142,6 +3185,8 @@ export class Scenery {
             this.group.add(mesh);
             this.authoredMeshes.set(kind, mesh);
         }
+        // painted into the water: kept in the map, not drawn while the water is there
+        this.reseatAuthoredPlants();
     }
 
     /** decoration meshes a sculpt or erase may touch: not the sky, not the tree shadow layout, not authored plants */
@@ -3234,6 +3279,13 @@ export class Scenery {
                         }
                         if (cache && last < cache.length) cache[i] = cache[last]!;
                     }
+                    const drowned = this.drownedPlants.get(mesh);
+                    if (drowned) {
+                        const moved = drowned.get(last);
+                        drowned.delete(i);
+                        drowned.delete(last);
+                        if (moved && i < last) drowned.set(i, moved);
+                    }
                     mesh.count--;
                 } else {
                     i++;
@@ -3292,6 +3344,7 @@ export class Scenery {
             }
 
             let moved = false;
+            const inWater = this.growsInWater(mesh);
             for (let i = 0; i < mesh.count; i++) {
                 mesh.getMatrixAt(i, this.reseatMat);
                 if (area) {
@@ -3302,11 +3355,13 @@ export class Scenery {
                 moved = true;
                 this.reseatMat.decompose(this.reseatPos, this.reseatQuat, this.reseatScale);
                 // Lily pads / blossoms sit on the water plane, not terrain.
-                if (Math.abs(this.reseatPos.y - WATER_Y) < 0.35) continue;
+                if (inWater || (Math.abs(this.reseatPos.y - WATER_Y) < 0.35 && !this.drownedPlants.get(mesh)?.has(i))) continue;
                 const lift = this.reseatPos.y - cache[i]!;
                 const ground = worldHeightAt(this.reseatPos.x, this.reseatPos.z);
                 this.reseatPos.y = ground + lift;
                 cache[i] = ground;
+                // under water now (or out of it again): shrunk away / back
+                this.drownPlant(mesh, i, this.reseatPos.x, this.reseatPos.z, this.reseatScale);
                 this.reseatMat.compose(this.reseatPos, this.reseatQuat, this.reseatScale);
                 mesh.setMatrixAt(i, this.reseatMat);
             }
@@ -3336,6 +3391,7 @@ export class Scenery {
                 mesh.getMatrixAt(i, this.reseatMat);
                 this.reseatMat.decompose(this.reseatPos, this.reseatQuat, this.reseatScale);
                 this.reseatPos.set(p.x, worldHeightAt(p.x, p.z) - BILLBOARD_Y_SINK, p.z);
+                this.drownPlant(mesh, i, p.x, p.z, this.reseatScale);
                 this.reseatMat.compose(this.reseatPos, this.reseatQuat, this.reseatScale);
                 mesh.setMatrixAt(i, this.reseatMat);
             }

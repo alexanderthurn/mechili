@@ -4496,6 +4496,8 @@ export class Game {
         if (none) return;
         this.map.terrain.digMoats(sites, frozen);
         this.scenery.resampleLakes();
+        // the plants on the ground that is water now go (and come back where it is filled in)
+        this.scenery.reseatGroundedDecorations();
     }
 
     /** the ground dug as this battle has it, and its water (painted and the moats) — frozen over or not */
