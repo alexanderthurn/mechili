@@ -50,6 +50,7 @@ import { WATER_TILE, type WaterMap } from './water';
 import { createVolumetricCloudMaterial, sceneryVolumetricClouds, type VolumetricCloudMaterial } from './volumetricClouds';
 import { THEME } from '../theme';
 import { LAKE_FOAM_FNS_GLSL, lakeShared } from './lakeGlsl';
+import { LakeFish } from './lakeFish';
 import type { EffectToggles } from './effectToggles';
 import { prefs, sceneryDetailed, sceneryHeightFog, type SceneryQuality } from './prefs';
 import {
@@ -443,13 +444,14 @@ varying vec3 vWaterWorld;
 const WATER_DEPTH_SNIPPET = `
 	{
 		float wDepth = texture2D(uLakeDepthTex, (vWaterWorld.xz + uLakeDepthSpan) / (2.0 * uLakeDepthSpan)).r * 8.0;
-		float wDeepK = smoothstep(0.2, 3.5, wDepth);
+		float wDeepK = smoothstep(0.1, 4.5, wDepth);
 		float wThaw = 1.0 - smoothstep(0.0, 0.6, uFreeze);
 		// green-tinted glass over the shallows, a dark blue-green deep
 		vec3 wCol = mix(vec3(0.22, 0.42, 0.36), vec3(0.02, 0.10, 0.16), wDeepK);
-		diffuseColor.rgb = mix(diffuseColor.rgb, wCol, mix(0.7, 0.95, wDeepK) * wThaw);
-		// clear over the shallows (the light bed shows: wadeable), dense over the deep
-		float wAlpha = mix(0.5, 1.5, wDeepK) * smoothstep(0.0, 0.25, wDepth);
+		diffuseColor.rgb = mix(diffuseColor.rgb, wCol, mix(0.5, 0.92, wDeepK) * wThaw);
+		// clear over the shallows (the light bed shows: wadeable), closing over the deep — the
+		// water does the darkening, so how far down the bed is reads from how much of it shows
+		float wAlpha = mix(0.22, 1.3, wDeepK * wDeepK * (3.0 - 2.0 * wDeepK)) * smoothstep(0.0, 0.25, wDepth);
 		diffuseColor.a *= mix(1.0, wAlpha, wThaw);
 	}`;
 const WATER_RIPPLE_DECLS = `
@@ -741,6 +743,11 @@ export class Scenery {
     private boardReedBase: Color[] = [];
     private boardPads: InstancedMesh | null = null;
     private boardBlossoms: InstancedMesh | null = null;
+    /** high, ultra: fish in the board's water and the lakes round it */
+    private fish: LakeFish | null = null;
+    /** the water changed: the fish go back into it (at most once a second) */
+    private fishDirty = true;
+    private fishSpawnedAt = -Infinity;
     private reedBaseColors: Color[] = [];
     private reedSnowApplied = -1;
     /** lily pads and blossoms on the lakes — they fade out as the water freezes */
@@ -1804,6 +1811,7 @@ export class Scenery {
         if (this.lakeDepthUsed) this.ensureLakeDepth();
         this.lakeTimeUniform.value = this.time;
         lakeShared.time.value = this.time;
+        this.updateFish(dtSeconds);
         if (this.volumetricCloudMaterial) {
             this.volumetricCloudMaterial.uniforms.uTime.value = this.time;
             if (this.sunLight) {
@@ -2870,6 +2878,38 @@ export class Scenery {
         // fade with the ice like the lakes' own
         this.lakeSurfacePlants.push(this.boardPads, this.boardBlossoms);
         this.rebuildBoardWaterPlants();
+
+        if (this.quality === 'ultra' || this.quality === 'high') {
+            this.fish = new LakeFish(this.quality === 'ultra' ? 90 : 45);
+            this.fish.mesh.userData.lakeFish = true;
+            this.group.add(this.fish.mesh);
+        }
+    }
+
+    /** the fish swim on; after the water changed they are put into it anew */
+    private updateFish(dt: number): void {
+        const fish = this.fish;
+        if (!fish) return;
+        const depthAt = (x: number, z: number) => WATER_LEVEL_Y - waterGroundAt(x, z);
+        const now = performance.now();
+        if (this.fishDirty && now - this.fishSpawnedAt > 1000) {
+            this.fishDirty = false;
+            this.fishSpawnedAt = now;
+            // where the water is: the board's and the lakes near it (no one watches the far ones)
+            this.lakeBoxes ??= this.sampleLakeBoxes();
+            const reachW = this.map.halfW + 160;
+            const reachH = this.map.halfH + 160;
+            const spots: { x: number; z: number }[] = [];
+            for (const box of this.lakeBoxes) {
+                for (let k = 0; k < 3; k++) {
+                    const x = box.min.x + Math.random() * (box.max.x - box.min.x);
+                    const z = box.min.z + Math.random() * (box.max.z - box.min.z);
+                    if (Math.abs(x) <= reachW && Math.abs(z) <= reachH) spots.push({ x, z });
+                }
+            }
+            fish.respawn(spots, depthAt);
+        }
+        fish.update(dt, this.time, this.waterFreezeUniform?.value ?? 0, WATER_LEVEL_Y, depthAt);
     }
 
     /**
@@ -3387,7 +3427,7 @@ export class Scenery {
         this.group.traverse((o) => {
             const mesh = o as InstancedMesh;
             if (!mesh.isInstancedMesh || mesh.count <= 0) return;
-            if (mesh.userData.authoredPlants || mesh.userData.treeShadows || mesh.userData.boardWater) return;
+            if (mesh.userData.authoredPlants || mesh.userData.treeShadows || mesh.userData.boardWater || mesh.userData.lakeFish) return;
             for (let p: Object3D | null = mesh; p; p = p.parent) {
                 if (p === this.skyGroup) return;
             }
@@ -3500,6 +3540,7 @@ export class Scenery {
     resampleLakes(): void {
         this.lakeBoxes = null;
         this.lakeDepthDirty = true;
+        this.fishDirty = true;
     }
 
     /**
