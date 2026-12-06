@@ -24,7 +24,7 @@ const LEGAL_DOCS = {
 type LegalDoc = keyof typeof LEGAL_DOCS;
 
 /** the team and the community, by the names they go by — names only */
-const CREDITS: readonly string[] = ['mangoo', 'Trash Collection', 'TNT', 'hONK'];
+const CREDITS: readonly string[] = ['mangoo', 'sardonicus83', 'TNT', 'hONK'];
 
 export function openAbout(parent: HTMLElement): void {
     if (document.querySelector('.mechili-about')) return;
