@@ -576,6 +576,12 @@ export interface Actor {
     /** true this sim step while the convert beam is on (incl. shield-blocked) */
     convertRayActive: boolean;
     /**
+     * A lightning caster's last volley had bolts to spare while more foes stood just past its
+     * reach: it walks on (still firing) until they come in, or its target is at
+     * {@link LIGHTNING_PRESS_KEEP} of its reach.
+     */
+    lightningPress: boolean;
+    /**
      * Sticky ramp-beam locks (Mass Binding → multiple). Parallel
      * {@link rampBeamLockTs}; {@link rampBeamTarget} mirrors [0].
      */
@@ -760,6 +766,7 @@ class ActorRecord {
         this.convertRayTipY = 0;
         this.convertRayTipZ = 0;
         this.convertRayActive = false;
+        this.lightningPress = false;
         this.rampBeamTargets = [];
         this.rampBeamLockTs = [];
         this.rampBeamTarget = null;
@@ -1889,6 +1896,11 @@ const FLAME_GROUND_REACH = [-1, 0, 1];
 /** how long a flamethrower's flame can be in the air (well past range / FLAME_JET_SPEED) */
 const FLAME_HIST_SEC = 2.5;
 const FLAME_HIST_STEPS = Math.ceil(FLAME_HIST_SEC * SIM_HZ) + 1;
+
+/** a lightning caster short of foes for its bolts walks on for ones this far past its reach (m) */
+const LIGHTNING_PRESS_BEYOND = 15;
+/** …but no closer than its target at this share of its reach */
+const LIGHTNING_PRESS_KEEP = 0.6;
 
 /** shots, rays, beams and flame: a unit that holds at range instead of closing to melee */
 function rangedWeapon(t: UnitType): boolean {
@@ -6128,6 +6140,16 @@ export class BattleSim {
                         a.cooldown += stats.attackInterval;
                         this.fireLightning(a, target, stats, d.attackMult);
                     }
+                    // bolts to spare and more foes just past reach: close in on them, firing as it goes
+                    const keep = reach * LIGHTNING_PRESS_KEEP;
+                    if (a.lightningPress && tDist > keep) {
+                        const goal = this.approachGoal(a, target);
+                        const gx = goal.x - a.x;
+                        const gz = goal.z - a.z;
+                        const gd = hypot(gx, gz) || 1e-6;
+                        this.steerToward(a, gx / gd, gz / gd, tDist, dt, stats, d, target, bigs, keep);
+                        continue;
+                    }
                 }
                 // convert-ray handled elsewhere; melee already returned above
                 // (a flamethrower's head is already on the foe — the body still turns after it, at its own pace)
@@ -9797,6 +9819,18 @@ export class BattleSim {
             const next = this.closestBeamTarget(a, native, stats, struck);
             if (!next) break;
             struck.push(next);
+        }
+        // bolts to spare: is another foe standing just past its reach? Then it walks on (see the stand-and-fire)
+        a.lightningPress = false;
+        if (struck.length < count) {
+            for (const b of this.actors) {
+                if (!b.alive || struck.includes(b) || !this.foeFor(a, b, native)) continue;
+                const gap = hypot(b.x - a.x, b.z - a.z) - a.radius - b.radius;
+                if (gap <= stats.range + LIGHTNING_PRESS_BEYOND) {
+                    a.lightningPress = true;
+                    break;
+                }
+            }
         }
         this.hitSeq++;
         const from = this.convertRayOrigin(a);
