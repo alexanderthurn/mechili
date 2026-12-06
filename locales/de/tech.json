@@ -154,6 +154,6 @@
   },
   "healingPrayer": {
     "name": "Heilgebet",
-    "description": "Heilt in der Schlacht alle 5 s alle Verbündeten im Umkreis von 18 m um 500 HP."
+    "description": "Heilt in der Schlacht alle 5 s alle Verbündeten im Umkreis von 36 m um 500 HP."
   }
 }

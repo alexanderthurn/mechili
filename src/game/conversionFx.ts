@@ -6,11 +6,13 @@ import {
     DoubleSide,
     DynamicDrawUsage,
     Group,
+    InstancedBufferAttribute,
     InstancedMesh,
     Matrix4,
     MeshBasicMaterial,
     PlaneGeometry,
     Quaternion,
+    RingGeometry,
     RepeatWrapping,
     SRGBColorSpace,
     ShaderMaterial,
@@ -26,7 +28,7 @@ import { colorForUnit } from './colors';
 import type { BloomQuality } from './prefs';
 import { isSecondarySeat, type SeatDef } from './seats';
 import { actorSeat, actorTeam, type Actor } from './sim';
-import { attackNodeWorld, getUnitAttackNodeLocal, instancedSkinOf } from './unitModels';
+import { attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHeight, instancedSkinOf } from './unitModels';
 import { instancedSkinAttackWorld } from './instancedSkin';
 import { projectileAimY } from './units';
 import { THEME } from '../theme';
@@ -355,6 +357,76 @@ function finishLayer(layer: RayLayer, n: number): void {
     if (layer.glow.instanceColor) layer.glow.instanceColor.needsUpdate = true;
 }
 
+/** a holy thread's width (world units) and the most threads / halos drawn */
+const HOLY_THREAD_W = 0.55;
+const MAX_HOLY = 64;
+/** soft glow at a monk's hands (world diameter) */
+const HOLY_ORB_SIZE = 1.3;
+const _holyGold = new Color(0xffd77a);
+
+/**
+ * The monk's convert thread (convertRay.look 'holy'): a calm, thin golden line, brighter in
+ * the middle, with motes of light drifting along it from the victim back to the caster (uv.y 0): drawn in.
+ */
+const HOLY_THREAD_FRAG = /* glsl */ `
+    uniform float uTime;
+    uniform float uGain;
+    varying vec2 vUv;
+    varying vec3 vColor;
+    void main() {
+        float r = abs(vUv.x - 0.5) * 2.0;
+        float line = smoothstep(1.0, 0.0, r);
+        line *= line;
+        // a slow shimmer running along it toward the monk, never a flicker
+        float shimmer = 0.8 + 0.2 * sin(vUv.y * 11.0 + uTime * 2.2);
+        // motes: soft beads of light flowing in from the victim to the monk
+        float d = abs(fract(vUv.y * 7.0 + uTime * 0.8) - 0.5);
+        float mote = smoothstep(0.07, 0.0, d - 0.01) * smoothstep(0.9, 0.2, r);
+        // fade in off the hands, and out into the victim
+        float ends = smoothstep(0.0, 0.06, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
+        float a = (line * 0.5 * shimmer + mote * 0.85) * ends;
+        if (a < 0.01) discard;
+        vec3 gold = vec3(1.0, 0.78, 0.35);
+        vec3 white = vec3(1.25, 1.18, 1.0);
+        vec3 col = mix(gold, white, clamp(line * line + mote, 0.0, 1.0)) * vColor * uGain;
+        gl_FragColor = vec4(col, a);
+    }
+`;
+
+/** a flat halo ring: `aProgress` 0..1 of it lit (from the front, clockwise from above), the rest faint */
+const HALO_VERT = /* glsl */ `
+    attribute float aProgress;
+    varying float vProgress;
+    varying float vAngle;
+    varying float vRadial;
+    void main() {
+        vProgress = aProgress;
+        vAngle = atan(position.x, -position.z);
+        vRadial = (length(position.xz) - 0.78) / 0.22;
+        vec4 world = instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * modelViewMatrix * world;
+    }
+`;
+const HALO_FRAG = /* glsl */ `
+    uniform float uTime;
+    uniform float uGain;
+    varying float vProgress;
+    varying float vAngle;
+    varying float vRadial;
+    void main() {
+        float at = (vAngle + 3.14159265) / 6.2831853;
+        float lit = step(at, vProgress);
+        // soft at both rims, brightest along the middle of the band
+        float band = smoothstep(0.0, 0.35, vRadial) * smoothstep(1.0, 0.65, vRadial);
+        // the filling edge glows a little brighter
+        float edge = smoothstep(0.06, 0.0, abs(at - vProgress)) * step(0.001, vProgress);
+        float a = band * mix(0.16, 0.9 + 0.1 * sin(uTime * 3.0), lit) + band * edge * 0.6;
+        if (a < 0.01) discard;
+        vec3 col = mix(vec3(1.0, 0.8, 0.4), vec3(1.25, 1.15, 0.95), lit) * uGain;
+        gl_FragColor = vec4(col, a);
+    }
+`;
+
 /**
  * Sustained conversion beams — textured lightning cards + soft glow.
  * Prism ramp beams use a procedural yellow fire-pipe shader (no lightning PNG).
@@ -369,6 +441,13 @@ export class ConversionFx {
     private readonly orbs: Sprite[] = [];
     private readonly orbTexture: CanvasTexture;
     private orbGain = 1;
+    /** the monk's look (convertRay.look 'holy'): golden threads, and halos over the victims */
+    private readonly holyMesh: InstancedMesh;
+    private readonly holyMat: ShaderMaterial;
+    private readonly haloMesh: InstancedMesh;
+    private readonly haloMat: ShaderMaterial;
+    private readonly haloProgress: InstancedBufferAttribute;
+    private readonly haloSeen = new Set<Actor>();
     roster: SeatDef[] = [];
 
     constructor(scene: Scene) {
@@ -404,6 +483,50 @@ export class ConversionFx {
         this.prismMesh.renderOrder = 50;
         for (let i = 0; i < MAX_PRISM; i++) this.prismMesh.setColorAt(i, _sunCore);
         this.group.add(this.prismMesh);
+
+        this.holyMat = new ShaderMaterial({
+            uniforms: { uTime: { value: 0 }, uGain: { value: 1 } },
+            vertexShader: PRISM_VERT,
+            fragmentShader: HOLY_THREAD_FRAG,
+            transparent: true,
+            depthWrite: false,
+            depthTest: true,
+            side: DoubleSide,
+            blending: AdditiveBlending,
+            fog: false,
+            toneMapped: false,
+        });
+        this.holyMesh = new InstancedMesh(makeBeamCardGeo(0.5, 1, 4), this.holyMat, MAX_HOLY);
+        this.holyMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        this.holyMesh.frustumCulled = false;
+        this.holyMesh.count = 0;
+        this.holyMesh.renderOrder = 50;
+        for (let i = 0; i < MAX_HOLY; i++) this.holyMesh.setColorAt(i, _white);
+        this.group.add(this.holyMesh);
+
+        const ring = new RingGeometry(0.78, 1, 48, 1);
+        ring.rotateX(-Math.PI / 2);
+        this.haloProgress = new InstancedBufferAttribute(new Float32Array(MAX_HOLY), 1);
+        this.haloProgress.setUsage(DynamicDrawUsage);
+        ring.setAttribute('aProgress', this.haloProgress);
+        this.haloMat = new ShaderMaterial({
+            uniforms: { uTime: { value: 0 }, uGain: { value: 1 } },
+            vertexShader: HALO_VERT,
+            fragmentShader: HALO_FRAG,
+            transparent: true,
+            depthWrite: false,
+            depthTest: true,
+            side: DoubleSide,
+            blending: AdditiveBlending,
+            fog: false,
+            toneMapped: false,
+        });
+        this.haloMesh = new InstancedMesh(ring, this.haloMat, MAX_HOLY);
+        this.haloMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        this.haloMesh.frustumCulled = false;
+        this.haloMesh.count = 0;
+        this.haloMesh.renderOrder = 51;
+        this.group.add(this.haloMesh);
 
         this.orbTexture = makeOrbTexture();
         for (let i = 0; i < MAX_CONVERT; i++) {
@@ -480,8 +603,12 @@ export class ConversionFx {
             this.prismMat.uniforms.uGain!.value = 1.25;
             this.prismMat.uniforms.uCap!.value = PRISM_CAP_OFF;
             this.orbGain = 1;
+            this.holyMat.uniforms.uGain!.value = 1.2;
+            this.haloMat.uniforms.uGain!.value = 1.2;
             return;
         }
+        this.holyMat.uniforms.uGain!.value = CONVERT_BLOOM_GAIN;
+        this.haloMat.uniforms.uGain!.value = CONVERT_BLOOM_GAIN;
         this.orbGain = CONVERT_BLOOM_GAIN;
         // same recipe as prism: lower gain, no widen — bloom supplies the glow
         this.convert.glowWidthMul = 1.85;
@@ -502,6 +629,11 @@ export class ConversionFx {
     update(actors: readonly Actor[], simTime = 0): void {
         this.texture.offset.y = (simTime * 1.8) % 1;
         this.prismMat.uniforms.uTime!.value = simTime;
+        this.holyMat.uniforms.uTime!.value = simTime;
+        this.haloMat.uniforms.uTime!.value = simTime;
+        let hn = 0;
+        let halos = 0;
+        this.haloSeen.clear();
 
         const pulse = 0.92 + 0.08 * Math.sin(simTime * 12);
         this.convert.coreMat.opacity = pulse;
@@ -582,6 +714,49 @@ export class ConversionFx {
                       ? [caster.convertTarget]
                       : [null];
 
+            if (caster.unit.type.convertRay?.look === 'holy') {
+                // the monk: a soft golden glow at his hands, a calm thread to each victim, a halo over it
+                const orb = on < this.orbs.length ? this.orbs[on++] : null;
+                if (orb) {
+                    const size = HOLY_ORB_SIZE * (0.92 + 0.08 * Math.sin(simTime * 3 + caster.index));
+                    orb.position.set(from.x, from.y, from.z);
+                    orb.scale.set(size, size, 1);
+                    orb.material.color.copy(_holyGold).multiplyScalar(this.orbGain * 0.8);
+                    orb.visible = true;
+                }
+                for (let vi = 0; vi < victims.length; vi++) {
+                    const victim = victims[vi];
+                    let to: { x: number; y: number; z: number };
+                    if (victim?.alive && victim.convertBy === caster) to = beamAimWorld(victim);
+                    else if (vi === 0) to = { x: caster.convertRayTipX, y: caster.convertRayTipY, z: caster.convertRayTipZ };
+                    else if (victim?.alive) to = victimAimWorld(caster, victim, vi);
+                    else continue;
+                    _dir.set(to.x - from.x, to.y - from.y, to.z - from.z);
+                    const len = Math.max(_dir.length(), 0.35);
+                    _dir.multiplyScalar(1 / len);
+                    if (hn < MAX_HOLY) placePrismPipe(this.holyMesh, hn++, from.x, from.y, from.z, _dir.x, _dir.y, _dir.z, len, HOLY_THREAD_W, _white, 1);
+                    // the halo: once per victim being turned, filled as far as it has come
+                    if (victim?.alive && victim.convertBy === caster && !this.haloSeen.has(victim) && halos < MAX_HOLY) {
+                        this.haloSeen.add(victim);
+                        const vt = victim.unit.type;
+                        const top = getUnitVisualHeight(vt.modelId ?? vt.id) * victim.unit.visualHeightScale();
+                        const r = Math.min(2.6, Math.max(0.55, vt.collisionRadius * 0.75));
+                        _pos.set(
+                            victim.unit.world.x + victim.mesh.position.x,
+                            victim.mesh.position.y + top + 0.45 + 0.08 * Math.sin(simTime * 2 + victim.index),
+                            victim.unit.world.z + victim.mesh.position.z,
+                        );
+                        _quat.identity();
+                        _scale.set(r, 1, r);
+                        _mat.compose(_pos, _quat, _scale);
+                        this.haloMesh.setMatrixAt(halos, _mat);
+                        this.haloProgress.setX(halos, victim.hp > 0 ? Math.min(1, victim.convertProgress / victim.hp) : 1);
+                        halos++;
+                    }
+                }
+                continue;
+            }
+
             const team = actorTeam(caster);
             const seat = actorSeat(caster);
             const teamHex = colorForUnit(team, isSecondarySeat(this.roster, seat)).hex;
@@ -643,6 +818,12 @@ export class ConversionFx {
         this.prismMesh.count = pn;
         this.prismMesh.instanceMatrix.needsUpdate = true;
         if (this.prismMesh.instanceColor) this.prismMesh.instanceColor.needsUpdate = true;
+        this.holyMesh.count = hn;
+        this.holyMesh.instanceMatrix.needsUpdate = true;
+        if (this.holyMesh.instanceColor) this.holyMesh.instanceColor.needsUpdate = true;
+        this.haloMesh.count = halos;
+        this.haloMesh.instanceMatrix.needsUpdate = true;
+        this.haloProgress.needsUpdate = true;
     }
 
     clear(): void {
@@ -650,6 +831,8 @@ export class ConversionFx {
         this.convert.glow.count = 0;
         for (const orb of this.orbs) orb.visible = false;
         this.prismMesh.count = 0;
+        this.holyMesh.count = 0;
+        this.haloMesh.count = 0;
     }
 
     dispose(): void {
@@ -660,6 +843,10 @@ export class ConversionFx {
         this.convert.glowMat.dispose();
         this.prismMesh.geometry.dispose();
         this.prismMat.dispose();
+        this.holyMesh.geometry.dispose();
+        this.holyMat.dispose();
+        this.haloMesh.geometry.dispose();
+        this.haloMat.dispose();
         this.texture.dispose();
         for (const orb of this.orbs) orb.material.dispose();
         this.orbTexture.dispose();

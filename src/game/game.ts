@@ -212,6 +212,7 @@ import { Scenery } from './scenery';
 import { draftTerrain, packagedTerrain, terrainFileText } from './scenario/scenarioTerrain';
 import { EditorSession, type EditorLinks } from './scenario/editorSession';
 import { TERRAIN_HEAL_PER_ROUND } from './terrainGrid';
+import { HealFx } from './healFx';
 import {
     boardSamplerFromMesh,
     landscapeBoardSampler,
@@ -563,6 +564,8 @@ export class Game {
     private readonly stuckBolts: StuckBoltRenderer;
     private readonly stoneChips: StoneChipRenderer;
     private readonly particles: Particles;
+    /** a heal pulse's ground shimmer and the allies' green flicker (healFx.ts) */
+    private readonly healFx: HealFx;
     /** birds startled out of the forest by a battle's first noise */
     private readonly birds: BirdFlocks;
     /** straight runs of walls drop the towers where they meet */
@@ -2044,6 +2047,7 @@ export class Game {
         this.stuckBolts = new StuckBoltRenderer(this.scene);
         this.stoneChips = new StoneChipRenderer(this.scene);
         this.particles = new Particles(this.scene);
+        this.healFx = new HealFx(this.scene);
         this.birds = new BirdFlocks(this.scene);
         this.fireFx = new FireFx(this.particles, this.scene);
         this.acidFx = new AcidFx(this.scene);
@@ -11593,6 +11597,7 @@ export class Game {
         this.selectedActor = null;
         this.projectileRenderer.clear();
         this.stuckBolts.clear();
+        this.healFx.clear();
         // high collapse rubble persists into build; timed chips do not
         this.stoneChips.clearTimed();
         this.fireFx.clear(); // instanced flame tongues are battle-only
@@ -12582,6 +12587,7 @@ export class Game {
                 const battleEvents = this.sim.consumeEvents();
                 this.scenery.setIceHoles(this.sim.waterNow, this.sim.meltedTiles);
                 this.particles.spawnFromEvents(battleEvents);
+                this.healFx.spawnFromEvents(battleEvents);
                 audio.spawnFromEvents(battleEvents);
                 audio.syncBeamLoops(this.sim.actors);
                 this.stuckBolts.spawnFromEvents(battleEvents, (i) => {
@@ -12738,6 +12744,7 @@ export class Game {
         // the collapse front outlives its battle, and its own clock drives it
         this.collapseFx.update(gameDt);
         this.particles.update(gameDt);
+        this.healFx.update(gameDt);
         this.stoneChips.update(gameDt);
         {
             const wardRoots: import('three').Object3D[] = [];

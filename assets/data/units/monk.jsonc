@@ -16,8 +16,9 @@
     "collisionRadius": 0.9,
     "height": 6.0, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "medium",
+    "sandWeight": 0.38, // light-footed: a fifth of the trail his cost would give (1.88)
     "colliders": [{ "y": 1.0, "r": 0.7 }],
-    "convertRay": { "recover": 1.25 },
+    "convertRay": { "recover": 1.25, "look": "holy" }, // a golden thread, and a halo over the victim that fills as it turns
     "hp": 220,
     // attack = convert intensity (HP progress per second)
     "damage": 40,

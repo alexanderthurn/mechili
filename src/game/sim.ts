@@ -1114,8 +1114,10 @@ export type SimEvent =
           maxRadius: number;
       }
     | { kind: 'levelup'; x: number; y: number; z: number }
-    /** a heal pulse mended this unit (TechDef.healPulse): a soft glow rising off it */
-    | { kind: 'heal'; x: number; y: number; z: number }
+    /** a heal pulse reached this ally (TechDef.healPulse): it flickers green; `y` its middle, `size` its height */
+    | { kind: 'heal'; x: number; y: number; z: number; size: number }
+    /** a heal pulse went out (TechDef.healPulse): a green shimmer over the ground to `radius`, motes rising */
+    | { kind: 'healPulse'; x: number; y: number; z: number; radius: number }
     /** a flame licking the ground: a light scorch mark, nothing burns (render wear only) */
     | { kind: 'scorch'; x: number; z: number; radius: number; strength: number }
     /** ground fire stamped / oil ignited — y is sim terrain height */
@@ -3617,13 +3619,16 @@ export class BattleSim {
             a.healCastAt = this.elapsed;
             const team = actorTeam(a);
             const r2 = pulse.radius * pulse.radius;
+            this.events.push({ kind: 'healPulse', x: a.x, y: a.footY, z: a.z, radius: pulse.radius });
             for (const b of this.actors) {
-                if (!b.alive || b.unit.type.structure || actorTeam(b) !== team || b.hp >= b.maxHp) continue;
+                if (!b.alive || b.unit.type.structure || actorTeam(b) !== team) continue;
                 const dx = b.x - a.x;
                 const dz = b.z - a.z;
                 if (dx * dx + dz * dz > r2) continue;
-                b.hp = Math.min(b.maxHp, b.hp + pulse.hp);
-                this.events.push({ kind: 'heal', x: b.x, y: b.footY + b.unit.type.meshScale * 1.2, z: b.z });
+                if (b.hp < b.maxHp) b.hp = Math.min(b.maxHp, b.hp + pulse.hp);
+                // every ally it reached flickers, wounded or not (render only)
+                const h = getUnitVisualHeight(b.unit.type.modelId ?? b.unit.type.id) * b.unit.visualHeightScale();
+                this.events.push({ kind: 'heal', x: b.x, y: b.footY + b.altitude + h * 0.5, z: b.z, size: Math.max(1.5, h * 1.3) });
             }
         }
     }

@@ -952,9 +952,10 @@ export interface UnitType {
      * battle. Buildings, golden-aura mechs, and ward domes cannot be converted
      * — the ray deals the same continuous HP damage instead. Reach is the
      * unit's normal {@link range}. `recover` is idle seconds after a
-     * successful convert.
+     * successful convert. `look` 'holy' (the monk): instead of the lightning bolt a calm golden
+     * thread with motes drifting to the victim, and a halo over its head that fills as it turns.
      */
-    convertRay?: { recover?: number };
+    convertRay?: { recover?: number; look?: 'holy' };
     /**
      * Continuous damage beam that ramps exponentially while locked on one
      * target (Melting Point / Arcane Prism Cannon). Reach uses the unit's

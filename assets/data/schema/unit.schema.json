@@ -570,10 +570,14 @@
           "properties": {
             "recover": {
               "type": "number"
+            },
+            "look": {
+              "type": "string",
+              "const": "holy"
             }
           },
           "additionalProperties": false,
-          "description": "Conversion ray — the Wizard's only attack. Progress fills at effective attack (resolved damage × level × tower attack debuff) per second toward the victim's current HP; at full, allegiance flips for the rest of the battle. Buildings, golden-aura mechs, and ward domes cannot be converted — the ray deals the same continuous HP damage instead. Reach is the unit's normal range . `recover` is idle seconds after a successful convert."
+          "description": "Conversion ray — the Wizard's only attack. Progress fills at effective attack (resolved damage × level × tower attack debuff) per second toward the victim's current HP; at full, allegiance flips for the rest of the battle. Buildings, golden-aura mechs, and ward domes cannot be converted — the ray deals the same continuous HP damage instead. Reach is the unit's normal range . `recover` is idle seconds after a successful convert. `look` 'holy' (the monk): instead of the lightning bolt a calm golden thread with motes drifting to the victim, and a halo over its head that fills as it turns."
         },
         "fireRoot": {
           "type": "number",

@@ -51,7 +51,7 @@ import {
     getUnitVisualHeight,
 } from './unitModels';
 import { BATCHED_LAYER } from './batchedLayer';
-import { waterGroundAt, worldHeightAt } from './map';
+import { groundHeightAt, waterGroundAt, worldHeightAt } from './map';
 import { ICE_TOP_Y } from './moat';
 import { THEME } from '../theme';
 import { assetUrl, onAssetOverlaySwitch } from './assets';
@@ -678,11 +678,22 @@ function makeOrbMaterial(): ShaderMaterial {
 export class Particles {
     private readonly sparks: ParticlePool;
     private readonly blood: ParticlePool;
+    /** a heal pulse's motes: three times a spark's size, floating up slowly instead of falling */
+    private readonly healMotes: SoftParticlePool;
     private readonly darkBlood = new Color();
 
     constructor(scene: Scene) {
         this.sparks = new ParticlePool(scene, AdditiveBlending, 1.4);
         this.blood = new ParticlePool(scene, NormalBlending, 1.2);
+        this.healMotes = new SoftParticlePool(scene, {
+            blending: AdditiveBlending,
+            size: 4.2,
+            gravity: 0.6, // a slight lift: they keep rising as they fade
+            drag: 0.6,
+            fadeIn: 0.15,
+            fadeStart: 0.6,
+            maxParticles: 1024,
+        });
     }
 
     /**
@@ -811,6 +822,7 @@ export class Particles {
     update(dt: number): void {
         this.sparks.update(dt);
         this.blood.update(dt);
+        this.healMotes.update(dt);
     }
 
     spawnFromEvents(events: readonly SimEvent[]): void {
@@ -1121,8 +1133,25 @@ export class Particles {
                     this.burst(e.x, e.y, e.z, { count: 10, color: THEME.levelup, speed: 4, life: 0.6, up: 9 });
                     break;
                 case 'heal':
-                    this.burst(e.x, e.y, e.z, { count: 7, color: HEAL_GLOW, speed: 1.6, life: 0.9, up: 5 });
+                    this.burst(e.x, e.y, e.z, { count: 6, color: HEAL_GLOW, speed: 1.4, life: 0.9, up: 5 });
                     break;
+                case 'healPulse': {
+                    // motes rising all over the circle it reached
+                    const n = Math.round(Math.min(60, 12 + e.radius * 1.2));
+                    for (let i = 0; i < n; i++) {
+                        const a = Math.random() * Math.PI * 2;
+                        const r = Math.sqrt(Math.random()) * e.radius;
+                        this.healMotes.burst(e.x + Math.cos(a) * r, groundHeightAt(e.x + Math.cos(a) * r, e.z + Math.sin(a) * r) + 0.3, e.z + Math.sin(a) * r, {
+                            count: 1,
+                            color: HEAL_GLOW,
+                            speed: 0.4,
+                            spread: 0.4,
+                            life: 2.6 + Math.random() * 1.2,
+                            up: 2.2 + Math.random() * 1.6,
+                        });
+                    }
+                    break;
+                }
             }
         }
     }
