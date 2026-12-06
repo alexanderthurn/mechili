@@ -1,0 +1,24 @@
+// Rigged monk (Tripo, Mixamo skeleton — misc/model-viewer/raw/monk.glb), GPU-skinned in the instance
+// pools. Faces +Z. Clips cut with scripts/glb-prep-clips.mjs from Tripo's walk / idle / fall and the
+// custom ones: "holding both arms straight in front, pointing at something far" (the convert ray, held)
+// and pray (Healing Prayer). AttackNode (the ray's origin) added with scripts/glb-add-node.mjs on
+// mixamorig:RightHand past the fingertips. Textures 1024² WebP, Draco.
+//   prep plan: {"hips":"mixamorig:Hips","clips":{"walk":{"from":"walk","loop":true},
+//     "fire":{"from":"holding both arms straight in front, pointing at something far ","start":0,"end":0.6},
+//     "heal":{"from":"pray","start":0,"end":4.96},"death":{"from":"fall","start":0.9,"end":2.6}},
+//     "idleLoop":{"from":"idle","min":6,"max":15.3,"loopFix":0.5}}
+{
+    "file": "models/units/monk.glb",
+    "yawDeg": 90,
+    "instancedSkin": true,
+    "animation": {
+        "walk": { "clip": "walk" },
+        "idle": { "clip": "idle" },
+        // arms raised straight ahead: played into and held while the ray is on
+        "fire": { "clip": "fire" },
+        // hands up in prayer and down again (5 s at 1.6× = 3.1 s); cut when he walks on
+        "heal": { "clip": "heal", "speed": 1.6 },
+        // fall 0.9–2.6 s: lands toward his left, like the wizard
+        "death": { "clip": "death", "fallLocal": { "x": -0.93, "z": -0.36 } },
+    },
+}

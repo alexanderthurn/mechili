@@ -183,6 +183,11 @@ export interface TechDef {
     levelScale?: { damagePerLevel?: number; rangePerLevel?: number };
     /** Passive HP regen while alive in battle. */
     regen?: { hpPerSecond?: number; maxHpFractionPerSecond?: number };
+    /**
+     * A blessing every `every` seconds in battle: each living ally within `radius` (itself too,
+     * structures not) gains `hp` (up to its max). The monk's prayer (model animation `heal`).
+     */
+    healPulse?: { every: number; hp: number; radius: number };
     /** Fraction of HP/shield damage dealt returned as pack HP (split among living members). */
     lifesteal?: number;
     /** On kill: heal this pack for `ofVictimMaxHp` × victim max HP (split among living members). */

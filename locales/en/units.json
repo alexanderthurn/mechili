@@ -100,5 +100,8 @@
   },
   "gate": {
     "name": "Gate"
+  },
+  "monk": {
+    "name": "Monk"
   }
 }

@@ -82,6 +82,8 @@ export interface ModelAnimation {
          */
         hitAt?: number;
     };
+    /** One-shot blessing (a monk's prayer as he heals those around him: UnitType talent healPulse) — instanced-skin models only. */
+    heal?: AnimClip;
     /** One-shot death / tip-over clip; omit to keep the procedural death tip. */
     death?: AnimClip & {
         /**

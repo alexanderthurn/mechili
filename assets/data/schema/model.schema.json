@@ -191,6 +191,10 @@
           ],
           "description": "One-shot attack; omit if the asset has none."
         },
+        "heal": {
+          "$ref": "#/definitions/AnimClip",
+          "description": "One-shot blessing (a monk's prayer as he heals those around him: UnitType talent healPulse) — instanced-skin models only."
+        },
         "death": {
           "type": "object",
           "additionalProperties": false,

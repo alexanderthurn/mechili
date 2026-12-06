@@ -1,0 +1,11 @@
+// The monk's blessing: every few seconds he mends everyone of his side around him (himself too).
+// First numbers, not balanced yet. Icon borrowed from Regeneration until it has its own.
+{
+    "id": "healingPrayer",
+    "name": "Healing Prayer",
+    "cost": 200,
+    "mods": {},
+    "healPulse": { "every": 5, "hp": 500, "radius": 18 },
+    "icon": "tech-regeneration",
+    "description": "Every 5 s in battle, heals all allies within 18 m by 500 HP.",
+}

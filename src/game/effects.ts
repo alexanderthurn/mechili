@@ -1120,10 +1120,16 @@ export class Particles {
                 case 'levelup':
                     this.burst(e.x, e.y, e.z, { count: 10, color: THEME.levelup, speed: 4, life: 0.6, up: 9 });
                     break;
+                case 'heal':
+                    this.burst(e.x, e.y, e.z, { count: 7, color: HEAL_GLOW, speed: 1.6, life: 0.9, up: 5 });
+                    break;
             }
         }
     }
 }
+
+/** a heal pulse's glow: a soft, warm green (TechDef.healPulse) */
+const HEAL_GLOW = 0x9fd98a;
 
 /**
  * Soft round sprite for point particles — a radial alpha falloff so blood /

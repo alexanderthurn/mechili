@@ -151,5 +151,9 @@
   "sunward": {
     "name": "Sonnenwacht",
     "description": "Immun gegen Verhexung (auch Sturm) und Turm-Schwächungen."
+  },
+  "healingPrayer": {
+    "name": "Heilgebet",
+    "description": "Heilt in der Schlacht alle 5 s alle Verbündeten im Umkreis von 18 m um 500 HP."
   }
 }

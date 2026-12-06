@@ -336,9 +336,15 @@ export class BattleOverlays {
 
     /**
      * Radius of a unit's special-ability aura, or null when it has none.
-     * Currently the ballista Golden Aura (tech `golden`); drives the gold ring.
+     * The ballista Golden Aura (tech `golden`) and a heal pulse (the monk's Healing Prayer);
+     * drives the gold ring, during deployment and in battle.
      */
     auraRadiusOf(unit: Unit): number | null {
+        // a heal pulse: always while it is bought, and as a preview while its tile is hovered
+        for (const tech of this.host.types.talentsOf(unit.type)) {
+            if (!tech.healPulse) continue;
+            if (this.host.hoveredTech === tech.id || this.host.unitHasTech(unit.seat, unit.type.id, tech.id)) return tech.healPulse.radius;
+        }
         // only while the matching tech tile is hovered/peeked in the panel.
         // The Golden Aura tile only shows on a ballista, so hovering it is
         // enough — preview the radius whether or not the tech is bought yet.

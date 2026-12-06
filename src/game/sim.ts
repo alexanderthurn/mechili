@@ -472,6 +472,11 @@ export interface Actor {
     prevFacing: number;
     /** {@link UnitType.fireRoot}: rooted (no walking, not shoved) until this sim time */
     rootedUntil?: number;
+    /** a heal-pulse talent (TechDef.healPulse): when it blesses next, and when it last did (render: the prayer) */
+    healNextAt?: number;
+    healCastAt?: number;
+    /** render: the blessing whose prayer was last played */
+    healCastShown?: number;
     /** a {@link UnitType.vehicle}'s turret yaw (world, like facing); others keep it = facing */
     turretYaw: number;
     prevTurretYaw: number;
@@ -1109,6 +1114,8 @@ export type SimEvent =
           maxRadius: number;
       }
     | { kind: 'levelup'; x: number; y: number; z: number }
+    /** a heal pulse mended this unit (TechDef.healPulse): a soft glow rising off it */
+    | { kind: 'heal'; x: number; y: number; z: number }
     /** a flame licking the ground: a light scorch mark, nothing burns (render wear only) */
     | { kind: 'scorch'; x: number; z: number; radius: number; strength: number }
     /** ground fire stamped / oil ignited — y is sim terrain height */
@@ -3594,6 +3601,33 @@ export class BattleSim {
         }
     }
 
+    /**
+     * Heal-pulse talents (TechDef.healPulse): every so often a caster mends every living ally
+     * around it (itself too, structures not). The first blessing comes one interval into the fight.
+     */
+    private stepHealPulse(): void {
+        for (const a of this.actors) {
+            if (!a.alive || a.unit.type.structure || this.isSpawning(a)) continue;
+            let pulse: { every: number; hp: number; radius: number } | undefined;
+            for (const tech of this.techProfiles(a)) if (tech.healPulse) pulse = tech.healPulse;
+            if (!pulse) continue;
+            if (a.healNextAt === undefined) a.healNextAt = this.elapsed + pulse.every;
+            if (this.elapsed < a.healNextAt - 1e-9) continue;
+            a.healNextAt += pulse.every;
+            a.healCastAt = this.elapsed;
+            const team = actorTeam(a);
+            const r2 = pulse.radius * pulse.radius;
+            for (const b of this.actors) {
+                if (!b.alive || b.unit.type.structure || actorTeam(b) !== team || b.hp >= b.maxHp) continue;
+                const dx = b.x - a.x;
+                const dz = b.z - a.z;
+                if (dx * dx + dz * dz > r2) continue;
+                b.hp = Math.min(b.maxHp, b.hp + pulse.hp);
+                this.events.push({ kind: 'heal', x: b.x, y: b.footY + b.unit.type.meshScale * 1.2, z: b.z });
+            }
+        }
+    }
+
     /** DoT / environmental damage: no pack XP attribution */
     private applyBurnDamage(
         target: Actor,
@@ -5207,6 +5241,11 @@ export class BattleSim {
         if (skin && a.unit.type.flame) {
             holdInstancedSkinBeam(a.mesh, skin, a.alive && a.flameStart >= 0, Math.max(0, a.flameStart - this.elapsed));
         }
+        // a heal pulse: the caster prays (its heal clip) — not out of a held beam
+        if (a.healCastAt !== undefined && a.healCastAt !== a.healCastShown) {
+            a.healCastShown = a.healCastAt;
+            if (skin?.clips.heal && a.alive && !a.convertRayActive) playInstancedSkinOnce(a.mesh, 'heal', skin);
+        }
         // a rolling tower lets its hatch down (the fire clip, held) while its bridge lies on a wall
         if (skin && a.unit.type.bridge) {
             holdInstancedSkinBeam(a.mesh, skin, a.alive && this.crossings.some((c) => c.host === a));
@@ -6129,6 +6168,7 @@ export class BattleSim {
         this.stepAcidMelts();
         this.stepEarthRises();
         this.stepRegen(dt);
+        this.stepHealPulse();
         add('projectiles');
         this.flushOnKillSpawns();
         // after the kills, so a Stronghold felled this step starts its front on

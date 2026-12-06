@@ -100,5 +100,8 @@
   },
   "gate": {
     "name": "Tor"
+  },
+  "monk": {
+    "name": "Mönch"
   }
 }

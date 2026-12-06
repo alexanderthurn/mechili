@@ -37,8 +37,8 @@ import type { ModelAnimation } from './unitAnimated';
  * Render-only: nothing here feeds the deterministic sim.
  */
 
-export type SkinRole = 'walk' | 'idle' | 'fly' | 'fire' | 'death';
-const ROLES: readonly SkinRole[] = ['walk', 'idle', 'fly', 'fire', 'death'];
+export type SkinRole = 'walk' | 'idle' | 'fly' | 'fire' | 'heal' | 'death';
+const ROLES: readonly SkinRole[] = ['walk', 'idle', 'fly', 'fire', 'heal', 'death'];
 type LoopRole = 'walk' | 'idle' | 'fly';
 
 /** Bake resolution — clips are linearly interpolated between frames. */
@@ -721,7 +721,8 @@ export function playInstancedSkinLoop(proxy: Object3D, role: LoopRole, rate: num
     if (cur && !cur.loop) {
         const at = clipSeconds(s.a, t);
         // the blow (hitAt; the start without one) and a beat after it, in clip seconds
-        const cuttable = walkingOff && s.a.role === 'fire' && at >= (skin.fireLead + FIRE_CUT_GRACE) * cur.speed;
+        // (a prayer is cut as soon as it walks on: it would glide along with folded hands)
+        const cuttable = walkingOff && (s.a.role === 'heal' || (s.a.role === 'fire' && at >= (skin.fireLead + FIRE_CUT_GRACE) * cur.speed));
         if (at < cur.duration && !cuttable) return; // let the one-shot land
     }
     if (s.a.role === role) {
@@ -736,10 +737,10 @@ export function playInstancedSkinLoop(proxy: Object3D, role: LoopRole, rate: num
 }
 
 /**
- * Play `fire` or `death` once (death holds its last frame). `phase`: clip seconds to
+ * Play `fire`, `heal` or `death` once (death holds its last frame). `phase`: clip seconds to
  * start at — negative holds the first frame that long (the shader clamps one-shots).
  */
-export function playInstancedSkinOnce(proxy: Object3D, role: 'fire' | 'death', skin: InstancedSkinData, phase = 0): void {
+export function playInstancedSkinOnce(proxy: Object3D, role: 'fire' | 'heal' | 'death', skin: InstancedSkinData, phase = 0): void {
     if (!proxy.userData.instancedSkin) return;
     const s = stateOf(proxy);
     if (s.dying) return;

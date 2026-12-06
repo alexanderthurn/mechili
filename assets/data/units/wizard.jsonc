@@ -1,7 +1,7 @@
 {
     "id": "wizard",
     "name": "Wizard",
-    "cost": 400,
+    "cost": 300,
     "unlockCost": 200,
     "footprint": { "cols": 2, "rows": 2 },
     "formation": { "cols": 1, "rows": 1 },

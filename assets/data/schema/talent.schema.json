@@ -181,6 +181,27 @@
           "additionalProperties": false,
           "description": "Passive HP regen while alive in battle."
         },
+        "healPulse": {
+          "type": "object",
+          "properties": {
+            "every": {
+              "type": "number"
+            },
+            "hp": {
+              "type": "number"
+            },
+            "radius": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "every",
+            "hp",
+            "radius"
+          ],
+          "additionalProperties": false,
+          "description": "A blessing every `every` seconds in battle: each living ally within `radius` (itself too, structures not) gains `hp` (up to its max). The monk's prayer (model animation `heal`)."
+        },
         "lifesteal": {
           "type": "number",
           "description": "Fraction of HP/shield damage dealt returned as pack HP (split among living members)."
