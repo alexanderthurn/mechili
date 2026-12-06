@@ -103,5 +103,8 @@
   },
   "monk": {
     "name": "Monk"
+  },
+  "knight": {
+    "name": "Knight"
   }
 }

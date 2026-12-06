@@ -1,29 +1,33 @@
 {
-    // DRAFT — listed in pack.jsonc "drafts", so not loaded by the game yet. Stats are placeholders.
     // Human cavalry: fast mounted knights who charge the flanks — the first fast ground unit.
+    // First stats, not balanced yet (the drafted ones; the size fitted to the model).
     "id": "knight",
     "name": "Knight",
     "cost": 200,
     "unlockCost": 100,
+    "secret": true, // still being tuned: in the unlock dialog only after Shift+P; never the AI
     "footprint": { "cols": 3, "rows": 2 },
     "formation": { "cols": 3, "rows": 2 }, // six riders
-    "meshScale": 2.0,
+    "meshScale": 2.95, // 7.5 to the sword's tip (0.85 dwarf probe × 3 × 2.95): the horse's back at a man's shoulder
     "burn": { "takenMult": 0.9 },
     "targets": { "ground": true, "air": false },
-    "collisionRadius": 1.1,
+    "collisionRadius": 1.6,
+    "height": 5.9, // as drawn, to the knight's helmet: it wades water up to half of it, deeper it drowns
+    "hoofprints": true, // each hoof prints the ground where it comes down (models/knight.jsonc), instead of a wear trail
     "soundSize": "medium",
-    "colliders": [{ "y": 1.2, "r": 0.9 }],
+    "colliders": [{ "y": 2.0, "r": 1.4 }],
     "hp": 420,
     "damage": 60,
     "range": 3,
     "attackInterval": 1.0,
     "speed": 12, // fastest walker — closes gaps first
     "turnRate": 5,
+    "meleeHitDelay": 0.5, // the sword lands 0.5 s into the fire clip
     "meleeLunge": 6,
     "meleePress": 0.85,
     // PLANNED mechanic (not in the sim yet): the first hit after a long run deals bonus damage
     // "charge": { "minRun": 12, "damageMult": 2.5 },
-    "proceduralModel": "knight",
+    "proceduralModel": "dwarf", // stand-in until the GLB loads
     "talentSlots": 4,
     "itemSlots": 2,
     "voice": {

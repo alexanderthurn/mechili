@@ -23,6 +23,7 @@
         "ram", // new: breaks walls and buildings, still being tuned
         "boat", // new: an archer boat, water only, still being tried
         "monk", // new: converts like the wizard, Healing Prayer as a talent; still being tuned
+        "knight", // new: mounted knights, melee cavalry; still being tuned
         "shield",
         "rocket",
         "wall",
@@ -44,7 +45,6 @@
     "drafts": [
         "druid",
         "paladin",
-        "knight",
         "assassin",
         "balloonBomber",
         "duelist",
