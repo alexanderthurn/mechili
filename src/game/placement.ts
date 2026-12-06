@@ -2340,7 +2340,7 @@ export class PlacementController {
      */
     /** where the pack's feet are: on the ground, or on the wall / battlement he is posted on */
     private feetY(unit: Unit, world: Vector3): number {
-        return unit.pinnedY ?? worldHeightAt(world.x, world.z) + unit.memberBaseY();
+        return unit.pinnedY ?? unit.seatYAt(world.x, world.z);
     }
 
     private statusStripY(unit: Unit, world: Vector3): number {
@@ -3262,8 +3262,11 @@ export class PlacementController {
      * Zones are the caller's (deployCellOk).
      */
     private cellFree(type: UnitType, cell: Cell, self: Unit | null, group: readonly Unit[] = []): boolean {
-        // nothing stands in water or a moat, frozen or not (it thaws) — shields and rockets aside
-        if ((type.wall || !type.extra) && (this.inWater(cell) || this.inAnyMoat(cell))) return false;
+        // nothing stands in water or a moat, frozen or not (it thaws) — shields and rockets aside;
+        // a boat stands nowhere else
+        if (type.boat) {
+            if (!this.inWater(cell) && !this.inAnyMoat(cell)) return false;
+        } else if ((type.wall || !type.extra) && (this.inWater(cell) || this.inAnyMoat(cell))) return false;
         const key = cellKey(cell);
         const holder = this.occupied.get(key);
         const mine = holder === undefined || holder === self || group.includes(holder);

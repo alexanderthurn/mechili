@@ -53,6 +53,9 @@
   "ram": {
     "name": "Rammbock"
   },
+  "boat": {
+    "name": "Bogenboot"
+  },
   "shield": {
     "name": "Schild"
   },

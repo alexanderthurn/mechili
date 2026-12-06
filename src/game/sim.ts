@@ -35,7 +35,7 @@ import {
 } from './terrainCombat';
 import type { TerrainGrid } from './terrainGrid';
 import { ICE_TOP_Y } from './moat';
-import { dryLike, pushOutOfWater, WADE_STEPS, WATER_TILE, wadeStep, waterRects, waterTileAt, type WaterMap } from './water';
+import { BOAT_KEEL_Y, dryLike, pushOntoWater, pushOutOfWater, WADE_STEPS, waterStepAt, WATER_TILE, wadeStep, waterRects, waterTileAt, type WaterMap } from './water';
 import { DEFAULT_SETTINGS, type LevelingSettings, type TowerSettings } from './settings';
 import {
     METEOR_GREAT_FALL_SEC,
@@ -1374,6 +1374,11 @@ interface WallBox {
 /** whose the water's rectangles are in the way-round boxes — nobody's, not a wall, not a target: one per step (water.ts WADE_STEPS; [0] unused): who wades that deep walks through (half its UnitType.height) */
 const WATER_OWNERS = Array.from({ length: WADE_STEPS.length + 1 }, () => ({ unit: { id: -1, type: {} }, index: -1, alive: true }) as unknown as Actor);
 const WATER_OWNER_SET = new Set(WATER_OWNERS);
+/** boatReachable's eight directions round a boat */
+const BOAT_REACH_DIRS: readonly (readonly [number, number])[] = [
+    [1, 0], [-1, 0], [0, 1], [0, -1],
+    [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2], [-Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, -Math.SQRT1_2],
+];
 /** render, a drowned body: down into the water (s), then up to float (s); how deep it goes (share of its height) */
 const DROWN_SINK_SECONDS = 0.6;
 const DROWN_RISE_SECONDS = 1.8;
@@ -1979,6 +1984,8 @@ export class BattleSim {
     private readonly routeGraphs = new Map<string, RouteGraph>();
     /** routeBoxes' rectangles the routeGraphs were worked out for (x0, x1, z0, z1 per box) */
     private readonly routeSig: number[] = [];
+    /** boatReachable's answers this step, by boat, wade step and reach */
+    private readonly boatReach = new Map<string, boolean>();
     /** the owners of routeBoxes when the per-side lists were last made (see rebuildStructureList) */
     private readonly routeSigOwners: Actor[] = [];
     /** wallWaypoint's boxes the walker or its goal stands in (scratch) */
@@ -2564,6 +2571,8 @@ export class BattleSim {
         let m = this.debuff(a, towerSpeedMult);
         if (this.isEmpd(a)) m *= a.empSpeedMult;
         const step = this.waterStepUnder(a);
+        // a boat: full speed on water, none on land or ice (it was frozen in, or the water is gone)
+        if (a.unit.type.boat) return this.water && step > 0 ? m : 0;
         // too deep for it: it can't walk, only struggle out (pushOutOfWater)
         if (step > this.wadeStepOf(a)) m = 0;
         else if (step > 0) m *= WADE_SPEED;
@@ -5198,6 +5207,10 @@ export class BattleSim {
         if (skin && a.unit.type.flame) {
             holdInstancedSkinBeam(a.mesh, skin, a.alive && a.flameStart >= 0, Math.max(0, a.flameStart - this.elapsed));
         }
+        // a rolling tower lets its hatch down (the fire clip, held) while its bridge lies on a wall
+        if (skin && a.unit.type.bridge) {
+            holdInstancedSkinBeam(a.mesh, skin, a.alive && this.crossings.some((c) => c.host === a));
+        }
         const hitDelay = a.unit.type.meleeHitDelay ?? 0;
         if (a.cooldown < prevCd - 1e-6) a.skinCountingDown = true;
         if (
@@ -5216,7 +5229,7 @@ export class BattleSim {
             if (a.mesh.userData.animated) playUnitFireAnim(a.mesh);
             // not started ahead (no lead, or the attack came sooner than predicted): the blow is
             // still meleeHitDelay away — time it to that
-            if (skin && !a.skinFireStarted) playInstancedSkinFire(a.mesh, skin, hitDelay);
+            if (skin && !a.skinFireStarted && !a.unit.type.bridge) playInstancedSkinFire(a.mesh, skin, hitDelay);
             a.skinFireStarted = false;
             a.skinCountingDown = false;
         }
@@ -5245,6 +5258,8 @@ export class BattleSim {
             // cosmetic (mesh.position.y only): the sim itself walks the flat
             // plane (see feetY), so this can't affect determinism.
             let groundY = worldHeightAt(a.rx, a.rz) + GROUND_UNIT_Y;
+            // a living boat floats on the water (a sunk one goes down to the bed)
+            if (a.unit.type.boat && a.alive) groundY = Math.max(groundY, BOAT_KEEL_Y + Math.sin(timeSeconds * 1.3 + a.index) * 0.03);
             // the ground dropped away under it (the ice melted): it falls in, it doesn't snap down
             const shown = a.shownGroundY;
             const fallDt = Math.max(0, Math.min(0.1, timeSeconds - (a.fallClock ?? timeSeconds)));
@@ -5284,6 +5299,17 @@ export class BattleSim {
                 const up = Math.min(1, Math.max(0, (s - c.footAt) / (c.wallAt - c.footAt)));
                 const fall = Math.min(1, Math.max(0, (s - (len - CLIMB_OFF)) / CLIMB_OFF));
                 a.mesh.position.y += c.top * Math.min(up, a.climb.jump ? 1 - fall * fall : 1 - fall);
+                if (c.host) {
+                    // through the tower, not up its outside: one who set off beside it is drawn
+                    // pulled in within its width as it rises (render only — its path stays straight)
+                    const nx = (c.bz - c.az) / len;
+                    const nz = -(c.bx - c.ax) / len;
+                    const lat = (a.rx - c.ax) * nx + (a.rz - c.az) * nz;
+                    const keep = Math.max(-CLIMB_SIDE_TOWER, Math.min(CLIMB_SIDE_TOWER, lat));
+                    const pull = (keep - lat) * Math.min(1, up * 3) * (1 - fall);
+                    a.mesh.position.x += nx * pull;
+                    a.mesh.position.z += nz * pull;
+                }
             } else if (a.fellAt !== undefined) {
                 // off a ladder that was pushed over
                 const t = (this.elapsed - a.fellAt) / 0.45;
@@ -6118,7 +6144,9 @@ export class BattleSim {
      */
     private feetY(a: Actor, x = a.x, z = a.z): number {
         if (a.altitude > 0) return a.altitude;
-        return simGroundSupportAt(x, z, a.radius * 0.65) + GROUND_UNIT_Y;
+        const y = simGroundSupportAt(x, z, a.radius * 0.65) + GROUND_UNIT_Y;
+        // a boat floats: its keel under the surface, however deep the water
+        return a.unit.type.boat ? Math.max(y, BOAT_KEEL_Y) : y;
     }
 
     /**
@@ -7943,7 +7971,10 @@ export class BattleSim {
             }
             if (a.unit.type.vehicle?.hull) this.pushHullOut(a, a.unit.type.vehicle.hull);
             if (a.unit.pinnedY == null) {
-                if (this.water) pushOutOfWater(this.water, a, a.radius, this.wadeStepOf(a));
+                if (this.water) {
+                    if (a.unit.type.boat) pushOntoWater(this.water, a, a.radius * 0.6);
+                    else pushOutOfWater(this.water, a, a.radius, this.wadeStepOf(a));
+                }
             }
         }
     }
@@ -8408,6 +8439,8 @@ export class BattleSim {
 
     /** how deep `a` wades: the step of water it walks through (water.ts) — up to half its height */
     private wadeStepOf(a: Actor): number {
+        // a boat goes on any water (and keeps to it: pushOntoWater)
+        if (a.unit.type.boat) return WADE_STEPS.length;
         return wadeStep((a.unit.type.height ?? a.unit.type.collisionRadius * 2) / 2);
     }
 
@@ -9176,9 +9209,10 @@ export class BattleSim {
         // Mass from true collision radius — inflate only the desired spacing.
         const massA = a.radius * a.radius;
         const massB = b.radius * b.radius;
-        // one rooted by its own shots (UnitType.fireRoot) stands like a post: the other gives way
-        const rootA = a.rootedUntil !== undefined && this.elapsed < a.rootedUntil;
-        const rootB = b.rootedUntil !== undefined && this.elapsed < b.rootedUntil;
+        // one rooted by its own shots (UnitType.fireRoot) stands like a post: the other gives way —
+        // as does a rolling tower docked at a wall (its crossing must stay where it was set up)
+        const rootA = !!a.docked || (a.rootedUntil !== undefined && this.elapsed < a.rootedUntil);
+        const rootB = !!b.docked || (b.rootedUntil !== undefined && this.elapsed < b.rootedUntil);
         const shareA = rootA !== rootB ? (rootA ? 0 : 1) : massB / (massA + massB);
         const pushAx = nx * overlap * shareA;
         const pushAz = nz * overlap * shareA;
@@ -9314,6 +9348,7 @@ export class BattleSim {
      *  marchIn actors are deliberately untargetable until they cross onto the board */
     private rebuildTargetHash(): void {
         this.targetHash.clear();
+        if (this.boatReach.size > 0) this.boatReach.clear();
         this.targetHashMaxRadius = 0;
         for (const a of this.actors) {
             if (!a.alive || a.unit.type.extra || a.unit.marchIn) continue;
@@ -10385,6 +10420,8 @@ export class BattleSim {
         const tt = t.unit.type;
         if (tt.extra && !tt.wall) return false;
         if (this.unaimable(t) || !(this.targetFor(t, from) || (t === from.breachWall && !t.gateOpen))) return false;
+        // a boat only for one that can get within reach of it (asked only of boats: nobody else pays)
+        if (tt.boat && !this.boatReachable(from, t)) return false;
         if (from.unit.type.convertRay && !tt.structure && (t.unit.hostUnitId !== null || t.allegiance !== null)) return false;
         if (!this.allowsEnemyLayer(from, t, wantAir, wantGround, native)) return false;
         return this.inFieldOfFire(from, t);
@@ -10408,6 +10445,35 @@ export class BattleSim {
     }
 
     /** squared distance from `from` to `t` — a wall's to its nearest face ({@link aimAt}) */
+    /**
+     * Can `from` get within its reach of the boat `t`: some ground it may stand on (dry, or water it
+     * wades) within its weapon's reach of the boat — a shooter on the bank yes, a sword far inland
+     * of a wide lake no. Flyers and other boats always. Kept for the step (targetHash rebuild clears it).
+     */
+    private boatReachable(from: Actor, t: Actor): boolean {
+        const water = this.water;
+        if (!water || from.altitude > 0 || from.unit.type.boat) return true;
+        const wades = this.wadeStepOf(from);
+        const reach = this.reachOf(from, t, this.statsOf(from).range);
+        const key = `${t.index}:${wades}:${Math.round(reach * 4)}`;
+        const known = this.boatReach.get(key);
+        if (known !== undefined) return known;
+        let ok = false;
+        // two rings of eight round the boat, inside the reach
+        for (const share of [0.5, 0.95]) {
+            const d = reach * share;
+            for (const [dx, dz] of BOAT_REACH_DIRS) {
+                if (waterStepAt(water, t.x + dx * d, t.z + dz * d) <= wades) {
+                    ok = true;
+                    break;
+                }
+            }
+            if (ok) break;
+        }
+        this.boatReach.set(key, ok);
+        return ok;
+    }
+
     private gap2(from: Actor, t: Actor): number {
         const p = this.aimAt(t, from.x, from.z);
         const dx = p.x - from.x;
@@ -10750,6 +10816,8 @@ export class BattleSim {
         const yaw = detAtan2(ux, uz);
         const view = carrier.unit.view;
         if (c.host) {
+            // a tower model lets its own hatch down instead (its fire clip, held while docked: animateActor)
+            if (instancedSkinOf(carrier.unit.type.modelId ?? carrier.unit.type.id)?.clips.fire) return;
             // hinged at the tower's front, it lands on the wall
             const off = carrier.radius;
             const m = buildBridge(Math.max(2, Math.abs((c.wall.x - carrier.x) * ux + (c.wall.z - carrier.z) * uz) - off + 0.5));

@@ -415,6 +415,8 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
 
     prevBtn.addEventListener('click', () => step(-1));
     nextBtn.addEventListener('click', () => step(1));
+    // the name itself is a big "next" too
+    unitName.addEventListener('click', () => step(1));
     resetBtn.addEventListener('click', () => {
         write(defaultLoadout());
         render();

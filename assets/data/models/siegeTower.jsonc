@@ -1,0 +1,23 @@
+// Siege Tower — Tripo segmented mesh (misc/model-viewer/raw/siege-tower.glb, hatch toward +Z there, 4K
+// texture) rigged by scripts/glb-rig-siege-tower.mjs: every part on one rigid bone — four wheels (with
+// their hub caps), the hatch at the top of the front face, the tower — turned so the hatch faces +X
+// (like the ram), then textures 1024² WebP, Draco. GPU-skinned in the instance pools.
+// Size: fitted to the procedural tower's height (4.0) × meshScale 2.6 (10.4 tall).
+{
+    "file": "models/units/siegetower.glb",
+    "instancedSkin": true,
+    // sits on the slope: axles at x 0.148 / −0.176, wheels at z ±0.229 (GLB units)
+    "groundConform": { "length": 0.324, "width": 0.458 },
+    // a track under each wheel as it rolls
+    "hoofprints": { "bones": ["Wheel_FL", "Wheel_FR", "Wheel_BL", "Wheel_BR"], "size": 0.07, "strength": 0.3, "track": true },
+    "animation": {
+        // the wheels (r 0.093) roll one turn per loop: stride = 2π r, so they turn with the ground
+        "walk": { "clip": "walk", "stride": 0.58 },
+        "idle": { "clip": "idle" },
+        // the hatch drops to level and stays down: held while the tower's bridge lies on a wall
+        // (it IS the bridge: the procedural one is left out for a tower with this clip)
+        "fire": { "clip": "fire" },
+        // the wheels buckle, the tower topples backward — no turn toward the blow
+        "death": { "clip": "death", "turn": false },
+    },
+}

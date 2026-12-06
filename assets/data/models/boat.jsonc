@@ -1,0 +1,21 @@
+// Archer boat: the archer's own rigged model (assets/models/units/archer.glb, its clips) with the
+// Tripo boat (misc/model-viewer/raw/boat.glb, bow along −x there) welded to his Root bone by
+// scripts/glb-attach.mjs — bow turned to his front (+Z), the inner floor (y 0.046) under his feet,
+// 1.4 archer heights long — then one material (glb-merge-materials, 2048 atlas, base colour only),
+// textures 1024² WebP, Draco. Faces +Z in the GLB, hence yawDeg 90 (like the archer).
+//
+// scale: the GLB (1.064 tall: boat floor 0.064 under his feet + the archer) is fitted to the
+// procedural boat's height (3.3, mast top) × this × meshScale 1.6 — 0.816 makes the archer in it as
+// tall as an archer on foot (4.05).
+{
+    "file": "models/units/boat.glb",
+    "yawDeg": 90,
+    "scale": 0.816,
+    "instancedSkin": true,
+    "animation": {
+        // the boat moves, he stands: his idle while it goes, too
+        "walk": { "clip": "idle" },
+        "idle": { "clip": "idle" },
+        "fire": { "clip": "fire" },
+    },
+}

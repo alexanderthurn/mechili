@@ -7,7 +7,7 @@
     "secret": true, // still being tuned: in the unlock dialog only after Shift+P; never the AI
     "footprint": { "cols": 3, "rows": 3 },
     "formation": { "cols": 1, "rows": 1 },
-    "meshScale": 2.1,
+    "meshScale": 2.6, // its hatch (0.7 of its height) at the crown of a level 3 wall
     "targets": { "ground": true, "air": false },
     "collisionRadius": 2.4,
     "height": 8.4, // as drawn: it wades water up to half of it, deeper it drowns
@@ -18,6 +18,7 @@
     ],
     "bridge": true,
     "sandWeight": 1.1,
+    "hoofprints": true, // a track under each wheel (models/siegeTower.jsonc) instead of a body-wide wear trail
     "deathWear": "ash",
     "deathAshScorch": { "radius": 1, "strength": 0.2 },
     "burn": { "takenMult": 3 }, // timber

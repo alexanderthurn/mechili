@@ -1,0 +1,35 @@
+// Boat: an archer in a rowing boat. Placed only on water and keeps to it — stops at the shore, never
+// drowns, frozen in while the water is ice. First stats, not balanced yet.
+{
+    "id": "boat",
+    "name": "Archer Boat",
+    "cost": 150,
+    "unlockCost": 50,
+    "secret": true, // still being tried: in the unlock dialog only after Shift+P; never the AI
+    "boat": true,
+    "footprint": { "cols": 2, "rows": 2 },
+    "formation": { "cols": 1, "rows": 1 },
+    "meshScale": 1.6,
+    "targets": { "ground": true, "air": true },
+    "collisionRadius": 1.6,
+    "height": 4.8, // as drawn (boats never drown: UnitType.boat)
+    "soundSize": "medium",
+    "colliders": [{ "y": 0.9, "r": 1.1 }],
+    "projectileSpeed": 100,
+    "projectileStyle": "arrow",
+    "projectileBallistic": true,
+    "projectileLaunchHeightFrac": 0.72, // his bow, not the boat's floor
+    "sandWeight": 0,
+    "deathWear": "ash",
+    "burn": { "takenMult": 2 }, // timber
+    "hp": 450,
+    "damage": 65,
+    "range": 45,
+    "attackInterval": 1.4,
+    "speed": 4,
+    "turnRate": 2,
+    "walkLean": 0,
+    "proceduralModel": "boat",
+    "talents": ["armor"],
+    "talentSlots": 1,
+}

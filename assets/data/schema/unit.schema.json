@@ -541,6 +541,10 @@
           "type": "boolean",
           "description": "A ram: goes for the enemy's walls and buildings, not for units — first a wall its seat marked, then the nearest wall or gate it can walk to, then buildings. Only when none of these is left does it turn on units."
         },
+        "boat": {
+          "type": "boolean",
+          "description": "A boat: placed only on water and keeps to it (sim: water.ts pushOntoWater) — it stops at the shore, never drowns, and frozen water holds it fast until the ice melts. It floats on the surface (BOAT_KEEL_Y), however deep the water."
+        },
         "bridge": {
           "type": "boolean",
           "description": "A rolling tower: rolls to the nearest enemy wall (a marked one first; no gates) and stops there for as long as both stand. Its side's small ground units then cross the wall over it."
@@ -1211,6 +1215,7 @@
         "wizard",
         "ballista",
         "ram",
+        "boat",
         "siegeTower",
         "crowRider",
         "bat",

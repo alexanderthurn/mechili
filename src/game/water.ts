@@ -264,3 +264,65 @@ export function waterCrossable(w: WaterMap): boolean {
     }
     return false;
 }
+
+/**
+ * a boat's keel: this far under the water table its hull floats (render and aim — see UnitType.boat).
+ * Shallow: the boat model's floor dips to 0.14 over its keel between the ribs, and must stay above
+ * the water even at the bottom of its bob (else the water's surface shows inside the hull)
+ */
+export const BOAT_KEEL_Y = WATER_TABLE_Y - 0.06;
+
+/**
+ * A boat (UnitType.boat) keeps to the water: (p.x, p.z) on dry ground — or a ford — goes back onto
+ * the nearest open water, a hair inside it. That is all that stops it at the shore: it steers for
+ * its foe as anyone does, and the land turns it back. With no open water left (frozen over) it
+ * stays where it is.
+ */
+export function pushOntoWater(w: WaterMap, p: { x: number; z: number }, r = 0): void {
+    const c0 = Math.floor((p.x + w.halfW) / TILE);
+    const r0 = Math.floor((p.z + w.halfH) / TILE);
+    if (tileStep(w, c0, r0) > 0) {
+        keepOffShore(w, p, c0, r0, Math.min(r, TILE / 2 - 0.05));
+        return;
+    }
+    let best = Infinity;
+    let bx = 0;
+    let bz = 0;
+    const most = w.cols + w.rows;
+    // rings of tiles outward, until no nearer water can come (none further than the reach below)
+    for (let k = 1; k <= Math.min(most, 3) && (k - 1) * TILE < best; k++) {
+        for (let rr = r0 - k; rr <= r0 + k; rr++) {
+            const edge = rr === r0 - k || rr === r0 + k;
+            for (let cc = c0 - k; cc <= c0 + k; cc += edge ? 1 : 2 * k) {
+                if (cc < 0 || rr < 0 || cc >= w.cols || rr >= w.rows || w.deep[rr * w.cols + cc]! === 0) continue;
+                const x0 = cc * TILE - w.halfW;
+                const z0 = rr * TILE - w.halfH;
+                // its nearest point, a little inside the tile
+                const nx = Math.max(x0 + 0.05, Math.min(x0 + TILE - 0.05, p.x));
+                const nz = Math.max(z0 + 0.05, Math.min(z0 + TILE - 0.05, p.z));
+                const d = hypot(nx - p.x, nz - p.z);
+                if (d < best) {
+                    best = d;
+                    bx = nx;
+                    bz = nz;
+                }
+            }
+        }
+    }
+    // no open water near (frozen in, a hole melted far off): it stays — it never leaps across land
+    if (best > 2 * TILE) return;
+    p.x = bx;
+    p.z = bz;
+    pushOntoWater(w, p, r);
+}
+
+/** a boat whose centre is on water in tile (c0, r0): its hull `inset` off the land beside it, along x and z */
+function keepOffShore(w: WaterMap, p: { x: number; z: number }, c0: number, r0: number, inset: number): void {
+    if (inset <= 0) return;
+    const x0 = c0 * TILE - w.halfW;
+    const z0 = r0 * TILE - w.halfH;
+    if (p.x - x0 < inset && tileStep(w, c0 - 1, r0) === 0) p.x = x0 + inset;
+    else if (x0 + TILE - p.x < inset && tileStep(w, c0 + 1, r0) === 0) p.x = x0 + TILE - inset;
+    if (p.z - z0 < inset && tileStep(w, c0, r0 - 1) === 0) p.z = z0 + inset;
+    else if (z0 + TILE - p.z < inset && tileStep(w, c0, r0 + 1) === 0) p.z = z0 + TILE - inset;
+}

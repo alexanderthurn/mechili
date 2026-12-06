@@ -620,6 +620,8 @@ ${chatFloatStyles(u, pc, ec)}
 }
 .mechili-loadout .lo-unitname {
     flex: 1;
+    cursor: pointer;
+    user-select: none;
     font-size: clamp(22px, 2.6vw, 34px);
     font-weight: bold;
     letter-spacing: 1px;

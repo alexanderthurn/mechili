@@ -355,7 +355,7 @@ export class EditorSession {
         const warn = (message: string) => issues.push({ level: 'warning', message } as ScenarioIssue);
         const wet = this.host.board.placement
             .allUnits()
-            .filter((u) => !u.gridless && u.pinnedY === null && !isFixture(u) && !u.type.flying && waterStepAt(water, u.world.x, u.world.z) > wadeStep((u.type.height ?? u.type.collisionRadius * 2) / 2));
+            .filter((u) => !u.gridless && u.pinnedY === null && !isFixture(u) && !u.type.flying && !u.type.boat && waterStepAt(water, u.world.x, u.world.z) > wadeStep((u.type.height ?? u.type.collisionRadius * 2) / 2));
         if (wet.length > 0) {
             warn(t('editor:waterUnits', { defaultValue: '{{n}} standing in water: {{names}}', n: wet.length, names: [...new Set(wet.map((u) => u.type.name))].join(', ') }));
         }

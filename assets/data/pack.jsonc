@@ -21,6 +21,7 @@
         "ballista",
         "siegeTower", // new: small units cross enemy walls over it; no model yet (procedural)
         "ram", // new: breaks walls and buildings; no model yet (procedural), still being tuned
+        "boat", // new: an archer boat, water only; no model yet (procedural), still being tried
         "shield",
         "rocket",
         "wall",
