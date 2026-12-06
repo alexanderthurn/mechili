@@ -579,7 +579,7 @@
         },
         "posts": {
           "type": "number",
-          "description": "a wall: how many of its posts are manned (its posts' unit type)"
+          "description": "a wall: how many of its posts are manned (its posts' unit type); a carrier (UnitType.mount): its riders"
         },
         "marked": {
           "type": "boolean",

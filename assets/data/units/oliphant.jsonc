@@ -1,0 +1,48 @@
+{
+    // Oliphant: a war elephant as big as the brazen bull. It walks to the nearest foe and strikes
+    // in melee with its tusks, like any other melee unit. Archers are bought into its basket (up to
+    // four, each at an archer's price, like a wall's posts); they ride along and shoot from up
+    // there, nobody aims at them, and they fall with it. Empty when bought.
+    // First stats.
+    "id": "oliphant",
+    "name": "Oliphant",
+    "cost": 250,
+    "unlockCost": 150,
+    "footprint": { "cols": 4, "rows": 4 },
+    "formation": { "cols": 1, "rows": 1 },
+    "meshScale": 16.24, // 13.8 to the basket's top like the bull (0.85 dwarf probe × 16.24): 16.9 long, 7.1 wide
+    "burn": { "takenMult": 1 },
+    "targets": { "ground": true, "air": false },
+    "collisionRadius": 4.0, // a circle like the bull's — head and rump reach past it
+    "height": 13.8, // as drawn: it wades water up to half of it, deeper it drowns
+    "gateHuge": true,
+    "hoofprints": true, // its feet print the ground (models/oliphant.jsonc), instead of a wear trail
+    "soundSize": "large",
+    // × meshScale: the body ≈ r 4 at 6 high, the head and basket ≈ r 3.2 at 9 high (world)
+    "colliders": [
+        { "y": 0.37, "r": 0.25 },
+        { "y": 0.55, "r": 0.2 },
+    ],
+    "sandWeight": 1.4,
+    "hp": 4500,
+    "damage": 220,
+    "range": 4, // the tusks reach past its circle (the head ends 8.5 ahead of its centre)
+    "attackInterval": 1.5,
+    "meleeHitDelay": 0.64, // the tusk blow lands 0.64 s into the fire clip
+    "speed": 6, // the trot (6.7 per 1.2 s loop as drawn) plays at about 1.1×: relaxed
+    "turnRate": 1.5,
+    "crushOnKill": true, // what it kills of the small ones is flattened
+    // the basket: four seats on the planks (GLB floor 0.706 × 16.91 = 11.9 up, its middle 2.8
+    // behind the centre, 3.7 wide and 4.5 deep inside)
+    "mount": {
+        "unitTypeId": "archer",
+        "seats": [
+            { "fwd": -1.75, "side": -0.95, "up": 11.9 },
+            { "fwd": -3.85, "side": 0.95, "up": 11.9 },
+            { "fwd": -1.75, "side": 0.95, "up": 11.9 },
+            { "fwd": -3.85, "side": -0.95, "up": 11.9 },
+        ],
+    },
+    "proceduralModel": "dwarf", // stand-in until the GLB loads
+    "talentSlots": 2,
+}

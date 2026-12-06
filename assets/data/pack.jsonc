@@ -23,7 +23,8 @@
         "ram", // new: breaks walls and buildings, still being tuned
         "boat", // new: an archer boat, water only, still being tried
         "monk", // new: converts like the wizard, Healing Prayer as a talent; still being tuned
-        "knight", // new: mounted knights, melee cavalry; still being tuned
+        "knight", // mounted knights, melee cavalry
+        "oliphant", // a war elephant that tramples on; archers bought into its basket
         "shield",
         "rocket",
         "wall",

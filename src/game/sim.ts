@@ -55,6 +55,7 @@ import {
 import { ownedCleaveTechs, ownedOnKillTechs, ownedProduceTechs, techsForUnit, type Loadout } from './techCatalog';
 import {
     isFixture,
+    mountSeatAt,
     DEPLOY_AIR_Y,
     STRONGHOLD_ARCHER_FOV_HALF,
     bloodColorOf,
@@ -460,6 +461,11 @@ export interface Actor {
      * still reach it. Set at battle start from its host.
      */
     unaimable?: boolean;
+    /**
+     * Riding a carrier (UnitType.mount, the oliphant's basket): its seat there — carried along
+     * each step ({@link BattleSim.carryRiders}). Set at battle start from its host.
+     */
+    ride?: { host: Actor; slot: number };
     /** last sim-step displacement — used to lead ballistic shots */
     mvX: number;
     mvZ: number;
@@ -812,6 +818,7 @@ class ActorRecord {
         this.gateHugeIn = undefined;
         this.cover = undefined;
         this.unaimable = undefined;
+        this.ride = undefined;
         this.rootedUntil = undefined;
         this.crushHitAt = undefined;
         this.scrapeAt = undefined;
@@ -2232,7 +2239,12 @@ export class BattleSim {
             const posts = host.type.wall?.posts;
             if (posts) a.cover = posts.cover;
             else a.unaimable = true;
+            if (host.type.mount && a.unit.strongholdArcherSlot !== null) {
+                const carrier = this.actors.find((b) => b.unit === host);
+                if (carrier) a.ride = { host: carrier, slot: a.unit.strongholdArcherSlot };
+            }
         }
+        this.carryRiders();
 
         // flank tax: packs standing on the flanks spawn slowly this battle —
         // paid exactly once ever (attempting counts, even if the pack dies
@@ -3412,6 +3424,8 @@ export class BattleSim {
             if (!t.alive || t === a) continue;
             if (t.unit.type.extra) continue;
             if (actorTeam(t) === team) continue;
+            // up in a carrier's basket: out of a ground swing's reach
+            if (t.ride && a.altitude === 0) continue;
             const reach = radius + a.radius + t.radius;
             if (hypot(t.x - a.x, t.z - a.z) <= reach && !this.wallBlocksMelee(a, t)) hits.push(t);
         }
@@ -5299,7 +5313,8 @@ export class BattleSim {
         const stepDist = Math.hypot(a.x - a.prevX, a.z - a.prevZ);
         const stepDt = this.prevStepDt || BattleSim.STEP;
         const nominal = a.unit.type.speed * stepDt;
-        const moving = nominal > 1e-6 ? Math.min(1, stepDist / nominal) : 0;
+        // a rider is carried (Actor.ride): it stands in the basket, it doesn't walk
+        const moving = nominal > 1e-6 && !a.ride ? Math.min(1, stepDist / nominal) : 0;
         const yaw = a.mesh.rotation.y;
 
         // ground units stride, roll, and lean forward as they walk; flyers keep
@@ -5386,7 +5401,8 @@ export class BattleSim {
             const fromY = worldHeightAt(a.rx, a.rz) + DEPLOY_AIR_Y;
             // Free-flight altitude changes every sim step — lerp like xz or it
             // stutters at SIM_HZ. Layer flyers keep a fixed ceiling so raw is fine.
-            const alt = a.unit.type.freeFlight
+            // (a rider rises and falls with its carrier on the hills: lerped too)
+            const alt = a.unit.type.freeFlight || a.ride
                 ? a.prevAltitude + (a.altitude - a.prevAltitude) * this.alpha
                 : a.altitude;
             const hoverY = fromY + (alt - fromY) * lift;
@@ -5491,7 +5507,7 @@ export class BattleSim {
                 // turning on the spot steps too: its feet travel the turn's arc (about twice its
                 // collision radius out), so the legs walk instead of the body sliding round on them
                 const turnArc = Math.abs(wrapPi(a.facing - a.prevFacing)) * a.radius * TURN_STEP_REACH;
-                const speedRatio = nominal > 1e-6 ? (stepDist + turnArc) / nominal : 0;
+                const speedRatio = nominal > 1e-6 ? ((a.ride ? 0 : stepDist) + turnArc) / nominal : 0;
                 driveGroundSkin(a.mesh, { dead, moving, speedRatio, airborne: a.altitude > 0, rate: skinWalkRate(skin, a.unit.type.speed, a.mesh.scale.x, walkRateAtFullSpeed(a.unit.type)) }, skin);
             }
         }
@@ -5655,6 +5671,10 @@ export class BattleSim {
                     : undefined,
             ...(this.crushingVehicle && !t.structure ? { squash: this.crushingVehicle } : {}),
         });
+        if (t.mount) {
+            // its riders fall with it — no killer: the one who felled the carrier earned it
+            for (const r of this.actors) if (r.alive && r.ride?.host === target) this.kill(r, null, r.maxHp, undefined, true);
+        }
         if (t.structure) {
             if (razed) target.unit.razed = true;
             target.unit.markDestroyed(knockDir ?? undefined, {
@@ -6190,6 +6210,7 @@ export class BattleSim {
         this.resolveOverlaps();
         add('overlaps');
 
+        this.carryRiders();
         // seat hit volumes on the terrain before bullets fly this step
         for (const a of this.actors) {
             if (a.alive) a.footY = this.feetY(a);
@@ -6210,6 +6231,23 @@ export class BattleSim {
         // the next one rather than reaching halfway across the board instantly
         this.stepCollapseFronts();
         this.prevStepDt = dt;
+    }
+
+    /**
+     * Riders (Actor.ride) onto their seats on their carriers as those stand now: position and
+     * height (they keep their own facing, to aim). Deterministic: sim state, det trig.
+     */
+    private carryRiders(): void {
+        for (const a of this.actors) {
+            const ride = a.ride;
+            if (!a.alive || !ride) continue;
+            const h = ride.host;
+            const spot = mountSeatAt(h.unit.type, ride.slot, h.x, h.z, this.feetY(h), h.facing);
+            if (!spot) continue;
+            a.x = spot.x;
+            a.z = spot.z;
+            a.altitude = spot.y;
+        }
     }
 
     /**

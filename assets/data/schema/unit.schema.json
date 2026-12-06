@@ -176,6 +176,44 @@
           ],
           "additionalProperties": false
         },
+        "mount": {
+          "type": "object",
+          "properties": {
+            "unitTypeId": {
+              "type": "string",
+              "description": "type posted on each seat (looked up in the match's type registry)"
+            },
+            "seats": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fwd": {
+                    "type": "number"
+                  },
+                  "side": {
+                    "type": "number"
+                  },
+                  "up": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "fwd",
+                  "side",
+                  "up"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "unitTypeId",
+            "seats"
+          ],
+          "additionalProperties": false,
+          "description": "Riders bought onto it (the oliphant's basket): like a wall's posts — each one a purchase at the rider type's price — but they ride along. They stand at `seats` (world units in the carrier's own frame: `fwd` ahead, `side` to its right, `up` above its feet), shoot from there, nobody aims at them, and they fall with it. A carrier with riders stays where it was put (as a wall with posts)."
+        },
         "buyable": {
           "type": "boolean",
           "description": "When `false`, players and the AI cannot buy or unlock this type from the shop. Omit or `true` = eligible (still subject to unlock / extras). Horde-only units set this false; a type may be both shop and horde."

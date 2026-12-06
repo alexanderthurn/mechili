@@ -38,7 +38,7 @@ export interface SceneUnit {
     level: number;
     /** runes on this pack */
     items?: string[];
-    /** a wall: how many of its posts are manned (its posts' unit type) */
+    /** a wall: how many of its posts are manned (its posts' unit type); a carrier (UnitType.mount): its riders */
     posts?: number;
     /** an enemy wall: the other side's target mark on it (Unit.targetBy, its first seat) */
     marked?: boolean;

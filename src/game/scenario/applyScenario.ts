@@ -5,7 +5,7 @@
  * ids come out the same on every client and on every resume or replay. Runs in
  * the Game constructor before any logged action is applied.
  */
-import { spawnGarrisonPost, spawnWallPost } from '../actions';
+import { spawnGarrisonPost, spawnMountPost, spawnWallPost } from '../actions';
 import type { TypeRegistry } from '../content/typeRegistry';
 import type { PlacementController } from '../placement';
 import type { SeatId } from '../seats';
@@ -98,9 +98,13 @@ export function applyScenario(host: ScenarioHost, def: ScenarioDef): AppliedScen
             if (placed.level > 1) setLevel(unit, placed.level);
             // after the level: the posts stand on its walkway's (level) height
             const posts = type.wall?.posts;
-            const postedType = posts ? host.types.byId(posts.unitTypeId) : null;
+            const postedId = posts?.unitTypeId ?? type.mount?.unitTypeId;
+            const postedType = postedId ? host.types.byId(postedId) : null;
             for (let i = 0; postedType && team !== 'horde' && i < (placed.posts ?? 0); i++) {
-                if (!spawnWallPost(host.placement, postedType, unit, team, host.primarySeat(team))) break;
+                const spawned = type.mount
+                    ? spawnMountPost(host.placement, postedType, unit, team, host.primarySeat(team))
+                    : spawnWallPost(host.placement, postedType, unit, team, host.primarySeat(team));
+                if (!spawned) break;
             }
             if (placed.marked && team !== 'horde') {
                 unit.targetBy[host.primarySeat(team === 'player' ? 'enemy' : 'player')] = !(type.target ?? true);

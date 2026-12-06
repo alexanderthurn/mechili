@@ -176,7 +176,7 @@ export function normalizeScenario(raw: unknown, types: TypeRegistry): Normalized
         }
         if (u.level < 1) error(`${where}: level must be at least 1`);
         if (u.posts !== undefined) {
-            const slots = type.wall?.posts?.count ?? 0;
+            const slots = type.wall?.posts?.count ?? type.mount?.seats.length ?? 0;
             if (u.posts < 0 || u.posts > slots) error(`${where}: posts ${u.posts} but it has ${slots}`);
         }
         if (u.items) {

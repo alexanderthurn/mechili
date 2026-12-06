@@ -57,8 +57,11 @@ import type { TechTree } from './tech';
 import { isSecondarySeat, primarySeatOf, seatIdsOf, type SeatDef, type SeatId } from './seats';
 import { colorForUnit } from './colors';
 import { detAtan2 } from './detMath';
+import { worldHeightAt } from './map';
+import { GROUND_UNIT_Y } from './groundQuality';
 import {
     isFixture,
+    mountSeatAt,
     strongholdArcherSlotWorld,
     wallPostWorld,
     levelBasisOf,
@@ -1205,18 +1208,23 @@ export class ActionDispatcher {
                 return true;
             }
             case 'buyWallPost': {
+                // a wall's walkway post, or a seat on a carrier (UnitType.mount: the oliphant's basket)
                 const wall = placement.unitById(action.unitId);
+                const mount = wall?.type.mount;
                 const posts = wall?.type.wall?.posts;
-                if (!wall || !posts || wall.team !== action.team || wall.seat !== seat || !wall.wallWalk) return false;
-                const postedType = this.ctx.types.byId(posts.unitTypeId);
-                if (!postedType || freeWallPost(placement, wall) < 0) return false;
+                if (!wall || wall.destroyed || wall.team !== action.team || wall.seat !== seat) return false;
+                if (!mount && (!posts || !wall.wallWalk)) return false;
+                const postedType = this.ctx.types.byId(mount ? mount.unitTypeId : posts!.unitTypeId);
+                if (!postedType || (mount ? freeMountSeat(placement, wall) : freeWallPost(placement, wall)) < 0) return false;
                 // a posted unit is a bought pack: one of the round's buys, at its own price
                 // — unless the match's Posted units setting makes them passive
                 const rules = postedUnitsRules(this.ctx.postedUnits);
                 if (rules.takesBuy && !this.deploySlotFree(seat)) return false;
                 const cost = postPrice(this.ctx.types, wall.type, this.ctx.postedUnits);
                 if (!economy.spend(seat, cost)) return false;
-                const archer = spawnWallPost(placement, postedType, wall, action.team, seat);
+                const archer = mount
+                    ? spawnMountPost(placement, postedType, wall, action.team, seat)
+                    : spawnWallPost(placement, postedType, wall, action.team, seat);
                 if (!archer) {
                     economy.credit(seat, cost);
                     return false;
@@ -2499,6 +2507,41 @@ export function spawnWallPost(
     archer.pinnedY = spot.y;
     archer.seatMembers();
     return archer;
+}
+
+/** a carrier's first empty seat (UnitType.mount), or −1 when all are taken */
+export function freeMountSeat(placement: PlacementController, host: Unit): number {
+    const seats = host.type.mount?.seats;
+    if (!seats) return -1;
+    const taken = new Set<number>();
+    for (const u of placement.allUnits()) {
+        if (u.hostUnitId === host.id && u.strongholdArcherSlot !== null) taken.add(u.strongholdArcherSlot);
+    }
+    for (let i = 0; i < seats.length; i++) if (!taken.has(i)) return i;
+    return -1;
+}
+
+/**
+ * Seat `postedType` on a carrier's next empty seat (the oliphant's basket): pinned to the seat
+ * as the carrier stands in deployment; in battle the sim carries it along (BattleSim.carryRiders).
+ * Null when every seat is taken.
+ */
+export function spawnMountPost(
+    placement: PlacementController,
+    postedType: UnitType,
+    host: Unit,
+    team: Team,
+    seat: SeatId,
+): Unit | null {
+    const slot = freeMountSeat(placement, host);
+    const spot = slot >= 0 ? mountSeatAt(host.type, slot, host.world.x, host.world.z, worldHeightAt(host.world.x, host.world.z) + GROUND_UNIT_Y, host.facing) : null;
+    if (!spot) return null;
+    const rider = placement.spawnAtWorld(postedType, spot.x, spot.z, team, seat);
+    rider.strongholdArcherSlot = slot;
+    rider.hostUnitId = host.id;
+    rider.pinnedY = spot.y;
+    rider.seatMembers();
+    return rider;
 }
 
 /**

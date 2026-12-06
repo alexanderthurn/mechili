@@ -284,7 +284,7 @@ export interface SelectionInfo {
     /** the Stronghold's moat (moat.ts); `blocked`: something not mine stands in the ring; `sinks`: how many of mine stand in its water (they may drown) */
     moat?: { cost: number; affordable: boolean; built: boolean; blocked: boolean; sinks: number };
     /** experiment: archers posted on that walkway */
-    wallPosts?: { cost: number; owned: number; max: number; affordable: boolean };
+    wallPosts?: { cost: number; owned: number; max: number; affordable: boolean; basket?: boolean };
     /** a wall of mine: turn it into a gate (`typeId`, one way); `archers`: posted archers would go */
     makeGate?: { typeId: string; cost: number; affordable: boolean; archers: boolean };
     /** an enemy wall: whether my units go for it (my target mark) — offered while I deploy */
@@ -3453,12 +3453,20 @@ export class Hud {
             tiles.push({
                 data: 'data-wallpost="1"',
                 icon: 'spec-archer',
-                title: t('hud:wallPosts', { n: wp.owned, m: wp.max, defaultValue: 'Wall archers {{n}}/{{m}}' }),
-                desc: full
-                    ? t('hud:wallPostsFull', { defaultValue: 'Every post on this walkway is manned.' })
-                    : t('hud:wallPostsDesc', {
-                          defaultValue: 'Post an archer on the walkway: he shoots over the wall and falls with it.',
-                      }),
+                title: wp.basket
+                    ? t('hud:basketPosts', { n: wp.owned, m: wp.max, defaultValue: 'Basket archers {{n}}/{{m}}' })
+                    : t('hud:wallPosts', { n: wp.owned, m: wp.max, defaultValue: 'Wall archers {{n}}/{{m}}' }),
+                desc: wp.basket
+                    ? full
+                        ? t('hud:basketPostsFull', { defaultValue: 'The basket is full.' })
+                        : t('hud:basketPostsDesc', {
+                              defaultValue: 'Put an archer in the basket: he rides along, shoots from up there and falls with the oliphant.',
+                          })
+                    : full
+                      ? t('hud:wallPostsFull', { defaultValue: 'Every post on this walkway is manned.' })
+                      : t('hud:wallPostsDesc', {
+                            defaultValue: 'Post an archer on the walkway: he shoots over the wall and falls with it.',
+                        }),
                 cost: full ? 0 : wp.cost,
                 state: full ? 'owned' : wp.affordable ? 'buy' : 'locked',
             });

@@ -108,6 +108,63 @@ const joint = (name) => {
     console.log(`rebound: head armour ${counts.head}, basket ${counts.basket}, tusks ${counts.tusks} vertices`);
 }
 
+// 2b. the basket has no floor (looking in, one saw the elephant's back 6 cm below): a plank floor
+// just above the frame's bottom rail, bound to the back, textured with the inner front wall's
+// planks (that wall's UV chart: its x runs along v, its height along u — the floor's z takes u)
+{
+    const skin = root.listSkins()[0];
+    const back = skin.listJoints().indexOf(joint('Back'));
+    const prim = root.listMeshes()[0].listPrimitives()[0];
+    const P = prim.getAttribute('POSITION');
+    const UV = prim.getAttribute('TEXCOORD_0');
+    const idx = prim.getIndices().getArray();
+    // the inner front wall: the vertical plane at z ≈ −0.033 between the rails
+    const wall = [];
+    const p = [];
+    const seen = new Set();
+    for (let t = 0; t < idx.length; t += 3) {
+        const tri = [idx[t], idx[t + 1], idx[t + 2]];
+        const pts = tri.map((i) => P.getElement(i, []));
+        if (pts.some((q) => Math.abs(q[2] + 0.033) > 0.002 || q[1] < 0.705 || q[1] > 0.8)) continue;
+        for (const i of tri) if (!seen.has(i)) seen.add(i), wall.push(i);
+    }
+    if (wall.length < 3) throw new Error('basket wall not found');
+    // linear fits: v from x, u from y over the wall's corners
+    let x0 = 9, x1 = -9, v0 = 0, v1 = 0, uMin = 9, uMax = -9;
+    for (const i of wall) {
+        P.getElement(i, p);
+        const [u, v] = UV.getElement(i, []);
+        if (p[0] < x0) (x0 = p[0]), (v0 = v);
+        if (p[0] > x1) (x1 = p[0]), (v1 = v);
+        uMin = Math.min(uMin, u);
+        uMax = Math.max(uMax, u);
+    }
+    const vAt = (x) => v0 + ((x - x0) / (x1 - x0)) * (v1 - v0);
+    const FLOOR = { y: 0.706, x0: -0.115, x1: 0.105, z0: -0.3, z1: -0.032 };
+    const corners = [
+        [FLOOR.x0, FLOOR.z0],
+        [FLOOR.x1, FLOOR.z0],
+        [FLOOR.x1, FLOOR.z1],
+        [FLOOR.x0, FLOOR.z1],
+    ];
+    const n = P.getCount();
+    const grow = (acc, extra) => {
+        const old = acc.getArray();
+        const next = new old.constructor(old.length + extra.length);
+        next.set(old);
+        next.set(extra, old.length);
+        acc.setArray(next);
+    };
+    grow(P, corners.flatMap(([x, z]) => [x, FLOOR.y, z]));
+    grow(prim.getAttribute('NORMAL'), corners.flatMap(() => [0, 1, 0]));
+    grow(UV, corners.flatMap(([x, z]) => [uMin + ((z - FLOOR.z0) / (FLOOR.z1 - FLOOR.z0)) * (uMax - uMin), vAt(x)]));
+    grow(prim.getAttribute('JOINTS_0'), corners.flatMap(() => [back, 0, 0, 0]));
+    grow(prim.getAttribute('WEIGHTS_0'), corners.flatMap(() => [1, 0, 0, 0]));
+    // counter-clockwise from above (+Y); the material is double-sided
+    grow(prim.getIndices(), [n, n + 2, n + 1, n, n + 3, n + 2]);
+    console.log(`basket floor: 2 triangles at y ${FLOOR.y}, planks from the front wall (u ${uMin.toFixed(3)}–${uMax.toFixed(3)})`);
+}
+
 // 3. clips
 const parentOf = new Map();
 for (const n of root.listNodes()) for (const c of n.listChildren()) parentOf.set(c, n);
@@ -181,8 +238,8 @@ function clip(name, duration, rot, move) {
 }
 
 
-// --- walk: a relaxed trot — diagonal pairs (FL + HR, then FR + HL), soft sinusoidal swings:
-// a planted foot sweeps from ahead to behind, the lifted pair folds its knees and comes through.
+// --- walk: a relaxed trot — diagonal pairs (FL + HR, then FR + HL): a planted foot glides from
+// ahead to behind at an even pace, the lifted pair comes through on a smooth curve.
 // Soles stay level. The body dips as the planted pair slants and rises as it stands upright.
 const WALK = 1.2;
 const FRONT_LEN = 0.381; // elbow → sole
@@ -193,25 +250,40 @@ const deg = Math.PI / 180;
 const HIND_AMP = Math.asin((FRONT_LEN * Math.sin(AMP * deg)) / HIND_LEN) / deg;
 // ground per loop: each pair is planted half the loop and sweeps 2 L sin(amp) meanwhile
 const STRIDE = 2 * 2 * FRONT_LEN * Math.sin(AMP * deg);
-const PHASE = { FL: 0, HR: 0, FR: Math.PI, HL: Math.PI };
+const PHASE = { FL: 0, HR: 0, FR: 0.5, HL: 0.5 };
+/**
+ * A leg at loop phase u: planted for the first half of its own loop, the foot gliding back at an
+ * even pace (the body walks on at an even pace, so a planted foot never slides); in the air for
+ * the second half, brought forward on a smooth curve that leaves and meets the ground at that
+ * same glide — it rises off behind still moving back and comes down still moving back, so no
+ * joint ever starts or stops with a jerk. `x` −1 forward … +1 back; `w` 0..1 through the swing.
+ */
+const legPhase = (side, u) => {
+    const q = (((u + PHASE[side] + 0.25) % 1) + 1) % 1;
+    if (q < 0.5) return { x: -1 + 4 * q, w: -1 };
+    const w = (q - 0.5) / 0.5;
+    // Hermite from +1 to −1 with the stance's glide (+2 per swing) at both ends
+    const w2 = w * w;
+    const w3 = w2 * w;
+    const x = (2 * w3 - 3 * w2 + 1) + 2 * (w3 - 2 * w2 + w) - (-2 * w3 + 3 * w2) + 2 * (w3 - w2);
+    return { x, w };
+};
 const legs = (out, u) => {
     for (const side of ['FL', 'FR', 'HL', 'HR']) {
         const fore = side[0] === 'F';
-        const a = TAU * u + PHASE[side];
-        const swing = Math.sin(a); // + = foot back
-        const lift = Math.max(0, -Math.cos(a)) ** 1.5; // swinging forward → off the ground
+        const { x, w } = legPhase(side, u);
+        const air = w >= 0;
+        const lift = air ? Math.sin(Math.PI * w) ** 1.5 : 0;
         // + X: the foot back (−Z)
-        let upper = (fore ? AMP : HIND_AMP) * swing - (fore ? 14 : 8) * lift;
-        let lower = 24 * lift;
+        let lower;
         if (fore) {
-            // a fore leg leaves the ground straight: it swings on back and up first, and only folds
-            // its knee as it comes through under the body (s: 0 lift-off behind … 1 landing ahead)
-            const s = lift > 0 ? (((a - Math.PI / 2) % TAU) + TAU) % TAU / Math.PI : 0;
-            const early = s > 0 && s < 0.45 ? Math.sin((Math.PI * s) / 0.45) : 0;
-            upper += 12 * early;
-            const f = Math.min(1, Math.max(0, (s - 0.12) / 0.88));
-            lower = 52 * Math.sin(Math.PI * f ** 1.15);
-        }
+            // a fore leg leaves the ground straight and only folds its knee as it comes through
+            const f = air ? Math.min(1, Math.max(0, (w - 0.12) / 0.88)) : 0;
+            lower = 52 * Math.sin(Math.PI * f ** 1.15) ** 1.3;
+        } else lower = 24 * lift;
+        // the upper leg leads the fold forward by about half of it, so the foot comes through on
+        // an even path instead of hanging back while the knee bends
+        const upper = (fore ? AMP : HIND_AMP) * x - (fore ? 4 : 3) * lift - 0.45 * lower;
         out[`${side}_Upper`] = [upper, 0, 0];
         out[`${side}_Lower`] = [lower, 0, 0];
         // the sole lies flat on the ground while planted; once off it the foot goes along with the
@@ -237,7 +309,9 @@ const walkPose = (u) => {
     return o;
 };
 // the planted pair slants by the same angle: the body sits L (1 − cos a) lower, a soft bob twice a loop
-const walkMove = (t) => [0, -FRONT_LEN * (1 - Math.cos(AMP * Math.sin((TAU * t) / WALK) * deg)), 0];
+// the planted pair slants as its feet glide: the body sits lowest (L (1 − cos amp)) as one pair
+// hands over to the other, highest with a pair upright — eased, with no kink at the hand-over
+const walkMove = (t) => [0, -FRONT_LEN * (1 - Math.cos(AMP * deg)) * 0.5 * (1 - Math.cos((2 * TAU * t) / WALK)), 0];
 clip('walk', WALK, (t) => walkPose(t / WALK), walkMove);
 
 // --- idle: ears fanning, the trunk swaying and curling, weight shifting, the tail swishing
@@ -259,16 +333,27 @@ clip('idle', IDLE, (t) => {
     };
 });
 
-// --- fire: it never stops for a blow — one walk loop, legs and all, while it rears its head
-// (trunk curled up, ears spread), then swings it down and up through the foe: the tusk blow at
-// 0.64 s. Same length as the walk loop, so the feet run on from one into the other.
+// --- fire: standing, it rears its head (trunk curled up, ears spread, weight back), then swings
+// it down and up through the foe: the tusk blow at 0.64 s. The fore legs brace into the blow.
 const FIRE = WALK;
 const FIRE_HIT = 0.64;
 clip(
     'fire',
     FIRE,
     (t) => {
-        const o = walkPose(t / FIRE);
+        const o = {};
+        // the weight goes back on the hind legs, then forward into the blow (fore knees give a little)
+        const brace = keys([[0, [0, 0, 0]], [0.44, [-5, 0, 0]], [0.64, [6, 0, 0]], [0.9, [3, 0, 0]], [1.2, [0, 0, 0]]], t)[0];
+        for (const side of ['FL', 'FR']) {
+            o[`${side}_Upper`] = [-brace, 0, 0];
+            o[`${side}_Lower`] = [Math.max(0, brace) * 1.5, 0, 0];
+            o[`${side}_Foot`] = [brace - Math.max(0, brace) * 1.5, 0, 0];
+        }
+        for (const side of ['HL', 'HR']) {
+            o[`${side}_Upper`] = [-brace * 0.6, 0, 0];
+            o[`${side}_Foot`] = [brace * 0.6, 0, 0];
+        }
+        o.Tail = [0, 10 * Math.sin((TAU * t) / FIRE), 0];
         const add = (name, list) => {
             const v = keys(list, t);
             const base = o[name] ?? [0, 0, 0];
@@ -286,7 +371,6 @@ clip(
         add('Chest', [[0, [0, 0, 0]], [0.44, [-4, 0, 0]], [0.64, [3, 0, 0]], [1.2, [0, 0, 0]]]);
         return o;
     },
-    walkMove,
 );
 
 // --- death: the fore legs fold, it sinks onto its chest, then rolls onto its left side (+X)

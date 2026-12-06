@@ -205,7 +205,7 @@ export class TypeRegistry {
      * quote different prices.
      */
     postCost(host: UnitType): number {
-        const id = host.garrison?.unitTypeId ?? host.wall?.posts?.unitTypeId;
+        const id = host.garrison?.unitTypeId ?? host.wall?.posts?.unitTypeId ?? host.mount?.unitTypeId;
         const posted = id ? this.byId(id) : null;
         return posted ? posted.cost : Number.POSITIVE_INFINITY;
     }

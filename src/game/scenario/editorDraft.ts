@@ -255,7 +255,7 @@ export function armyValue(
         const levels = Math.max(0, u.level - 1) * Math.round((type.levelBasis ?? type.cost) * prices.levelCostFactor);
         const runes = (u.items ?? []).reduce((sum, id) => sum + (types.rune(id)?.cardCost ?? 0), 0);
         // posted archers at their own price, like packs (TypeRegistry.postCost)
-        const posts = (u.posts ?? 0) * (type.wall?.posts ? types.postCost(type) : 0);
+        const posts = (u.posts ?? 0) * (type.wall?.posts || type.mount ? types.postCost(type) : 0);
         value[u.team] += type.cost + levels + runes + posts;
     }
     for (const side of ['player', 'enemy'] as const) {

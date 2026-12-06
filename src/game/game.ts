@@ -296,6 +296,7 @@ import { ownedCleaveTechs, ownedProduceTechs, selectedTechIds, techsForUnit, typ
 import { forEachPickSphere, rayMeshT, raySphereT } from './pick';
 import {
     hasAbility,
+    mountSeatAt,
     strongholdArcherSlotWorld,
     formationHeadcount,
     isPlayerBuyable,
@@ -2861,7 +2862,7 @@ export class Game {
         };
         this.hud.onBuyWallPost = () => {
             const unit = this.placement.selectedUnit;
-            if (!unit || this.phase !== 'build' || unit.team !== 'player' || !unit.type.wall) return;
+            if (!unit || this.phase !== 'build' || unit.team !== 'player' || (!unit.type.wall && !unit.type.mount)) return;
             this.dispatchPlayer({ kind: 'buyWallPost', team: 'player', unitId: unit.id });
         };
         this.hud.onGroupAction = (id) => this.runGroupAction(id);
@@ -10805,6 +10806,8 @@ export class Game {
         // face the identical fully-revealed board, so they agree by
         // construction.
         this.placement.refaceAll();
+        // riders onto their carriers' seats as those now face, before the sim reads them
+        this.reseatRiders();
         // oil/acid pour later as drips — baseline only for now (wards carve carry-over)
         const hazardPours = prepareHazardPours(
             {
@@ -12767,6 +12770,8 @@ export class Game {
         this.forgeFx.updateUnitStacks(gameDt, this.unitStacks(), this.scene);
         this.updateForgeFx(gameDt);
         this.reseatStrongholdArchers();
+        // riders follow their carrier's spot and facing while it is deployed (the sim carries them in battle)
+        if (this.phase !== 'battle') this.reseatRiders();
         this.updateStrongholdFlags();
         this.updateHordeMarkers();
 
@@ -13692,6 +13697,26 @@ export class Game {
             u.view.position.copy(u.world);
             u.pinnedY = spot.y;
             u.fovYaw = garrisonFovYaw(keep, spot);
+            u.seatMembers();
+        }
+    }
+
+    /**
+     * Every rider (a carrier's seat, UnitType.mount: archers in the oliphant's basket) onto its
+     * seat as its carrier now stands and faces. Log-derived inputs (the carrier's world and facing),
+     * so every peer agrees; the sim carries them on from there.
+     */
+    private reseatRiders(): void {
+        for (const u of this.placement.allUnits()) {
+            if (u.hostUnitId === null || u.strongholdArcherSlot === null) continue;
+            const host = this.placement.unitById(u.hostUnitId);
+            if (!host?.type.mount) continue;
+            const spot = mountSeatAt(host.type, u.strongholdArcherSlot, host.world.x, host.world.z, worldHeightAt(host.world.x, host.world.z) + GROUND_UNIT_Y, host.facing);
+            if (!spot) continue;
+            if (u.world.x === spot.x && u.world.z === spot.z && u.pinnedY === spot.y) continue;
+            u.world.set(spot.x, 0, spot.z);
+            u.view.position.copy(u.world);
+            u.pinnedY = spot.y;
             u.seatMembers();
         }
     }

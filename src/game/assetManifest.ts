@@ -2962,6 +2962,7 @@ const RAW = import.meta.glob(
         '../../assets/models/units/monk.glb',
         '../../assets/models/units/mortar.glb',
         '../../assets/models/units/ogre.glb',
+        '../../assets/models/units/oliphant.glb',
         '../../assets/models/units/prismcannon.glb',
         '../../assets/models/units/ram.glb',
         '../../assets/models/units/research-center.glb',

@@ -106,5 +106,8 @@
   },
   "knight": {
     "name": "Ritter"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

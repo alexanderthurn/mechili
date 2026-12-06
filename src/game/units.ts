@@ -672,6 +672,18 @@ export interface UnitType {
         outwardOnly?: boolean;
     };
     /**
+     * Riders bought onto it (the oliphant's basket): like a wall's posts — each one a
+     * purchase at the rider type's price — but they ride along. They stand at `seats`
+     * (world units in the carrier's own frame: `fwd` ahead, `side` to its right, `up`
+     * above its feet), shoot from there, nobody aims at them, and they fall with it.
+     * A carrier with riders stays where it was put (as a wall with posts).
+     */
+    mount?: {
+        /** type posted on each seat (looked up in the match's type registry) */
+        unitTypeId: string;
+        seats: readonly { fwd: number; side: number; up: number }[];
+    };
+    /**
      * When `false`, players and the AI cannot buy or unlock this type from
      * the shop. Omit or `true` = eligible (still subject to unlock / extras).
      * Horde-only units set this false; a type may be both shop and horde.
@@ -1697,6 +1709,28 @@ export function wallPostWorld(wall: Unit, slot: number): { x: number; y: number;
         y: worldHeightAt(lineX, lineZ) + top * height,
         z: lineZ + backZ * posts.back,
     };
+}
+
+/**
+ * Where rider `slot` of a carrier (UnitType.mount) stands, at `facing` (sim yaw, rest forward −Z)
+ * with its feet at `feetY`. Deterministic (detSin/detCos). Null when it has no such seat.
+ */
+export function mountSeatAt(
+    type: UnitType,
+    slot: number,
+    x: number,
+    z: number,
+    feetY: number,
+    facing: number,
+): { x: number; y: number; z: number } | null {
+    const seat = type.mount?.seats[slot];
+    if (!seat) return null;
+    const fx = -detSin(facing);
+    const fz = -detCos(facing);
+    // its right: forward turned a quarter clockwise seen from above
+    const rx = -fz;
+    const rz = fx;
+    return { x: x + fx * seat.fwd + rx * seat.side, y: feetY + seat.up, z: z + fz * seat.fwd + rz * seat.side };
 }
 
 /**

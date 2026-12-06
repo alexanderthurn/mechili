@@ -215,13 +215,18 @@ export class SelectionInfoBuilder {
             // no walkway tile: every wall comes with its walkway (autoWalk), a gate never has one
             moat: ownInteractive ? this.host.moatOffer(u) : undefined,
             wallPosts: (() => {
+                // a wall's walkway posts, or the seats in a carrier's basket (UnitType.mount)
                 const posts = u.type.wall?.posts;
-                if (!ownInteractive || !posts || !u.wallWalk) return undefined;
+                const mount = u.type.mount;
+                if (!ownInteractive || (!mount && (!posts || !u.wallWalk))) return undefined;
+                // the basket is filled while deploying only (a wall's posts too: the panel is a deploy one)
+                if (mount && this.host.phase !== 'build') return undefined;
                 const owned = this.host.placement.allUnits().filter((p) => p.hostUnitId === u.id).length;
                 return {
                     cost: postPrice(this.host.types, u.type, this.host.settings.postedUnits),
                     owned,
-                    max: posts.count,
+                    max: mount ? mount.seats.length : posts!.count,
+                    basket: !!mount,
                     // a posted archer is one of the round's buys, like a pack
                     affordable:
                         (!postedUnitsRules(this.host.settings.postedUnits).takesBuy || this.host.deployLeft() > 0) &&

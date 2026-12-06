@@ -96,7 +96,8 @@ export function captureScene(
         for (const id of baseBuildingIds) buildings[team][id] = false;
     }
     // a wall's manned posts travel with the wall (its archers are skipped below)
-    const postsOf = (unit: Unit) => (unit.type.wall ? all.filter((u) => u.hostUnitId === unit.id).length : 0);
+    // (a carrier's riders too — the oliphant's basket, UnitType.mount)
+    const postsOf = (unit: Unit) => (unit.type.wall || unit.type.mount ? all.filter((u) => u.hostUnitId === unit.id).length : 0);
     for (const unit of all) {
         // wave packs and one-battle summons leave the board; posted archers are their building's garrison
         if (unit.consumed || unit.summoned || unit.hostUnitId !== null) continue;
