@@ -260,7 +260,7 @@ export function groupOf(
         ground: targets.ground,
         air: targets.air,
         flying,
-        ranged: !!type.projectileSpeed,
+        ranged: !!type.projectileSpeed || !!type.lightning,
         convert: !!type.convertRay || !!type.rampBeam,
         corrode: !!type.corrodeOnHit,
         shield,

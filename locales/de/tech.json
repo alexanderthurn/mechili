@@ -155,5 +155,17 @@
   "healingPrayer": {
     "name": "Heilgebet",
     "description": "Heilt in der Schlacht alle 5 s alle Verbündeten im Umkreis von 36 m um 500 HP."
+  },
+  "stormCall": {
+    "name": "Sturmruf",
+    "description": "Jede Salve trifft 5 Gegner statt 3."
+  },
+  "arcLeap": {
+    "name": "Bogensprung",
+    "description": "Jeder Blitz springt auf den nächsten anderen Gegner im Umkreis von 14 m über, mit 60 % Schaden."
+  },
+  "sappingBolt": {
+    "name": "Zehrblitz",
+    "description": "Blitze machen nur 15 % Schaden, nehmen dem Ziel aber 50 % seiner aktuellen HP. Gebäude bekommen nur die 15 %."
   }
 }

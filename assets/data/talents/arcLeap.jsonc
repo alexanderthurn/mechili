@@ -1,0 +1,10 @@
+// Wizard lightning (UnitType.lightning).
+{
+    "id": "arcLeap",
+    "name": "Arc Leap",
+    "cost": 300,
+    "mods": {},
+    "lightning": { "jump": { "range": 14, "damageMult": 0.6 } },
+    "icon": "tech-wide-blast",
+    "description": "Each bolt jumps on to the nearest other enemy within 14 m, at 60% damage.",
+}

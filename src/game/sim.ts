@@ -1114,6 +1114,8 @@ export type SimEvent =
           maxRadius: number;
       }
     | { kind: 'levelup'; x: number; y: number; z: number }
+    /** a lightning bolt (UnitType.lightning): from x0… to x1… — `leap` one that jumped on from a struck foe */
+    | { kind: 'lightningBolt'; caster: number; leap: boolean; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }
     /** a heal pulse reached this ally (TechDef.healPulse): it flickers green; `y` its middle, `size` its height */
     | { kind: 'heal'; x: number; y: number; z: number; size: number }
     /** a heal pulse went out (TechDef.healPulse): a green shimmer over the ground to `radius`, motes rising */
@@ -1890,7 +1892,7 @@ const FLAME_HIST_STEPS = Math.ceil(FLAME_HIST_SEC * SIM_HZ) + 1;
 
 /** shots, rays, beams and flame: a unit that holds at range instead of closing to melee */
 function rangedWeapon(t: UnitType): boolean {
-    return !!(t.projectileSpeed || t.convertRay || t.rampBeam || t.flame);
+    return !!(t.projectileSpeed || t.convertRay || t.rampBeam || t.flame || t.lightning);
 }
 
 export class BattleSim {
@@ -6120,6 +6122,12 @@ export class BattleSim {
                         const damage = this.hitDamage(a, target, stats.damage, d.attackMult);
                         this.beginRangedFire(a, target, damage, a.unit.type.projectileSpeed);
                     }
+                } else if (a.unit.type.lightning) {
+                    if (canAttack) a.cooldown -= dt;
+                    if (canAttack && a.cooldown <= 0) {
+                        a.cooldown += stats.attackInterval;
+                        this.fireLightning(a, target, stats, d.attackMult);
+                    }
                 }
                 // convert-ray handled elsewhere; melee already returned above
                 // (a flamethrower's head is already on the foe — the body still turns after it, at its own pace)
@@ -9767,6 +9775,86 @@ export class BattleSim {
      * Structures and golden-aura mechs cannot be converted — the ray chews
      * their HP instead (same DPS stack as shield absorb / convert progress).
      */
+    /**
+     * A lightning volley ({@link UnitType.lightning}): bolts at `target` and the nearest other foes
+     * in reach and sight, up to the volley's count; with a jump talent each leaps on once. A ward
+     * dome in the way takes the bolt instead. Instant — the render draws them from the events.
+     */
+    private fireLightning(a: Actor, target: Actor, stats: ResolvedStats, attackMult: number): void {
+        let count = a.unit.type.lightning!.targets;
+        let jump: { range: number; damageMult: number } | undefined;
+        let drain: { currentHpFraction: number; damageMult: number } | undefined;
+        for (const tech of this.techProfiles(a)) {
+            const l = tech.lightning;
+            if (!l) continue;
+            count += l.extraTargets ?? 0;
+            if (l.jump) jump = l.jump;
+            if (l.drain) drain = l.drain;
+        }
+        const native = this.nativeTargets(a);
+        const struck: Actor[] = [target];
+        while (struck.length < count) {
+            const next = this.closestBeamTarget(a, native, stats, struck);
+            if (!next) break;
+            struck.push(next);
+        }
+        this.hitSeq++;
+        const from = this.convertRayOrigin(a);
+        const team = actorTeam(a);
+        const hit = new Set<Actor>(struck);
+        const bolt = (t: Actor, fx: number, fy: number, fz: number, mult: number, leap: boolean): { x: number; y: number; z: number } | null => {
+            const aim = this.beamAim(a, t);
+            const sx = aim.x - fx;
+            const sy = aim.y - fy;
+            const sz = aim.z - fz;
+            const block = this.enemyShieldHitOnSegment(fx, fy, fz, sx, sy, sz, team);
+            const base = this.hitDamage(a, t, stats.damage, attackMult) * mult;
+            if (block) {
+                block.shield.hp -= base;
+                block.shield.hurtTimer = HURT_BAR_SECONDS;
+                this.emitWardImpact(block.shield, block.x, block.y, block.z);
+                if (block.shield.hp <= 0) this.breakShield(block.shield);
+                this.events.push({ kind: 'lightningBolt', caster: a.index, leap, x0: fx, y0: fy, z0: fz, x1: block.x, y1: block.y, z1: block.z });
+                return null;
+            }
+            this.events.push({ kind: 'lightningBolt', caster: a.index, leap, x0: fx, y0: fy, z0: fz, x1: aim.x, y1: aim.y, z1: aim.z });
+            if (t.unit.type.wall) {
+                this.hitWallsAt(a.unit, t, base * (drain ? drain.damageMult : 1), aim.x, aim.z, { x: sx, z: sz });
+                return aim;
+            }
+            let dmg = base;
+            if (drain) {
+                dmg = base * drain.damageMult;
+                if (!t.unit.type.structure) dmg += Math.max(0, t.hp) * drain.currentHpFraction;
+            }
+            dmg *= this.damageTakenMult(t);
+            if (dmg > 0) this.applyDamage(a.unit, t, dmg, { x: sx, z: sz }, 'direct');
+            return aim;
+        };
+        for (const t of struck) {
+            if (!t.alive) continue;
+            const at = bolt(t, from.x, from.y, from.z, 1, false);
+            if (!at || !jump) continue;
+            // leap on: the nearest other foe around the one it struck (each only once a volley)
+            let best: Actor | null = null;
+            let bestD = jump.range * jump.range;
+            for (const b of this.actors) {
+                if (!b.alive || hit.has(b) || !this.foeFor(a, b, native)) continue;
+                const dx = b.x - t.x;
+                const dz = b.z - t.z;
+                const dd = dx * dx + dz * dz;
+                if (dd < bestD || (dd === bestD && best !== null && b.index < best.index)) {
+                    bestD = dd;
+                    best = b;
+                }
+            }
+            if (best) {
+                hit.add(best);
+                bolt(best, at.x, at.y, at.z, jump.damageMult, true);
+            }
+        }
+    }
+
     private convertRayDealsDamage(target: Actor): boolean {
         return !!target.unit.type.structure || this.isGolden(target);
     }

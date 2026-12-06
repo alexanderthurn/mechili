@@ -27,7 +27,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { colorForUnit } from './colors';
 import type { BloomQuality } from './prefs';
 import { isSecondarySeat, type SeatDef } from './seats';
-import { actorSeat, actorTeam, type Actor } from './sim';
+import { actorSeat, actorTeam, type Actor, type SimEvent } from './sim';
 import { attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHeight, instancedSkinOf } from './unitModels';
 import { instancedSkinAttackWorld } from './instancedSkin';
 import { projectileAimY } from './units';
@@ -357,6 +357,28 @@ function finishLayer(layer: RayLayer, n: number): void {
     if (layer.glow.instanceColor) layer.glow.instanceColor.needsUpdate = true;
 }
 
+/** a lightning bolt (UnitType.lightning) shows this long (s), and this wide */
+const BOLT_SECONDS = 0.28;
+const BOLT_WIDTH = 1.15;
+/** a bolt zigzags: this many pieces, its kinks out sideways up to this share of its length (capped, m) */
+const BOLT_PIECES = 7;
+const BOLT_JAG = 0.08;
+const BOLT_JAG_MAX = 2.5;
+/** the kinks jump to new places this often (s) — it writhes while it shows */
+const BOLT_FLICKER = 0.045;
+/** most bolt pieces drawn at once (every bolt's pieces and side forks) */
+const MAX_BOLT_PIECES = 1024;
+const _side = new Vector3();
+const _up2 = new Vector3();
+const _knot = new Vector3();
+const _prev = new Vector3();
+
+/** a fixed pseudo-random −1..1 from two numbers (a bolt's own kinks, render only) */
+function jitter(a: number, b: number): number {
+    const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+    return (v - Math.floor(v)) * 2 - 1;
+}
+
 /** a holy thread's width (world units) and the most threads / halos drawn */
 const HOLY_THREAD_W = 0.55;
 const MAX_HOLY = 64;
@@ -434,6 +456,8 @@ const HALO_FRAG = /* glsl */ `
 export class ConversionFx {
     private readonly group = new Group();
     private readonly convert: RayLayer;
+    /** lightning bolts' zigzag pieces (own pool: a volley of many wizards is hundreds) */
+    private readonly bolt: RayLayer;
     private readonly prismMesh: InstancedMesh;
     private readonly prismMat: ShaderMaterial;
     private readonly texture: Texture;
@@ -448,6 +472,8 @@ export class ConversionFx {
     private readonly haloMat: ShaderMaterial;
     private readonly haloProgress: InstancedBufferAttribute;
     private readonly haloSeen = new Set<Actor>();
+    /** lightning bolts still on screen (born at sim time `born`) */
+    private bolts: { caster: number; leap: boolean; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; born: number }[] = [];
     roster: SeatDef[] = [];
 
     constructor(scene: Scene) {
@@ -458,6 +484,7 @@ export class ConversionFx {
         this.texture.repeat.set(1, 1);
 
         this.convert = this.makeLayer(this.texture, 0xa8f7ff, MAX_CONVERT);
+        this.bolt = this.makeLayer(this.texture, 0xa8f7ff, MAX_BOLT_PIECES);
 
         this.prismMat = new ShaderMaterial({
             uniforms: {
@@ -590,6 +617,14 @@ export class ConversionFx {
         return { core, glow, coreMat, glowMat, glowWidthMul: 1.85 };
     }
 
+    /** this frame's lightning bolts (UnitType.lightning): drawn by {@link update} for a moment */
+    addBolts(events: readonly SimEvent[], simTime: number): void {
+        for (const e of events) {
+            if (e.kind !== 'lightningBolt') continue;
+            this.bolts.push({ caster: e.caster, leap: e.leap, x0: e.x0, y0: e.y0, z0: e.z0, x1: e.x1, y1: e.y1, z1: e.z1, born: simTime });
+        }
+    }
+
     /**
      * Bloom owns the screen-space halo. With bloom on, keep convert/prism pipes
      * cooler and at bloom-off widths — hotter cards / wider glow just blow out.
@@ -605,6 +640,7 @@ export class ConversionFx {
             this.orbGain = 1;
             this.holyMat.uniforms.uGain!.value = 1.2;
             this.haloMat.uniforms.uGain!.value = 1.2;
+            this.matchBoltLayer();
             return;
         }
         this.holyMat.uniforms.uGain!.value = CONVERT_BLOOM_GAIN;
@@ -620,6 +656,14 @@ export class ConversionFx {
         );
         this.prismMat.uniforms.uGain!.value = PRISM_BLOOM_GAIN;
         this.prismMat.uniforms.uCap!.value = PRISM_BLOOM_CAP;
+        this.matchBoltLayer();
+    }
+
+    /** the bolts look like the convert ray did (same gains) */
+    private matchBoltLayer(): void {
+        this.bolt.glowWidthMul = this.convert.glowWidthMul;
+        this.bolt.coreMat.color.copy(this.convert.coreMat.color);
+        this.bolt.glowMat.color.copy(this.convert.glowMat.color);
     }
 
     /**
@@ -638,6 +682,8 @@ export class ConversionFx {
         const pulse = 0.92 + 0.08 * Math.sin(simTime * 12);
         this.convert.coreMat.opacity = pulse;
         this.convert.glowMat.opacity = 0.55 + 0.2 * pulse;
+        this.bolt.coreMat.opacity = 1;
+        this.bolt.glowMat.opacity = 0.75;
 
         let cn = 0;
         let pn = 0;
@@ -813,6 +859,69 @@ export class ConversionFx {
                 );
             }
         }
+        // lightning bolts: a short, bright crack each, fading out — zigzag, writhing; one straight from
+        // the hands (the caster's live muzzle), one that leaped on from where the last struck
+        let bn = 0;
+        if (this.bolts.length > 0) {
+            this.bolts = this.bolts.filter((b) => simTime - b.born < BOLT_SECONDS && simTime >= b.born - 1);
+            const flick = Math.floor(simTime / BOLT_FLICKER);
+            for (let bi = 0; bi < this.bolts.length; bi++) {
+                const b = this.bolts[bi]!;
+                if (bn + BOLT_PIECES + 1 > MAX_BOLT_PIECES) break;
+                const caster = actors[b.caster];
+                let fx = b.x0;
+                let fy = b.y0;
+                let fz = b.z0;
+                if (!b.leap && caster?.alive) {
+                    const m = beamMuzzleWorld(caster);
+                    fx = m.x;
+                    fy = m.y;
+                    fz = m.z;
+                }
+                _dir.set(b.x1 - fx, b.y1 - fy, b.z1 - fz);
+                const len = Math.max(_dir.length(), 0.35);
+                _dir.multiplyScalar(1 / len);
+                // sideways and the other sideways, across the bolt
+                _side.set(-_dir.z, 0, _dir.x);
+                if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
+                _side.normalize();
+                _up2.crossVectors(_side, _dir).normalize();
+                const jag = Math.min(BOLT_JAG_MAX, len * BOLT_JAG);
+                const fade = 1 - (simTime - b.born) / BOLT_SECONDS;
+                const width = BOLT_WIDTH * (0.7 + 0.3 * fade);
+                const teamHex = caster
+                    ? colorForUnit(actorTeam(caster), isSecondarySeat(this.roster, actorSeat(caster))).hex
+                    : 0xa8f7ff;
+                _color.setHex(teamHex).lerp(_orb, 0.5);
+                const seed = b.born * 7.31 + bi * 1.618 + b.caster * 0.37;
+                _prev.set(fx, fy, fz);
+                // a fork: off one kink in the middle, now and then
+                const forkAt = jitter(seed, flick + 0.5) > 0 ? 2 + Math.floor((jitter(seed, flick + 0.9) * 0.5 + 0.5) * (BOLT_PIECES - 3)) : -1;
+                for (let k = 1; k <= BOLT_PIECES; k++) {
+                    const t = k / BOLT_PIECES;
+                    // out the most mid-bolt, none at the hands or on the foe
+                    const env = k === BOLT_PIECES ? 0 : Math.sin(Math.PI * t);
+                    const ox = jitter(seed + k, flick) * jag * env;
+                    const oy = jitter(seed - k, flick) * jag * 0.6 * env;
+                    _knot.set(fx + (b.x1 - fx) * t, fy + (b.y1 - fy) * t, fz + (b.z1 - fz) * t)
+                        .addScaledVector(_side, ox)
+                        .addScaledVector(_up2, oy);
+                    _dir.subVectors(_knot, _prev);
+                    const pl = Math.max(_dir.length(), 0.05);
+                    _dir.multiplyScalar(1 / pl);
+                    placeOnLayer(this.bolt, bn++, _prev.x, _prev.y, _prev.z, _dir.x, _dir.y, _dir.z, pl, width, _white, _color, 1.4 * fade, 1.2 * fade);
+                    if (k === forkAt) {
+                        // a thin side branch running off into nothing
+                        const fl = len * 0.22;
+                        const sgn = jitter(seed, flick + 0.3) > 0 ? 1 : -1;
+                        _dir.set(b.x1 - fx, b.y1 - fy, b.z1 - fz).normalize().addScaledVector(_side, 0.9 * sgn).addScaledVector(_up2, -0.3).normalize();
+                        placeOnLayer(this.bolt, bn++, _knot.x, _knot.y, _knot.z, _dir.x, _dir.y, _dir.z, fl, width * 0.5, _white, _color, 0.9 * fade, 0.7 * fade);
+                    }
+                    _prev.copy(_knot);
+                }
+            }
+        }
+        finishLayer(this.bolt, bn);
         finishLayer(this.convert, cn);
         for (let i = on; i < this.orbs.length; i++) this.orbs[i]!.visible = false;
         this.prismMesh.count = pn;
@@ -827,8 +936,11 @@ export class ConversionFx {
     }
 
     clear(): void {
+        this.bolts.length = 0;
         this.convert.core.count = 0;
         this.convert.glow.count = 0;
+        this.bolt.core.count = 0;
+        this.bolt.glow.count = 0;
         for (const orb of this.orbs) orb.visible = false;
         this.prismMesh.count = 0;
         this.holyMesh.count = 0;
@@ -841,6 +953,10 @@ export class ConversionFx {
         this.convert.glow.geometry.dispose();
         this.convert.coreMat.dispose();
         this.convert.glowMat.dispose();
+        this.bolt.core.geometry.dispose();
+        this.bolt.glow.geometry.dispose();
+        this.bolt.coreMat.dispose();
+        this.bolt.glowMat.dispose();
         this.prismMesh.geometry.dispose();
         this.prismMat.dispose();
         this.holyMesh.geometry.dispose();

@@ -1585,6 +1585,8 @@ class AudioBus {
     spawnFromEvents(events: readonly SimEvent[]): void {
         // One Mario-style powerup for the whole batch (unit or multi-upgrade)
         let levelup = false;
+        /** casters whose lightning volley already cracked in this batch */
+        const zapped = new Set<number>();
         for (const e of events) {
             switch (e.kind) {
                 case 'muzzle':
@@ -1718,6 +1720,13 @@ class AudioBus {
                 }
                 case 'spellLightning':
                     this.play('spell_lightning', e.x, e.z);
+                    break;
+                case 'lightningBolt':
+                    // a wizard's volley: one crack for the volley (its first bolt), softer than the spell
+                    if (!e.leap && !zapped.has(e.caster)) {
+                        zapped.add(e.caster);
+                        this.play('spell_lightning', e.x1, e.z1, { gainMul: 0.35 });
+                    }
                     break;
                 case 'spellMeteor':
                     this.play('spell_meteor_fall', e.x, e.z);

@@ -188,6 +188,17 @@ export interface TechDef {
      * structures not) gains `hp` (up to its max). The monk's prayer (model animation `heal`).
      */
     healPulse?: { every: number; hp: number; radius: number };
+    /**
+     * Lightning ({@link UnitType.lightning}): `extraTargets` more bolts a volley; `jump` — each bolt
+     * leaps on once from its foe to the nearest other one within `range`, at `damageMult` of its
+     * damage; `drain` — a bolt takes `currentHpFraction` of a foe's current HP (buildings and walls
+     * excepted) on top of `damageMult` × its damage.
+     */
+    lightning?: {
+        extraTargets?: number;
+        jump?: { range: number; damageMult: number };
+        drain?: { currentHpFraction: number; damageMult: number };
+    };
     /** Fraction of HP/shield damage dealt returned as pack HP (split among living members). */
     lifesteal?: number;
     /** On kill: heal this pack for `ofVictimMaxHp` × victim max HP (split among living members). */
@@ -956,6 +967,13 @@ export interface UnitType {
      * thread with motes drifting to the victim, and a halo over its head that fills as it turns.
      */
     convertRay?: { recover?: number; look?: 'holy' };
+    /**
+     * Lightning (the wizard): every attackInterval a short volley of bolts strikes up to `targets`
+     * foes in reach at once — its target first, then the nearest others it can see — each for the
+     * unit's damage. Instant, no projectile. Talents add bolts, let them jump on, or turn them into
+     * a drain of the target's current HP ({@link TechDef.lightning}).
+     */
+    lightning?: { targets: number };
     /**
      * Continuous damage beam that ramps exponentially while locked on one
      * target (Melting Point / Arcane Prism Cannon). Reach uses the unit's

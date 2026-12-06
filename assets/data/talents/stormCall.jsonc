@@ -1,0 +1,10 @@
+// Wizard lightning (UnitType.lightning).
+{
+    "id": "stormCall",
+    "name": "Storm Call",
+    "cost": 300,
+    "mods": {},
+    "lightning": { "extraTargets": 2 },
+    "icon": "tech-twin-shot",
+    "description": "Each volley strikes 5 enemies instead of 3.",
+}

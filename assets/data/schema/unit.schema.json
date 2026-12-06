@@ -579,6 +579,19 @@
           "additionalProperties": false,
           "description": "Conversion ray — the Wizard's only attack. Progress fills at effective attack (resolved damage × level × tower attack debuff) per second toward the victim's current HP; at full, allegiance flips for the rest of the battle. Buildings, golden-aura mechs, and ward domes cannot be converted — the ray deals the same continuous HP damage instead. Reach is the unit's normal range . `recover` is idle seconds after a successful convert. `look` 'holy' (the monk): instead of the lightning bolt a calm golden thread with motes drifting to the victim, and a halo over its head that fills as it turns."
         },
+        "lightning": {
+          "type": "object",
+          "properties": {
+            "targets": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "targets"
+          ],
+          "additionalProperties": false,
+          "description": "Lightning (the wizard): every attackInterval a short volley of bolts strikes up to `targets` foes in reach at once — its target first, then the nearest others it can see — each for the unit's damage. Instant, no projectile. Talents add bolts, let them jump on, or turn them into a drain of the target's current HP (TechDef.lightning)."
+        },
         "fireRoot": {
           "type": "number",
           "description": "Seconds a unit stays rooted after each shot: no walking, and the crowd can't shove it (others give way instead) — it may still turn to aim. Firing again before it runs out renews it, so a unit that keeps firing never moves; set it to the fire clip's length for one that kneels to shoot (the Rifleman), so it only walks on once it is up again."
