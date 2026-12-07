@@ -1,7 +1,7 @@
 // Cavalry (horse + knight) on Tripo's own rig: Tripo rigged the mesh but has no clips for a
 // skeleton that is half quadruped, half biped — so the bones get readable names, the sword
 // (whose blade tip Tripo weighted to the knight's head) is moved onto his right hand, and
-// walk / idle / fire / death are authored here as rotations on top of the rest pose.
+// walk / idle / fire / fireWalk / death are authored here as rotations on top of the rest pose.
 //   node scripts/glb-rig-cavalry.mjs misc/model-viewer/raw/cavalry-rigged.glb out.glb
 // Model space as exported: head toward −X, +Y up; the horse's right side is −Z (the sword arm).
 // Offsets are degrees about the WORLD axes, applied at a joint in its parent's rest frame
@@ -210,35 +210,32 @@ const leg = (out, side, u) => {
         out[`${side}_Fetlock`] = [0, 0, 60 * lift];
     }
 };
-clip(
-    'walk',
-    WALK,
-    (t) => {
-        const u = t / WALK;
-        const o = {};
-        for (const side of ['FR', 'FL', 'HR', 'HL']) leg(o, side, u);
-        // rocking: + Z on the root tips the nose down (fore hooves striking), − Z up (pushing off)
-        const rock = Math.sin(TAU * (u - 0.25));
-        o.Root = [0, 0, 3 * rock];
-        o.Neck = [0, 0, -9 * rock];
-        o.Head = [0, 0, -4 * Math.sin(TAU * (u - 0.2))];
-        o.Tail0 = [0, 6 * Math.sin(TAU * u), -14 + 6 * rock];
-        o.Tail1 = [0, 8 * Math.sin(TAU * u - 0.8), -6];
-        // the knight leans into the gallop and rides the rocking
-        o.RiderHips = [0, 0, 12 - 4 * rock];
-        o.RiderSpine = [0, 0, 6 + 3 * Math.sin(TAU * u + 0.6)];
-        o.R_UpperArm = [0, 0, 6 * Math.sin(TAU * u + 1.2)];
-        return o;
-    },
-    // legs straight at the ends of a sweep reach the ground only this much lower; and up off it
-    // in the airborne beat (fore hooves gone at 0.92, the hind one lands at 1)
-    (t) => {
-        const u = t / WALK;
-        const air = Math.min(Math.abs(u - 0.96), 1 - Math.abs(u - 0.96));
-        const drop = FRONT_LEN * (1 - Math.cos((FRONT_AMP * Math.PI) / 180));
-        return [0, -drop + 0.03 * Math.exp(-((air / 0.05) ** 2)), 0];
-    },
-);
+const gallopPose = (t) => {
+    const u = t / WALK;
+    const o = {};
+    for (const side of ['FR', 'FL', 'HR', 'HL']) leg(o, side, u);
+    // rocking: + Z on the root tips the nose down (fore hooves striking), − Z up (pushing off)
+    const rock = Math.sin(TAU * (u - 0.25));
+    o.Root = [0, 0, 3 * rock];
+    o.Neck = [0, 0, -9 * rock];
+    o.Head = [0, 0, -4 * Math.sin(TAU * (u - 0.2))];
+    o.Tail0 = [0, 6 * Math.sin(TAU * u), -14 + 6 * rock];
+    o.Tail1 = [0, 8 * Math.sin(TAU * u - 0.8), -6];
+    // the knight leans into the gallop and rides the rocking
+    o.RiderHips = [0, 0, 12 - 4 * rock];
+    o.RiderSpine = [0, 0, 6 + 3 * Math.sin(TAU * u + 0.6)];
+    o.R_UpperArm = [0, 0, 6 * Math.sin(TAU * u + 1.2)];
+    return o;
+};
+// legs straight at the ends of a sweep reach the ground only this much lower; and up off it
+// in the airborne beat (fore hooves gone at 0.92, the hind one lands at 1)
+const gallopMove = (t) => {
+    const u = (t % WALK) / WALK;
+    const air = Math.min(Math.abs(u - 0.96), 1 - Math.abs(u - 0.96));
+    const drop = FRONT_LEN * (1 - Math.cos((FRONT_AMP * Math.PI) / 180));
+    return [0, -drop + 0.03 * Math.exp(-((air / 0.05) ** 2)), 0];
+};
+clip('walk', WALK, gallopPose, gallopMove);
 
 // --- idle: breathing, a slow head dip, tail swishes, the knight shifts his sword
 const IDLE = 4;
@@ -266,7 +263,7 @@ const FIRE = 1.0;
 const UX = 30;
 const HX = -60;
 export const FIRE_HIT = 0.5;
-clip('fire', FIRE, (t) => ({
+const firePose = (t) => ({
     // − Z lifts the forward-hanging arm up and lays the upright blade back over the shoulder;
     // + Z brings the arm forward-down and tips the blade forward and down (−X, −Y)
     R_UpperArm: keys([[0, [0, 0, 0]], [0.34, [-20, 0, -100]], [0.5, [UX, 0, 35]], [0.62, [UX, 0, 40]], [1, [0, 0, 0]]], t),
@@ -280,7 +277,30 @@ clip('fire', FIRE, (t) => ({
     FR_Shoulder: keys([[0, [0, 0, 0]], [0.3, [0, 0, -22]], [0.48, [0, 0, 2]], [1, [0, 0, 0]]], t),
     FR_Knee: keys([[0, [0, 0, 0]], [0.3, [0, 0, 60]], [0.48, [0, 0, 0]], [1, [0, 0, 0]]], t),
     Tail0: keys([[0, [0, 0, 0]], [0.5, [0, 14, 0]], [1, [0, 0, 0]]], t),
-}));
+});
+clip('fire', FIRE, firePose);
+
+// --- fireWalk: the same blow at the gallop (played instead of fire when he attacks on the
+// move): the horse gallops on — two strides, so FIRE must stay a whole number of WALKs — and
+// the knight's swing rides on top of the gallop's seat; the stamp and the head toss are left out
+// (the neck keeps the gallop's nod with half the toss on it)
+if (Math.abs(FIRE / WALK - Math.round(FIRE / WALK)) > 1e-6) throw new Error('FIRE must be a whole number of gallop strides');
+const RIDER_BLOW = ['R_UpperArm', 'R_Forearm', 'R_Hand', 'RiderChest'];
+const addDeg = (a = [0, 0, 0], b = [0, 0, 0], w = 1) => a.map((v, i) => v + w * b[i]);
+clip(
+    'fireWalk',
+    FIRE,
+    (t) => {
+        const g = gallopPose(t % WALK);
+        const f = firePose(t);
+        const o = { ...g };
+        for (const b of RIDER_BLOW) o[b] = f[b];
+        o.RiderSpine = addDeg(g.RiderSpine, f.RiderSpine);
+        o.Neck = addDeg(g.Neck, f.Neck, 0.5);
+        return o;
+    },
+    gallopMove,
+);
 
 // --- death: the forelegs buckle, it pitches onto its knees, then rolls onto its +Z side
 const DEATH = 1.6;

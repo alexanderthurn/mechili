@@ -863,6 +863,37 @@
           "type": "boolean",
           "description": "Its kills are pressed flat from above (the hammer pancake, without the tumble) — the ogre's club. Only grounded, non-structure victims clearly smaller than the killer; anything else dies as usual."
         },
+        "trample": {
+          "type": "object",
+          "properties": {
+            "maxRadius": {
+              "type": "number"
+            },
+            "minSpeedFrac": {
+              "type": "number"
+            },
+            "slowPerVictim": {
+              "type": "number"
+            },
+            "recover": {
+              "type": "number"
+            },
+            "reach": {
+              "type": "number"
+            },
+            "depth": {
+              "type": "number"
+            },
+            "halfWidth": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "maxRadius"
+          ],
+          "additionalProperties": false,
+          "description": "Rides small enemies down (the knight's horse, the oliphant's feet): while it moves at `minSpeedFrac` of its speed or more, ground enemies no bigger than `maxRadius` (collisionRadius) in the strip before its chest die under it, flattened — own units and anything bigger are left alone. Each one costs it `slowPerVictim` of its speed, won back over `recover` seconds, so it ploughs a few deep into a crowd and then stalls and fights. The strip, in world units from its centre: out to `reach` ahead, `depth` back from there, `halfWidth` each side (defaults from its collisionRadius)."
+        },
         "splashScar": {
           "type": "boolean",
           "description": "When false, splash projectile explosions skip the ground scorch stamp. Omit/true = stamp like other blasts."

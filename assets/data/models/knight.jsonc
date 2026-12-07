@@ -1,7 +1,7 @@
 // Knight on horseback — Tripo mesh + Tripo's rig (horse and rider in one skeleton, which Tripo
 // itself can't animate), clips authored by scripts/glb-rig-cavalry.mjs from
 // misc/model-viewer/raw/cavalry-rigged.glb: bones renamed, the sword's whole island bound to the
-// right hand, gallop / idle / sword blow / death keyed on top of the rest pose. Textures 1024²
+// right hand, gallop / idle / sword blow (standing and at the gallop) / death keyed on top of the rest pose. Textures 1024²
 // WebP, Draco. Head along −X in the GLB (yawDeg 180). GPU-skinned in the instance pools.
 {
     "file": "models/units/knight.glb",
@@ -17,6 +17,8 @@
         "idle": { "clip": "idle" },
         // raised over the shoulder, hewn down past the horse's right shoulder: the blow at 0.5 s
         "fire": { "clip": "fire", "hitAt": 0.5 },
+        // the same blow at the gallop, when he strikes on the move (two strides, blow at 0.5 s too)
+        "fireWalk": { "clip": "fireWalk" },
         // forelegs buckle, rolls onto its side — no turn toward the blow
         "death": { "clip": "death", "turn": false },
     },

@@ -32,6 +32,9 @@
     "speed": 6, // the trot (6.7 per 1.2 s loop as drawn) plays at about 1.1×: relaxed
     "turnRate": 1.5,
     "crushOnKill": true, // what it kills of the small ones is flattened
+    // rides the small ones down at speed (dwarves, goblins, zombies, farmers: collisionRadius ≤ 0.6),
+    // each costing a third of its speed, won back in 1 s — a few deep into a crowd, then it fights
+    "trample": { "maxRadius": 0.6 },
     // the basket: four seats on the planks (GLB floor 0.706 × 16.91 = 11.9 up, its middle 2.8
     // behind the centre, 3.7 wide and 4.5 deep inside)
     "mount": {

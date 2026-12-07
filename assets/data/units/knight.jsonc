@@ -22,6 +22,9 @@
     "speed": 12, // fastest walker — closes gaps first
     "turnRate": 5,
     "meleeHitDelay": 0.5, // the sword lands 0.5 s into the fire clip
+    // rides the small ones down at speed (dwarves, goblins, zombies, farmers: collisionRadius ≤ 0.6),
+    // each costing a third of its speed, won back in 1 s — a few deep into a crowd, then it fights
+    "trample": { "maxRadius": 0.6 },
     "meleeLunge": 6,
     "meleePress": 0.85,
     // PLANNED mechanic (not in the sim yet): the first hit after a long run deals bonus damage

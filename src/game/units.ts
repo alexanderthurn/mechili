@@ -1126,6 +1126,24 @@ export interface UnitType {
      */
     crushOnKill?: boolean;
     /**
+     * Rides small enemies down (the knight's horse, the oliphant's feet): while it moves at
+     * `minSpeedFrac` of its speed or more, ground enemies no bigger than `maxRadius`
+     * (collisionRadius) in the strip before its chest die under it, flattened — own units and
+     * anything bigger are left alone. Each one costs it `slowPerVictim` of its speed, won back
+     * over `recover` seconds, so it ploughs a few deep into a crowd and then stalls and fights.
+     * The strip, in world units from its centre: out to `reach` ahead, `depth` back from there,
+     * `halfWidth` each side (defaults from its collisionRadius).
+     */
+    trample?: {
+        maxRadius: number;
+        minSpeedFrac?: number;
+        slowPerVictim?: number;
+        recover?: number;
+        reach?: number;
+        depth?: number;
+        halfWidth?: number;
+    };
+    /**
      * When false, splash projectile explosions skip the ground scorch stamp.
      * Omit/true = stamp like other blasts.
      */

@@ -82,6 +82,13 @@ export interface ModelAnimation {
          */
         hitAt?: number;
     };
+    /**
+     * The attack while on the move (a knight hewing at the gallop) — instanced-skin models
+     * only. Played instead of `fire` when the unit is walking as the attack starts, and not
+     * cut when it walks on. Timed like `fire`: its blow at the same `fire.hitAt` (scaled by
+     * its own `speed`). Omit and moving units use `fire`.
+     */
+    fireWalk?: AnimClip;
     /** One-shot blessing (a monk's prayer as he heals those around him: UnitType talent healPulse) — instanced-skin models only. */
     heal?: AnimClip;
     /** One-shot death / tip-over clip; omit to keep the procedural death tip. */

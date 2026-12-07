@@ -37,8 +37,8 @@ import type { ModelAnimation } from './unitAnimated';
  * Render-only: nothing here feeds the deterministic sim.
  */
 
-export type SkinRole = 'walk' | 'idle' | 'fly' | 'fire' | 'heal' | 'death';
-const ROLES: readonly SkinRole[] = ['walk', 'idle', 'fly', 'fire', 'heal', 'death'];
+export type SkinRole = 'walk' | 'idle' | 'fly' | 'fire' | 'fireWalk' | 'heal' | 'death';
+const ROLES: readonly SkinRole[] = ['walk', 'idle', 'fly', 'fire', 'fireWalk', 'heal', 'death'];
 type LoopRole = 'walk' | 'idle' | 'fly';
 
 /** Bake resolution — clips are linearly interpolated between frames. */
@@ -740,7 +740,7 @@ export function playInstancedSkinLoop(proxy: Object3D, role: LoopRole, rate: num
  * Play `fire`, `heal` or `death` once (death holds its last frame). `phase`: clip seconds to
  * start at — negative holds the first frame that long (the shader clamps one-shots).
  */
-export function playInstancedSkinOnce(proxy: Object3D, role: 'fire' | 'heal' | 'death', skin: InstancedSkinData, phase = 0): void {
+export function playInstancedSkinOnce(proxy: Object3D, role: 'fire' | 'fireWalk' | 'heal' | 'death', skin: InstancedSkinData, phase = 0): void {
     if (!proxy.userData.instancedSkin) return;
     const s = stateOf(proxy);
     if (s.dying) return;
@@ -768,12 +768,15 @@ export function freezeInstancedSkin(proxy: Object3D): void {
 /**
  * Start the fire clip so its blow (`hitAt`) lands `secondsUntilHit` from now: begun
  * partway in when there is less time than the wind-up, held on its first frame when
- * there is more. Without a hitAt it just starts from the top, as before.
+ * there is more. Without a hitAt it just starts from the top, as before. A unit on the
+ * move takes its `fireWalk` clip (same timing) when the model has one, unless `standing`.
  */
-export function playInstancedSkinFire(proxy: Object3D, skin: InstancedSkinData, secondsUntilHit: number): void {
-    const clip = skin.clips.fire;
+export function playInstancedSkinFire(proxy: Object3D, skin: InstancedSkinData, secondsUntilHit: number, standing = false): void {
+    const onTheMove = !standing && proxy.userData.instancedSkin && skin.clips.fireWalk && stateOf(proxy).walking;
+    const role = onTheMove ? 'fireWalk' : 'fire';
+    const clip = skin.clips[role];
     const phase = clip && skin.fireLead > 0 ? (skin.fireLead - Math.max(0, secondsUntilHit)) * clip.speed : 0;
-    playInstancedSkinOnce(proxy, 'fire', skin, phase);
+    playInstancedSkinOnce(proxy, role, skin, phase);
 }
 
 /**
@@ -787,7 +790,7 @@ export function holdInstancedSkinBeam(proxy: Object3D, skin: InstancedSkinData, 
     if (active === s.holding) return;
     if (active) {
         // `secondsUntilHit` > 0 (a flamethrower's brace): from the wind-up, timed to its hitAt
-        playInstancedSkinFire(proxy, skin, secondsUntilHit);
+        playInstancedSkinFire(proxy, skin, secondsUntilHit, true);
         s.holding = true;
     } else {
         s.holding = false;

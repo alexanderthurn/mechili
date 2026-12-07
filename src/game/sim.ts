@@ -488,6 +488,8 @@ export interface Actor {
     prevTurretYaw: number;
     /** a vehicle's crush: the last time it hit each big enemy (by actor index) */
     crushHitAt?: Map<number, number>;
+    /** a trampler's lost speed (UnitType.trample): 0 = full, won back over time */
+    trampleSlow?: number;
     /** a vehicle's last scrape against a wall or building (bricks fall every SCRAPE_BRICKS_EVERY) */
     scrapeAt?: number;
     /** sticky attack target — held while in range; closest search when not */
@@ -2605,6 +2607,8 @@ export class BattleSim {
     private moveSpeedFactor(a: Actor, towerSpeedMult: number): number {
         let m = this.debuff(a, towerSpeedMult);
         if (this.isEmpd(a)) m *= a.empSpeedMult;
+        // slowed by what it just rode down
+        if (a.trampleSlow) m *= 1 - a.trampleSlow;
         const step = this.waterStepUnder(a);
         // a boat: full speed on water, none on land or ice (it was frozen in, or the water is gone)
         if (a.unit.type.boat) return this.water && step > 0 ? m : 0;
@@ -3063,6 +3067,12 @@ export class BattleSim {
         const reach = this.reachOf(a, target, stats.range);
         const commit = reach + (a.unit.type.meleeLunge ?? 0);
         if (tDist > commit) return false;
+        // a trampler at speed rides a small foe down instead of reining in to strike
+        // (trampleUnder takes it next step); slowed by its victims, it stops and fights
+        if (this.ridesDown(a, target, stats, dt)) {
+            this.steerToward(a, tdx / tDist, tdz / tDist, tDist, dt, stats, d, target, bigs, 0, { aimYaw: detAtan2(-tdx, -tdz) });
+            return true;
+        }
 
         if (canAttack) a.cooldown -= dt;
         if (canAttack && a.cooldown <= 0) {
@@ -5941,6 +5951,10 @@ export class BattleSim {
         add('hash');
 
         mark();
+        for (const a of this.actors) if (a.alive && a.unit.type.trample) this.trampleUnder(a, dt);
+        add('trample');
+
+        mark();
         for (const a of this.actors) {
             if (!a.alive || a.unit.type.structure) continue;
             if (a.unit.marchIn) {
@@ -6435,6 +6449,55 @@ export class BattleSim {
             if (b.unit.type.structure) this.ramBricks(a, b, a.x + fx * (front?.reach ?? a.radius), a.z + fz * (front?.reach ?? a.radius), 6);
             this.applyDamage(a.unit, b, dmg, knock, 'direct');
             this.crushingVehicle = null;
+        }
+    }
+
+    /** {@link UnitType.trample}: at speed, and `t` is small enough to ride down */
+    private ridesDown(a: Actor, t: Actor, stats: ResolvedStats, dt: number): boolean {
+        const tr = a.unit.type.trample;
+        if (!tr || a.altitude > 0 || a.ride) return false;
+        const tt = t.unit.type;
+        if (t.altitude > 0 || t.ride || tt.structure || tt.flying || tt.collisionRadius > tr.maxRadius || t.unit.hostUnitId != null) return false;
+        return hypot(a.mvX, a.mvZ) / Math.max(dt, 1e-6) >= (tr.minSpeedFrac ?? 0.6) * stats.speed;
+    }
+
+    /**
+     * {@link UnitType.trample}: what it rode over in its last step. Judged by how far it really
+     * went (mvX/mvZ), so a knight shoved along in a scrum or standing to fight tramples nothing.
+     * Deterministic: det trig, sim state only.
+     */
+    private trampleUnder(a: Actor, dt: number): void {
+        const tr = a.unit.type.trample!;
+        const per = tr.slowPerVictim ?? 1 / 3;
+        const recover = tr.recover ?? 1;
+        if (a.trampleSlow) a.trampleSlow = Math.max(0, a.trampleSlow - (per / recover) * dt);
+        if (a.altitude > 0 || a.ride || a.unit.pinnedY != null || this.isSpawning(a)) return;
+        const speed = hypot(a.mvX, a.mvZ) / Math.max(dt, 1e-6);
+        if (speed < (tr.minSpeedFrac ?? 0.6) * this.statsOf(a).speed) return;
+        const r = a.radius;
+        const reach = tr.reach ?? r * 1.1;
+        const depth = tr.depth ?? r * 1.2;
+        const halfWidth = tr.halfWidth ?? r * 0.8;
+        const fx = -detSin(a.facing);
+        const fz = -detCos(a.facing);
+        const team = actorTeam(a);
+        for (const b of this.nearby(a)) {
+            if (b === a || !b.alive || b.altitude > 0 || b.ride) continue;
+            const t = b.unit.type;
+            if (t.structure || t.flying || t.collisionRadius > tr.maxRadius) continue;
+            if (b.unit.hostUnitId != null || actorTeam(b) === team || this.isSpawning(b)) continue;
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const along = dx * fx + dz * fz;
+            if (along > reach + b.radius || along < reach - depth) continue;
+            if (Math.abs(dx * fz - dz * fx) > halfWidth + b.radius * 0.5) continue;
+            const dist = hypot(dx, dz);
+            const knock = dist > 1e-6 ? { x: dx / dist, z: dz / dist } : undefined;
+            // a splatter along its heading, like under the tank's tracks
+            this.crushingVehicle = { dx: fx, dz: fz };
+            this.applyDamage(a.unit, b, Math.max(b.hp, 1) + 1, knock, 'direct');
+            this.crushingVehicle = null;
+            a.trampleSlow = Math.min(0.9, (a.trampleSlow ?? 0) + per);
         }
     }
 
