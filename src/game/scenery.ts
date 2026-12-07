@@ -2260,6 +2260,36 @@ export class Scenery {
             transparent: true,
             opacity: 0.9,
         });
+        // the battle's ice per tile (setIceTiles), one plain read: a melted hole shows open
+        // water in winter, frost's ice shows white in summer — no noise, this is the low tier
+        material.onBeforeCompile = (shader) => {
+            shader.uniforms.uThaw = this.thawUniform;
+            shader.uniforms.uThawRect = this.thawRectUniform;
+            shader.uniforms.uFlatWater = { value: FLAT_WATER_COLOR };
+            shader.uniforms.uFlatIce = { value: FLAT_WATER_ICE };
+            shader.vertexShader =
+                'varying vec2 vThawXZ;\n' +
+                shader.vertexShader.replace(
+                    '#include <project_vertex>',
+                    `#include <project_vertex>
+	vThawXZ = (modelMatrix * vec4(transformed, 1.0)).xz;`,
+                );
+            shader.fragmentShader =
+                'uniform sampler2D uThaw;\nuniform vec4 uThawRect;\nuniform vec3 uFlatWater;\nuniform vec3 uFlatIce;\nvarying vec2 vThawXZ;\n' +
+                shader.fragmentShader.replace(
+                    '#include <color_fragment>',
+                    `#include <color_fragment>
+	if (uThawRect.z > 0.0) {
+		vec2 thawUv = (vThawXZ - uThawRect.xy) / uThawRect.zw;
+		if (thawUv.x >= 0.0 && thawUv.y >= 0.0 && thawUv.x <= 1.0 && thawUv.y <= 1.0) {
+			vec2 mf = smoothstep(0.35, 0.65, texture2D(uThaw, thawUv).rg);
+			diffuseColor.rgb = mix(diffuseColor.rgb, uFlatWater, mf.r);
+			diffuseColor.rgb = mix(diffuseColor.rgb, uFlatIce, mf.g);
+		}
+	}`,
+                );
+        };
+        material.customProgramCacheKey = () => 'flat-water-ice';
         this.flatWaterMaterial = material;
         const mesh = new Mesh(geometry, material);
         mesh.position.y = WATER_LEVEL_Y;
