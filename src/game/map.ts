@@ -1250,7 +1250,7 @@ export class BattleMap {
     applyReliefToMesh(mesh: Mesh): void {
         const pos = mesh.geometry.attributes.position!;
         for (let i = 0; i < pos.count; i++) {
-            pos.setY(i, this.heightAt(pos.getX(i), pos.getZ(i)));
+            pos.setY(i, this.terrain.sampleDrawn(pos.getX(i), pos.getZ(i)));
         }
         pos.needsUpdate = true;
         mesh.geometry.computeVertexNormals();
@@ -1278,11 +1278,14 @@ export class BattleMap {
         return anchors;
     }
 
-    /** displace a ground-aligned plane's vertices by the relief height */
+    /**
+     * displace a ground-aligned plane's vertices by the relief height — the ground itself, not
+     * the ice on it (as writeToGeometry does): frost's or winter's ice lies in the water plane
+     */
     private applyRelief(geometry: PlaneGeometry): void {
         const pos = geometry.attributes.position!;
         for (let i = 0; i < pos.count; i++) {
-            pos.setY(i, this.heightAt(pos.getX(i), pos.getZ(i)));
+            pos.setY(i, this.terrain.sampleDrawn(pos.getX(i), pos.getZ(i)));
         }
         pos.needsUpdate = true;
     }

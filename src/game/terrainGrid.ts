@@ -256,6 +256,14 @@ export class TerrainGrid {
         return ice !== null && y < ice && this.iceAt(x, z) ? ice : y;
     }
 
+    /**
+     * The ground as the board mesh draws it (writeToGeometry): the deformed relief, never the
+     * ice's top — a mesh draped at the ice's top lies in the water plane and fights it.
+     */
+    sampleDrawn(x: number, z: number): number {
+        return this.blend(this.heights, x, z);
+    }
+
     /** the bilinear blend of `h` (a lattice like heights) at a world point */
     private blend(h: Float32Array, x: number, z: number): number {
         const fx = (x + this.halfW) / this.cellX;
