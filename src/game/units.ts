@@ -670,6 +670,12 @@ export interface UnitType {
          * rest). Omit = all round.
          */
         outwardOnly?: boolean;
+        /**
+         * Every post on one pad (a tower with one spot on its top): post n stands on `UnitN` of
+         * `pad`, out by `radius` (in model heights) around it, evenly round — the first at
+         * `startDeg` (default 45°). `slots` then number the posts, not pads.
+         */
+        ring?: { pad: number; radius: number; startDeg?: number };
     };
     /**
      * Riders bought onto it (the oliphant's basket): like a wall's posts — each one a
@@ -1626,8 +1632,17 @@ export const BASE_TYPES = new TypeRegistry(BASE_PACK);
  * peer from the action log alone, with no reference to view state.
  */
 export function strongholdArcherSlotWorld(keep: Unit, slot: number): { x: number; y: number; z: number } | null {
-    const local = getUnitSlotLocal(keep.type.id, slot);
-    if (!local) return null;
+    const ring = keep.type.garrison?.ring;
+    const pad = getUnitSlotLocal(keep.type.id, ring ? ring.pad : slot);
+    if (!pad) return null;
+    let local = pad;
+    if (ring) {
+        const posts = keep.type.garrison!.slots;
+        const i = posts.indexOf(slot);
+        const a = ((ring.startDeg ?? 45) * Math.PI) / 180 + ((i < 0 ? 0 : i) * 2 * Math.PI) / Math.max(1, posts.length);
+        const r = ring.radius * getUnitVisualHeight(keep.type.id);
+        local = { x: pad.x + r * detCos(a), y: pad.y, z: pad.z + r * detSin(a) };
+    }
     const footY = worldHeightAt(keep.world.x, keep.world.z) + GROUND_UNIT_Y;
     return attackNodeWorld(
         local,
@@ -1752,6 +1767,22 @@ export const SHIELD_HEIGHT = WARD_DOME.height;
 /** Mechs in a pack — used for default hpWithdraw derivation. */
 export function formationHeadcount(type: UnitType): number {
     return Math.max(1, type.formation.cols * type.formation.rows);
+}
+
+/**
+ * The one man of a pack type that stands on a post (a wall's walkway, a keep's battlement, a basket):
+ * the same type — same id, stats and upgrades — with a formation of one. Its HP withdraw stays a
+ * pack member's. Cached, so a type stays the same object across posts.
+ */
+const postSolos = new WeakMap<UnitType, UnitType>();
+export function postSoloType(type: UnitType): UnitType {
+    if (formationHeadcount(type) === 1) return type;
+    let solo = postSolos.get(type);
+    if (!solo) {
+        solo = { ...type, formation: { cols: 1, rows: 1 }, hpWithdraw: hpWithdrawOf(type) };
+        postSolos.set(type, solo);
+    }
+    return solo;
 }
 
 /**

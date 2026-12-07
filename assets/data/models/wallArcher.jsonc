@@ -1,0 +1,15 @@
+// The wall archer (wallArcher: the posts of walls, keep, Vanguard, oliphant basket) — rigged (Tripo biped, Z-up rig), GPU-skinned in the instance pools.
+// Clips from Tripo's NlaTrack.001 (walk) and NlaTrack (shot); idle built with
+// scripts/glb-make-idle.mjs (walk upper body, rest-pose legs, breathing).
+// No death clip: the procedural tip-over handles it.
+// (The big archer took over models/units/archer.glb.)
+{
+    "file": "models/units/archer-small.glb",
+    "yawDeg": 90,
+    "instancedSkin": true,
+    "animation": {
+        "walk": { "clip": "walk", "speed": 1.5 },
+        "idle": { "clip": "idle" },
+        "fire": { "clip": "fire" },
+    },
+}

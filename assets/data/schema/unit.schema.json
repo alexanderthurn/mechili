@@ -167,6 +167,26 @@
             "outwardOnly": {
               "type": "boolean",
               "description": "Posted units cover only the arc outward from the building's middle (STRONGHOLD_ARCHER_FOV_DEGREES — the keep's own tower fills the rest). Omit = all round."
+            },
+            "ring": {
+              "type": "object",
+              "properties": {
+                "pad": {
+                  "type": "number"
+                },
+                "radius": {
+                  "type": "number"
+                },
+                "startDeg": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "pad",
+                "radius"
+              ],
+              "additionalProperties": false,
+              "description": "Every post on one pad (a tower with one spot on its top): post n stands on `UnitN` of `pad`, out by `radius` (in model heights) around it, evenly round — the first at `startDeg` (default 45°). `slots` then number the posts, not pads."
             }
           },
           "required": [

@@ -207,6 +207,7 @@ export class TypeRegistry {
     postCost(host: UnitType): number {
         const id = host.garrison?.unitTypeId ?? host.wall?.posts?.unitTypeId ?? host.mount?.unitTypeId;
         const posted = id ? this.byId(id) : null;
-        return posted ? posted.cost : Number.POSITIVE_INFINITY;
+        // one man of the pack: its share of the pack's price
+        return posted ? posted.cost / Math.max(1, posted.formation.cols * posted.formation.rows) : Number.POSITIVE_INFINITY;
     }
 }

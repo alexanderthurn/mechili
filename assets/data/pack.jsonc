@@ -12,6 +12,7 @@
         "teutonic",
         "teutonicRifleman",
         "archer",
+        "wallArcher", // only on posts (walls, keep, Vanguard, oliphant): not in the shop
         "wizard",
         "crowRider",
         "mortar",
@@ -52,8 +53,6 @@
         "warMammoth",
         "hordeKnight",
         "hordeFarmerAlive",
-        // archer model + stats as placeholders; voices and names are in place
-        "crossbowman",
     ],
     // Base buildings, in construction / preload order.
     // tent: The Year attacker only (no baseAnchor — spawned in game.ts).

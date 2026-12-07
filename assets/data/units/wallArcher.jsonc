@@ -1,0 +1,45 @@
+// The wall archers: the small archers on the posts of walls, keep, Vanguard and the oliphant's
+// basket, bought one at a time there. Not in the shop. Half the old archer's damage, shorter
+// range. Same talents as the big archer, their own.
+{
+    "id": "wallArcher",
+    "name": "Wall Archer",
+    "cost": 25, // a post's price
+    "unlockCost": 0,
+    "buyable": false, // only on posts
+    "footprint": { "cols": 2, "rows": 2 },
+    "formation": { "cols": 1, "rows": 1 },
+    "meshScale": 2.2,
+    "walkAnimRate": 0.286, // walk playback at ground speed 1.0 — × the current speed (speed changes need no retune)
+    "burn": { "takenMult": 1.1 },
+    "targets": { "ground": true, "air": true }, // picks off anything
+    "collisionRadius": 1.0,
+    "height": 4.0, // as drawn: it wades water up to half of it, deeper it drowns
+    "soundSize": "medium",
+    "colliders": [{ "y": 1.1, "r": 0.75 }],
+    "projectileSpeed": 100,
+    "projectileStyle": "arrow",
+    "projectileScale": 0.75, // smaller arrows than the big archer's (render only)
+    "projectileBallistic": true, // bow lob — lead-aimed so moving targets still get clipped
+    "projectileLaunchHeightFrac": 0.75,
+    "hp": 130,
+    "damage": 33, // half the old archer's 65
+    "range": 35,
+    "attackInterval": 1.4,
+    "speed": 3.5,
+    "turnRate": 6,
+    "proceduralModel": "archer",
+    "talents": [
+        "barrel",
+        "ap",
+        "fireArrows",
+        "empArrows",
+        "powerDraw",
+        "skyhunt",
+        "veteranAim",
+        "doubleShot",
+    ],
+    "talentSlots": 4,
+    "itemSlots": 2,
+    // voice: the archer's (audio.ts UNIT_VOICE_ALIAS)
+}

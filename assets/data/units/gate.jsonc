@@ -1,7 +1,9 @@
 {
     "id": "gate",
     "name": "Gate",
-    "cost": 50,
+    "cost": 25, // as the wall's makeGate
+    // only made from a wall (its gate button), never bought or placed on its own — not even in the editor
+    "buyable": false,
     // a wall its own side walks through (wall.gate) — otherwise just like the Stone Wall
     // one 6-cell piece (two tower tiles, four between), lying across the battlefield
     "footprint": { "cols": 6, "rows": 1 },

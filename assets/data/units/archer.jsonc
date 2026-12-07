@@ -1,3 +1,4 @@
+// The big archer, one alone, hits hard (the small ones stand on posts only: wallArcher)
 {
     "id": "archer",
     "name": "Archer",
@@ -5,12 +6,12 @@
     "unlockCost": 0,
     "footprint": { "cols": 2, "rows": 2 },
     "formation": { "cols": 1, "rows": 1 },
-    "meshScale": 2.2,
+    "meshScale": 3.3, // half again the small archer's 2.2
     "walkAnimRate": 0.286, // walk playback at ground speed 1.0 — × the current speed (speed changes need no retune)
     "burn": { "takenMult": 1.1 },
     "targets": { "ground": true, "air": true }, // picks off anything
     "collisionRadius": 1.0,
-    "height": 4.0, // as drawn: it wades water up to half of it, deeper it drowns
+    "height": 6.0, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "medium",
     "colliders": [{ "y": 1.1, "r": 0.75 }],
     "projectileSpeed": 100,
@@ -18,9 +19,9 @@
     "projectileBallistic": true, // bow lob — lead-aimed so moving targets still get clipped
     "projectileLaunchHeightFrac": 0.75,
     "hp": 130,
-    "damage": 65,
+    "damage": 200,
     "range": 45,
-    "attackInterval": 1.4,
+    "attackInterval": 2.0, // the draw (1.3 s clip) fits inside
     "speed": 3.5,
     "turnRate": 6,
     "proceduralModel": "archer",

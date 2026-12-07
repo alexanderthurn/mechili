@@ -44,8 +44,8 @@
   "archer": {
     "name": "Archer"
   },
-  "crossbowman": {
-    "name": "Crossbowman"
+  "wallArcher": {
+    "name": "Wall Archer"
   },
   "wizard": {
     "name": "Wizard"

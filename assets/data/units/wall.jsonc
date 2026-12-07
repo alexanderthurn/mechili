@@ -22,7 +22,7 @@
         "height": 4.35,
         "upgradeCost": 25,
         // a button turns it into a gate (one way; its archers go, no refund)
-        "makeGate": { "typeId": "gate", "cost": 50 },
+        "makeGate": { "typeId": "gate", "cost": 25 },
         "heightPerLevel": 0.375,
         // every wall comes with its walkway (free): it shows which side is the back
         "autoWalk": true,
@@ -36,11 +36,11 @@
         // archers on the walkway — two, ±spacing from the wall's middle (a single post would
         // stand in the middle), on the walkway's top (≈ 0.48 of the
         // wall's height), behind its middle.
-        // The plain archer (same unit, same upgrades); the wall covers him: blasts × splash,
+        // A small archer, one per post (wallArcher: same unit on every post, same upgrades); the wall covers him: blasts × splash,
         // melee from its front side × meleeFront — and only weapons reaching ≥ frontReach
         // get over the stone from the front (the ogre's 3.4; a knight's 3 not)
         "posts": {
-            "count": 2, "unitTypeId": "archer", "spacing": 4, "back": 1.4, "top": 0.48, "crown": 0.8, "rise": 1,
+            "count": 2, "unitTypeId": "wallArcher", "spacing": 4, "back": 1.4, "top": 0.48, "crown": 0.8, "rise": 1,
             "cover": { "splash": 0.2, "meleeFront": 0.3, "frontReach": 3.2 },
         },
     },

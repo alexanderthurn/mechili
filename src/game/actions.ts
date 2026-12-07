@@ -62,6 +62,7 @@ import { GROUND_UNIT_Y } from './groundQuality';
 import {
     isFixture,
     mountSeatAt,
+    postSoloType,
     strongholdArcherSlotWorld,
     wallPostWorld,
     levelBasisOf,
@@ -2461,7 +2462,7 @@ export function spawnGarrisonPost(
     const post = nextGarrisonPost(placement, keep, seat);
     if (!post) return null;
     const spot = strongholdArcherSlotWorld(keep, post.slot)!;
-    const archer = placement.spawnAtWorld(postedType, spot.x, spot.z, team, seat);
+    const archer = placement.spawnAtWorld(postSoloType(postedType), spot.x, spot.z, team, seat);
     archer.strongholdArcherSlot = post.slot;
     // a shared keep: each seat's archers wear its own colour
     if (seatIdsOf(placement.roster, team).length > 1) {
@@ -2501,7 +2502,7 @@ export function spawnWallPost(
     const slot = freeWallPost(placement, wall);
     const spot = slot >= 0 ? wallPostWorld(wall, slot) : null;
     if (!spot) return null;
-    const archer = placement.spawnAtWorld(postedType, spot.x, spot.z, team, seat);
+    const archer = placement.spawnAtWorld(postSoloType(postedType), spot.x, spot.z, team, seat);
     archer.strongholdArcherSlot = slot;
     archer.hostUnitId = wall.id;
     archer.pinnedY = spot.y;
@@ -2536,7 +2537,7 @@ export function spawnMountPost(
     const slot = freeMountSeat(placement, host);
     const spot = slot >= 0 ? mountSeatAt(host.type, slot, host.world.x, host.world.z, worldHeightAt(host.world.x, host.world.z) + GROUND_UNIT_Y, host.facing) : null;
     if (!spot) return null;
-    const rider = placement.spawnAtWorld(postedType, spot.x, spot.z, team, seat);
+    const rider = placement.spawnAtWorld(postSoloType(postedType), spot.x, spot.z, team, seat);
     rider.strongholdArcherSlot = slot;
     rider.hostUnitId = host.id;
     rider.pinnedY = spot.y;

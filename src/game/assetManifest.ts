@@ -2945,6 +2945,7 @@ const RAW = import.meta.glob(
         '../../assets/models/spells/meteor-shard.glb',
         '../../assets/models/spells/poison-cloud.glb',
         '../../assets/models/spells/storm-cloud.glb',
+        '../../assets/models/units/archer-small.glb',
         '../../assets/models/units/archer.glb',
         '../../assets/models/units/ballista.glb',
         '../../assets/models/units/bat.glb',

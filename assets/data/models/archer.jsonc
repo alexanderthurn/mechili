@@ -1,15 +1,20 @@
-// Rigged archer (Tripo biped, Z-up rig), GPU-skinned in the instance pools.
-// Clips from Tripo's NlaTrack.001 (walk) and NlaTrack (shot); idle built with
-// scripts/glb-make-idle.mjs (walk upper body, rest-pose legs, breathing).
-// No death clip: the procedural tip-over handles it. Crossbowman and the
-// stronghold archers draw with this model too.
+// Archer — Tripo mesh on a Mixamo skeleton with the bow (a separate Tripo object) joined into its
+// mesh, clips authored by scripts/glb-rig-archer-big.mjs from misc/model-viewer/raw/archer-big.glb +
+// bow.glb: quiver rebound to the chest, beard freed from the shoulders, bow in the left hand, its
+// string on a joint of its own that the draw hand pulls; walk / idle / draw-and-loose / death keyed
+// on the rest pose. Atlas 1024×1280 WebP, Draco. Faces +Z in the GLB (yawDeg 90). GPU-skinned in
+// the instance pools. The wall archers (wallArcher, on posts) keep the old model.
 {
     "file": "models/units/archer.glb",
     "yawDeg": 90,
     "instancedSkin": true,
     "animation": {
-        "walk": { "clip": "walk", "speed": 1.5 },
+        // a walk, 1 s a loop
+        "walk": { "clip": "walk", "stride": 0.75 },
         "idle": { "clip": "idle" },
-        "fire": { "clip": "fire" },
+        // nock, draw to the jaw, loose at 0.8 s
+        "fire": { "clip": "fire", "hitAt": 0.8 },
+        // knees go, falls on his back, the arms settle to his left
+        "death": { "clip": "death" },
     },
 }

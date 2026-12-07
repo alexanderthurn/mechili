@@ -35,8 +35,8 @@
   "archer": {
     "name": "Bogenschütze"
   },
-  "crossbowman": {
-    "name": "Armbrustschütze"
+  "wallArcher": {
+    "name": "Mauerschütze"
   },
   "wizard": {
     "name": "Zauberer"
