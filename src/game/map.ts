@@ -66,6 +66,15 @@ export const CELL = 4;
 
 import { THEME } from '../theme';
 
+/** render-only per-cell jitter for the ground frost discs */
+function frostHash(n: number): number {
+    let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+    x ^= x >>> 13;
+    x = Math.imul(x, 0xc2b2ae35);
+    x ^= x >>> 16;
+    return (x >>> 0) / 4294967296;
+}
+
 /** ground frost fades out in this many opacity steps (one cached disc each) */
 const FROST_DISC_STEPS = 12;
 import { LAKE_FOAM_FNS_GLSL, LAKE_WATER_Y, lakeShared } from './lakeGlsl';
@@ -1361,8 +1370,8 @@ export class BattleMap {
         const material = new MeshStandardMaterial({
             color: 0xe4f3ff,
             emissive: 0x6d9cc4,
-            emissiveIntensity: 0.18,
-            roughness: 0.28,
+            emissiveIntensity: 0.06,
+            roughness: 0.7,
             metalness: 0,
             map: this.frostIce,
             alphaMap: tex,
@@ -1379,6 +1388,34 @@ export class BattleMap {
                 '#include <uv_vertex>',
                 `#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = uv * ${repeat};\n#endif`,
             );
+        };
+        // ragged, frosty edges: the mask is cut at a threshold that noise in world units pushes
+        // about, so a patch frays out instead of showing its cells (and thaws in from its rim)
+        const size = `vec2(${this.width.toFixed(2)}, ${this.height.toFixed(2)})`;
+        const before = material.onBeforeCompile;
+        material.onBeforeCompile = (shader, renderer) => {
+            before.call(material, shader, renderer);
+            shader.fragmentShader = shader.fragmentShader
+                .replace(
+                    'void main() {',
+                    `float frostH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float frostN(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(frostH(i), frostH(i + vec2(1.0, 0.0)), f.x), mix(frostH(i + vec2(0.0, 1.0)), frostH(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {`,
+                )
+                .replace(
+                    '#include <alphamap_fragment>',
+                    `#ifdef USE_ALPHAMAP
+	vec2 frostXZ = vAlphaMapUv * ${size};
+	float frostNoise = frostN(frostXZ * 0.45) * 0.65 + frostN(frostXZ * 1.3) * 0.35;
+	float frostMask = texture2D(alphaMap, vAlphaMapUv).g;
+	diffuseColor.a *= smoothstep(0.22, 0.5, frostMask + (frostNoise - 0.5) * 0.6);
+#endif`,
+                );
         };
         material.customProgramCacheKey = () => 'ground-frost';
         const mesh = new Mesh(host.geometry, material);
@@ -1419,11 +1456,17 @@ export class BattleMap {
         const ch = ctx.canvas.height;
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, cw, ch);
-        const r = field.cellSize * 1.5 * (cw / this.width);
+        const px = cw / this.width;
+        const cell = field.cellSize;
         field.forEachFrostCell(now, (x, z, until) => {
             const step = Math.max(1, Math.min(FROST_DISC_STEPS, Math.round((FROST_DISC_STEPS * (until - now)) / 2.5)));
-            const cx = ((x + this.halfW) / this.width) * cw;
-            const cy = ((z + this.halfH) / this.height) * ch;
+            // each cell's disc a little off its centre and its own size, so a patch is no grid
+            const k = Math.round(x / cell) * 73856093 ^ Math.round(z / cell) * 19349663;
+            const jx = (frostHash(k) - 0.5) * cell * 0.8;
+            const jz = (frostHash(k + 1) - 0.5) * cell * 0.8;
+            const r = cell * (1.2 + frostHash(k + 2) * 0.7) * px;
+            const cx = ((x + jx + this.halfW) / this.width) * cw;
+            const cy = ((z + jz + this.halfH) / this.height) * ch;
             ctx.drawImage(this.frostDisc(step), cx - r, cy - r, r * 2, r * 2);
         });
         this.frostMesh!.visible = any;

@@ -53,7 +53,7 @@
   },
   "frostSpill": {
     "name": "Frost Spill",
-    "description": "Pour a frost capsule like oil — it drips left-to-right shortly after battle starts. Whoever stands in it freezes solid, then stays chilled while in it; friend and foe alike. Water under it freezes over for the rest of the battle — until fire melts it."
+    "description": "Pour a frost capsule — it is down within a second of battle start. Whoever the drops land on freezes solid, friend and foe alike; walking through the frost later is safe. Water under it freezes over: while the frost lies (10s) fire can't melt that ice, afterwards it stays until fire melts it."
   },
   "dragonAttack": {
     "name": "Dragon Attack",

@@ -7,12 +7,13 @@
     "cooldownRounds": 1,
     "radius": 16, // 4 cells
     "strongholdCost": 100,
-    // pours left→right shortly after battle start (same drip timing as oil / fire); the frost
-    // lies this many battle seconds — the water it freezes stays ice for the whole battle
-    "frostCapsule": { "seconds": 21 },
+    // pours left→right within about a second of battle start (faster than oil / fire); the frost
+    // lies this many battle seconds. While it lies, its ice is a safe bridge (fire can't melt
+    // it); afterwards the ice stays for the battle until fire melts it.
+    "frostCapsule": { "seconds": 10 },
     "marker": {
         "glow": "rgba(10, 28, 48, 0.55)",
         "capsule": { "fill": "#0c2a44", "line": "#9fd8ff" },
     },
-    "description": "Pour a frost capsule like oil — it drips left-to-right shortly after battle starts. Whoever stands in it freezes solid, then stays chilled while in it; friend and foe alike. Water under it freezes over for the rest of the battle — until fire melts it.",
+    "description": "Pour a frost capsule — it is down within a second of battle start. Whoever the drops land on freezes solid, friend and foe alike; walking through the frost later is safe. Water under it freezes over: while the frost lies (10s) fire can't melt that ice, afterwards it stays until fire melts it.",
 }

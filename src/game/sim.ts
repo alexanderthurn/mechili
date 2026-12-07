@@ -21,6 +21,7 @@ import {
     resolveFireProfile,
     type FireProfile,
     type HazardPour,
+    type ShieldDisk,
 } from './fire';
 import type { SeatId } from './seats';
 import { detAtan2, detCos, detPow2, detSin, hypot, wrapPi } from './detMath';
@@ -445,6 +446,8 @@ const DROWNED_FLOAT = 0.25;
 const WADE_SPEED = 0.6;
 /** how far past ground fire the ice melts (wu) */
 const MELT_REACH = 6;
+/** frost on water also freezes the water this far round each frost cell (world units) */
+const FROST_WATER_REACH = 2;
 
 /** a way over a wall: a ladder, or a rolling tower at it — for one side's small ground units, both ways */
 export interface Crossing {
@@ -959,6 +962,12 @@ export class BattleSim {
     iceRevision = 0;
     /** frost landed this step: the water under it freezes (freezeWaterUnderFrost) */
     private frostStamped = false;
+    /**
+     * Per water tile: until when lying frost keeps its ice from melting (a safe bridge while
+     * the frost lasts — fire on it can't break through; afterwards it is plain ice that fire
+     * melts). Made on the first frost on water.
+     */
+    private iceGuardUntil: Float64Array | null = null;
     /** some tile froze over this battle in summer: fire may melt it again (meltIce) */
     private frostIced = false;
 
@@ -1889,6 +1898,23 @@ export class BattleSim {
         this.events.push({ kind: 'groundFrost', x, y: simGroundHeightAt(x, z), z, radius });
     }
 
+    /**
+     * A frost drop lands: every ground unit under it freezes — friend and foe, like the spill's
+     * fire and acid. A ward dome shelters what stands under it. Chill keeps the next drops of the
+     * same pour from freezing it again.
+     */
+    private frostDropHits(x: number, z: number, radius: number, shields: readonly ShieldDisk[]): void {
+        for (const a of this.actors) {
+            if (!a.alive || a.altitude > 0 || a.ride || this.isSpawning(a)) continue;
+            const r = radius + a.radius;
+            const dx = a.x - x;
+            const dz = a.z - z;
+            if (dx * dx + dz * dz > r * r) continue;
+            if (shields.length > 0 && insideAnyShield(a.x, a.z, shields)) continue;
+            this.applyFrost(a, GROUND_FROST);
+        }
+    }
+
     /** a frost talent's hit (see {@link applyFrost}) */
     private applyFrostOnHit(source: Unit, target: Actor): void {
         const profile = this.frostProfileOf(source);
@@ -2714,9 +2740,6 @@ export class BattleSim {
                 a.burnDps = 0;
                 continue;
             }
-
-            // standing in ground frost: frozen, then chilled for as long as it stays in it
-            if (this.hazards.hasFrostAt(a.x, a.z, this.elapsed)) this.applyFrost(a, GROUND_FROST);
 
             // standing in fire refreshes burn from cell intensity
             const cellDps = this.hazards.fireDpsAt(a.x, a.z, this.elapsed);
@@ -3563,6 +3586,8 @@ export class BattleSim {
             } else if (d.kind === 'frost') {
                 this.hazards.stampFrost(d.x, d.z, d.radius, this.elapsed, d.burnSeconds, shields);
                 this.frostStamped = true;
+                // a drop of frost landing on a unit freezes it (walking through the frost does not)
+                this.frostDropHits(d.x, d.z, d.radius, shields);
                 this.events.push({ kind: 'groundFrost', x: d.x, y: simGroundHeightAt(d.x, d.z), z: d.z, radius: d.radius });
             } else {
                 const oilCells = this.hazards.stampFire(
@@ -7785,12 +7810,21 @@ export class BattleSim {
         if (this.water === ice) this.water = { ...ice, deep: ice.deep.slice(), rects: ice.rects.slice() };
         const water = this.water;
         let froze = false;
-        this.hazards.forEachFrostCell(this.elapsed, (x, z) => {
-            const i = waterTileAt(water, x, z);
-            if (i < 0 || water.deep[i] === 0) return;
-            water.deep[i] = 0;
-            this.config.terrain?.freezeIceTile(i);
-            froze = true;
+        const guard = (this.iceGuardUntil ??= new Float64Array(water.deep.length));
+        // frost on water freezes hard: the tiles round each frost cell too (a bridge with no gaps)
+        const reach = FROST_WATER_REACH;
+        this.hazards.forEachFrostCell(this.elapsed, (x, z, until) => {
+            for (const ox of [-reach, 0, reach]) {
+                for (const oz of [-reach, 0, reach]) {
+                    const i = waterTileAt(water, x + ox, z + oz);
+                    if (i < 0 || ice.deep[i] === 0) continue;
+                    if (guard[i]! < until) guard[i] = until;
+                    if (water.deep[i] === 0) continue;
+                    water.deep[i] = 0;
+                    this.config.terrain?.freezeIceTile(i);
+                    froze = true;
+                }
+            }
         });
         if (!froze) return;
         this.frostIced = true;
@@ -7804,6 +7838,7 @@ export class BattleSim {
         const water = this.water;
         if (!ice || !water || !(this.config.waterFrozen || this.frostIced) || !this.hazards.anyFire(this.elapsed)) return;
         let melted = false;
+        const guard = this.iceGuardUntil;
         const first = this.meltedTiles.length;
         const reach = Math.ceil(MELT_REACH / WATER_TILE);
         this.hazards.forEachFireCell(this.elapsed, (x, z) => {
@@ -7815,6 +7850,8 @@ export class BattleSim {
                     if (c < 0 || r < 0 || c >= water.cols || r >= water.rows) continue;
                     const i = r * water.cols + c;
                     if (ice.deep[i] === 0 || water.deep[i] !== 0) continue;
+                    // frost still lies on it: the ice holds
+                    if (guard && guard[i]! > this.elapsed) continue;
                     const tx = c * WATER_TILE - water.halfW;
                     const tz = r * WATER_TILE - water.halfH;
                     const dx = x - Math.max(tx, Math.min(tx + WATER_TILE, x));

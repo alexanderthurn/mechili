@@ -45,8 +45,9 @@ export const ACID_DPS_PERCENT = 3;
 export const FIRE_SPILL_RADIUS = 4 * CELL;
 export const FROST_SPILL_RADIUS = 4 * CELL;
 /**
- * Ground frost (Frost Spill, later an ice breath): who stands in it is frozen, then stays
- * chilled while in it and a little after (see BattleSim.applyFrost). Water under it freezes over.
+ * A frost drop's hit (Frost Spill): who it lands on is frozen, then chilled (see
+ * BattleSim.applyFrost). The frost left lying freezes nobody who walks through it; water
+ * under it freezes over.
  */
 export const GROUND_FROST = { freeze: 2.5, chill: 3, speedMult: 0.6 } as const;
 
@@ -54,6 +55,12 @@ export const GROUND_FROST = { freeze: 2.5, chill: 3, speedMult: 0.6 } as const;
 export const HAZARD_POUR_DELAY_SEC = 0.55;
 /** time to sweep drips from capsule start → end */
 export const HAZARD_POUR_DURATION_SEC = 1.35;
+/**
+ * Frost Spill pours much faster than oil or fire: it is down within about a second of the
+ * battle starting, before the armies get moving — a bridge you can count on.
+ */
+export const FROST_POUR_DELAY_SEC = 0.1;
+export const FROST_POUR_DURATION_SEC = 0.5;
 /** how long each drip falls through the air before hitting the ground */
 export const HAZARD_DRIP_FALL_SEC = 0.4;
 

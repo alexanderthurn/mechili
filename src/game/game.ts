@@ -135,6 +135,7 @@ import { saveReloadCamera, takeReloadCamera } from './reloadCamera';
 import { runBenchmark, type BenchmarkKnockout, type BenchmarkOptions } from './perfBenchmark';
 import { CloudFx, type CloudCue } from './cloudFx';
 import { ConversionFx } from './conversionFx';
+import { IceBlocks } from './iceBlocks';
 import { DragonFx } from './dragonFx';
 import { HammerFx, HAMMER_SWING_SEC } from './hammerFx';
 import { MeteorFx, GREAT_METEOR_FALL_SEC } from './meteorFx';
@@ -566,6 +567,8 @@ export class Game {
     private readonly stuckBolts: StuckBoltRenderer;
     private readonly stoneChips: StoneChipRenderer;
     private readonly particles: Particles;
+    /** ice blocks round frozen units (render-only) */
+    private readonly iceBlocks: IceBlocks;
     /** a heal pulse's ground shimmer and the allies' green flicker (healFx.ts) */
     private readonly healFx: HealFx;
     /** birds startled out of the forest by a battle's first noise */
@@ -2063,6 +2066,12 @@ export class Game {
         this.cloudFx = new CloudFx(this.scene);
         this.dragonFx = new DragonFx(this.scene);
         this.conversionFx = new ConversionFx(this.scene);
+        this.iceBlocks = new IceBlocks(this.scene);
+        // a thawing block bursts into ice splinters and a puff of frost
+        this.iceBlocks.onShatter = (x, y, z, r, h) => {
+            this.particles.burst(x, y + h * 0.5, z, { count: Math.round(8 + r * 6), color: 0xdff2ff, speed: 3 + r, life: 0.55, up: 2.2, spread: 1 });
+            this.particles.burst(x, y + 0.3, z, { count: 6, color: 0xffffff, speed: 1.2 + r * 0.4, life: 0.8, up: 0.6, spread: 1 });
+        };
         this.syncPostFx();
         this.oilDripFx = new OilDripFx(this.scene);
         this.hordeMarkers = new HordeMarkers(this.scene);
@@ -3829,6 +3838,7 @@ export class Game {
         // quitting from the pause menu must not leave the menu's SFX frozen
         audio.setTimeScale(1);
         this.conversionFx.dispose();
+        this.iceBlocks.dispose();
         this.oilDripFx.dispose();
         this.acidFx.dispose();
         this.hordeMarkers.dispose();
@@ -11620,6 +11630,7 @@ export class Game {
         this.cloudFx.clear();
         this.dragonFx.clear();
         this.conversionFx.clear();
+        this.iceBlocks.clear();
         this.oilDripFx.clear();
         this.scenery.clearHammerCrush();
         this.spellChargeMarkers = [];
@@ -12730,6 +12741,8 @@ export class Game {
                 this.meteorFx.update(this.sim.renderElapsed, battleShields);
                 this.cloudFx.update(this.sim.renderElapsed);
                 this.conversionFx.update(this.sim.actors, this.sim.renderElapsed);
+                const sim = this.sim;
+                this.iceBlocks.update(sim.actors, (a) => sim.isFrozen(a), sim.renderElapsed);
                 this.oilDripFx.update(this.sim.renderElapsed);
                 // acid/poison/storm/meteor-shower zones + hammer charge rings
                 // (hidden in cinema — same clean battle look as deploy stamps)

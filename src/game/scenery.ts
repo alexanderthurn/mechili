@@ -2175,6 +2175,12 @@ export class Scenery {
 		frosted = smoothstep(0.42, 0.5, mf.g + (edge - 0.5) * 0.45);
 	}
 	float wFreeze = max(uFreeze * (1.0 - thawed), frosted);`,
+            ).replace(
+                // ice is matte: the season's ice gets its roughness from the material (update), frost's
+                // ice per pixel here — a mirror-smooth white catches the sun and blooms out (high, ultra)
+                '#include <roughnessmap_fragment>',
+                `#include <roughnessmap_fragment>
+	roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.72), wFreeze);`,
             );
             shader.fragmentShader =
                 'uniform float uFreeze;\nuniform sampler2D uIce;\nuniform sampler2D uThaw;\nuniform vec4 uThawRect;\nvarying vec2 vThawXZ;\n' + THAW_NOISE_GLSL + frag;
@@ -3676,7 +3682,9 @@ export class Scenery {
                 // Lily pads / blossoms sit on the water plane, not terrain.
                 if (inWater || (Math.abs(this.reseatPos.y - WATER_Y) < 0.35 && !this.drownedPlants.get(mesh)?.has(i))) continue;
                 const lift = this.reseatPos.y - cache[i]!;
-                const ground = worldHeightAt(this.reseatPos.x, this.reseatPos.z);
+                // the ground they were built on (buildGround) is the bed, never the ice's top: on
+                // water frost froze over, the ice-aware height lifted ground patches out of the water
+                const ground = waterGroundAt(this.reseatPos.x, this.reseatPos.z);
                 this.reseatPos.y = ground + lift;
                 cache[i] = ground;
                 // under water now (or out of it again): shrunk away / back
