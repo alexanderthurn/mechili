@@ -56,7 +56,7 @@ import {
     instancedSkinOf,
     usesWingFlapModel,
 } from './unitModels';
-import { driveFlyerSkin, driveGroundSkin, resetInstancedSkin, skinWalkRate } from './instancedSkin';
+import { driveFlyerSkin, driveGroundSkin, iceInstancedSkin, resetInstancedSkin, skinWalkRate } from './instancedSkin';
 import {
     computeCrowWingRate,
     setCrowWingRateOnProxy,
@@ -171,6 +171,13 @@ export interface TechDef {
      * Golden / debuff-immune shrugs it off. Innate talents still apply.
      */
     emp?: { duration: number; speedMult?: number };
+    /**
+     * On hit: freeze the target solid for `freeze` seconds (it can't move or attack and takes
+     * more damage), then it stays chilled — move speed × `speedMult` (default 0.6) — for `chill`
+     * seconds, and can't be frozen again meanwhile. Flyers only chill; big units freeze half as long;
+     * buildings never. Freezing puts out a burn, a burn thaws (see BattleSim.applyFrost).
+     */
+    frost?: { freeze: number; chill: number; speedMult?: number };
     /** Extra damage / range vs airborne foes (`altitude > 0`). Multipliers. */
     vsAir?: { damage?: number; range?: number };
     /** Extra damage / range vs grounded foes (`altitude <= 0`). Multipliers. */
@@ -2726,8 +2733,18 @@ function applyMeshLevelTint(root: Group, level: number): void {
     });
 }
 
-/** tints a mech during battle — golden > hex > debuff > acid > burn > spawning > normal */
-export type BattleTint = 'normal' | 'golden' | 'converting' | 'hex' | 'debuff' | 'acid' | 'burn' | 'spawning';
+/** tints a mech during battle — golden > hex > debuff > frozen > acid > burn > chill > spawning > normal */
+export type BattleTint =
+    | 'normal'
+    | 'golden'
+    | 'converting'
+    | 'hex'
+    | 'debuff'
+    | 'frozen'
+    | 'acid'
+    | 'burn'
+    | 'chill'
+    | 'spawning';
 
 /** `spawnProgress`: 0..1 progress for `spawning`, and for `converting` (how close the ray is to flipping it) */
 export function syncBattleTint(
@@ -2882,6 +2899,25 @@ export function syncBattleTint(
             return;
         }
 
+        if (tint === 'frozen' || tint === 'chill') {
+            // frozen: rimed solid, pale ice-blue with a cold glow; chilled: a faint frost on it
+            const key = tint === 'frozen' ? 'frozenMat' : 'chillMat';
+            let tinted = child.userData[key] as MeshStandardMaterial | undefined;
+            const base = child.userData.battleOrigMat as MeshStandardMaterial;
+            if (!tinted) {
+                tinted = base.clone();
+                preserveBuildingSnow(base, tinted);
+                child.userData[key] = tinted;
+                tintScratch.setRGB(0.72, 0.9, 1);
+                tinted.color.lerpColors(base.color, tintScratch, tint === 'frozen' ? 0.75 : 0.35);
+                tinted.emissive.setRGB(0.35, 0.62, 0.95);
+                tinted.emissiveIntensity = tint === 'frozen' ? 0.45 : 0.15;
+                if (tint === 'frozen') tinted.roughness = Math.min(tinted.roughness, 0.35);
+            }
+            child.material = tinted;
+            return;
+        }
+
         if (tint === 'spawning') {
             let tinted = child.userData.spawnMat as MeshStandardMaterial | undefined;
             const base = child.userData.battleOrigMat as MeshStandardMaterial;
@@ -2908,6 +2944,11 @@ export function syncBattleTint(
 
 /** restores default hull materials after battle — call when a round ends */
 export function clearBattleTint(mesh: Group): void {
+    // a unit the battle ended on while frozen moves again (mixer and skin both)
+    if (mesh.userData.iced) {
+        mesh.userData.iced = false;
+        iceInstancedSkin(mesh, false);
+    }
     if (mesh.userData.instanced) {
         getUnitInstanceRenderer()?.setTint(mesh, 'normal', 0);
         return;
@@ -2922,6 +2963,8 @@ export function clearBattleTint(mesh: Group): void {
         const acid = child.userData.acidMat as MeshStandardMaterial | undefined;
         const burn = child.userData.burnMat as MeshStandardMaterial | undefined;
         const spawn = child.userData.spawnMat as MeshStandardMaterial | undefined;
+        (child.userData.frozenMat as MeshStandardMaterial | undefined)?.dispose();
+        (child.userData.chillMat as MeshStandardMaterial | undefined)?.dispose();
         golden?.dispose();
         hex?.dispose();
         debuff?.dispose();
@@ -2935,6 +2978,8 @@ export function clearBattleTint(mesh: Group): void {
         delete child.userData.acidMat;
         delete child.userData.burnMat;
         delete child.userData.spawnMat;
+        delete child.userData.frozenMat;
+        delete child.userData.chillMat;
     });
 }
 

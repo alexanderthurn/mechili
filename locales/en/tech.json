@@ -167,5 +167,9 @@
   "sappingBolt": {
     "name": "Sapping Bolt",
     "description": "Bolts deal only 15% damage, but take 50% of the target's current HP. Buildings take the 15% only."
+  },
+  "frostArrows": {
+    "name": "Frost",
+    "description": "Hits freeze the target solid for 2.5s (+30% damage taken), then it is chilled and 40% slower for 3s. Flyers are only chilled."
   }
 }

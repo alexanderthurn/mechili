@@ -167,5 +167,9 @@
   "sappingBolt": {
     "name": "Zehrblitz",
     "description": "Blitze machen nur 15 % Schaden, nehmen dem Ziel aber 50 % seiner aktuellen HP. Gebäude bekommen nur die 15 %."
+  },
+  "frostArrows": {
+    "name": "Frost",
+    "description": "Treffer frieren das Ziel 2,5 s lang ein (+30% Schaden erlitten), danach ist es 3 s lang unterkühlt und 40% langsamer. Flieger werden nur unterkühlt."
   }
 }

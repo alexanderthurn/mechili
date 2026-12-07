@@ -44,7 +44,7 @@ import {
     type InstancedSkinData,
 } from './instancedSkin';
 import { prefs, type Prefs } from './prefs';
-import type { BattleTeam } from './units';
+import type { BattleTeam, BattleTint } from './units';
 
 /** Max mechs per (type × team × alive|dead) pool — cheat spam still fits. */
 const POOL_CAPACITY = 4096;
@@ -166,7 +166,7 @@ export class UnitInstanceRenderer {
      */
     setTint(
         proxy: Group,
-        tint: 'normal' | 'golden' | 'converting' | 'hex' | 'debuff' | 'acid' | 'burn' | 'spawning',
+        tint: BattleTint,
         timeSeconds: number,
         debuffStacks = 1,
         spawnProgress = 0,
@@ -200,6 +200,11 @@ export class UnitInstanceRenderer {
                 (0.15 + 0.25 * Math.sin(t + 2.4)) * amp,
                 (0.45 + 0.4 * Math.sin(t + 4.8)) * amp,
             );
+        } else if (tint === 'frozen') {
+            // rimed solid: pale ice-blue, washed bright
+            _color.setRGB(1.05, 1.55, 2.3);
+        } else if (tint === 'chill') {
+            _color.setRGB(0.85, 1.1, 1.45);
         } else if (tint === 'acid') {
             const t = timeSeconds * 5.5;
             const pulse = 0.5 + 0.5 * Math.sin(t);

@@ -65,6 +65,7 @@ import {
     syncBattleTint,
     techForUnit,
     type BattleTeam,
+    type BattleTint,
     type DeathWear,
     type Team,
     type TechDef,
@@ -79,7 +80,7 @@ import type { TypeRegistry } from './content/typeRegistry';
 import { computeCrowWingRate, crowWingDeathSplay, setCrowWingDeathSplay, setCrowWingRateOnProxy, setCrowWingRestOnProxy } from './crowWingFlap';
 import { hasUnitDeathAnim, playUnitDeathAnim, playUnitFireAnim, unitDeathFallLocal } from './unitAnimated';
 import { attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHalfWidth, getUnitVisualHeight, groundConformOf, instancedSkinOf, usesWingFlapModel } from './unitModels';
-import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinTurret, skinWalkRate } from './instancedSkin';
+import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, iceInstancedSkin, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinTurret, skinWalkRate } from './instancedSkin';
 import {
     beginDeathClip,
     beginDeathFall,
@@ -285,6 +286,10 @@ export interface SpellIgnite {
 
 /** corroded (acid) victims take this much extra damage from everything */
 export const CORRODE_TAKEN_MULT = 1.25;
+/** a frozen unit is brittle: it takes this much more damage while it stands in the ice */
+export const FROZEN_TAKEN_MULT = 1.3;
+/** a big unit ({@link BIG_RADIUS} wide and more) stays frozen this share of the time */
+const FROZEN_BIG_MULT = 0.5;
 /** how long the corroded debuff lingers after the last acid tick */
 const CORRODE_LINGER_SECONDS = 2;
 /** summoned mechs materialize one by one, this far apart */
@@ -552,6 +557,14 @@ export interface Actor {
     empSpeedMult: number;
     /** acid debuff: takes CORRODE_TAKEN_MULT damage while this > elapsed */
     corrodedUntil: number;
+    /**
+     * Frost: frozen solid (can't move or attack, takes FROZEN_TAKEN_MULT) while this > elapsed.
+     * Then chilled — slowed by {@link chillSpeedMult}, and not to be frozen again — until
+     * {@link chillUntil}. See BattleSim.applyFrost.
+     */
+    frozenUntil: number;
+    chillUntil: number;
+    chillSpeedMult: number;
     /** summons: sim time this mech materializes (0 = was there from the start) */
     appearAt: number;
     /** false while a summon is still dormant (not alive, hidden, untargetable) */
@@ -761,6 +774,9 @@ class ActorRecord {
         this.empUntil = 0;
         this.empSpeedMult = 1;
         this.corrodedUntil = 0;
+        this.frozenUntil = 0;
+        this.chillUntil = 0;
+        this.chillSpeedMult = 1;
         this.appearAt = 0;
         this.appeared = true;
         this.allegiance = null;
@@ -2566,6 +2582,16 @@ export class BattleSim {
         return a.empUntil > this.elapsed + 1e-9;
     }
 
+    /** Frozen solid right now (a frost hit): it neither moves nor attacks. */
+    isFrozen(a: Actor): boolean {
+        return a.frozenUntil > this.elapsed + 1e-9;
+    }
+
+    /** Chilled (after thawing out, or a flyer hit by frost): slowed, can't be frozen again yet. */
+    private isChilled(a: Actor): boolean {
+        return a.chillUntil > this.elapsed + 1e-9;
+    }
+
     /**
      * Combat stats for this body: full tech mods, or innate-only while hexed.
      * Current HP / maxHp are not rewritten mid-fight.
@@ -2607,6 +2633,7 @@ export class BattleSim {
     private moveSpeedFactor(a: Actor, towerSpeedMult: number): number {
         let m = this.debuff(a, towerSpeedMult);
         if (this.isEmpd(a)) m *= a.empSpeedMult;
+        if (this.isChilled(a)) m *= a.chillSpeedMult;
         // slowed by what it just rode down
         if (a.trampleSlow) m *= 1 - a.trampleSlow;
         const step = this.waterStepUnder(a);
@@ -2816,6 +2843,56 @@ export class BattleSim {
             : profile.speedMult;
     }
 
+    /** Strongest frost talent on this pack (attacker side) — the longest freeze. */
+    private frostProfileOf(source: Unit): { freeze: number; chill: number; speedMult: number } | undefined {
+        let best: { freeze: number; chill: number; speedMult: number } | undefined;
+        for (const tech of techsForUnit(source.type, this.config.types, this.config.loadoutOf(source.seat))) {
+            if (!tech.frost || !this.config.hasTech(source.seat, source.type.id, tech.id)) continue;
+            if (!best || tech.frost.freeze > best.freeze) {
+                best = { freeze: tech.frost.freeze, chill: tech.frost.chill, speedMult: tech.frost.speedMult ?? 0.6 };
+            }
+        }
+        return best;
+    }
+
+    /** a frost talent's hit (see {@link applyFrost}) */
+    private applyFrostOnHit(source: Unit, target: Actor): void {
+        const profile = this.frostProfileOf(source);
+        if (profile) this.applyFrost(target, profile);
+    }
+
+    /**
+     * Frost on a unit: frozen solid for `freeze` s (half as long on a big unit), then chilled
+     * for `chill` s more — slowed, and not to be frozen again until the chill wears off (no
+     * chain-freezing). A flyer only chills. It puts out a burn. Buildings and board extras
+     * are untouched; like fire, Golden packs are not spared. Friendly fire:
+     * no team filter (the caller decides who it reaches).
+     */
+    applyFrost(target: Actor, frost: { freeze: number; chill: number; speedMult: number }): void {
+        if (!target.alive || target.unit.type.structure || target.unit.type.extra) return;
+        target.burnUntil = 0;
+        target.burnDps = 0;
+        target.fireExposure = 0;
+        const chilled = this.isChilled(target);
+        target.chillSpeedMult = chilled ? Math.min(target.chillSpeedMult, frost.speedMult) : frost.speedMult;
+        const canFreeze = target.altitude <= 0 && !chilled && frost.freeze > 0;
+        if (canFreeze) {
+            const freeze = frost.freeze * (target.radius >= BIG_RADIUS ? FROZEN_BIG_MULT : 1);
+            target.frozenUntil = this.elapsed + freeze;
+            target.chillUntil = target.frozenUntil + frost.chill;
+            // a blow wound up when the ice took it never lands
+            target.meleePendingDamage = 0;
+            target.meleePendingAt = 0;
+        } else if (!this.isFrozen(target)) {
+            target.chillUntil = Math.max(target.chillUntil, this.elapsed + frost.chill);
+        }
+    }
+
+    /** Fire on a frozen unit: the ice melts off at once (it stays chilled). */
+    private thaw(target: Actor): void {
+        if (this.isFrozen(target)) target.frozenUntil = this.elapsed;
+    }
+
     /**
      * Apply burn DoT to a ground actor. Air (`altitude > 0`) is never burned.
      * Friendly fire: no team filter. Refresh timer + keep strongest DPS.
@@ -2832,6 +2909,8 @@ export class BattleSim {
         const taken = aff?.takenMult ?? 1;
         if (taken <= 0) return;
         const durMult = aff?.durationMult ?? 1;
+        // fire melts the ice off a frozen unit
+        this.thaw(target);
         applyBurnStatus(
             target,
             this.elapsed,
@@ -2956,6 +3035,7 @@ export class BattleSim {
             this.applyDamage(a.unit, target, dealt, { x: dx, z: dz }, 'direct');
         }
         this.applyEmp(a.unit, target);
+        this.applyFrostOnHit(a.unit, target);
         if (!a.unit.type.freeFlight) this.armMeleeRetreat(a, target);
         // Layer flyers plant on the lawn; free-flight bats already dive via altitude.
         if (a.altitude > 0 && target.altitude === 0 && !a.unit.type.freeFlight) {
@@ -3459,6 +3539,7 @@ export class BattleSim {
             const dealt = damage * this.damageTakenMult(t) * this.coverMult(t, 'melee', a.x, a.z);
             this.applyDamage(a.unit, t, dealt, { x: dx, z: dz }, 'direct');
             this.applyEmp(a.unit, t);
+            this.applyFrostOnHit(a.unit, t);
         }
         const anyGround =
             hits.some((t) => t.altitude === 0) || (focus.alive && focus.altitude === 0);
@@ -3605,6 +3686,7 @@ export class BattleSim {
                 const aff = a.unit.type.burn;
                 const taken = aff?.takenMult ?? 1;
                 if (taken > 0) {
+                    this.thaw(a);
                     applyBurnStatus(a, this.elapsed, cellDps * taken * ramp, 0.4);
                 }
             } else {
@@ -3653,6 +3735,8 @@ export class BattleSim {
             if (!pulse) continue;
             if (a.healNextAt === undefined) a.healNextAt = this.elapsed + pulse.every;
             if (this.elapsed < a.healNextAt - 1e-9) continue;
+            // frozen: the prayer waits until it thaws
+            if (this.isFrozen(a)) continue;
             a.healNextAt += pulse.every;
             a.healCastAt = this.elapsed;
             const team = actorTeam(a);
@@ -5070,6 +5154,7 @@ export class BattleSim {
             factor = this.config.towers.debuffPerLostTower.damageTakenMult;
         }
         if (actor.corrodedUntil > this.elapsed) factor *= CORRODE_TAKEN_MULT;
+        if (this.isFrozen(actor)) factor *= FROZEN_TAKEN_MULT;
         return factor;
     }
 
@@ -5144,11 +5229,18 @@ export class BattleSim {
         debuffTintAt?: (seat: SeatId, x: number, z: number) => boolean,
     ): CrashLand[] {
         for (const a of this.actors) {
+            // frozen solid: the pose holds (skinned and mixer units alike) — and a corpse is let go
+            const iced = a.alive && this.isFrozen(a);
+            if (!!a.mesh.userData.iced !== iced) {
+                a.mesh.userData.iced = iced;
+                iceInstancedSkin(a.mesh, iced);
+            }
             if (!a.alive || a.unit.type.structure) continue;
-            // golden > converting > hex > tower debuff > acid (corroded) > burn DoT > spawning
-            let tint: 'normal' | 'golden' | 'converting' | 'hex' | 'debuff' | 'acid' | 'burn' | 'spawning' = 'normal';
+            // frozen > golden > converting > hex > tower debuff > acid (corroded) > burn DoT > chilled > spawning
+            let tint: BattleTint = 'normal';
             let spawnProgress = 0;
-            if (this.isGolden(a)) tint = 'golden';
+            if (iced) tint = 'frozen';
+            else if (this.isGolden(a)) tint = 'golden';
             else if (a.convertBy?.alive && a.convertProgress > 0) {
                 // held by a conversion ray: the tint carries how close it is to flipping
                 tint = 'converting';
@@ -5160,6 +5252,8 @@ export class BattleSim {
                 tint = 'acid';
             } else if (a.burnUntil > this.elapsed && a.burnDps > 0) {
                 tint = 'burn';
+            } else if (this.isChilled(a)) {
+                tint = 'chill';
             } else if (this.isSpawning(a)) {
                 tint = 'spawning';
                 spawnProgress = this.spawnProgress(a);
@@ -5962,6 +6056,8 @@ export class BattleSim {
                 continue;
             }
             if (this.isSpawning(a)) continue;
+            // frozen solid: it stands in the ice, its clock stopped
+            if (this.isFrozen(a)) continue;
             if (a.climb) {
                 this.stepClimb(a, a.climb, dt);
                 continue;
@@ -7716,6 +7812,7 @@ export class BattleSim {
                     });
                     this.applyCorrodeOnHit(p.source, hit);
                     this.applyEmp(p.source, hit);
+                    this.applyFrostOnHit(p.source, hit);
                 }
                 continue; // bullet consumed
             }
@@ -8100,6 +8197,7 @@ export class BattleSim {
             );
             this.applyCorrodeOnHit(p.source, a);
             this.applyEmp(p.source, a);
+            this.applyFrostOnHit(p.source, a);
         }
         const blastStrength =
             p.source.type.projectileStyle === 'stone'
@@ -10014,6 +10112,11 @@ export class BattleSim {
             const ray = caster.unit.type.convertRay;
             if (!ray || !caster.alive || caster.unit.type.structure) continue;
             if (this.isSpawning(caster) || caster.unit.marchIn) continue;
+            if (this.isFrozen(caster)) {
+                caster.convertTargets.length = 0;
+                caster.convertTarget = null;
+                continue;
+            }
             // a ray's tick this step: one hit
             this.hitSeq++;
 
@@ -10146,6 +10249,12 @@ export class BattleSim {
             const beam = caster.unit.type.rampBeam;
             if (!beam || !caster.alive || caster.unit.type.structure) continue;
             if (this.isSpawning(caster) || caster.unit.marchIn) continue;
+            if (this.isFrozen(caster)) {
+                caster.rampBeamTargets = [];
+                caster.rampBeamLockTs = [];
+                caster.rampBeamTarget = null;
+                continue;
+            }
             // a beam's tick this step, splash and all: one hit
             this.hitSeq++;
 
@@ -10294,6 +10403,12 @@ export class BattleSim {
             }
             if (this.isSpawning(caster) || caster.unit.marchIn) {
                 caster.turretYaw = caster.facing;
+                continue;
+            }
+            // frozen solid: the stream stops (a brace in progress too)
+            if (this.isFrozen(caster)) {
+                if (caster.flameStart >= 0) caster.flameEndAt = this.elapsed;
+                caster.flameStart = -1;
                 continue;
             }
             const native = this.nativeTargets(caster);

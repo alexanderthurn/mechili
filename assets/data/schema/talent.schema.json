@@ -129,6 +129,26 @@
           "additionalProperties": false,
           "description": "On hit: hex the target — researched talents stop applying and move speed is multiplied by `speedMult` (default 0.6) for `duration` seconds. Golden / debuff-immune shrugs it off. Innate talents still apply."
         },
+        "frost": {
+          "type": "object",
+          "properties": {
+            "freeze": {
+              "type": "number"
+            },
+            "chill": {
+              "type": "number"
+            },
+            "speedMult": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "freeze",
+            "chill"
+          ],
+          "additionalProperties": false,
+          "description": "On hit: freeze the target solid for `freeze` seconds (it can't move or attack and takes more damage), then it stays chilled — move speed × `speedMult` (default 0.6) — for `chill` seconds, and can't be frozen again meanwhile. Flyers only chill; big units freeze half as long; buildings never. Freezing puts out a burn, a burn thaws (see BattleSim.applyFrost)."
+        },
         "vsAir": {
           "type": "object",
           "properties": {

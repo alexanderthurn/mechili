@@ -821,7 +821,8 @@ export function updateAnimatedUnits(dt: number): void {
         }
 
         applyFootAlign(inst);
-        inst.mixer.update(dt);
+        // frozen solid (BattleSim sets it on the proxy): the pose holds until it thaws
+        inst.mixer.update(inst.root.parent?.userData.iced ? 0 : dt);
     }
 }
 

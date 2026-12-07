@@ -638,6 +638,8 @@ interface SkinAnimState {
     speed: number;
     stillSince: number;
     lastDrive: number;
+    /** frozen solid (iceInstancedSkin): the pose holds; the clip rate to resume at */
+    iced: { rate: number } | null;
 }
 
 function stateOf(proxy: Object3D): SkinAnimState {
@@ -656,6 +658,7 @@ function stateOf(proxy: Object3D): SkinAnimState {
             speed: 0,
             stillSince: -1,
             lastDrive: skinTime.value,
+            iced: null,
         };
         proxy.userData.skinAnim = s;
     }
@@ -699,7 +702,7 @@ const WALK_OFF_SPEED = 0.35;
  */
 export function playInstancedSkinLoop(proxy: Object3D, role: LoopRole, rate: number, skin: InstancedSkinData, walkingOff = false): void {
     const s = stateOf(proxy);
-    if (s.dying) return;
+    if (s.dying || s.iced) return;
     const t = skinTime.value;
     if (s.holding && !walkingOff) {
         // stood still again while the beam is on: back into its cast pose (the fire clip's end)
@@ -744,9 +747,14 @@ export function playInstancedSkinOnce(proxy: Object3D, role: 'fire' | 'fireWalk'
     if (!proxy.userData.instancedSkin) return;
     const s = stateOf(proxy);
     if (s.dying) return;
+    // frozen: nothing plays until it thaws — but it can still die (shattered out of the ice)
+    if (s.iced && role !== 'death') return;
     const clip = skin.clips[role];
     if (!clip) return;
-    if (role === 'death') s.dying = true;
+    if (role === 'death') {
+        s.dying = true;
+        s.iced = null;
+    }
     crossTo(s, role, phase, clip.speed);
 }
 
@@ -763,6 +771,26 @@ export function freezeInstancedSkin(proxy: Object3D): void {
     s.a = { ...s.a, phase0: clipSeconds(s.a, t), anchor: t, rate: 0 };
     s.b = null;
     s.fadeStart = -1e9;
+}
+
+/**
+ * Frozen solid (a frost hit): hold the pose exactly where it is until thawed, then
+ * play on from there. A cross-fade under way is cut to its target clip. Render-only.
+ */
+export function iceInstancedSkin(proxy: Object3D, iced: boolean): void {
+    if (!proxy.userData.instancedSkin) return;
+    const s = stateOf(proxy);
+    if (s.dying || iced === !!s.iced) return;
+    const t = skinTime.value;
+    if (iced) {
+        s.iced = { rate: s.a.rate };
+        s.a = { ...s.a, phase0: clipSeconds(s.a, t), anchor: t, rate: 0 };
+        s.b = null;
+        s.fadeStart = -1e9;
+    } else {
+        s.a = { ...s.a, anchor: t, rate: s.iced!.rate };
+        s.iced = null;
+    }
 }
 
 /**
@@ -804,6 +832,7 @@ export function resetInstancedSkin(proxy: Object3D): void {
     s.dying = false;
     s.walking = false;
     s.holding = false;
+    s.iced = null;
     s.a = idlePlay(s.seed);
     s.b = null;
     s.fadeStart = -1e9;
