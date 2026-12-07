@@ -7,6 +7,6 @@
     "ladderMaxLevel": 3,
     "noAi": true,
     // TODO: placeholder art — wants its own ladder icon
-    "icon": "ability-ward",
+    "icon": "tech-siege-ladder",
     "description": "Each pack sets up one ladder at an enemy wall up to level 3. Small ground units of your side climb over it.",
 }

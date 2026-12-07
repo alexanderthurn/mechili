@@ -3435,7 +3435,7 @@ export class Hud {
             const m = info.moat;
             tiles.push({
                 data: 'data-moat="1"',
-                icon: 'ability-ward',
+                icon: 'tactic-tidal-surge',
                 title: t('hud:moat', { defaultValue: 'Moat' }),
                 desc: m.blocked
                     ? t('hud:moatBlocked', { defaultValue: 'Something that isn’t yours stands where the moat would run.' })

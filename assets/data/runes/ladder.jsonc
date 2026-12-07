@@ -4,7 +4,7 @@
     "name": "Ladder",
     "tier": "advanced",
     // TODO: placeholder art — wants its own ladder rune icon
-    "icon": "ability-ward",
+    "icon": "item-siege",
     "mods": {},
     "ladderMaxLevel": 3,
     "cardCost": 50,

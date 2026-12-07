@@ -8,6 +8,6 @@
     "fire": {
         "ground": { "radius": 3.5, "duration": 6, "intensity": 15 },
     },
-    "icon": "tech-fire-arrows", // stand-in until it has its own
+    "icon": "tech-incendiary-rain", // stand-in until it has its own
     "description": "The flames set the ground alight for 6s — it burns friend and foe, and ignites oil.",
 }

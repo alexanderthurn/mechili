@@ -6,6 +6,6 @@
     "cost": 200,
     "mods": {},
     "healPulse": { "every": 5, "hp": 500, "radius": 36 },
-    "icon": "tech-regeneration",
+    "icon": "tactic-heal-rain",
     "description": "Every 5 s in battle, heals all allies within 36 m by 500 HP.",
 }

@@ -6,5 +6,5 @@
     "cost": 0,
     "mods": {},
     "produce": { "typeId": "hordeBrutSpawn", "interval": 0.4, "max": 70 },
-    "icon": "tech-default",
+    "icon": "tech-spider-mother",
 }

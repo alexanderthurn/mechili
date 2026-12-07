@@ -5,6 +5,6 @@
     "cost": 300,
     "mods": {},
     "lightning": { "extraTargets": 2 },
-    "icon": "tech-twin-shot",
+    "icon": "tech-weather-call",
     "description": "Each volley strikes 5 enemies instead of 3.",
 }

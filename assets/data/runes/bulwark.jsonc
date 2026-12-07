@@ -4,7 +4,7 @@
     "name": "Bulwark",
     "tier": "advanced",
     // TODO: placeholder art — wants its own carved shield rune icon
-    "icon": "ability-ward",
+    "icon": "item-reflect",
     "mods": {},
     "grantsShieldHp": true,
     "cardCost": 50,

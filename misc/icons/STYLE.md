@@ -1,5 +1,10 @@
 # Melodan icon style lock
 
+> **Note (2026-12-07):** the shipped `tech-*` and `tactic-*` icons are **off-white embossed glyphs
+> with a thin dark outline and NO tile** (see `tech-fire-arrows.png`, `tactic-fire.png`); runes
+> (`item-*`) are coloured round medallions. The bronze-tile prompt below is the old lock — for a new
+> talent or spell, first look in `bank/`, else generate with one of those glyphs as `--input-image`.
+
 **Style name:** `stamped-relief-strong`  
 **Locked:** 2026-07-28  
 **Reference sheet:** `misc/concepts/icon-styles/style-d-stamped-relief-strong.png`  
