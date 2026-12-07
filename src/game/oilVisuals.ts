@@ -88,7 +88,8 @@ export class OilVisuals {
         const key = hazardKey(field, now, this.draft, stamps, showOutlines);
         // build phase: always rebuild while dragging a draft (matches spellVisuals)
         const dragging = showOutlines && now === 0 && this.draft !== null;
-        let burning = false;
+        // fire burns down and frost thaws (it fades out): both redraw at the quick rate
+        let burning = field.anyFrost(now);
         field.forEachFireCell(now, () => {
             burning = true;
         });
@@ -99,6 +100,8 @@ export class OilVisuals {
         this.lastNow = now;
         // committed puddles only — no draft soft-stamp (outlines carry intent)
         this.map.syncHazardFromField(field, now, null);
+        // ground frost: its own layer over the ground
+        this.map.syncFrostFromField(field, now);
         // ember tint under flame (once per cell) — remains after fire burns out on low VFX only
         this.map.stampScorchUnderFire(field, now);
         // acid leaves a yellow-green stain where it lands (once per puddle cell)
@@ -231,6 +234,10 @@ function hazardKey(
     field.forEachFireCell(now, () => {
         fire++;
     });
+    let frost = 0;
+    field.forEachFrostCell(now, () => {
+        frost++;
+    });
     const d = draft
         ? `${draft.startX.toFixed(2)},${draft.startZ.toFixed(2)},${draft.endX.toFixed(2)},${draft.endZ.toFixed(2)},${draft.radius.toFixed(2)}`
         : '';
@@ -242,5 +249,5 @@ function hazardKey(
               )
               .join('|')
         : '';
-    return `${oil}:${fire}:${acid.toFixed(3)}:${d}:${s}`;
+    return `${oil}:${fire}:${frost}:${acid.toFixed(3)}:${d}:${s}`;
 }

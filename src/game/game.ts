@@ -402,6 +402,7 @@ const CHEAT_TACTIC_GRANTS = [
     'poisonCloud',
     'acidSpill',
     'fireSpill',
+    'frostSpill',
     'dragonAttack',
     // 'earthRise' — off with live terrain deformation (sim.ts LIVE_TERRAIN_DEFORMATION)
 ] as const;
@@ -10970,7 +10971,7 @@ export class Game {
                 const tactic = this.types.tactic(s.tacticId);
                 const spell = tactic?.spell;
                 if (
-                    (tactic?.acidCapsule || tactic?.fireCapsule) &&
+                    (tactic?.acidCapsule || tactic?.fireCapsule || tactic?.frostCapsule) &&
                     s.endX !== undefined &&
                     s.endZ !== undefined
                 ) {
@@ -11596,7 +11597,9 @@ export class Game {
         audio.stopBeamLoops();
         this.sim = null;
         // the ice closes again for the next round
-        this.scenery.setIceHoles(undefined, []);
+        this.scenery.setIceTiles(undefined, undefined, false, -1);
+        // and the ground under it: deployment stands on the water as the season has it
+        this.map.terrain.resetBattleIce();
         this.selectedActor = null;
         this.projectileRenderer.clear();
         this.stuckBolts.clear();
@@ -12588,7 +12591,7 @@ export class Game {
                     this.sim.profileEnabled = false;
                 }
                 const battleEvents = this.sim.consumeEvents();
-                this.scenery.setIceHoles(this.sim.waterNow, this.sim.meltedTiles);
+                this.scenery.setIceTiles(this.sim.waterSource, this.sim.waterNow, this.sim.waterWinter, this.sim.iceRevision);
                 this.particles.spawnFromEvents(battleEvents);
                 this.healFx.spawnFromEvents(battleEvents);
                 this.conversionFx.addBolts(battleEvents, this.sim.renderElapsed);
@@ -13220,6 +13223,9 @@ export class Game {
                 if (e.scar !== false && prefs().fireVfx === 'low') {
                     this.map.stampScorch(e.x, e.z, Math.max(e.radius * 0.55, 1.4), 0.22);
                 }
+            } else if (e.kind === 'groundFrost') {
+                // a frost drip lands: a puff of glittering ice mist off the ground
+                this.particles.burst(e.x, e.y + 0.4, e.z, { count: 10, color: 0xe8f6ff, speed: Math.max(2, e.radius * 0.35), life: 0.7, up: 1.2, spread: 1 });
             } else if (e.kind === 'towerDebuff') {
                 const seed = Math.imul(Math.floor(e.x * 1000) ^ Math.floor(e.z * 1000), 0x9e3779b1);
                 this.map.stampScorchIrregular(e.x, e.z, 7, 0.6, seed);

@@ -131,6 +131,7 @@ export class TerrainGrid {
         // frozen: what stands on it stands on the ice's top (sample); the ground keeps its depth under it
         this.iceTop = frozen ? ICE_TOP_Y : null;
         this.openIce = null;
+        this.frostIce = null;
         for (const m of sites) {
             const rect = this.nodeRect(m.x - MOAT_OUTER - 2, m.z - MOAT_OUTER - 2, m.x + MOAT_OUTER + 2, m.z + MOAT_OUTER + 2);
             if (!rect) continue;
@@ -157,16 +158,43 @@ export class TerrainGrid {
         const cols = (this.nx - 1) / 2;
         this.openIce ??= new Uint8Array(cols * ((this.nz - 1) / 2));
         this.openIce[i] = 1;
+        if (this.frostIce) this.frostIce[i] = 0;
     }
 
-    /** whether ice lies at a world point: frozen, and not melted there */
+    /**
+     * The battle's changes to the ice undone — the holes fire melted, the water frost froze over:
+     * every battle begins (and every deployment lies) on the water as the season has it.
+     */
+    resetBattleIce(): void {
+        this.openIce = null;
+        this.frostIce = null;
+    }
+
+    /** tiles (water.ts) frost froze over this battle, in any season (sim freezeWaterUnderFrost); null = none */
+    private frostIce: Uint8Array | null = null;
+
+    /** frost froze the water on tile `i` (sim): one stands on the ice there, until it melts or the moats are dug again */
+    freezeIceTile(i: number): void {
+        const cols = (this.nx - 1) / 2;
+        this.frostIce ??= new Uint8Array(cols * ((this.nz - 1) / 2));
+        this.frostIce[i] = 1;
+        if (this.openIce) this.openIce[i] = 0;
+    }
+
+    /** the ice's top where there is any — the winter's, or frost's on single tiles — null = none */
+    private get iceLevel(): number | null {
+        return this.iceTop ?? (this.frostIce ? ICE_TOP_Y : null);
+    }
+
+    /** whether ice lies at a world point: frozen and not melted there, or frozen over by frost */
     private iceAt(x: number, z: number): boolean {
-        if (this.iceTop === null) return false;
-        if (!this.openIce) return true;
         const cols = (this.nx - 1) / 2;
         const c = Math.floor((x + this.halfW) / WATER_TILE);
         const r = Math.floor((z + this.halfH) / WATER_TILE);
-        if (c < 0 || r < 0 || c >= cols || r >= (this.nz - 1) / 2) return true;
+        const off = c < 0 || r < 0 || c >= cols || r >= (this.nz - 1) / 2;
+        if (!off && this.frostIce?.[r * cols + c] === 1) return true;
+        if (this.iceTop === null) return false;
+        if (!this.openIce || off) return true;
         return this.openIce[r * cols + c] !== 1;
     }
 
@@ -224,7 +252,8 @@ export class TerrainGrid {
     /** height at a world point — bilinear between nodes, clamped to the board edge outside it */
     sample(x: number, z: number): number {
         const y = this.blend(this.heights, x, z);
-        return this.iceTop !== null && y < this.iceTop && this.iceAt(x, z) ? this.iceTop : y;
+        const ice = this.iceLevel;
+        return ice !== null && y < ice && this.iceAt(x, z) ? ice : y;
     }
 
     /** the bilinear blend of `h` (a lattice like heights) at a world point */
@@ -277,7 +306,8 @@ export class TerrainGrid {
         const h01 = h[i + this.nx]!;
         const h11 = h[i + this.nx + 1]!;
         const y = tx + tz <= 1 ? h00 + (h10 - h00) * tx + (h01 - h00) * tz : h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
-        return this.iceTop !== null && y < this.iceTop && this.iceAt(x, z) ? this.iceTop : y;
+        const ice = this.iceLevel;
+        return ice !== null && y < ice && this.iceAt(x, z) ? ice : y;
     }
 
     /**

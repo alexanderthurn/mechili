@@ -199,6 +199,8 @@
   "tacticStormBolts": "{{count}} Blitze pro Schlag",
   "tacticBurn": "Brennen {{n}}s",
   "tacticAcid": "Säure {{n}}% max HP / s",
+  "tacticFrost": "Friert {{freeze}} s ein (+30% Schaden erlitten)",
+  "tacticFrostLasts": "Frost {{n}} s, Wasser bleibt gefroren",
   "tacticLasts": "Dauert {{n}}",
   "tacticCorroded": "Gilt für korrodiertes",
   "tacticOil": "Öl {{mult}}× Bewegungsgeschwindigkeit",

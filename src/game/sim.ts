@@ -7,6 +7,7 @@ import {
     applyBurnStatus,
     FIRE_TINT_NORMAL,
     FIRE_TINT_NOSCAR,
+    GROUND_FROST,
     HAZARD_DRIP_FALL_SEC,
     HazardField,
     OIL_DIRECTED_BACK,
@@ -1176,6 +1177,8 @@ export type SimEvent =
           /** Unit type for type-specific emerge SFX + first-appear VO. */
           unitTypeId: string;
       }
+    /** a frost drip landed: a disc of ground frost (render: the frost patch's burst) */
+    | { kind: 'groundFrost'; x: number; y: number; z: number; radius: number }
     /** meteor-shower shard cue — visual falls until `at`, then sim resolves hit */
     | { kind: 'spellMeteor'; x: number; z: number; at: number }
     /** Great Meteor fall whoosh — starts METEOR_GREAT_FALL_SEC before impact */
@@ -1183,7 +1186,7 @@ export type SimEvent =
     /** oil/acid drip cue — blob falls until `at`, then that disc stamps on the ground */
     | {
           kind: 'hazardDrip';
-          hazard: 'oil' | 'acid' | 'fire';
+          hazard: 'oil' | 'acid' | 'fire' | 'frost';
           x: number;
           z: number;
           at: number;
@@ -1942,14 +1945,29 @@ export class BattleSim {
      * After the battle, the game adopts remaining oil via {@link hazards}.
      */
     readonly hazards: HazardField;
-    /** the water as it is now (config.water): frozen, only the holes ground fire melted — see meltIce */
-    private readonly water: WaterMap | undefined;
+    /** the water as it is now (config.water): frozen, only the holes ground fire melted — see meltIce;
+     *  in summer config.water itself until frost first freezes a tile (then a copy of its own) */
+    private water: WaterMap | undefined;
     /** the tiles of the water (water.ts) melted so far, in the order they melted — for the scene */
     readonly meltedTiles: number[] = [];
+    /** bumps whenever a tile of the water freezes over or melts (the scene redraws its ice from waterNow) */
+    iceRevision = 0;
+    /** frost landed this step: the water under it freezes (freezeWaterUnderFrost) */
+    private frostStamped = false;
+    /** some tile froze over this battle in summer: fire may melt it again (meltIce) */
+    private frostIced = false;
 
     /** the water as it is now — frozen, its melted holes only */
     get waterNow(): WaterMap | undefined {
         return this.water;
+    }
+    /** the board's water as the battle began with it (config.water) — for the scene's ice */
+    get waterSource(): WaterMap | undefined {
+        return this.config.water;
+    }
+    /** all the water froze over for this battle (winter) */
+    get waterWinter(): boolean {
+        return !!this.config.waterFrozen;
     }
     /** fixed-step time simulated so far — the deterministic battle clock */
     elapsed = 0;
@@ -2179,9 +2197,9 @@ export class BattleSim {
         /** buildings this pit must leave alone (fixed when the drip lands) */
         keepOut: { x: number; z: number; r: number }[];
     }[] = [];
-    /** oil/acid/fire drips along capsule paths — announce fall, then stamp on land */
+    /** oil/acid/fire/frost drips along capsule paths — announce fall, then stamp on land */
     private readonly drips: {
-        kind: 'oil' | 'acid' | 'fire';
+        kind: 'oil' | 'acid' | 'fire' | 'frost';
         x: number;
         z: number;
         radius: number;
@@ -2207,6 +2225,8 @@ export class BattleSim {
         private readonly config: SimConfig,
     ) {
         this.hazards = config.oilField?.cloneForBattle() ?? new HazardField();
+        // the ice as the season has it: no hole melted, no water frozen over by an earlier battle
+        config.terrain?.resetBattleIce();
         this.water = config.water && config.waterFrozen ? dryLike(config.water) : config.water;
         for (const unit of units) {
             if (unit.destroyed) {
@@ -3620,6 +3640,8 @@ export class BattleSim {
         // a step's burn and acid: one hit per pack
         this.hitSeq++;
         this.hazards.tickFire(this.elapsed);
+        this.hazards.tickFrost(this.elapsed);
+        this.freezeWaterUnderFrost();
         this.meltIce();
         // no fire on open water (it melted the ice first, above)
         const water = this.water;
@@ -3675,6 +3697,9 @@ export class BattleSim {
                 a.burnDps = 0;
                 continue;
             }
+
+            // standing in ground frost: frozen, then chilled for as long as it stays in it
+            if (this.hazards.hasFrostAt(a.x, a.z, this.elapsed)) this.applyFrost(a, GROUND_FROST);
 
             // standing in fire refreshes burn from cell intensity
             const cellDps = this.hazards.fireDpsAt(a.x, a.z, this.elapsed);
@@ -4518,6 +4543,10 @@ export class BattleSim {
             } else if (d.kind === 'acid') {
                 this.hazards.stampAcid(d.x, d.z, d.radius, d.expiresRound, shields);
                 this.meltGroundUnderAcid(d.x, d.z, d.radius, shields);
+            } else if (d.kind === 'frost') {
+                this.hazards.stampFrost(d.x, d.z, d.radius, this.elapsed, d.burnSeconds, shields);
+                this.frostStamped = true;
+                this.events.push({ kind: 'groundFrost', x: d.x, y: simGroundHeightAt(d.x, d.z), z: d.z, radius: d.radius });
             } else {
                 const oilCells = this.hazards.stampFire(
                     d.x,
@@ -8725,11 +8754,38 @@ export class BattleSim {
         return i < 0 ? 0 : this.water.deep[i]!;
     }
 
+    /**
+     * Ground frost freezes the open water it lies on (whole tiles, any season): it stays ice for
+     * the rest of the battle, unless fire melts it again (meltIce). Who wades there stands on the
+     * ice now (TerrainGrid.freezeIceTile); a boat is frozen in. Ways round are planned anew.
+     */
+    private freezeWaterUnderFrost(): void {
+        if (!this.frostStamped) return;
+        this.frostStamped = false;
+        const ice = this.config.water;
+        if (!ice || !this.water) return;
+        // summer: the sim's water was config.water itself — it gets a copy of its own before it changes
+        if (this.water === ice) this.water = { ...ice, deep: ice.deep.slice(), rects: ice.rects.slice() };
+        const water = this.water;
+        let froze = false;
+        this.hazards.forEachFrostCell(this.elapsed, (x, z) => {
+            const i = waterTileAt(water, x, z);
+            if (i < 0 || water.deep[i] === 0) return;
+            water.deep[i] = 0;
+            this.config.terrain?.freezeIceTile(i);
+            froze = true;
+        });
+        if (!froze) return;
+        this.frostIced = true;
+        this.iceRevision++;
+        water.rects = waterRects(water);
+    }
+
     /** ground fire on the ice melts it: that water is open for the rest of the battle (ways round planned anew with the walls') */
     private meltIce(): void {
         const ice = this.config.water;
         const water = this.water;
-        if (!ice || !water || !this.config.waterFrozen || !this.hazards.anyFire(this.elapsed)) return;
+        if (!ice || !water || !(this.config.waterFrozen || this.frostIced) || !this.hazards.anyFire(this.elapsed)) return;
         let melted = false;
         const first = this.meltedTiles.length;
         const reach = Math.ceil(MELT_REACH / WATER_TILE);
@@ -8756,6 +8812,7 @@ export class BattleSim {
             }
         });
         if (!melted) return;
+        this.iceRevision++;
         water.rects = waterRects(water);
         // who stood on it falls in: deeper than it stands, it drowns (stepHazards); else it is dazed a moment
         const now = new Set(this.meltedTiles.slice(first));

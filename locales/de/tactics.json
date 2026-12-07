@@ -51,6 +51,10 @@
     "name": "Feuerfläche",
     "description": "Schütte eine Feuerkapsel wie Öl aus – sie tropft kurz nach Kampfbeginn von links nach rechts und setzt den Weg in Brand (Schutzscheiben bleiben frei). Angrenzendes Öl entzündet sich ebenfalls. Die Flamme hält nur in diesem Kampf an."
   },
+  "frostSpill": {
+    "name": "Frostfläche",
+    "description": "Schütte eine Frostkapsel wie Öl aus – sie tropft kurz nach Kampfbeginn von links nach rechts. Wer darin steht, friert ein und bleibt unterkühlt, solange er drinsteht – Freund wie Feind. Wasser darunter friert für den Rest des Kampfes zu, bis Feuer es schmilzt."
+  },
   "dragonAttack": {
     "name": "Drachenangriff",
     "description": "Zeichne die Flugbahn des Drachen (breiter und länger als Öl). Er stürzt sich herab und speit Feuer entlang des Korridors – der Strahl versengt Einheiten und setzt den Boden in Brand. Schutzkuppeln absorbieren den Feueratem (und zahlen dafür)."

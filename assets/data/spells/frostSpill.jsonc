@@ -1,0 +1,18 @@
+{
+    "id": "frostSpill",
+    "name": "Frost Spill",
+    "icon": "tactic-frost",
+    "kind": "placement",
+    "targeting": "two-point",
+    "cooldownRounds": 1,
+    "radius": 16, // 4 cells
+    "strongholdCost": 100,
+    // pours left→right shortly after battle start (same drip timing as oil / fire); the frost
+    // lies this many battle seconds — the water it freezes stays ice for the whole battle
+    "frostCapsule": { "seconds": 21 },
+    "marker": {
+        "glow": "rgba(10, 28, 48, 0.55)",
+        "capsule": { "fill": "#0c2a44", "line": "#9fd8ff" },
+    },
+    "description": "Pour a frost capsule like oil — it drips left-to-right shortly after battle starts. Whoever stands in it freezes solid, then stays chilled while in it; friend and foe alike. Water under it freezes over for the rest of the battle — until fire melts it.",
+}

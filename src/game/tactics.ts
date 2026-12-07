@@ -1,5 +1,5 @@
 import { CELL } from './map';
-import { OIL_SPEED_MULT } from './fire';
+import { GROUND_FROST, OIL_SPEED_MULT } from './fire';
 import { BASE_TYPES } from './units';
 import { t, unitName } from '../i18n';
 
@@ -15,6 +15,7 @@ export const METEOR_GREAT_FALL_SEC = 1.1;
 export const POISON_CLOUD_ID = 'poisonCloud';
 export const ACID_ID = 'acidSpill';
 export const FIRE_SPILL_ID = 'fireSpill';
+export const FROST_SPILL_ID = 'frostSpill';
 export const DRAGON_ID = 'dragonAttack';
 /**
  * Charge marker clears this many seconds before breath/pour (`at`), when the
@@ -176,6 +177,11 @@ export interface TacticDef {
     acidCapsule?: { durationRounds: number; dpsPercent: number };
     fireCapsule?: { burnSeconds: number; intensity: number };
     /**
+     * Frost Spill: the same two-point pour, laying ground frost for `seconds` (battle time):
+     * who stands in it freezes (fire.ts GROUND_FROST), the water under it freezes over.
+     */
+    frostCapsule?: { seconds: number };
+    /**
      * Price to buy one charge outright at the Stronghold. Per spell, not
      * per tier — a commander is free to carry three expensive ones. Absent
      * = not sold there at all, so a new spell has to opt in on purpose.
@@ -201,7 +207,7 @@ export interface TacticDef {
  * their own dedicated actions and are NOT included.
  */
 export function usesSpellPlacement(tactic: TacticDef): boolean {
-    return !!(tactic.spell || tactic.acidCapsule || tactic.fireCapsule);
+    return !!(tactic.spell || tactic.acidCapsule || tactic.fireCapsule || tactic.frostCapsule);
 }
 
 /** world radius → board cells (CELL-sized tiles) for readable UI */
@@ -233,7 +239,7 @@ export function formatTacticStats(tactic: TacticDef): string[] {
         }),
     );
 
-    if (tactic.radius != null && (tactic.spell || tactic.acidCapsule || tactic.fireCapsule || tactic.oilRadius)) {
+    if (tactic.radius != null && (tactic.spell || tactic.acidCapsule || tactic.fireCapsule || tactic.frostCapsule || tactic.oilRadius)) {
         lines.push(
             t('hud:tacticAim', {
                 n: cellsLabel(tactic.radius),
@@ -394,6 +400,21 @@ export function formatTacticStats(tactic: TacticDef): string[] {
             t('hud:tacticBurn', {
                 n: tactic.fireCapsule.burnSeconds,
                 defaultValue: `Burn ${tactic.fireCapsule.burnSeconds}s`,
+            }),
+        );
+    }
+
+    if (tactic.frostCapsule) {
+        lines.push(
+            t('hud:tacticFrost', {
+                freeze: GROUND_FROST.freeze,
+                defaultValue: `Freezes ${GROUND_FROST.freeze}s (+30% damage taken)`,
+            }),
+        );
+        lines.push(
+            t('hud:tacticFrostLasts', {
+                n: tactic.frostCapsule.seconds,
+                defaultValue: `Frost ${tactic.frostCapsule.seconds}s, water stays frozen`,
             }),
         );
     }

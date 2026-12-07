@@ -240,6 +240,19 @@
           ],
           "additionalProperties": false
         },
+        "frostCapsule": {
+          "type": "object",
+          "properties": {
+            "seconds": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "seconds"
+          ],
+          "additionalProperties": false,
+          "description": "Frost Spill: the same two-point pour, laying ground frost for `seconds` (battle time): who stands in it freezes (fire.ts GROUND_FROST), the water under it freezes over."
+        },
         "strongholdCost": {
           "type": "number",
           "description": "Price to buy one charge outright at the Stronghold. Per spell, not per tier — a commander is free to carry three expensive ones. Absent = not sold there at all, so a new spell has to opt in on purpose."

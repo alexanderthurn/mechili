@@ -708,11 +708,12 @@ export class Scenery {
     private waterTexture: CanvasTexture | null = null;
     private waterMaterial: MeshStandardMaterial | MeshLambertMaterial | null = null;
     private waterFreezeUniform: { value: number } | null = null;
-    /** the holes melted in the ice this battle (sim meltedTiles): R = open water, per board tile */
+    /** the ice this battle changed, per board tile: R = a hole melted in the winter's ice, G = frost froze it over */
     private readonly thawUniform: { value: DataTexture } = { value: new DataTexture(new Uint8Array(2), 1, 1, RGFormat, UnsignedByteType) };
     /** the board's tiles in world space: x0, z0, width, depth (0 wide = no holes) */
     private readonly thawRectUniform = { value: new Vector4(0, 0, 0, 0) };
-    private thawShown = 0;
+    /** the sim's iceRevision last drawn (-1 = no battle ice drawn) */
+    private thawShown = -1;
     /** drives the ripple normals of the ultra water (seconds) */
     private waterTimeUniform: { value: number } | null = null;
     private waterMesh: Mesh | null = null;
@@ -2155,6 +2156,7 @@ export class Scenery {
 	vec2 thawUv = (vThawXZ - uThawRect.xy) / max(uThawRect.zw, vec2(1e-3));
 	float thawed = 0.0;
 	float thawRim = 0.0;
+	float frosted = 0.0;
 	if (uThawRect.z > 0.0 && thawUv.x >= -0.02 && thawUv.y >= -0.02 && thawUv.x <= 1.02 && thawUv.y <= 1.02) {
 		// the sim melts whole tiles (4 m squares); drawn, a hole is round and ragged: the mask
 		// blurred over about a tile, its edge pushed in and out by noise in the world
@@ -2167,8 +2169,13 @@ export class Scenery {
 		thawed = smoothstep(0.42, 0.5, k);
 		// a thin band of broken, whiter ice left round the hole
 		thawRim = smoothstep(0.30, 0.42, k) * (1.0 - thawed);
+		// G: water frost froze over (any season) — the same ragged edge, the other way round
+		float f = texture2D(uThaw, thawUv).g * 0.36
+			+ (texture2D(uThaw, thawUv + vec2(px.x, px.y)).g + texture2D(uThaw, thawUv + vec2(-px.x, px.y)).g
+			+ texture2D(uThaw, thawUv + vec2(px.x, -px.y)).g + texture2D(uThaw, thawUv - px).g) * 0.16;
+		frosted = smoothstep(0.42, 0.5, f + (edge - 0.5) * 0.45);
 	}
-	float wFreeze = uFreeze * (1.0 - thawed);`,
+	float wFreeze = max(uFreeze * (1.0 - thawed), frosted);`,
             );
             shader.fragmentShader =
                 'uniform float uFreeze;\nuniform sampler2D uIce;\nuniform sampler2D uThaw;\nuniform vec4 uThawRect;\nvarying vec2 vThawXZ;\n' + THAW_NOISE_GLSL + frag;
@@ -2191,34 +2198,45 @@ export class Scenery {
     }
 
     /**
-     * The holes ground fire melted in the ice (sim meltedTiles, tiles of `water`): open water there.
-     * Call with what the sim has so far — only new ones are drawn; null (or none) closes them all.
+     * The battle's ice as it stands (sim): `source` the board's water (config.water), `now` the
+     * water open now (sim waterNow), `winter` whether it all froze over to begin with. A tile of
+     * `source` open now is a melted hole in winter (R); one closed now is frost's ice in summer (G).
+     * Redrawn only when `revision` (sim iceRevision) moves on; null water closes it all again.
      */
-    setIceHoles(water: WaterMap | undefined, tiles: readonly number[]): void {
-        if (!water || tiles.length === 0) {
-            if (this.thawShown === 0) return;
-            this.thawShown = 0;
+    setIceTiles(source: WaterMap | undefined, now: WaterMap | undefined, winter: boolean, revision: number): void {
+        if (!source || !now) {
+            if (this.thawShown === -1) return;
+            this.thawShown = -1;
             this.thawRectUniform.value.set(0, 0, 0, 0);
             (this.thawUniform.value.image.data as Uint8Array).fill(0);
             this.thawUniform.value.needsUpdate = true;
             return;
         }
+        if (this.thawShown === revision) return;
+        this.thawShown = revision;
         let tex = this.thawUniform.value;
-        if (tex.image.width !== water.cols || tex.image.height !== water.rows || this.thawShown > tiles.length) {
+        if (tex.image.width !== source.cols || tex.image.height !== source.rows) {
             tex.dispose();
-            tex = new DataTexture(new Uint8Array(water.cols * water.rows * 2), water.cols, water.rows, RGFormat, UnsignedByteType);
+            tex = new DataTexture(new Uint8Array(source.cols * source.rows * 2), source.cols, source.rows, RGFormat, UnsignedByteType);
             // soft edges between a hole and the ice round it
             tex.magFilter = LinearFilter;
             tex.minFilter = LinearFilter;
             this.thawUniform.value = tex;
-            this.thawShown = 0;
         }
-        if (this.thawShown === tiles.length) return;
         const data = tex.image.data as Uint8Array;
-        for (let k = this.thawShown; k < tiles.length; k++) data[tiles[k]! * 2] = 255;
+        let any = false;
+        for (let i = 0; i < source.deep.length; i++) {
+            const water = source.deep[i]! > 0;
+            const open = now.deep[i]! > 0;
+            const melted = water && winter && open;
+            const frosted = water && !winter && !open;
+            data[i * 2] = melted ? 255 : 0;
+            data[i * 2 + 1] = frosted ? 255 : 0;
+            any ||= melted || frosted;
+        }
         tex.needsUpdate = true;
-        this.thawShown = tiles.length;
-        this.thawRectUniform.value.set(-water.halfW, -water.halfH, water.cols * WATER_TILE, water.rows * WATER_TILE);
+        if (any) this.thawRectUniform.value.set(-source.halfW, -source.halfH, source.cols * WATER_TILE, source.rows * WATER_TILE);
+        else this.thawRectUniform.value.set(0, 0, 0, 0);
     }
 
     /** how see-through the unfrozen water is: ultra shows the lake bed most, medium stays dense */

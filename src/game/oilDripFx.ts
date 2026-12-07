@@ -17,6 +17,8 @@ const POUR_LEAN = 4;
 
 const OIL_COLOR = 0x5a3a12;
 const ACID_COLOR = 0x9ccc3a;
+/** frost drops: pale ice-blue, a little brighter than the ice they leave */
+const FROST_COLOR = 0xcfeaff;
 /** fire drops: a burning core of this size (flame-puff units) with this many puffs of tail behind it */
 const FIRE_CORE = 6;
 const FIRE_TAIL = 5;
@@ -36,7 +38,7 @@ export type DripSpawnOpts = {
 };
 
 type DripActive = {
-    hazard: 'oil' | 'acid' | 'fire';
+    hazard: 'oil' | 'acid' | 'fire' | 'frost';
     x: number;
     z: number;
     at: number;
@@ -68,6 +70,12 @@ export class OilDripFx {
         opacity: 0.88,
         depthWrite: false,
     });
+    private readonly frostMat = new MeshBasicMaterial({
+        color: FROST_COLOR,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+    });
     private readonly active: DripActive[] = [];
     private readonly pool: Mesh[] = [];
 
@@ -80,7 +88,7 @@ export class OilDripFx {
     }
 
     spawnDrip(
-        hazard: 'oil' | 'acid' | 'fire',
+        hazard: 'oil' | 'acid' | 'fire' | 'frost',
         x: number,
         z: number,
         at: number,
@@ -92,7 +100,7 @@ export class OilDripFx {
         let root: Mesh | null = null;
         if (hazard !== 'fire') {
             root = this.pool.pop() ?? new Mesh(this.geo, this.oilMat);
-            root.material = hazard === 'oil' ? this.oilMat : this.acidMat;
+            root.material = hazard === 'oil' ? this.oilMat : hazard === 'frost' ? this.frostMat : this.acidMat;
             const s = DROP_SCALE * scale;
             root.position.set(x - lean, groundY + DROP_HEIGHT, z);
             root.scale.set(s * 0.55, s * 1.15, s * 0.55);
@@ -130,6 +138,7 @@ export class OilDripFx {
         this.geo.dispose();
         this.oilMat.dispose();
         this.acidMat.dispose();
+        this.frostMat.dispose();
         this.firePuffs.dispose();
         this.group.parent?.remove(this.group);
     }

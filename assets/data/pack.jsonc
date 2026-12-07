@@ -80,6 +80,7 @@
         "meteorShower",
         "acidSpill",
         "fireSpill",
+        "frostSpill",
         "dragonAttack",
         "poisonCloud",
         "earthRise",

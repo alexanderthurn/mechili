@@ -2,6 +2,7 @@ import { FLANK_SPAWN_HALF_MULT, SKIP_CARD_REWARD, starterUnlockedUnits, TUTORIAL
 import {
     ACID_SPILL_RADIUS,
     FIRE_SPILL_RADIUS,
+    FROST_SPILL_RADIUS,
     FIRE_TINT_NORMAL,
     HAZARD_POUR_DELAY_SEC,
     HAZARD_POUR_DURATION_SEC,
@@ -2360,6 +2361,24 @@ export function prepareHazardPours(
             expiresRound: 0,
             burnSeconds: fire.burnSeconds,
             intensity: fire.intensity,
+        });
+    }
+    const frosts = ctx.spellStamps
+        .filter((s) => s.placedRound === round && ctx.types.tactic(s.tacticId)?.frostCapsule)
+        .sort((a, b) => a.id - b.id);
+    for (const s of frosts) {
+        const tactic = ctx.types.tactic(s.tacticId)!;
+        pours.push({
+            kind: 'frost',
+            x: s.x,
+            z: s.z,
+            x2: s.endX ?? s.x,
+            z2: s.endZ ?? s.z,
+            radius: tactic.radius ?? FROST_SPILL_RADIUS,
+            delaySeconds: HAZARD_POUR_DELAY_SEC,
+            durationSeconds: HAZARD_POUR_DURATION_SEC,
+            expiresRound: 0,
+            burnSeconds: tactic.frostCapsule!.seconds,
         });
     }
     // dragon breath: same progressive fire paint, timed to the spell delay (no air-drip lag)

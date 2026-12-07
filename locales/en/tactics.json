@@ -51,6 +51,10 @@
     "name": "Fire Spill",
     "description": "Pour a fire capsule like oil — it drips left-to-right shortly after battle starts and sets the path ablaze (shield discs stay clear). Connected oil ignites with it. Flame lasts this battle only."
   },
+  "frostSpill": {
+    "name": "Frost Spill",
+    "description": "Pour a frost capsule like oil — it drips left-to-right shortly after battle starts. Whoever stands in it freezes solid, then stays chilled while in it; friend and foe alike. Water under it freezes over for the rest of the battle — until fire melts it."
+  },
   "dragonAttack": {
     "name": "Dragon Attack",
     "description": "Draw the dragon’s strafing path (wider and longer than oil). It dives in and breathes fire along the corridor — the beam scorches units as it passes and paints the ground ablaze. Shield domes absorb the breath (and pay for it)."

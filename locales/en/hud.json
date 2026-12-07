@@ -201,6 +201,8 @@
   "tacticFireDps": "Fire DPS {{n}}",
   "tacticBurn": "Burn {{n}}s",
   "tacticAcid": "Acid {{n}}% max HP / s",
+  "tacticFrost": "Freezes {{freeze}}s (+30% damage taken)",
+  "tacticFrostLasts": "Frost {{n}}s, water stays frozen",
   "tacticLasts": "Lasts {{n}}",
   "tacticCorroded": "Applies corroded",
   "tacticOil": "Oil {{mult}}× move speed",

@@ -28,6 +28,7 @@ import {
     loadRockTextures,
     loadWearGroundTextures,
     loadWorldTexture,
+    iceAlbedoUrl,
 } from './worldTextures';
 
 export { grassAlbedoUrl, grassNormalUrl, sandAlbedoUrl };
@@ -1298,7 +1299,94 @@ export class BattleMap {
         if (this.groundEffects !== 'off') {
             this.groundReady = this.upgradeGroundMaterial(mesh, macro, seed);
         }
+        mesh.add(this.createFrostLayer(geometry));
         return mesh;
+    }
+
+    /** ground frost (HazardField frost): white where it lies, a canvas over the board like the hazard mask */
+    private frostCtx: CanvasRenderingContext2D | null = null;
+    private frostTex: CanvasTexture | null = null;
+    private frostMesh: Mesh | null = null;
+
+    /**
+     * The rime ground frost leaves: a pale, glinting ice skin draped on the ground's own
+     * geometry (so it follows every hill and moat), its shape the frost mask as alpha.
+     * A layer of its own rather than one more texture in the ground shader, which is at
+     * the limit of what some GPUs bind. Hidden while no frost lies. Render-only.
+     */
+    private createFrostLayer(geometry: PlaneGeometry): Mesh {
+        const w = 256;
+        const h = Math.round((w * this.height) / this.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
+        this.frostCtx = ctx;
+        const tex = new CanvasTexture(canvas);
+        this.frostTex = tex;
+        const material = new MeshStandardMaterial({
+            color: 0xe4f3ff,
+            emissive: 0x6d9cc4,
+            emissiveIntensity: 0.18,
+            roughness: 0.28,
+            metalness: 0,
+            alphaMap: tex,
+            transparent: true,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2,
+        });
+        void loadWorldTexture(iceAlbedoUrl()).then((ice) => {
+            if (!ice) return;
+            const t = ice.clone();
+            t.wrapS = t.wrapT = RepeatWrapping;
+            t.repeat.set(this.width / 6, this.height / 6);
+            t.colorSpace = SRGBColorSpace;
+            t.needsUpdate = true;
+            material.map = t;
+            material.needsUpdate = true;
+        });
+        const mesh = new Mesh(geometry, material);
+        mesh.visible = false;
+        mesh.renderOrder = 1;
+        this.frostMesh = mesh;
+        return mesh;
+    }
+
+    /**
+     * Draw the ground frost lying at `now` (soft discs per cell, so cells melt into one
+     * patch), fading out over its last seconds. Render-only.
+     */
+    syncFrostFromField(field: { forEachFrostCell: (now: number, fn: (x: number, z: number, until: number) => void) => void; cellSize: number }, now: number): void {
+        const ctx = this.frostCtx;
+        const tex = this.frostTex;
+        const mesh = this.frostMesh;
+        if (!ctx || !tex || !mesh) return;
+        const cw = ctx.canvas.width;
+        const ch = ctx.canvas.height;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, cw, ch);
+        let any = false;
+        const r = field.cellSize * 1.5 * (cw / this.width);
+        field.forEachFrostCell(now, (x, z, until) => {
+            any = true;
+            const a = Math.min(1, (until - now) / 2.5);
+            const cx = ((x + this.halfW) / this.width) * cw;
+            const cy = ((z + this.halfH) / this.height) * ch;
+            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            grad.addColorStop(0, `rgba(255,255,255,${(0.95 * a).toFixed(3)})`);
+            grad.addColorStop(0.55, `rgba(255,255,255,${(0.75 * a).toFixed(3)})`);
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        mesh.visible = any;
+        tex.needsUpdate = true;
     }
 
     /**

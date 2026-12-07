@@ -43,6 +43,12 @@ export const ACID_DPS_PERCENT = 3;
 
 /** Fire Spill — same capsule as oil/acid; battle-seconds burn (not round expiry) */
 export const FIRE_SPILL_RADIUS = 4 * CELL;
+export const FROST_SPILL_RADIUS = 4 * CELL;
+/**
+ * Ground frost (Frost Spill, later an ice breath): who stands in it is frozen, then stays
+ * chilled while in it and a little after (see BattleSim.applyFrost). Water under it freezes over.
+ */
+export const GROUND_FROST = { freeze: 2.5, chill: 3, speedMult: 0.6 } as const;
 
 /** after battle freeze, wait this long before the first drip starts falling */
 export const HAZARD_POUR_DELAY_SEC = 0.55;
@@ -53,7 +59,7 @@ export const HAZARD_DRIP_FALL_SEC = 0.4;
 
 /** one oil/acid/fire capsule that pours left→right during battle */
 export interface HazardPour {
-    kind: 'oil' | 'acid' | 'fire';
+    kind: 'oil' | 'acid' | 'fire' | 'frost';
     x: number;
     z: number;
     x2: number;
@@ -65,7 +71,7 @@ export interface HazardPour {
     durationSeconds: number;
     /** oil/acid: inclusive round expiry; unused for fire (0) */
     expiresRound: number;
-    /** fire only: ground-fire lifetime from impact */
+    /** fire / frost: ground lifetime from impact */
     burnSeconds?: number;
     /** fire only: DPS intensity for the stamped disc */
     intensity?: number;
@@ -243,6 +249,8 @@ export class HazardField {
     readonly fireTint: Uint8Array;
     /** last inclusive round the acid cell remains (0 = empty) — same model as oilExpires */
     readonly acidExpires: Uint16Array;
+    /** sim elapsed when the ground frost in this cell thaws (0 = none) — this battle only, like fire */
+    readonly frostUntil: Float32Array;
 
     constructor(mapSize: MapSize = STANDARD_MAP, cellSize = HAZARD_CELL) {
         const m = mapHazardSize(mapSize);
@@ -257,6 +265,7 @@ export class HazardField {
         this.fireDps = new Float32Array(n);
         this.fireTint = new Uint8Array(n);
         this.acidExpires = new Uint16Array(n);
+        this.frostUntil = new Float32Array(n);
     }
 
     /** empty field with the same dimensions (used by clone helpers) */
@@ -274,6 +283,8 @@ export class HazardField {
         (f as { fireTint: Uint8Array }).fireTint = new Uint8Array(n);
         (f as unknown as { fireLatest: number }).fireLatest = 0;
         (f as { acidExpires: Uint16Array }).acidExpires = new Uint16Array(n);
+        (f as { frostUntil: Float32Array }).frostUntil = new Float32Array(n);
+        (f as unknown as { frostLatest: number }).frostLatest = 0;
         return f;
     }
 
@@ -319,6 +330,67 @@ export class HazardField {
         this.fireUntil.fill(0);
         this.fireDps.fill(0);
         this.fireTint.fill(0);
+    }
+
+    /** the latest time any cell holds frost until; 0 = none (the grid need not be walked) */
+    private frostLatest = 0;
+
+    /** ground frost lies anywhere at `now` */
+    anyFrost(now: number): boolean {
+        return this.frostLatest > now;
+    }
+
+    clearFrost(): void {
+        this.frostLatest = 0;
+        this.frostUntil.fill(0);
+    }
+
+    /**
+     * Lay ground frost on a disc until `now + duration`. It puts out the fire it falls on
+     * (and fire stamped later puts the frost out: {@link setFireCell}). Ward discs stay clear.
+     */
+    stampFrost(x: number, z: number, radius: number, now: number, duration: number, blockedBy: readonly ShieldDisk[] = []): void {
+        if (radius <= 0 || duration <= 0) return;
+        const until = now + duration;
+        this.forEachDiscCells(x, z, radius, (wx, wz, cx, cz) => {
+            if (blockedBy.length > 0 && insideAnyShield(wx, wz, blockedBy)) return;
+            const i = this.index(cx, cz);
+            if (this.frostUntil[i]! < until) this.frostUntil[i] = until;
+            if (until > this.frostLatest) this.frostLatest = until;
+            if (this.fireUntil[i]! !== 0) {
+                this.fireList = null;
+                this.fireUntil[i] = 0;
+                this.fireDps[i] = 0;
+                this.fireTint[i] = 0;
+            }
+        });
+    }
+
+    /** expire thawed frost cells (call each sim step) */
+    tickFrost(now: number): void {
+        if (this.frostLatest === 0) return;
+        for (let i = 0; i < this.frostUntil.length; i++) {
+            if (this.frostUntil[i]! !== 0 && this.frostUntil[i]! <= now) this.frostUntil[i] = 0;
+        }
+        if (this.frostLatest <= now) this.frostLatest = 0;
+    }
+
+    hasFrostAt(x: number, z: number, now: number): boolean {
+        const { cx, cz } = this.worldToCell(x, z);
+        if (!this.inBounds(cx, cz)) return false;
+        return this.frostUntil[this.index(cx, cz)]! > now;
+    }
+
+    /** iterate frosted cell centers, row by row (deterministic) — for the sim and the VFX */
+    forEachFrostCell(now: number, fn: (x: number, z: number, until: number) => void): void {
+        if (!this.anyFrost(now)) return;
+        for (let i = 0; i < this.frostUntil.length; i++) {
+            const until = this.frostUntil[i]!;
+            if (until <= now) continue;
+            const cx = i % this.cellCols;
+            const c = this.cellCenter(cx, (i - cx) / this.cellCols);
+            fn(c.x, c.z, until);
+        }
     }
 
     clearOil(): void {
@@ -384,6 +456,7 @@ export class HazardField {
         this.oilExpires.set(battle.oilExpires);
         this.acidExpires.set(battle.acidExpires);
         this.clearFire();
+        this.clearFrost();
     }
 
     /**
@@ -759,6 +832,8 @@ export class HazardField {
 
     private setFireCell(i: number, until: number, intensity: number, tint: number = FIRE_TINT_NORMAL): void {
         this.fireList = null;
+        // fire melts the ground frost it reaches
+        this.frostUntil[i] = 0;
         const prev = this.fireUntil[i]!;
         if (prev === 0 || until > prev) this.fireUntil[i] = until;
         if (until > this.fireLatest) this.fireLatest = until;
