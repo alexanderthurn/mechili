@@ -2161,19 +2161,18 @@ export class Scenery {
 		// the sim melts whole tiles (4 m squares); drawn, a hole is round and ragged: the mask
 		// blurred over about a tile, its edge pushed in and out by noise in the world
 		vec2 px = 0.7 / vec2(textureSize(uThaw, 0));
-		float m = texture2D(uThaw, thawUv).r * 0.36
-			+ (texture2D(uThaw, thawUv + vec2(px.x, px.y)).r + texture2D(uThaw, thawUv + vec2(-px.x, px.y)).r
-			+ texture2D(uThaw, thawUv + vec2(px.x, -px.y)).r + texture2D(uThaw, thawUv - px).r) * 0.16;
+		// R: melted out of the winter's ice; G: frozen over by frost — one blur for both
+		vec2 mf = texture2D(uThaw, thawUv).rg * 0.36
+			+ (texture2D(uThaw, thawUv + vec2(px.x, px.y)).rg + texture2D(uThaw, thawUv + vec2(-px.x, px.y)).rg
+			+ texture2D(uThaw, thawUv + vec2(px.x, -px.y)).rg + texture2D(uThaw, thawUv - px).rg) * 0.16;
+		float m = mf.r;
 		float edge = thawNoise(vThawXZ * 0.35) * 0.65 + thawNoise(vThawXZ * 1.3 + 7.1) * 0.35;
 		float k = m + (edge - 0.5) * 0.45;
 		thawed = smoothstep(0.42, 0.5, k);
 		// a thin band of broken, whiter ice left round the hole
 		thawRim = smoothstep(0.30, 0.42, k) * (1.0 - thawed);
-		// G: water frost froze over (any season) — the same ragged edge, the other way round
-		float f = texture2D(uThaw, thawUv).g * 0.36
-			+ (texture2D(uThaw, thawUv + vec2(px.x, px.y)).g + texture2D(uThaw, thawUv + vec2(-px.x, px.y)).g
-			+ texture2D(uThaw, thawUv + vec2(px.x, -px.y)).g + texture2D(uThaw, thawUv - px).g) * 0.16;
-		frosted = smoothstep(0.42, 0.5, f + (edge - 0.5) * 0.45);
+		// frozen over by frost (any season): the same ragged edge, the other way round
+		frosted = smoothstep(0.42, 0.5, mf.g + (edge - 0.5) * 0.45);
 	}
 	float wFreeze = max(uFreeze * (1.0 - thawed), frosted);`,
             );
@@ -2186,6 +2185,8 @@ export class Scenery {
             ice.repeat.set(90, 90);
             ice.colorSpace = SRGBColorSpace;
             iceUniform.value = ice;
+            // the ground frost's rime reuses it: one GPU copy of the ice for both
+            this.map.setIceTexture(ice);
             material.userData.iceReady = true;
             material.needsUpdate = true;
         });

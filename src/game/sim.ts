@@ -2225,8 +2225,6 @@ export class BattleSim {
         private readonly config: SimConfig,
     ) {
         this.hazards = config.oilField?.cloneForBattle() ?? new HazardField();
-        // the ice as the season has it: no hole melted, no water frozen over by an earlier battle
-        config.terrain?.resetBattleIce();
         this.water = config.water && config.waterFrozen ? dryLike(config.water) : config.water;
         for (const unit of units) {
             if (unit.destroyed) {
@@ -3023,6 +3021,9 @@ export class BattleSim {
     }
 
     private fireProfileOf(source: Unit): FireProfile | undefined {
+        // fire and frost from one shooter would undo each other on every hit (the burn thaws,
+        // the frost puts the burn out): with a frost talent its hits are ice only
+        if (this.frostProfileOf(source)) return undefined;
         return resolveFireProfile(source.type, source.seat, this.config.hasTech, this.config.types, this.config.loadoutOf(source.seat));
     }
 

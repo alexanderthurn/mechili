@@ -12,6 +12,7 @@ import {
     SRGBColorSpace,
     Vector2,
     Vector3,
+    type Texture,
 } from 'three';
 
 import { hypot } from './detMath';
@@ -28,7 +29,6 @@ import {
     loadRockTextures,
     loadWearGroundTextures,
     loadWorldTexture,
-    iceAlbedoUrl,
 } from './worldTextures';
 
 export { grassAlbedoUrl, grassNormalUrl, sandAlbedoUrl };
@@ -65,6 +65,9 @@ export const hazardTimeShared = { value: 0 };
 export const CELL = 4;
 
 import { THEME } from '../theme';
+
+/** ground frost fades out in this many opacity steps (one cached disc each) */
+const FROST_DISC_STEPS = 12;
 import { LAKE_FOAM_FNS_GLSL, LAKE_WATER_Y, lakeShared } from './lakeGlsl';
 import { teamColors } from './colors';
 import { prefs, type GroundEffectsQuality } from './prefs';
@@ -1299,30 +1302,59 @@ export class BattleMap {
         if (this.groundEffects !== 'off') {
             this.groundReady = this.upgradeGroundMaterial(mesh, macro, seed);
         }
-        mesh.add(this.createFrostLayer(geometry));
+        // the ground frost layer is made on the first frost (syncFrostFromField); a new ground drops the old one
+        this.disposeFrostLayer();
+        this.frostHost = { mesh, geometry };
         return mesh;
     }
 
-    /** ground frost (HazardField frost): white where it lies, a canvas over the board like the hazard mask */
+    /** ground frost (HazardField frost): the ground it drapes on, its mask canvas and its mesh — made on demand */
+    private frostHost: { mesh: Mesh; geometry: PlaneGeometry } | null = null;
     private frostCtx: CanvasRenderingContext2D | null = null;
     private frostTex: CanvasTexture | null = null;
     private frostMesh: Mesh | null = null;
+    /** the lake ice texture (Scenery's own, shared — never a second upload), tiled by the shader */
+    private frostIce: Texture | null = null;
+    /** soft white discs by opacity step, drawn once (a gradient per cell and redraw was costly) */
+    private readonly frostDiscs = new Map<number, HTMLCanvasElement>();
+
+    /** the lake ice texture Scenery loaded: the rime reuses it (one GPU copy for both) */
+    setIceTexture(ice: Texture | null): void {
+        this.frostIce = ice;
+        const mat = this.frostMesh?.material as MeshStandardMaterial | undefined;
+        if (mat && mat.map !== ice) {
+            mat.map = ice;
+            mat.needsUpdate = true;
+        }
+    }
+
+    private disposeFrostLayer(): void {
+        if (this.frostMesh) {
+            this.frostMesh.parent?.remove(this.frostMesh);
+            (this.frostMesh.material as MeshStandardMaterial).dispose();
+        }
+        this.frostTex?.dispose();
+        this.frostMesh = null;
+        this.frostTex = null;
+        this.frostCtx = null;
+        this.frostHost = null;
+    }
 
     /**
      * The rime ground frost leaves: a pale, glinting ice skin draped on the ground's own
      * geometry (so it follows every hill and moat), its shape the frost mask as alpha.
      * A layer of its own rather than one more texture in the ground shader, which is at
-     * the limit of what some GPUs bind. Hidden while no frost lies. Render-only.
+     * the limit of what some GPUs bind. Made the first time frost lies. Render-only.
      */
-    private createFrostLayer(geometry: PlaneGeometry): Mesh {
+    private createFrostLayer(): boolean {
+        const host = this.frostHost;
+        if (!host) return false;
         const w = 256;
         const h = Math.round((w * this.height) / this.width);
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d')!;
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, w, h);
         this.frostCtx = ctx;
         const tex = new CanvasTexture(canvas);
         this.frostTex = tex;
@@ -1332,6 +1364,7 @@ export class BattleMap {
             emissiveIntensity: 0.18,
             roughness: 0.28,
             metalness: 0,
+            map: this.frostIce,
             alphaMap: tex,
             transparent: true,
             depthWrite: false,
@@ -1339,54 +1372,62 @@ export class BattleMap {
             polygonOffsetFactor: -2,
             polygonOffsetUnits: -2,
         });
-        void loadWorldTexture(iceAlbedoUrl()).then((ice) => {
-            if (!ice) return;
-            const t = ice.clone();
-            t.wrapS = t.wrapT = RepeatWrapping;
-            t.repeat.set(this.width / 6, this.height / 6);
-            t.colorSpace = SRGBColorSpace;
-            t.needsUpdate = true;
-            material.map = t;
-            material.needsUpdate = true;
-        });
-        const mesh = new Mesh(geometry, material);
-        mesh.visible = false;
+        // the shared ice texture keeps Scenery's repeat: tile it here by the board's size instead
+        const repeat = `vec2(${(this.width / 6).toFixed(2)}, ${(this.height / 6).toFixed(2)})`;
+        material.onBeforeCompile = (shader) => {
+            shader.vertexShader = shader.vertexShader.replace(
+                '#include <uv_vertex>',
+                `#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = uv * ${repeat};\n#endif`,
+            );
+        };
+        material.customProgramCacheKey = () => 'ground-frost';
+        const mesh = new Mesh(host.geometry, material);
         mesh.renderOrder = 1;
+        host.mesh.add(mesh);
         this.frostMesh = mesh;
-        return mesh;
+        return true;
+    }
+
+    private frostDisc(step: number): HTMLCanvasElement {
+        let c = this.frostDiscs.get(step);
+        if (c) return c;
+        const R = 16;
+        const a = step / FROST_DISC_STEPS;
+        c = document.createElement('canvas');
+        c.width = c.height = R * 2;
+        const ctx = c.getContext('2d')!;
+        const grad = ctx.createRadialGradient(R, R, 0, R, R, R);
+        grad.addColorStop(0, `rgba(255,255,255,${(0.95 * a).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(255,255,255,${(0.75 * a).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, R * 2, R * 2);
+        this.frostDiscs.set(step, c);
+        return c;
     }
 
     /**
      * Draw the ground frost lying at `now` (soft discs per cell, so cells melt into one
      * patch), fading out over its last seconds. Render-only.
      */
-    syncFrostFromField(field: { forEachFrostCell: (now: number, fn: (x: number, z: number, until: number) => void) => void; cellSize: number }, now: number): void {
-        const ctx = this.frostCtx;
-        const tex = this.frostTex;
-        const mesh = this.frostMesh;
-        if (!ctx || !tex || !mesh) return;
+    syncFrostFromField(field: { forEachFrostCell: (now: number, fn: (x: number, z: number, until: number) => void) => void; anyFrost: (now: number) => boolean; cellSize: number }, now: number): void {
+        const any = field.anyFrost(now);
+        if (!any && !this.frostMesh?.visible) return;
+        if (!this.frostMesh && !this.createFrostLayer()) return;
+        const ctx = this.frostCtx!;
         const cw = ctx.canvas.width;
         const ch = ctx.canvas.height;
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, cw, ch);
-        let any = false;
         const r = field.cellSize * 1.5 * (cw / this.width);
         field.forEachFrostCell(now, (x, z, until) => {
-            any = true;
-            const a = Math.min(1, (until - now) / 2.5);
+            const step = Math.max(1, Math.min(FROST_DISC_STEPS, Math.round((FROST_DISC_STEPS * (until - now)) / 2.5)));
             const cx = ((x + this.halfW) / this.width) * cw;
             const cy = ((z + this.halfH) / this.height) * ch;
-            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-            grad.addColorStop(0, `rgba(255,255,255,${(0.95 * a).toFixed(3)})`);
-            grad.addColorStop(0.55, `rgba(255,255,255,${(0.75 * a).toFixed(3)})`);
-            grad.addColorStop(1, 'rgba(255,255,255,0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.drawImage(this.frostDisc(step), cx - r, cy - r, r * 2, r * 2);
         });
-        mesh.visible = any;
-        tex.needsUpdate = true;
+        this.frostMesh!.visible = any;
+        this.frostTex!.needsUpdate = true;
     }
 
     /**

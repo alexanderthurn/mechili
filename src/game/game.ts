@@ -11136,6 +11136,10 @@ export class Game {
         // or reconnect replaying the match arrives at the same ground
         this.map.terrain.heal(TERRAIN_HEAL_PER_ROUND);
         const water = this.battleWater();
+        // the ice as the season has it: no hole melted, no water frozen over by an earlier battle.
+        // Here, not in the BattleSim: other sims (fire-coverage probe, AI) share this terrain and
+        // must never touch a running battle's ice.
+        this.map.terrain.resetBattleIce();
         this.sim = new BattleSim(this.placement.allUnits(), {
             terrain: this.map.terrain,
             water: water.water,
