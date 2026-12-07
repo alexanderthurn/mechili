@@ -1867,15 +1867,26 @@ export class BattleSim {
     }
 
     /** Strongest frost talent on this pack (attacker side) — the longest freeze. */
-    private frostProfileOf(source: Unit): { freeze: number; chill: number; speedMult: number } | undefined {
-        let best: { freeze: number; chill: number; speedMult: number } | undefined;
+    private frostProfileOf(source: Unit): { freeze: number; chill: number; speedMult: number; ground?: { radius: number; seconds: number } } | undefined {
+        let best: { freeze: number; chill: number; speedMult: number; ground?: { radius: number; seconds: number } } | undefined;
         for (const tech of techsForUnit(source.type, this.config.types, this.config.loadoutOf(source.seat))) {
             if (!tech.frost || !this.config.hasTech(source.seat, source.type.id, tech.id)) continue;
             if (!best || tech.frost.freeze > best.freeze) {
-                best = { freeze: tech.frost.freeze, chill: tech.frost.chill, speedMult: tech.frost.speedMult ?? 0.6 };
+                best = { freeze: tech.frost.freeze, chill: tech.frost.chill, speedMult: tech.frost.speedMult ?? 0.6, ground: tech.frost.ground };
             }
         }
         return best;
+    }
+
+    /**
+     * Ground frost from a hit (Frost Bolt): the same frost layer as Frost Spill — it freezes
+     * whoever stands in it, friend or foe, and water under it freezes over. A ward dome keeps it out.
+     */
+    private frostGroundAt(x: number, z: number, radius: number, seconds: number): void {
+        const shields = livingShieldDisks(this.actors.map((b) => b.unit));
+        this.hazards.stampFrost(x, z, radius, this.elapsed, seconds, shields);
+        this.frostStamped = true;
+        this.events.push({ kind: 'groundFrost', x, y: simGroundHeightAt(x, z), z, radius });
     }
 
     /** a frost talent's hit (see {@link applyFrost}) */
@@ -9098,6 +9109,10 @@ export class BattleSim {
         const from = this.convertRayOrigin(a);
         const team = actorTeam(a);
         const hit = new Set<Actor>(struck);
+        // Frost Bolt (TechDef.frost): the bolts are ice — a struck unit freezes, and the ground
+        // under where it struck (a flyer's shadow too) frosts over
+        const frost = this.frostProfileOf(a.unit);
+        const frostMark = frost ? ({ frost: true } as const) : {};
         const bolt = (t: Actor, fx: number, fy: number, fz: number, mult: number, leap: boolean): { x: number; y: number; z: number } | null => {
             const aim = this.beamAim(a, t);
             const sx = aim.x - fx;
@@ -9110,10 +9125,11 @@ export class BattleSim {
                 block.shield.hurtTimer = HURT_BAR_SECONDS;
                 this.emitWardImpact(block.shield, block.x, block.y, block.z);
                 if (block.shield.hp <= 0) this.breakShield(block.shield);
-                this.events.push({ kind: 'lightningBolt', caster: a.index, leap, x0: fx, y0: fy, z0: fz, x1: block.x, y1: block.y, z1: block.z });
+                this.events.push({ kind: 'lightningBolt', caster: a.index, leap, ...frostMark, x0: fx, y0: fy, z0: fz, x1: block.x, y1: block.y, z1: block.z });
                 return null;
             }
-            this.events.push({ kind: 'lightningBolt', caster: a.index, leap, x0: fx, y0: fy, z0: fz, x1: aim.x, y1: aim.y, z1: aim.z });
+            this.events.push({ kind: 'lightningBolt', caster: a.index, leap, ...frostMark, x0: fx, y0: fy, z0: fz, x1: aim.x, y1: aim.y, z1: aim.z });
+            if (frost?.ground) this.frostGroundAt(aim.x, aim.z, frost.ground.radius, frost.ground.seconds);
             if (t.unit.type.wall) {
                 this.hitWallsAt(a.unit, t, base * (drain ? drain.damageMult : 1), aim.x, aim.z, { x: sx, z: sz });
                 return aim;
@@ -9125,6 +9141,7 @@ export class BattleSim {
             }
             dmg *= this.damageTakenMult(t);
             if (dmg > 0) this.applyDamage(a.unit, t, dmg, { x: sx, z: sz }, 'direct');
+            if (frost) this.applyFrost(t, frost);
             return aim;
         };
         for (const t of struck) {

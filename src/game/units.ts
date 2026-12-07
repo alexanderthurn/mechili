@@ -177,7 +177,13 @@ export interface TechDef {
      * seconds, and can't be frozen again meanwhile. Flyers only chill; big units freeze half as long;
      * buildings never. Freezing puts out a burn, a burn thaws (see BattleSim.applyFrost).
      */
-    frost?: { freeze: number; chill: number; speedMult?: number };
+    frost?: {
+        freeze: number;
+        chill: number;
+        speedMult?: number;
+        /** a lightning bolt with it leaves ground frost where it struck (under a flyer too) */
+        ground?: { radius: number; seconds: number };
+    };
     /** Extra damage / range vs airborne foes (`altitude > 0`). Multipliers. */
     vsAir?: { damage?: number; range?: number };
     /** Extra damage / range vs grounded foes (`altitude <= 0`). Multipliers. */

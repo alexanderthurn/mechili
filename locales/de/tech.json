@@ -171,5 +171,9 @@
   "frostArrows": {
     "name": "Frost",
     "description": "Treffer frieren das Ziel 2,5 s lang ein (+30% Schaden erlitten), danach ist es 3 s lang unterkühlt und 40% langsamer. Flieger werden nur unterkühlt."
+  },
+  "frostBolt": {
+    "name": "Frostblitz",
+    "description": "Blitze frieren das Ziel ein (2,5 s, +30% Schaden erlitten; Flieger werden nur unterkühlt) und lassen dort 6 s Bodenfrost liegen, für Freund und Feind. Trifft auch Lufteinheiten."
   }
 }

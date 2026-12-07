@@ -799,7 +799,7 @@ export type SimEvent =
       }
     | { kind: 'levelup'; x: number; y: number; z: number }
     /** a lightning bolt (UnitType.lightning): from x0… to x1… — `leap` one that jumped on from a struck foe */
-    | { kind: 'lightningBolt'; caster: number; leap: boolean; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }
+    | { kind: 'lightningBolt'; caster: number; leap: boolean; frost?: true; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }
     /** a heal pulse reached this ally (TechDef.healPulse): it flickers green; `y` its middle, `size` its height */
     | { kind: 'heal'; x: number; y: number; z: number; size: number }
     /** a heal pulse went out (TechDef.healPulse): a green shimmer over the ground to `radius`, motes rising */

@@ -23,8 +23,9 @@
     "speed": 3.2,
     "turnRate": 5,
     "proceduralModel": "wizard",
-    // Sky Bind / Sky Lift; Storm Call 5 bolts, Arc Leap jumps on, Sapping Bolt takes half the current HP
-    "talents": ["skyBind", "skyLift", "stormCall", "arcLeap", "sappingBolt"],
+    // Sky Bind / Sky Lift; Storm Call 5 bolts, Arc Leap jumps on, Sapping Bolt takes half the current HP,
+    // Frost Bolt freezes what it strikes and frosts the ground there
+    "talents": ["skyBind", "skyLift", "stormCall", "arcLeap", "sappingBolt", "frostBolt"],
     "talentSlots": 3,
     "voice": {
         "externalIds": [

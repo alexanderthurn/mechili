@@ -140,6 +140,23 @@
             },
             "speedMult": {
               "type": "number"
+            },
+            "ground": {
+              "type": "object",
+              "properties": {
+                "radius": {
+                  "type": "number"
+                },
+                "seconds": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "radius",
+                "seconds"
+              ],
+              "additionalProperties": false,
+              "description": "a lightning bolt with it leaves ground frost where it struck (under a flyer too)"
             }
           },
           "required": [

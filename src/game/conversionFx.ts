@@ -57,6 +57,7 @@ const _color = new Color();
 const _color2 = new Color();
 const _white = new Color(0xffffff);
 const _orb = new Color(THEME.projectileOrb);
+const _frostBolt = new Color(0x9fd8ff);
 
 const _sunCore = new Color(0xffff66);
 const _skyCore = new Color(0xfff25a);
@@ -473,7 +474,7 @@ export class ConversionFx {
     private readonly haloProgress: InstancedBufferAttribute;
     private readonly haloSeen = new Set<Actor>();
     /** lightning bolts still on screen (born at sim time `born`) */
-    private bolts: { caster: number; leap: boolean; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; born: number }[] = [];
+    private bolts: { caster: number; leap: boolean; frost: boolean; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; born: number }[] = [];
     roster: SeatDef[] = [];
 
     constructor(scene: Scene) {
@@ -621,7 +622,7 @@ export class ConversionFx {
     addBolts(events: readonly SimEvent[], simTime: number): void {
         for (const e of events) {
             if (e.kind !== 'lightningBolt') continue;
-            this.bolts.push({ caster: e.caster, leap: e.leap, x0: e.x0, y0: e.y0, z0: e.z0, x1: e.x1, y1: e.y1, z1: e.z1, born: simTime });
+            this.bolts.push({ caster: e.caster, leap: e.leap, frost: !!e.frost, x0: e.x0, y0: e.y0, z0: e.z0, x1: e.x1, y1: e.y1, z1: e.z1, born: simTime });
         }
     }
 
@@ -892,7 +893,9 @@ export class ConversionFx {
                 const teamHex = caster
                     ? colorForUnit(actorTeam(caster), isSecondarySeat(this.roster, actorSeat(caster))).hex
                     : 0xa8f7ff;
-                _color.setHex(teamHex).lerp(_orb, 0.5);
+                // a Frost Bolt is ice: pale blue-white, the team's colour only a hint
+                if (b.frost) _color.setHex(teamHex).lerp(_frostBolt, 0.8);
+                else _color.setHex(teamHex).lerp(_orb, 0.5);
                 const seed = b.born * 7.31 + bi * 1.618 + b.caster * 0.37;
                 _prev.set(fx, fy, fz);
                 // a fork: off one kink in the middle, now and then
