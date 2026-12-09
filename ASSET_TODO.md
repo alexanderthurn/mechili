@@ -31,12 +31,13 @@ Checked against the repo on 2026-12-07. Tick off here when it ships.
 
 ## Voices (ElevenLabs; lines go in the unit's `voice.lines` first — short, 1–4 words)
 Every voiced unit has all its files. Units with no voice at all:
-- [ ] `oliphant` (official since 2026-12-06)
+- [x] `oliphant` — speaks with the War Mammoth draft's handler (audio.ts alias); its own take would be nicer
 - [ ] `ram`, `siegeTower` (crew)
 - [ ] `boat` (crew)
 - [ ] `rocket`
 - [ ] `teutonic`, `teutonicRifleman`, `teutonicTank` (if they stay in the pack)
-- (`wallArcher` uses the archer's voice via alias; walls / gate / shield need none)
+- (`wallArcher` uses the old archer voice via alias, the big `archer` the removed crossbowman's;
+  walls / gate / shield need none)
 
 ## Icons (Gemini or the bank)
 - [ ] Walkway (wall) — shares the plus icon with the extra deploy slot; nothing fitting in the bank

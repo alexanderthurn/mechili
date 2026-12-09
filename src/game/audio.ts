@@ -42,6 +42,11 @@ const UNIT_HURT_COOLDOWN_MS = 450;
 const UNIT_VOICE_ALIAS: Record<string, string> = {
     'stronghold-archer': 'archer',
     wallArcher: 'archer',
+    // the big archer speaks with the crossbowman's voice (the unit may become a crossbowman);
+    // the wall archers keep the old archer voice above
+    archer: 'crossbowman',
+    // the War Mammoth draft's handler talks to his beast — the oliphant's driver now
+    oliphant: 'warMammoth',
 };
 
 /**
@@ -87,8 +92,9 @@ export function setUnitTypes(types: TypeRegistry | null): void {
 
 function soundSizeOf(typeId: string | undefined): SoundSize {
     if (!typeId) return 'medium';
+    // the type's own size first: a voice may come from a type that isn't loaded (crossbowman)
     const id = UNIT_VOICE_ALIAS[typeId] ?? typeId;
-    const t = unitTypes.byId(id) ?? BASE_TYPES.byId(id);
+    const t = unitTypes.byId(typeId) ?? unitTypes.byId(id) ?? BASE_TYPES.byId(id);
     return t?.soundSize ?? 'medium';
 }
 
