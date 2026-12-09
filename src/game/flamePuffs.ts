@@ -319,6 +319,11 @@ export class FlamePuffs {
         this.glowLayer.push(x, y, z, r * k, g * k, b * k, size, 1, spin);
     }
 
+    /** A coloured mist puff (the smoke layer, any colour): frost's or acid's breath. `r g b` 0…1. */
+    mist(x: number, y: number, z: number, size: number, r: number, g: number, b: number, alpha: number, spin: number): void {
+        this.smokeLayer.push(x, y, z, r, g, b, size, alpha, spin);
+    }
+
     /** A smoke puff: `shade` 0 black … 1 mid grey; `alpha` 0…1. */
     smoke(x: number, y: number, z: number, size: number, shade: number, alpha: number, spin: number): void {
         const v = 0.02 + 0.28 * Math.min(1, Math.max(0, shade));

@@ -2765,6 +2765,24 @@ function applyMeshLevelTint(root: Group, level: number): void {
     });
 }
 
+/** what a breathing flamethrower ({@link UnitType.breath}) pours with these runes: the entry of the last one that has one, else null (plain heat) */
+export function breathOf(type: UnitType, items: readonly string[]): NonNullable<UnitType['breath']>[string] | null {
+    const breath = type.breath;
+    if (!breath) return null;
+    for (let i = items.length - 1; i >= 0; i--) {
+        const b = breath[items[i]!];
+        if (b) return b;
+    }
+    return null;
+}
+
+/** the breath's element for the look (jet colour, body tint): null = no breath at all */
+export function breathElement(type: UnitType, items: readonly string[]): 'heat' | 'fire' | 'frost' | 'acid' | null {
+    if (!type.breath) return null;
+    const b = breathOf(type, items);
+    return b?.frost ? 'frost' : b?.acid ? 'acid' : b?.fire ? 'fire' : 'heat';
+}
+
 /** tints a mech during battle — golden > hex > debuff > frozen > acid > burn > chill > spawning > normal */
 export type BattleTint =
     | 'normal'

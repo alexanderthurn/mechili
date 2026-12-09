@@ -1,4 +1,4 @@
-import { BASE_TYPES } from './units';
+import { BASE_TYPES, breathElement } from './units';
 import {
     AdditiveBlending,
     CanvasTexture,
@@ -610,6 +610,7 @@ export class DragonFx {
                 this.jets.set(a.index, jet);
             }
             seen.add(a.index);
+            jet.element = breathElement(a.unit.type, a.unit.items) ?? 'fire';
             jet.cap = budget;
             jet.landSparks = tier?.landSparks ?? 0;
             // move what is already out first: this frame's new tongues carry their own share of the
@@ -661,7 +662,7 @@ export class DragonFx {
                     jet.pouring = true;
                     jet.pourEnd = renderElapsed;
                     // the crackle bed: mouth, middle and where it comes down count like burning cells
-                    this.jetSoundPoints.push(_mouth.x, _mouth.z, (_mouth.x + _hit.x) * 0.5, (_mouth.z + _hit.z) * 0.5, _hit.x, _hit.z);
+                    if (!BREATH_MIST[jet.element]) this.jetSoundPoints.push(_mouth.x, _mouth.z, (_mouth.x + _hit.x) * 0.5, (_mouth.z + _hit.z) * 0.5, _hit.x, _hit.z);
                 } else {
                     // not pouring: it is still "on" — small tongues curl out of the mouth and rise
                     jet.emit += dt * UNIT_FLAME_IDLE_RATE;
@@ -674,7 +675,7 @@ export class DragonFx {
                 jet.emit = 0;
             }
             // the glow on the ground where the flames are coming down right now
-            if (jet.landAge < 0.25) light ??= { x: jet.landX, y: jet.landY + 2.5, z: jet.landZ };
+            if (jet.landAge < 0.25 && !BREATH_MIST[jet.element]) light ??= { x: jet.landX, y: jet.landY + 2.5, z: jet.landZ };
             if (a.mesh.visible) {
                 if (tier) drawJetPuffs(this.puffs, jet, tier.glow);
                 else if (tonguesOn) appendJet(this.breathSamples, jet);
@@ -969,6 +970,8 @@ type Jet = {
     dragon: boolean;
     dirX: number;
     dirZ: number;
+    /** what it pours (UnitType.breath by its runes): fire and heat look like fire, frost and acid are mist */
+    element: 'heat' | 'fire' | 'frost' | 'acid';
     /** the dragon's mouth while it pours: a flame burns there, so the stream visibly starts at it */
     mouthOn: boolean;
     mouthX: number;
@@ -996,6 +999,7 @@ function newJet(cap: number): Jet {
         dragon: false,
         dirX: 0,
         dirZ: 1,
+        element: 'fire',
         mouthOn: false,
         mouthX: 0,
         mouthY: 0,
@@ -1107,7 +1111,7 @@ function stepJet(jet: Jet, dt: number): void {
                     p[o + J_Y] = groundHeightAt(p[o + J_X]!, p[o + J_Z]!) + UNIT_FLAME_LIFT;
                     p[o + J_KIND] = jet.dragon ? 3 : 1;
                     p[o + J_GROUNDED] = age;
-                    if (Math.random() < (jet.dragon ? LANDING_SHARE_DRAGON : LANDING_SHARE_UNIT)) {
+                    if (!BREATH_MIST[jet.element] && Math.random() < (jet.dragon ? LANDING_SHARE_DRAGON : LANDING_SHARE_UNIT)) {
                         const vx = p[o + J_VX]!, vz = p[o + J_VZ]!;
                         const k = LANDING_LEAN / Math.max(Math.hypot(vx, p[o + J_VY]!, vz), 1e-3);
                         landings.push({ x: p[o + J_X]!, z: p[o + J_Z]!, leanX: vx * k, leanZ: vz * k, dragon: jet.dragon });
@@ -1260,12 +1264,71 @@ function drawDragonPuffs(puffs: FlamePuffs, jet: Jet, t: number): void {
     }
 }
 
+/** frost's and acid's breath: a coloured mist with a glowing core instead of fire (null: fire) */
+type BreathMist = { mist: readonly [number, number, number]; hot: readonly [number, number, number]; glow: readonly [number, number, number] };
+const BREATH_MIST: Record<Jet['element'], BreathMist | null> = {
+    heat: null,
+    fire: null,
+    frost: { mist: [0.72, 0.86, 1.0], hot: [0.95, 0.98, 1.0], glow: [0.3, 0.6, 1.0] },
+    acid: { mist: [0.38, 0.72, 0.12], hot: [0.75, 1.0, 0.35], glow: [0.35, 0.95, 0.1] },
+};
+
+/**
+ * A frost or acid jet: the same tongues as fire, drawn as mist — bright near the mouth, its own
+ * colour on the way, settling as a cloud that spreads and thins on the ground.
+ */
+function drawMistJet(puffs: FlamePuffs, jet: Jet, m: BreathMist, glow: boolean): void {
+    const p = jet.p;
+    for (let r = 0; r < jet.n; r++) {
+        const o = r * JET_STRIDE;
+        const kind = p[o + J_KIND]!;
+        const age = p[o + J_AGE]!;
+        const rnd = p[o + J_RAND]!;
+        const spin = rnd * 6.283;
+        const jitter = 0.85 + rnd * 0.3;
+        const x = p[o + J_X]!, y = p[o + J_Y]!, z = p[o + J_Z]!;
+        if (kind === 2) {
+            const u = age / Math.max(p[o + J_LIFE]!, 1e-3);
+            puffs.mist(x, y, z, 0.7 * (1 - 0.5 * u) * jitter, m.mist[0], m.mist[1], m.mist[2], 0.7 * (1 - u), spin);
+            continue;
+        }
+        const landWidth = p[o + J_SIZE]!;
+        const flightEnd = PUFF_FLIGHT_END + landWidth * 0.6;
+        if (kind === 0) {
+            const u = Math.min(1, age / Math.max(p[o + J_FLIGHT]!, 1e-3));
+            const size = (PUFF_MOUTH + (flightEnd - PUFF_MOUTH) * u) * jitter;
+            // white-hot at the mouth, its own colour by a third of the way
+            const h = Math.min(1, u * 3);
+            puffs.mist(
+                x, y, z, size,
+                m.hot[0] + (m.mist[0] - m.hot[0]) * h,
+                m.hot[1] + (m.mist[1] - m.hot[1]) * h,
+                m.hot[2] + (m.mist[2] - m.hot[2]) * h,
+                0.75 - 0.25 * u, spin,
+            );
+            if (glow && u < 0.7) puffs.glow(x, y, z, size * 0.7, m.glow[0], m.glow[1], m.glow[2], 0.22 * (1 - u / 0.7), spin + 2.1);
+            continue;
+        }
+        // on the ground: a cloud that spreads, rises a little and thins away
+        const g = p[o + J_GROUNDED]!;
+        const b = Math.min(1, (age - g) / Math.max(p[o + J_LIFE]! - g, 1e-3));
+        const size = flightEnd * PUFF_GROUND * (1 + 0.8 * b) * jitter;
+        puffs.mist(x, y + b * 2, z, size, m.mist[0], m.mist[1], m.mist[2], 0.55 * (1 - b) * (1 - b), spin);
+    }
+}
+
 function drawJetPuffs(puffs: FlamePuffs, jet: Jet, glow: boolean): void {
+    const mist = BREATH_MIST[jet.element];
     const q = jet.s;
     for (let r = 0; r < jet.sn; r++) {
         const o = r * SPARK_STRIDE;
         const u = q[o + 6]! / Math.max(q[o + 7]!, 1e-3);
-        puffs.glow(q[o]!, q[o + 1]!, q[o + 2]!, 0.5 * (1 - 0.5 * u), 1, 0.7, 0.28, 1 - u, r * 1.7);
+        if (mist) puffs.glow(q[o]!, q[o + 1]!, q[o + 2]!, 0.5 * (1 - 0.5 * u), mist.glow[0], mist.glow[1], mist.glow[2], 1 - u, r * 1.7);
+        else puffs.glow(q[o]!, q[o + 1]!, q[o + 2]!, 0.5 * (1 - 0.5 * u), 1, 0.7, 0.28, 1 - u, r * 1.7);
+    }
+    if (mist) {
+        drawMistJet(puffs, jet, mist, glow);
+        return;
     }
     const p = jet.p;
     for (let r = 0; r < jet.n; r++) {

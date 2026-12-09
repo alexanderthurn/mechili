@@ -88,6 +88,15 @@ const CHARRED_SHADE = 0.12;
 /** drowned (BattleSim.kill): a cold, bluish body */
 const DROWNED_TINT = new Color(0.55, 0.75, 1.15);
 
+/** a unit's own body colour (UnitInstanceRenderer.setBodyTint), folded into its instance colour */
+function mulBodyTint(c: Color, proxy: Group): void {
+    const t = proxy.userData.bodyTint as readonly [number, number, number] | undefined;
+    if (!t) return;
+    c.r *= t[0];
+    c.g *= t[1];
+    c.b *= t[2];
+}
+
 export class UnitInstanceRenderer {
     private readonly pools = new Map<PoolKey, Pool>();
     private readonly ownerPool = new WeakMap<Group, PoolMeta>();
@@ -229,6 +238,7 @@ export class UnitInstanceRenderer {
         _color.r *= _levelMul.r;
         _color.g *= _levelMul.g;
         _color.b *= _levelMul.b;
+        mulBodyTint(_color, proxy);
 
         for (const mesh of pool.parts) {
             mesh.setColorAt(meta.index, _color);
@@ -248,6 +258,23 @@ export class UnitInstanceRenderer {
         for (const mesh of pool.parts) writeGlow(mesh, meta.index, _glow);
     }
 
+    /**
+     * A body colour of its own on top of the level hue and the battle tints — the dragon dyed by
+     * its breath's rune. `rgb` null = none. A colour write only when it changes.
+     */
+    setBodyTint(proxy: Group, rgb: readonly [number, number, number] | null): void {
+        const was = proxy.userData.bodyTint as readonly [number, number, number] | undefined;
+        if ((was ?? null) === rgb) return;
+        proxy.userData.bodyTint = rgb ?? undefined;
+        const meta = this.ownerPool.get(proxy);
+        if (!meta) return;
+        const pool = this.pools.get(meta.key);
+        if (!pool) return;
+        // in battle the tint is rewritten every frame with it folded in; between battles here
+        if (typeof proxy.userData.battleTintKind === 'string' && proxy.userData.battleTintKind !== 'normal') return;
+        this.writeLevelColor(proxy, pool, meta.index);
+    }
+
     /** Veterancy hue for one mech — a colour write, no pool move. */
     setLevelTint(proxy: Group, level: number): void {
         const clamped = Math.max(1, Math.min(LEVEL_TINT_COLORS.length - 1, level | 0));
@@ -265,6 +292,7 @@ export class UnitInstanceRenderer {
      */
     private writeLevelColor(proxy: Group, pool: Pool, index: number): void {
         levelTintMultiplier(_color, levelOf(proxy));
+        mulBodyTint(_color, proxy);
         // burned to death (BattleSim.kill): a black husk
         if (proxy.userData.charred) _color.multiplyScalar(CHARRED_SHADE);
         else if (proxy.userData.drowned) _color.multiply(DROWNED_TINT);

@@ -309,6 +309,7 @@ import {
     type Team,
     type Unit,
     type UnitType,
+    breathElement,
 } from './units';
 import { DebugOverlay, DebugDumpButton, SendReportButton, CpuSampler } from '../ui/debug';
 import { DebugLog } from './debugLog';
@@ -537,6 +538,14 @@ export interface GameSpectateOptions {
         speedMultiplier: number;
     };
 }
+
+/** the dragon's body by its breath: none for plain heat, warm red for fire, ice-blue, acid green */
+const BREATH_BODY_TINT: Record<'heat' | 'fire' | 'frost' | 'acid', readonly [number, number, number] | null> = {
+    heat: null,
+    fire: [1.3, 0.72, 0.55],
+    frost: [0.72, 1.0, 1.45],
+    acid: [0.75, 1.3, 0.55],
+};
 
 export class Game {
     private readonly map: BattleMap;
@@ -12893,6 +12902,12 @@ export class Game {
         if (this.phase === 'build' && !this.hud.isUiHidden) this.syncTacticVisuals();
         if (profile) cpu.end('world/ui');
         if (profile) cpu.begin();
+        // the dragon dyed by its breath's rune (the last one socketed)
+        for (const unit of this.placement.allUnits()) {
+            if (!unit.type.breath) continue;
+            const tint = BREATH_BODY_TINT[breathElement(unit.type, unit.items) ?? 'heat'];
+            for (const m of unit.members) if (m.mesh.userData.instanced) this.unitInstances.setBodyTint(m.mesh, tint);
+        }
         this.unitInstances.sync(gameDt, this.phase === 'battle');
         this.wallBatches.sync();
         if (profile) cpu.end('instances');

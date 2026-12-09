@@ -71,6 +71,7 @@ import {
     type TechDef,
     type Unit,
     type UnitType,
+    breathOf,
     levelBasisOf,
     walkRateAtFullSpeed,
 } from './units';
@@ -2088,13 +2089,7 @@ export class BattleSim {
      * that has one — a newer rune changes the breath — or null: plain heat.
      */
     private breathOf(source: Unit): NonNullable<UnitType['breath']>[string] | null {
-        const breath = source.type.breath;
-        if (!breath) return null;
-        for (let i = source.items.length - 1; i >= 0; i--) {
-            const b = breath[source.items[i]!];
-            if (b) return b;
-        }
-        return null;
+        return breathOf(source.type, source.items);
     }
 
     private fireProfileOf(source: Unit): FireProfile | undefined {
@@ -9772,8 +9767,9 @@ export class BattleSim {
             const t = caster.flameLandT;
             const fx = -detSin(land.yaw);
             const fz = -detCos(land.yaw);
-            // the flame licks the ground where it comes down: light scorch marks (render only)
-            while (t >= caster.flameScorches * FLAME_SCORCH_EVERY - 1e-9) {
+            // the flame licks the ground where it comes down: light scorch marks (render only) — not
+            // a breath of frost or acid
+            while (!frost && !acid && t >= caster.flameScorches * FLAME_SCORCH_EVERY - 1e-9) {
                 const k = caster.flameScorches++;
                 const ra = ((k * 5) % 7) / 6 - 0.5;
                 const rb = ((k * 3) % 5) / 4 - 0.5;
