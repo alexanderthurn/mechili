@@ -75,7 +75,8 @@ export interface ScenarioEditorHost {
     autosave(def: ScenarioDef): void;
     /** a new match from the draft (board size changed) */
     restart(def: ScenarioDef): void;
-    test(def: ScenarioDef): void;
+    /** `asReplay`: straight into the replay view once it is on (the 🎥 by Test battle) */
+    test(def: ScenarioDef, asReplay?: boolean): void;
     /** the package this board is made on holds scenarios — saving into it is offered */
     readonly packageName: string | null;
     /**
@@ -479,7 +480,7 @@ export class ScenarioEditor {
     }
 
     /** End Deployment in the editor: the test battle — unless the draft has errors */
-    startTest(): void {
+    startTest(asReplay = false): void {
         const error = this.host.issues(this.draft).find((i) => i.level === 'error');
         if (error) {
             this.flash(error.message);
@@ -487,7 +488,7 @@ export class ScenarioEditor {
         }
         this.carry();
         this.host.autosave(this.draft);
-        this.host.test(this.draft);
+        this.host.test(this.draft, asReplay);
     }
 
     private switchSide(): void {

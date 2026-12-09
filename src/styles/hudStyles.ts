@@ -3949,6 +3949,8 @@ ${hpTubeVal('.mechili-fightbar .hp-val', '13px')}
     letter-spacing: 1.5px;
     cursor: pointer;
 }
+.mechili-topbar .end-row { display: flex; align-items: center; gap: 6px; }
+.mechili-topbar .end-deploy.end-replay { padding: 10px 12px; letter-spacing: 0; }
 .mechili-topbar .end-deploy:hover {
     border-color: #6a6058;
     filter: brightness(1.12);

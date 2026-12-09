@@ -30,6 +30,7 @@ import { THEME } from '../theme';
 import { CameraRig, type RigState } from '../engine/cameraRig';
 import { CAMERA_SMOOTHING_TUNING, CameraControls } from '../engine/cameraControls';
 import { BattleCamera } from './battleCamera';
+import { CameraPathRecorder, type CameraPathPlayer } from './cameraPath';
 import { GamepadCursor } from '../engine/gamepadCursor';
 import { disposeScene } from '../engine/disposeScene';
 import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type TacticIdSource } from './actions';
@@ -1080,6 +1081,19 @@ export class Game {
     onReplayRound: ((round: number) => void) | null = null;
     /** watching a replay: the phase and cinema mode, every frame (the replay controls hide in battle and in cinema) */
     onReplayPhase: ((phase: Phase, cinema: boolean) => void) | null = null;
+    /**
+     * watching a replay: which one (main.ts sets it) — the camera move of every battle
+     * watched is kept for the films (cameraPath.ts); unset: nothing is kept
+     */
+    cameraPathReplay: string | null = null;
+    /** watching a replay: a battle's camera move was stored (main.ts shows it in the replay controls) */
+    onCameraPathStored: (() => void) | null = null;
+    /** the editor's 🎥: this test battle goes straight into the replay view once it is on (main.ts sets it) */
+    testAsReplay = false;
+    /** a film's camera: the viewer's stored move of this round (main.ts sets it before the take) */
+    filmCameraPath: CameraPathPlayer | null = null;
+    private cameraPathRec: CameraPathRecorder | null = null;
+    private cameraPathSim: BattleSim | null = null;
     /** a won scenario: play the next one of its package (meta.jsonc order) */
     onNextScenario: ((scenarioId: string) => void) | null = null;
     onRetryLastRound:
@@ -2514,7 +2528,8 @@ export class Game {
             else this.showStarterPick(this.starterOfferFor('player', this.rngCards.player));
             if (!this.rosterProfilesLoaded) void this.ensureRosterMmrs();
         }
-        if (this.editorMode) this.startScenarioEditing(wrapper, surface);
+        // a test battle watched as a replay (the editor's "Replay"): no editor around it
+        if (this.editorMode && !this.watching) this.startScenarioEditing(wrapper, surface);
         if (this.star?.role === 'host') this.startSpectatorHub();
         if (this.star) this.wireStar(this.star);
         if (resume && this.star?.role === 'guest' && !resume.local) {
@@ -2729,6 +2744,9 @@ export class Game {
             if (this.editorSession?.startTest()) return;
             if (this.tutorial && !this.tutorial.tryEndDeploy()) return;
             this.dispatchPlayer({ kind: 'endDeployment', team: 'player' });
+        };
+        this.hud.onEditorReplay = () => {
+            if (this.phase === 'build') this.editorSession?.startTest(true);
         };
         this.hud.onSpeedUp = () => this.cycleSpeed(1);
         this.hud.onSpeedDown = () => this.cycleSpeed(-1);
@@ -3761,6 +3779,8 @@ export class Game {
      */
     destroy(opts?: { keepStarSession?: boolean }): void {
         if (this.disposed) return;
+        // a battle left while watched (a round jump, a film's rebuild): what was moved so far is kept
+        this.storeCameraPath();
         this.disposed = true;
         setDiagnosticsMatch(null);
         // Drop an unfinished manual clip; always tear down the rolling buffer.
@@ -4091,6 +4111,16 @@ export class Game {
             },
             heightAt: (x, z) => this.map.heightAt(x, z),
         });
+    }
+
+    /**
+     * The test battle as a replay, to watch (and film) in the replay view — once it has
+     * started (its deployment is in the log, so it plays out the same). False before.
+     */
+    private replayTestBattle(): boolean {
+        if (this.editorMode !== 'test' || this.phase === 'build' || !this.editorLinks?.replay) return false;
+        this.editorLinks.replay(this.exportReplay(), this.playerNames);
+        return true;
     }
 
     /** a test battle straight to its result (the sim runs headless, then the board shows how it ended) */
@@ -4731,12 +4761,12 @@ export class Game {
         this.enforceCinemaWorld();
         // a test battle fights the board as placed: the player locks in after a
         // short look at it (never from inside the constructor)
-        if (this.editorMode === 'test' && !this.hydrating) {
+        if (this.editorMode === 'test' && !this.hydrating && !this.watching) {
             const round = this.round;
             setTimeout(() => {
                 if (this.disposed || this.phase !== 'build' || this.round !== round) return;
                 this.dispatchPlayer({ kind: 'endDeployment', team: 'player' });
-            }, TEST_BATTLE_LOOK_MS);
+            }, this.testAsReplay ? 0 : TEST_BATTLE_LOOK_MS);
         }
     }
 
@@ -8495,6 +8525,30 @@ export class Game {
         camera.setViewOffset(fullW, fullH, view.x * fullW, view.y * fullH, view.w * fullW, view.h * fullH);
     }
 
+    // ---- the viewer's camera move in a replay's battle, for its films (cameraPath.ts)
+
+    /** every frame of a watched battle (not a film, not a fast-forward): the camera against the battle's clock */
+    private recordCameraPath(): void {
+        const sim = this.sim;
+        if (!sim || this.phase !== 'battle' || !this.watching || !this.replayLog || !this.cameraPathReplay) return;
+        if (this.filmDt !== null || this.replayFastForward || this.hydrating) return;
+        if (this.cameraPathSim !== sim) {
+            this.storeCameraPath();
+            this.cameraPathSim = sim;
+            this.cameraPathRec = new CameraPathRecorder();
+        }
+        this.cameraPathRec?.add(sim.renderElapsed, this.rig.getPose());
+    }
+
+    /** the watched battle is over (or left): its camera move stored, when the camera moved */
+    private storeCameraPath(): void {
+        const rec = this.cameraPathRec;
+        this.cameraPathRec = null;
+        this.cameraPathSim = null;
+        if (!rec || !this.cameraPathReplay) return;
+        if (rec.store({ replay: this.cameraPathReplay, seat: this.humanSeat, round: this.round })) this.onCameraPathStored?.();
+    }
+
     // ---- the automatic battle camera (battleCamera.ts) — a replay's films (preview and take), when the viewer turned it on
 
     private readonly battleCam = new BattleCamera();
@@ -8504,6 +8558,12 @@ export class Game {
 
     private updateBattleCamera(dtSeconds: number, gameDt: number): void {
         const sim = this.sim;
+        // a film flying the viewer's own camera move (cameraPath.ts) — over the automatic camera
+        if (sim && this.phase === 'battle' && this.filmDt !== null && this.filmCameraPath) {
+            this.rig.setPose(this.filmCameraPath.poseAt(sim.renderElapsed));
+            this.battleCamSim = null;
+            return;
+        }
         // only while a film is shot (preview or take) — watching a replay, the viewer steers
         if (!sim || this.phase !== 'battle' || !this.watching || !this.replayLog || this.filmDt === null || !prefs().autoBattleCamera) {
             this.battleCamSim = null;
@@ -8539,7 +8599,9 @@ export class Game {
 
     /** what a film watches for: the phase, whether the match is over, and whether the game draws yet (warm-up done) */
     get filmState(): { phase: Phase; matchOver: boolean; ready: boolean } {
-        return { phase: this.phase, matchOver: this.matchOver, ready: this.warmedUp && !this.disposed };
+        // a test battle's replay ends with its battle: it stays on the board as it ended, nothing follows
+        const over = this.matchOver || (this.editorMode === 'test' && this.phase === 'hpDraw');
+        return { phase: this.phase, matchOver: over, ready: this.warmedUp && !this.disposed };
     }
 
     /**
@@ -10796,6 +10858,12 @@ export class Game {
         this.birdsStartled = false;
         this.placement.beginBattle();
         this.phase = 'battle';
+        // the editor's 🎥: the test battle is on (its deployment in the log) — over to the replay view
+        if (this.testAsReplay && this.editorMode === 'test' && !this.watching) {
+            setTimeout(() => {
+                if (!this.disposed) this.replayTestBattle();
+            }, 0);
+        }
         clearAllHoverTips(); // a tip from the last phase must not carry over
         // Skip during hydrate/reload catch-up — only the live attack start rings
         if (!this.hydrating) {
@@ -11579,6 +11647,7 @@ export class Game {
         this.pendingHpDrawPlan = null;
         this.pendingHpDrawPreHp = null;
         const testSummary = this.editorMode === 'test' && this.sim ? this.testBattleSummary(this.sim) : null;
+        this.storeCameraPath();
         if (this.sim) {
             const preHp = { player: this.playerHp, enemy: this.enemyHp };
             const built = buildHpDrawSources(this.sim, postedUnitsRules(this.settings.postedUnits).scores);
@@ -12812,6 +12881,7 @@ export class Game {
             this.rig.update(dtSeconds);
             this.tutorial?.tickCamera();
             this.updateBattleCamera(dtSeconds, gameDt);
+            this.recordCameraPath();
         }
         // Audio listener: xz on look-at (stable under orbit), y rises with the
         // camera so max zoom ducks ground SFX instead of staying "in the fight".

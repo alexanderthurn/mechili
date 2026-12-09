@@ -23,6 +23,8 @@ export interface ReplayControlsCallbacks {
     onTryRound(): void;
     /** a quick film of this round's battle (replayFilm.ts), played on the spot: the real film (wide or a Short) is taken from there */
     onPreview(): void;
+    /** films fly the camera move kept from watching this round's battle (on) or not */
+    onCameraPath(use: boolean): void;
     /** save the board as it stands as a scenario; resolves to a short status line */
     onSaveScenario(): Promise<string>;
 }
@@ -30,6 +32,9 @@ export interface ReplayControlsCallbacks {
 export class ReplayControls {
     private readonly root: HTMLDivElement;
     private readonly roundSelect: HTMLSelectElement;
+    private readonly camera: HTMLSelectElement;
+    /** the camera move kept for this round, if any */
+    private path: { seconds: number; use: boolean } | null = null;
 
     constructor(wrapper: HTMLElement, maxRound: number, cb: ReplayControlsCallbacks) {
         this.root = document.createElement('div');
@@ -50,8 +55,11 @@ export class ReplayControls {
             `<label>${t('hud:replayRound', { defaultValue: 'Round' })} <select class="rc-round">${roundOptions}</select></label>` +
             `<button type="button" class="rc-skip-deploy">${t('hud:replaySkipDeploy', { defaultValue: 'Skip Deployment' })}</button>` +
             `<button type="button" class="rc-try">${t('hud:replayTryRound', { defaultValue: 'Try this round' })}</button>` +
-            `<button type="button" class="rc-autocam" title="In a film (and its preview) the camera follows the fighting by itself — wide, mid and close shots. Watching the replay, you steer it.">🎥 Auto camera</button>` +
-            `<button type="button" class="rc-preview" title="A quick film of this round's battle to look at — from there, the real one in 4K (wide or a Short)">🎬 Preview Round 1</button>` +
+            `</div>` +
+            // filming this round: which camera the film has, and its preview
+            `<div class="rc-row rc-film">` +
+            `<label title="The film's camera. As left: where you put it. Auto: it follows the fighting by itself (wide, mid and close shots). My move: how you moved it watching this battle, smoothed — watch it again to record a new one.">🎥 <select class="rc-camera"></select></label>` +
+            `<button type="button" class="rc-preview" title="A quick film of this round's battle to look at — from there, the real one in 4K (wide or a Short)">🎬 Preview</button>` +
             `</div>` +
             // hidden for now: saving a replay's board as a scenario
             `<div class="rc-row" hidden>` +
@@ -69,13 +77,15 @@ export class ReplayControls {
         this.root.querySelector('.rc-skip-deploy')!.addEventListener('click', () => cb.onSkipDeployment());
         this.root.querySelector('.rc-try')!.addEventListener('click', () => cb.onTryRound());
         this.root.querySelector('.rc-preview')!.addEventListener('click', () => cb.onPreview());
-        const autoCam = this.root.querySelector<HTMLButtonElement>('.rc-autocam')!;
-        const showAutoCam = () => autoCam.classList.toggle('is-on', prefs().autoBattleCamera);
-        showAutoCam();
-        autoCam.addEventListener('click', () => {
-            updatePrefs({ autoBattleCamera: !prefs().autoBattleCamera });
-            showAutoCam();
+        // one choice: as left / auto / my move (only when one is kept for this round)
+        this.camera = this.root.querySelector<HTMLSelectElement>('.rc-camera')!;
+        this.camera.addEventListener('change', () => {
+            const v = this.camera.value;
+            if (this.path) this.path.use = v === 'mine';
+            cb.onCameraPath(v === 'mine');
+            if (v !== 'mine') updatePrefs({ autoBattleCamera: v === 'auto' });
         });
+        this.fillCamera();
         const seatSelect = this.root.querySelector<HTMLSelectElement>('.rc-seat')!;
         seatSelect.addEventListener('change', () => cb.onSeat(Number(seatSelect.value)));
         // a replay without a roster (very old) has no one else to watch
@@ -118,7 +128,22 @@ export class ReplayControls {
     /** re-synced after a jump and at every round's start, so the dropdown shows where you are */
     setCurrentRound(round: number): void {
         this.roundSelect.value = String(round);
-        this.root.querySelector('.rc-preview')!.textContent = `🎬 Preview Round ${round}`;
+    }
+
+    /** the camera move kept for this round (its length, and whether films fly it), or none: the button hides */
+    setCameraPath(path: { seconds: number; use: boolean } | null): void {
+        this.path = path ? { ...path } : null;
+        this.fillCamera();
+    }
+
+    private fillCamera(): void {
+        const options: [string, string][] = [
+            ['still', 'As left'],
+            ['auto', 'Auto'],
+        ];
+        if (this.path) options.push(['mine', `My move (${Math.round(this.path.seconds)} s)`]);
+        this.camera.innerHTML = options.map(([v, label]) => `<option value="${v}">${label}</option>`).join('');
+        this.camera.value = this.path?.use ? 'mine' : prefs().autoBattleCamera ? 'auto' : 'still';
     }
 
     remove(): void {

@@ -14,7 +14,7 @@ import {
 } from './ui/introRoster';
 import { Game, type GameReplayOptions, type GameSpectateOptions, type MatchLoadWait } from './game/game';
 import { audio, LOGO_LINE_COUNT, playMatchMusic, playMenuMusic } from './game/audio';
-import { fetchMatchReplay, replayBuildMismatch, type MatchResult, type MatchTelemetry } from './game/telemetry';
+import { fetchMatchReplay, replayBuildMismatch, type MatchReplayPayload, type MatchResult, type MatchTelemetry } from './game/telemetry';
 import { ReplayControls } from './ui/replayControls';
 import { GamepadCursor } from './engine/gamepadCursor';
 import { CameraRig } from './engine/cameraRig';
@@ -116,6 +116,8 @@ import { loadedLandscape, loadLandscape } from './game/landscape';
 import { discardPrewarmedRenderer, prewarmGpu } from './game/gpuWarmup';
 import { initInputCapabilities, noteGamepadActivity } from './game/inputCapabilities';
 import { applySteamLanguageDefault, debugEnabled, effectiveDpr, GRAPHICS_PRESETS, onPrefsChange, overridePrefs, prefs, updatePrefs } from './game/prefs';
+import { cameraPathFor, cameraPathPlayer, setCameraPathUse } from './game/cameraPath';
+import { decodeTerrainText, draftTerrainText, setDraftTerrain } from './game/scenario/scenarioTerrain';
 import { openSettings } from './ui/settings';
 import { openAbout } from './ui/about';
 import { openSuggest } from './suggest';
@@ -2249,6 +2251,8 @@ function finishReturnToMenu(): void {
     replayControlsPanel?.remove();
     replayControlsPanel = null;
     currentReplayRecord = null;
+    testBattleReplay = false;
+    setTestReplayUrl(false);
     setReplayUrl(null); // a reload in the menu must not start the replay again
     replaceThreeCanvas();
     started = false;
@@ -2455,7 +2459,21 @@ function constructGame(
     if (!star && !replay && !spectate && !settings.tutorial && !editorMatch) {
         stopSinglePlayerPersist = wireSinglePlayerPersist(game);
     }
-    if (editorMatch) game.editorLinks = editorLinks(settings.level);
+    // the test strip's "Replay": the test battle in the replay view
+    if (editorMatch) {
+        const links = editorLinks(settings.level);
+        game.editorLinks = {
+            ...links,
+            testAsReplay: (draft) => {
+                testAsReplayNext = true;
+                links.open('test', draft);
+            },
+            replay: (payload, names) => void watchTestBattleReplay(payload, names),
+        };
+        // the editor's 🎥 opened this test battle: it goes on into the replay view
+        if (settings.scenario?.mode === 'test' && !replay && testAsReplayNext) game.testAsReplay = true;
+        testAsReplayNext = false;
+    }
     return game;
 }
 
@@ -2528,8 +2546,8 @@ function startGame(
     // Skip for replay/spectate — those jump straight into playback/viewing.
     const editorMatch = settings.scenario?.mode === 'author' || settings.scenario?.mode === 'test';
     const useIntro = !replay && !spectate && !editorMatch;
-    // only a scenario played from the editor goes back to it
-    if (settings.scenario?.mode !== 'play') returnToEditorAfterMatch = false;
+    // only a scenario played from the editor goes back to it (and a test battle's replay, rebuilt)
+    if (settings.scenario?.mode !== 'play' && !replay) returnToEditorAfterMatch = false;
     markEditorOpen(editorMatch);
 
     // Strip menu chrome immediately. For the intro path we MUST yield a paint
@@ -2887,6 +2905,13 @@ async function saveReplayScenario(): Promise<string> {
 /** kept around so rebuildReplayAt (round jump / skip to end) can
  *  reconstruct without re-fetching; cleared on return to menu */
 let currentReplayRecord: MatchTelemetry | null = null;
+/** which replay is watched, for its stored camera move (cameraPath.ts): a server one's id and side */
+let currentReplayKey = '';
+
+/** the replay controls show the camera move kept for the round they stand at, if any */
+function refreshReplayCameraPath(): void {
+    replayControlsPanel?.setCameraPath(cameraPathFor({ replay: currentReplayKey, seat: replaySeat, round: replayRound }));
+}
 /** survives across rebuildReplayAt's Game reconstructions — owned here,
  *  not by Game, for exactly that reason */
 let replayControlsPanel: ReplayControls | null = null;
@@ -2941,7 +2966,94 @@ async function startReplayWatch(id: string, side: 'a' | 'b', round = 1): Promise
     }
     setStatus('');
     setReplayUrl({ id, side });
+    openReplayView(record, `${id}:${side}`, round);
+}
+
+/**
+ * The editor's test battle as a replay ("Replay" on the test strip): watched and filmed like
+ * any replay; when its battle is over it starts again from its deployment (the camera move
+ * just watched kept for the films), and leaving it comes back to the editor.
+ */
+async function watchTestBattleReplay(payload: MatchReplayPayload, names: { local: string; opponent: string }): Promise<void> {
+    await teardownForNextMatch();
+    // kept for this tab (the URL only says so): a reload opens it again
+    const kept: KeptTestReplay = { payload, names, terrain: draftTerrainText() };
+    try {
+        sessionStorage.setItem(TEST_REPLAY_KEY, JSON.stringify(kept));
+    } catch {
+        // too big or no storage: a reload lands in the editor instead
+    }
+    setTestReplayUrl(true);
+    openTestBattleReplay(payload, names);
+}
+
+/** this tab's test battle replay (sessionStorage), behind ?testreplay */
+const TEST_REPLAY_KEY = 'melodan-test-replay';
+type KeptTestReplay = { payload: MatchReplayPayload; names: { local: string; opponent: string }; terrain: string | null };
+
+function setTestReplayUrl(on: boolean): void {
+    try {
+        const url = new URL(location.href);
+        if (on) url.searchParams.set('testreplay', '1');
+        else {
+            if (!url.searchParams.has('testreplay')) return;
+            url.searchParams.delete('testreplay');
+            url.searchParams.delete('round');
+            sessionStorage.removeItem(TEST_REPLAY_KEY);
+        }
+        history.replaceState(history.state, '', url.href);
+    } catch {
+        // as setReplayUrl
+    }
+}
+
+/** a reload on ?testreplay: the kept test battle replay again, its board's terrain with it (false: none kept) */
+async function reopenTestBattleReplay(): Promise<boolean> {
+    let kept: KeptTestReplay | null = null;
+    try {
+        kept = JSON.parse(sessionStorage.getItem(TEST_REPLAY_KEY) ?? 'null') as KeptTestReplay | null;
+    } catch {
+        kept = null;
+    }
+    if (!kept?.payload) return false;
+    try {
+        setDraftTerrain(kept.terrain ? decodeTerrainText(kept.terrain) : null, kept.terrain);
+    } catch (e) {
+        console.warn('[replay] the test battle\'s terrain does not load', e);
+        return false;
+    }
+    const level = kept.payload.settings.level;
+    if (level && !(await ensureLevel(level).catch(() => false))) return false;
+    openTestBattleReplay(kept.payload, kept.names);
+    return true;
+}
+
+function openTestBattleReplay(payload: MatchReplayPayload, names: { local: string; opponent: string }): void {
+    const record = {
+        schema: 2,
+        ts: Date.now(),
+        gameVersion: GAME_VERSION,
+        mode: 'ai',
+        side: 'a',
+        names,
+        replay: payload,
+    } as unknown as MatchTelemetry;
+    openReplayView(record, `test:${payload.seed}`, 1);
+    testBattleReplay = true;
+    returnToEditorAfterMatch = true;
+}
+
+/** the editor's 🎥: the next test battle opened goes on into the replay view */
+let testAsReplayNext = false;
+/** a test battle watched as a replay: it has one round and starts over when its battle is done */
+let testBattleReplay = false;
+/** a film (preview or take) is being shot — the replay must not be rebuilt under it */
+let filmBusy = false;
+
+function openReplayView(record: MatchTelemetry, key: string, round: number): void {
+    testBattleReplay = false;
     currentReplayRecord = record;
+    currentReplayKey = key;
     replaySeat = recordingSeat(record);
     replayRound = Math.max(1, Math.min(replayLastRound(record), Math.floor(round) || 1));
     buildReplayGame({ round: replayRound });
@@ -2959,6 +3071,7 @@ async function startReplayWatch(id: string, side: 'a' | 'b', round = 1): Promise
         onSkipDeployment: () => activeGame?.skipReplayDeployment(true),
         onTryRound: () => void withReplayLoader(roundLoadingText(replayRound), () => startPracticeRound()),
         onPreview: () => void openReplayFilm('preview'),
+        onCameraPath: (use) => setCameraPathUse(use),
         onSaveScenario: () => saveReplayScenario(),
     });
     const mismatch = replayBuildMismatch(record);
@@ -3029,6 +3142,12 @@ function buildReplayGame(opts: { round: number | 'end'; practice?: boolean }): v
         seat: settings.seats ? replaySeat : undefined,
         practice: opts.practice,
     });
+    // every battle watched keeps its camera move for the films (not a tried round)
+    const game = activeGame as Game | null;
+    if (game && !opts.practice) {
+        game.cameraPathReplay = currentReplayKey;
+        game.onCameraPathStored = refreshReplayCameraPath;
+    }
 }
 
 /**
@@ -3043,9 +3162,24 @@ function followReplayRound(): void {
         replayRound = round;
         replayControlsPanel?.setCurrentRound(round);
         setReplayUrlRound(round);
+        refreshReplayCameraPath();
     };
-    game.onReplayPhase = (phase, cinema) => replayControlsPanel?.setHidden(cinema || phase === 'battle' || phase === 'hpDraw');
+    refreshReplayCameraPath();
+    game.onReplayPhase = (phase, cinema) => {
+        replayControlsPanel?.setHidden(cinema || phase === 'battle' || phase === 'hpDraw');
+        // a test battle's replay is one fight: over, it waits at its deployment again
+        if (testBattleReplay && phase === 'hpDraw' && !filmBusy && !testReplayRestart) {
+            testReplayRestart = setTimeout(() => {
+                testReplayRestart = null;
+                if (testBattleReplay && !filmBusy && activeGame === game) void withReplayLoader(roundLoadingText(1), () => rebuildReplay(1));
+            }, TEST_REPLAY_RESTART_MS);
+        }
+    };
 }
+
+/** a test battle's replay, its battle over: this long on the end before it waits at its deployment again */
+const TEST_REPLAY_RESTART_MS = 2000;
+let testReplayRestart: ReturnType<typeof setTimeout> | null = null;
 
 /** a round jump: forward runs on in place, anything else rebuilds — behind the loader either way */
 async function rebuildReplayAt(target: number | 'end'): Promise<void> {
@@ -3131,9 +3265,22 @@ async function openReplayFilm(
     /** a film: what the preview was set to (range, format, area, mix) */
     state: import('./game/replayFilm').PreviewState | null = null,
 ): Promise<void> {
-    if (!activeGame || !currentReplayRecord || replayLoaderEl) return;
+    if (!activeGame || !currentReplayRecord || replayLoaderEl || filmBusy) return;
+    filmBusy = true;
+    try {
+        await shootReplayFilm(kind, state);
+    } finally {
+        filmBusy = false;
+    }
+}
+
+async function shootReplayFilm(
+    kind: 'film' | 'short' | '2k' | 'preview',
+    state: import('./game/replayFilm').PreviewState | null,
+): Promise<void> {
     const film = await import('./game/replayFilm');
     const round = replayRound;
+    if (!activeGame) return;
     // the shot the viewer set survives the rebuilds
     const camera = activeGame.filmCamera;
     const keepCamera = () => {
@@ -3153,6 +3300,8 @@ async function openReplayFilm(
         }
         replayControlsPanel?.setPracticing(true);
         const game = activeGame as Game | null;
+        // the viewer's own camera move of this round, when kept and switched on (over the auto camera)
+        if (game) game.filmCameraPath = cameraPathPlayer({ replay: currentReplayKey, seat: replaySeat, round });
         result = game
             ? await film.filmBattle(game, threeCanvas, wrapper, round, kind, state?.range ?? null, state?.area ?? null, state?.mix)
             : { ok: false, reason: 'no replay' };
@@ -5396,6 +5545,13 @@ if (bulkVerify) {
     } else {
         beginStarJoin(starMpMarker.hostName);
     }
+} else if (watchParams.has('testreplay')) {
+    // reloaded in the editor's test battle replay: that again (else the editor)
+    void reopenTestBattleReplay().then((ok) => {
+        if (ok) return;
+        setTestReplayUrl(false);
+        openStoredScenarioEditor(`v${__APP_VERSION__}`);
+    });
 } else if (editorWasOpen()) {
     // reloaded while editing: back into the editor with the autosaved draft
     openStoredScenarioEditor(`v${__APP_VERSION__}`);

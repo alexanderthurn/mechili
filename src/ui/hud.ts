@@ -356,6 +356,8 @@ export function editorShopTypes(types: TypeRegistry): UnitType[] {
 
 export class Hud {
     onEndDeployment: (() => void) | null = null;
+    /** the scenario editor's 🎥: its test battle as a replay */
+    onEditorReplay: (() => void) | null = null;
     onSpeedUp: (() => void) | null = null;
     onSpeedDown: (() => void) | null = null;
     onBuyTech: ((techId: string) => void) | null = null;
@@ -1355,6 +1357,19 @@ export class Hud {
         }
         endButton.addEventListener('click', () => this.onEndDeployment?.());
         this.endButton = endButton;
+        // the scenario editor: its test battle straight into the replay view (to watch and film it)
+        const endRow = document.createElement('div');
+        endRow.className = 'end-row';
+        endRow.append(endButton);
+        if (opts.editorShop) {
+            const replayButton = document.createElement('button');
+            replayButton.type = 'button';
+            replayButton.className = 'end-deploy end-replay';
+            replayButton.textContent = '🎥';
+            replayButton.title = 'Test battle as a replay: watch it, steer the camera, film it';
+            replayButton.addEventListener('click', () => this.onEditorReplay?.());
+            endRow.append(replayButton);
+        }
         this.speedEl = document.createElement('button');
         this.speedEl.className = 'speed';
         this.speedEl.textContent = '1×';
@@ -1373,7 +1388,7 @@ export class Hud {
         this.editorSideEl.addEventListener('click', () => this.onEditorSideSwitch?.());
         const controlsRow = document.createElement('div');
         controlsRow.className = 'top-controls';
-        controlsRow.append(endButton, this.editorSideEl, this.speedEl);
+        controlsRow.append(endRow, this.editorSideEl, this.speedEl);
         this.topBar.append(topMeta, this.timerEl, controlsRow);
 
         this.fightBar.append(this.playerStackEl, this.topBar, this.enemyStackEl);

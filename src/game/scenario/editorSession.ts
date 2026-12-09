@@ -30,6 +30,7 @@ import { wadeStep, waterCrossable, waterStepAt } from '../water';
 import { storeDraft } from './editorDraft';
 import type { ScenarioIssue } from './normalize';
 import type { ScenarioDef } from './scenarioDef';
+import type { MatchReplayPayload } from '../telemetry';
 import { draftTerrain, draftTerrainSnapshot, setDraftTerrain } from './scenarioTerrain';
 
 /** What the menu does with a draft — main wires these to its save / play flows. */
@@ -42,6 +43,10 @@ export interface EditorLinks {
         draft: ScenarioDef,
         packageName?: string,
     ): Promise<{ status: string; id: string; reopen: ((def: ScenarioDef) => void) | null }>;
+    /** a test battle that goes straight into the replay view as soon as it is on (the editor's 🎥) */
+    testAsReplay?(draft: ScenarioDef): void;
+    /** a test battle opened as a replay (to watch and film it); leaving it comes back to the editor */
+    replay?(payload: MatchReplayPayload, names: { local: string; opponent: string }): void;
 }
 
 /** the board parts of the editor window that only the match can do */
@@ -161,7 +166,7 @@ export class EditorSession {
                     this.persistSoon(def);
                 },
                 restart: (def) => links()?.open('author', def),
-                test: (def) => links()?.open('test', def),
+                test: (def, asReplay) => (asReplay ? links()?.testAsReplay?.(def) : links()?.open('test', def)),
                 terrain: this.brushes ? this.terrainTool() : null,
             },
             draft,
@@ -214,9 +219,9 @@ export class EditorSession {
     }
 
     /** author mode: End Deployment runs the test battle */
-    startTest(): boolean {
+    startTest(asReplay = false): boolean {
         if (!this.editor) return false;
-        this.editor.startTest();
+        this.editor.startTest(asReplay);
         return true;
     }
 
