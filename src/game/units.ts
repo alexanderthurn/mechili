@@ -1097,6 +1097,32 @@ export interface UnitType {
         braceSec: number;
     };
     /**
+     * What a {@link flame} pours, by the pack's runes (the dragon): keyed by rune id, the last
+     * socketed rune that has an entry decides. None of them (or no rune): plain heat — damage
+     * only. `fire` burns and lights the ground; `frost` freezes, frosts the ground and freezes
+     * water; `acid` corrodes and leaves acid on the ground. Replaces the fire / frost talents.
+     */
+    breath?: Record<
+        string,
+        {
+            fire?: FireProfile;
+            frost?: { freeze: number; chill: number; speedMult?: number; ground?: { radius: number; seconds: number } };
+            acid?: { corrodeSeconds: number; groundRadius?: number };
+        }
+    >;
+    /**
+     * {@link freeFlight}: it cruises at its {@link flying} height and only dives at a foe once it
+     * is this close (xz). Omit = it sinks toward the foe all the way (the low bats).
+     */
+    diveReach?: number;
+    /**
+     * Strafing flight (the dragon): it never stops — it flies on along its facing at full speed,
+     * turning at {@link turnRate}, over its target and past it; once over it (or with the target
+     * inside its turning circle) it flies straight on until it is `extend` × its turning radius
+     * away, then comes round for the next pass. Its {@link flame} pours while the target is ahead.
+     */
+    strafe?: { extend?: number };
+    /**
      * Ground wear strength when walking/standing (1 ≈ typical infantry).
      * Omit = derive from cost + bulk via {@link sandStampWeight}.
      */

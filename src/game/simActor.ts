@@ -155,6 +155,10 @@ export interface Actor {
     breachWall?: Actor | null;
     /** on its way over a wall: from where to where, how much of it is done (0–1), and whether it jumps down at the end (not on the way back) */
     climb?: { x0: number; z0: number; x1: number; z1: number; t: number; jump: boolean; cross: Crossing };
+    /** strafing (UnitType.strafe): flying straight on past its target before it comes round again */
+    strafeOut?: boolean;
+    /** strafing: the way it is coming round (1 / −1) while the target is still well behind */
+    strafeTurn?: number;
     /** a rolling tower standing at a wall */
     docked?: boolean;
     /** drowned (sim time): died in water deeper than half its height; its body sinks, then floats up */
@@ -494,6 +498,8 @@ class ActorRecord {
         this.scrapeAt = undefined;
         this.breachWall = undefined;
         this.climb = undefined;
+        this.strafeOut = undefined;
+        this.strafeTurn = undefined;
         this.docked = undefined;
         this.fellAt = undefined;
         this.fellFrom = undefined;

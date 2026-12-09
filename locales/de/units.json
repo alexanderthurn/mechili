@@ -41,6 +41,12 @@
   "wizard": {
     "name": "Zauberer"
   },
+  "dragonWhelp": {
+    "name": "Junge Drachen"
+  },
+  "dragon": {
+    "name": "Drache"
+  },
   "crowRider": {
     "name": "Krähenreiter"
   },

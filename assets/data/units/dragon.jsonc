@@ -1,0 +1,42 @@
+// The dragon — one big flyer that strafes: it never stops, flies at its target, breathes along
+// the pass and comes round for the next (UnitType.strafe). Its breath is the Brazen Bull's
+// flamethrower poured from the air, ahead only. What it breathes follows its runes (breath): the
+// last socketed Fire rune burns and lights the ground, Water freezes and frosts (and freezes
+// water), Earth corrodes and leaves acid; no rune or Wind: plain heat, damage only.
+// First stats, not balanced yet; the model is the Dragon Attack spell's for now.
+{
+    "id": "dragon",
+    "name": "Dragon",
+    "cost": 400,
+    "unlockCost": 200,
+    "footprint": { "cols": 4, "rows": 4 },
+    "formation": { "cols": 1, "rows": 1 },
+    "modelId": "dragon",
+    "proceduralModel": "crowRider", // stand-in mesh until the GLB has loaded
+    "meshScale": 24,
+    "flying": 18, // as high as the other flyers (crow riders), for now
+    "burn": { "takenMult": 1 }, // air: burn status ignored while aloft
+    "targets": { "ground": true, "air": false },
+    "collisionRadius": 8,
+    "soundSize": "large",
+    "colliders": [{ "y": 0.3, "r": 0.4 }],
+    "hp": 2000,
+    "damage": 60, // per second to everything the breath touches
+    "range": 36, // centre to target, ahead of it (the mouth is ≈ 13 out: 0.55 × meshScale)
+    "attackInterval": 1, // not used by the flame
+    "flame": { "halfAngleDeg": 6, "headArcDeg": 20, "headTurnRate": 0.8, "braceSec": 0.2 },
+    "splashRadius": 5,
+    "buildingDamageMult": 0.5,
+    "speed": 9,
+    "turnRate": 0.6, // turning radius = speed / turnRate = 15
+    "turnMove": "cruise",
+    "strafe": { "extend": 2.2 }, // flies on to 2.2 × its turning radius past the target, then comes round
+    "breath": {
+        "fire": { "fire": { "burn": { "dps": 15, "duration": 3 }, "ground": { "radius": 3.5, "duration": 6, "intensity": 15 } } },
+        "water": { "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 6 } } },
+        "earth": { "acid": { "corrodeSeconds": 4, "groundRadius": 2.5 } },
+    },
+    "talents": ["ap", "aegis", "regeneration", "legs"],
+    "talentSlots": 4,
+    "itemSlots": 2,
+}

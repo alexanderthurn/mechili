@@ -805,6 +805,83 @@
           "additionalProperties": false,
           "description": "A flamethrower (the Brazen Bull): no shots — it braces for `braceSec`, then pours flame onto its target for as long as a foe is in reach (attackInterval is not used). The head aims on its own, as a turret (ModelSpec.turret), up to `headArcDeg` either side of the facing, while the body turns after the target at its own turnRate . The flame runs from the snout down onto the target's spot and splashes there (flameShape — the same shape the render draws); every step it pours, each enemy on the ground it touches takes damage per second (and a fire talent's burn); buildings and walls take buildingDamageMult of it. Hills, buildings and walls block it like a beam (from the snout's height: over a low wall it reaches), wards too. A ground-fire talent (a tech `fire.ground`) sets the landing spot alight."
         },
+        "breath": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "fire": {
+                "$ref": "#/definitions/FireProfile"
+              },
+              "frost": {
+                "type": "object",
+                "properties": {
+                  "freeze": {
+                    "type": "number"
+                  },
+                  "chill": {
+                    "type": "number"
+                  },
+                  "speedMult": {
+                    "type": "number"
+                  },
+                  "ground": {
+                    "type": "object",
+                    "properties": {
+                      "radius": {
+                        "type": "number"
+                      },
+                      "seconds": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "radius",
+                      "seconds"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "freeze",
+                  "chill"
+                ],
+                "additionalProperties": false
+              },
+              "acid": {
+                "type": "object",
+                "properties": {
+                  "corrodeSeconds": {
+                    "type": "number"
+                  },
+                  "groundRadius": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "corrodeSeconds"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "What a flame pours, by the pack's runes (the dragon): keyed by rune id, the last socketed rune that has an entry decides. None of them (or no rune): plain heat — damage only. `fire` burns and lights the ground; `frost` freezes, frosts the ground and freezes water; `acid` corrodes and leaves acid on the ground. Replaces the fire / frost talents."
+        },
+        "diveReach": {
+          "type": "number",
+          "description": "freeFlight : it cruises at its flying height and only dives at a foe once it is this close (xz). Omit = it sinks toward the foe all the way (the low bats)."
+        },
+        "strafe": {
+          "type": "object",
+          "properties": {
+            "extend": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Strafing flight (the dragon): it never stops — it flies on along its facing at full speed, turning at turnRate , over its target and past it; once over it (or with the target inside its turning circle) it flies straight on until it is `extend` × its turning radius away, then comes round for the next pass. Its flame pours while the target is ahead."
+        },
         "sandWeight": {
           "type": "number",
           "description": "Ground wear strength when walking/standing (1 ≈ typical infantry). Omit = derive from cost + bulk via sandStampWeight ."
@@ -1121,15 +1198,6 @@
       "additionalProperties": {},
       "description": "Per-talent fine-tune on a unit (UnitType.talentMod), keyed by talent id. Free-form object that mirrors that talent's numeric field paths — matching numbers are multiplied at apply time (see applyTalentMod)."
     },
-    "DeathWear": {
-      "type": "string",
-      "enum": [
-        "blood",
-        "ash",
-        "none"
-      ],
-      "description": "Ground / particle residue when a unit dies."
-    },
     "FireProfile": {
       "type": "object",
       "properties": {
@@ -1196,6 +1264,15 @@
         "intensity"
       ],
       "additionalProperties": false
+    },
+    "DeathWear": {
+      "type": "string",
+      "enum": [
+        "blood",
+        "ash",
+        "none"
+      ],
+      "description": "Ground / particle residue when a unit dies."
     },
     "BurnAffinity": {
       "type": "object",

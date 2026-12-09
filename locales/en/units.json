@@ -50,6 +50,12 @@
   "wizard": {
     "name": "Wizard"
   },
+  "dragonWhelp": {
+    "name": "Young Dragons"
+  },
+  "dragon": {
+    "name": "Dragon"
+  },
   "crowRider": {
     "name": "Crow Rider"
   },

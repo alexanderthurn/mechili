@@ -25,7 +25,7 @@ import {
 } from './fire';
 import type { SeatId } from './seats';
 import { detAtan2, detCos, detPow2, detSin, hypot, wrapPi } from './detMath';
-import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius, inFlame } from './flameShape';
+import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius, inFlame, STATIC_MOUTH_AHEAD } from './flameShape';
 import { mulberry32, simGroundHeightAt, simGroundSupportAt, worldHeightAt } from './map';
 import { GROUND_UNIT_Y } from './groundQuality';
 import {
@@ -134,6 +134,8 @@ const WHEEL_SLIP_GRADE = 0.45;
  * it was going, turns wide and slides on when it stops (1 ≈ a second to come round).
  */
 const ICE_GRIP = 1.1;
+/** a strafing flyer coming round: past this much off its nose (rad) it keeps turning the way it began */
+const STRAFE_COMMIT_TURN = 2;
 /** downhill roll speed per unit of grade past WHEEL_SLIP_GRADE (world units / s) */
 const WHEEL_SLIP_SPEED = 6;
 /** the downhill roll never gets faster than this (world units / s) */
@@ -1883,6 +1885,10 @@ export class BattleSim {
 
     /** Strongest frost talent on this pack (attacker side) — the longest freeze. */
     private frostProfileOf(source: Unit): { freeze: number; chill: number; speedMult: number; ground?: { radius: number; seconds: number } } | undefined {
+        if (source.type.breath) {
+            const f = this.breathOf(source)?.frost;
+            return f ? { freeze: f.freeze, chill: f.chill, speedMult: f.speedMult ?? 0.6, ground: f.ground } : undefined;
+        }
         let best: { freeze: number; chill: number; speedMult: number; ground?: { radius: number; seconds: number } } | undefined;
         for (const tech of techsForUnit(source.type, this.config.types, this.config.loadoutOf(source.seat))) {
             if (!tech.frost || !this.config.hasTech(source.seat, source.type.id, tech.id)) continue;
@@ -2077,7 +2083,23 @@ export class BattleSim {
         }
     }
 
+    /**
+     * What a breathing flamethrower pours (UnitType.breath): the entry of the last socketed rune
+     * that has one — a newer rune changes the breath — or null: plain heat.
+     */
+    private breathOf(source: Unit): NonNullable<UnitType['breath']>[string] | null {
+        const breath = source.type.breath;
+        if (!breath) return null;
+        for (let i = source.items.length - 1; i >= 0; i--) {
+            const b = breath[source.items[i]!];
+            if (b) return b;
+        }
+        return null;
+    }
+
     private fireProfileOf(source: Unit): FireProfile | undefined {
+        // a breath (the dragon) is all its runes say — no fire talents
+        if (source.type.breath) return this.breathOf(source)?.fire;
         // fire and frost from one shooter would undo each other on every hit (the burn thaws,
         // the frost puts the burn out): with a frost talent its hits are ice only
         if (this.frostProfileOf(source)) return undefined;
@@ -2528,7 +2550,9 @@ export class BattleSim {
         }
 
         // --- chase: point (slowly) at target and commit a pierce ---
-        this.updateFreeFlight(a, dt, { x: tx, y: aimY, z: tz });
+        // (a high flyer with a dive reach keeps its height until the foe is that close, then stoops)
+        const dive = a.unit.type.diveReach;
+        this.updateFreeFlight(a, dt, { x: tx, y: dive !== undefined && tDist > dive ? this.freeFlightCruiseY(a) : aimY, z: tz });
         const aimYaw = detAtan2(-tdx, -tdz);
         const off = Math.abs(deltaAngle(a.facing, aimYaw));
         faceToward(a, aimYaw, dt);
@@ -5180,6 +5204,11 @@ export class BattleSim {
                 target = this.closestEnemy(a, true);
             }
 
+            if (a.unit.type.strafe) {
+                this.stepStrafe(a, target, stats, d, dt);
+                continue;
+            }
+
             if (a.unit.type.vehicle) {
                 const route = onPath && a.pathDestX !== null && a.pathDestZ !== null ? { x: a.pathDestX, z: a.pathDestZ } : null;
                 this.stepVehicle(a, target, canAttack, stats, d, dt, route);
@@ -5840,6 +5869,64 @@ export class BattleSim {
             a.x += moveX * move;
             a.z += moveZ * move;
         }
+    }
+
+    /**
+     * Strafing flight ({@link UnitType.strafe}, the dragon): never stands still — it flies on along
+     * its facing at full speed and turns at its turnRate, so it makes passes: at the target, over it
+     * and past, straight on to `extend` × its turning radius, then round for the next. Straight on,
+     * too, while the target lies inside the circle it would turn on (it could never point at it and
+     * would circle it for good). Near the board's edge it turns back in. Its flame (stepFlames)
+     * pours while the target is ahead.
+     */
+    private stepStrafe(a: Actor, target: Actor | null, stats: ResolvedStats, d: { speedMult: number }, dt: number): void {
+        const speed = stats.speed * this.moveSpeedFactor(a, d.speedMult);
+        const turn = Math.max(0.05, a.unit.type.turnRate ?? 1);
+        const radius = Math.max(1, stats.speed / turn);
+        const extend = a.unit.type.strafe?.extend ?? 2.2;
+        let yaw = a.facing;
+        const halfW = this.config.boardHalfW;
+        const halfZ = this.config.boardHalfZ;
+        const margin = radius * 0.8;
+        const off =
+            halfW !== undefined && halfZ !== undefined && (Math.abs(a.x) > halfW - margin || Math.abs(a.z) > halfZ - margin);
+        if (off) {
+            // at the edge: back in toward the middle, the pass starts over
+            a.strafeOut = false;
+            yaw = detAtan2(a.x, a.z);
+        } else if (target) {
+            const dx = target.x - a.x;
+            const dz = target.z - a.z;
+            const dist = hypot(dx, dz);
+            if (a.strafeOut) {
+                if (dist > radius * extend) a.strafeOut = false;
+            } else {
+                // over it (or under its own turning circle): fly on past
+                const fwdX = -detSin(a.facing);
+                const fwdZ = -detCos(a.facing);
+                const side = fwdX * dz - fwdZ * dx >= 0 ? 1 : -1;
+                // the centre of the circle it would turn on toward the target
+                const cx = a.x + -fwdZ * side * radius;
+                const cz = a.z + fwdX * side * radius;
+                if (dist < Math.max(radius * 0.5, a.radius + target.radius) || hypot(target.x - cx, target.z - cz) < radius * 0.95) {
+                    a.strafeOut = true;
+                }
+            }
+            if (!a.strafeOut) {
+                yaw = detAtan2(-dx, -dz);
+                // coming round: one way, all the way (with the target right behind, which side is
+                // nearer flips every step — it would fly straight on for good)
+                const off = wrapPi(yaw - a.facing);
+                if (Math.abs(off) > STRAFE_COMMIT_TURN) {
+                    a.strafeTurn ??= off >= 0 ? 1 : -1;
+                    yaw = a.facing + a.strafeTurn * STRAFE_COMMIT_TURN;
+                } else a.strafeTurn = undefined;
+            }
+        }
+        faceToward(a, yaw, dt);
+        const move = speed * dt;
+        a.x += -detSin(a.facing) * move;
+        a.z += -detCos(a.facing) * move;
     }
 
     /**
@@ -9612,6 +9699,9 @@ export class BattleSim {
             const team = actorTeam(caster);
             const from = this.beamRayOrigin(caster);
             const profile = this.fireProfileOf(caster.unit);
+            // a dragon's breath by its runes: frost or acid instead of fire
+            const frost = caster.unit.type.breath ? this.frostProfileOf(caster.unit) : undefined;
+            const acid = this.breathOf(caster.unit)?.acid;
             const soaked = new Set<unknown>();
             const splashBase = this.resolved.get(caster.unit)?.splashRadius ?? caster.unit.type.splashRadius ?? 0;
             // where the flame comes down now: what left the mouth one flight ago (refined once by its own distance)
@@ -9672,6 +9762,8 @@ export class BattleSim {
                     this.burningKill = false;
                 }
                 this.applyBurn(target, profile);
+                if (frost) this.applyFrost(target, frost);
+                if (acid && actorTeam(target) !== 'horde') target.corrodedUntil = Math.max(target.corrodedUntil, this.elapsed + acid.corrodeSeconds);
             }
             if (!land) continue;
 
@@ -9696,9 +9788,12 @@ export class BattleSim {
                 });
             }
 
-            // a ground-fire talent: burning ground where the flame runs along it
+            // a ground-fire talent: burning ground where the flame runs along it (a breath's frost
+            // or acid lies down the same way)
             const ground = profile?.ground;
-            if (ground) {
+            const frostGround = frost?.ground;
+            const acidGround = acid?.groundRadius ?? 0;
+            if (ground || frostGround || acidGround > 0) {
                 while (t >= caster.flameStamps * FLAME_GROUND_EVERY - 1e-9) {
                     const k = caster.flameStamps;
                     caster.flameStamps++;
@@ -9707,7 +9802,12 @@ export class BattleSim {
                     const side = (((k * 7) % 5) / 2 - 1) * splashR * 0.5;
                     const x = caster.x + fx * r - fz * side;
                     const z = caster.z + fz * r + fx * side;
-                    this.applyFireAt(x, z, 0, { ground });
+                    if (ground) this.applyFireAt(x, z, 0, { ground });
+                    if (frostGround) this.frostGroundAt(x, z, frostGround.radius, frostGround.seconds);
+                    if (acidGround > 0) {
+                        const shields = livingShieldDisks(this.actors.map((b) => b.unit));
+                        this.hazards.stampAcid(x, z, acidGround, this.config.oilExpiresRound ?? 9999, shields);
+                    }
                 }
             }
         }
@@ -9739,7 +9839,8 @@ export class BattleSim {
     private flameSnout(caster: Actor): number {
         const t = caster.unit.type;
         const local = getUnitAttackNodeLocal(t.modelId ?? t.id);
-        return local ? hypot(local.x, local.z) * t.meshScale : t.meshScale;
+        // a strafing flyer on a static model: where the render puts its mouth
+        return local ? hypot(local.x, local.z) * t.meshScale : t.meshScale * (t.strafe ? STATIC_MOUTH_AHEAD : 1);
     }
 
     /**
@@ -9759,6 +9860,8 @@ export class BattleSim {
             if (dist > this.reachOf(caster, target, range)) continue;
             if (minRange > 0 && dist < minRange + caster.radius + target.radius) continue;
             const inArc = Math.abs(wrapPi(detAtan2(-dx, -dz) - caster.facing)) <= arc + target.radius / Math.max(dist, target.radius, 1e-3);
+            // a strafing flyer breathes only ahead: what is beside or behind it waits for the next pass
+            if (!inArc && caster.unit.type.strafe) continue;
             // one the head reaches beats any it doesn't; then the nearest (index breaks ties)
             if (
                 (inArc && !bestInArc) ||

@@ -1,0 +1,18 @@
+// The dragon — for now the Dragon Attack spell's Tripo mesh (static, +X forward like the spell
+// bakes it), its wings beaten by the shader stroke the spell uses (crowWingFlap DRAGON_WING_FLAP).
+// Shared by the big dragon and the young dragons until the dragon's own rigged model arrives.
+{
+    "file": "models/spells/dragon.glb",
+    "wingFlap": {
+        "flapAmp": 0.85,
+        "flapSpeed": 7.5,
+        "flapBias": -0.35,
+        "tipFloor": 0.22,
+        "tipPower": 1.05,
+        "innerRFrac": 0.14,
+        "minYFrac": 0,
+        "maxYCutFrac": 0,
+        "outerRScale": 1.06,
+        "softYFrac": 0.02,
+    },
+}

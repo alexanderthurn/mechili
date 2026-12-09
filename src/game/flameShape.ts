@@ -48,3 +48,6 @@ export function inFlame(
     const da = along - land;
     return da * da + across * across <= (splashR + r) * (splashR + r) ? 'splash' : null;
 }
+
+/** a flamethrower on a static model (no AttackNode — the dragon on the spell's mesh): its mouth this far ahead of its centre, × meshScale (sim and render) */
+export const STATIC_MOUTH_AHEAD = 0.55;

@@ -26,6 +26,8 @@
         "monk", // new: converts like the wizard, Healing Prayer as a talent; still being tuned
         "knight", // mounted knights, melee cavalry
         "oliphant", // a war elephant that tramples on; archers bought into its basket
+        "dragonWhelp", // new: two young dragons, melee dives (the spell's dragon mesh for now)
+        "dragon", // new: one big dragon, strafing passes, its breath by its runes
         "shield",
         "rocket",
         "wall",

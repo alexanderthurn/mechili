@@ -1,0 +1,33 @@
+// Young dragons — a pair of small dragons that fight in melee: they dive at a foe, bite on the
+// pass and climb away for the next, like the bats (freeFlight). Damage only, no breath.
+// First stats, not balanced yet; the model is the Dragon Attack spell's for now.
+{
+    "id": "dragonWhelp",
+    "name": "Young Dragons",
+    "cost": 200,
+    "unlockCost": 100,
+    "footprint": { "cols": 4, "rows": 2 },
+    "formation": { "cols": 2, "rows": 1 },
+    "modelId": "dragon",
+    "proceduralModel": "crowRider", // stand-in mesh until the GLB has loaded
+    "meshScale": 10,
+    "flying": 18, // as high as the other flyers (crow riders); it dives to bite
+    "freeFlight": true, // climb/dive toward foes; pitch at aim
+    "diveReach": 30, // cruises at 18, stoops at a foe from 30 out
+    "burn": { "takenMult": 1 },
+    "targets": { "ground": true, "air": true },
+    "collisionRadius": 4,
+    "soundSize": "medium",
+    "colliders": [{ "y": 0.3, "r": 0.45 }],
+    "hp": 500,
+    "damage": 100,
+    "range": 3, // touch radius while piercing
+    "meleeLunge": 7, // commit the pass from a bit out
+    "attackInterval": 1.2,
+    "speed": 11,
+    "turnRate": 3.2,
+    "turnMove": "cruise",
+    "talents": ["legs", "ap", "aegis", "regeneration"],
+    "talentSlots": 4,
+    "itemSlots": 2,
+}

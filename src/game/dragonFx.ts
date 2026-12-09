@@ -30,7 +30,7 @@ import {
 import { prefs, type FireVfxQuality, type SceneryQuality } from './prefs';
 import type { BreathTongueSample } from './flameRenderer';
 import { FlamePuffs } from './flamePuffs';
-import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius } from './flameShape';
+import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius, STATIC_MOUTH_AHEAD } from './flameShape';
 import { instancedSkinAttackWorld, instancedSkinTurretYaw } from './instancedSkin';
 import { instancedSkinOf } from './unitModels';
 import type { Actor } from './sim';
@@ -595,7 +595,15 @@ export class DragonFx {
             if (!fl) continue;
             let jet = this.jets.get(a.index);
             const skin = a.alive && a.mesh.visible ? instancedSkinOf(a.unit.type.modelId ?? a.unit.type.id) : null;
-            const lit = !!skin && !!instancedSkinAttackWorld(a.mesh, skin, _mouth);
+            let lit = !!skin && !!instancedSkinAttackWorld(a.mesh, skin, _mouth);
+            if (!lit && !skin && a.alive && a.mesh.visible && a.unit.type.strafe) {
+                // a static model (the dragon on the spell's mesh): the mouth out ahead of its centre
+                a.mesh.getWorldPosition(_mouth);
+                const out = a.unit.type.meshScale * STATIC_MOUTH_AHEAD;
+                _mouth.x += -Math.sin(a.mesh.rotation.y) * out;
+                _mouth.z += -Math.cos(a.mesh.rotation.y) * out;
+                lit = true;
+            }
             if (!lit && !jet) continue;
             if (!jet) {
                 jet = newJet(budget);
