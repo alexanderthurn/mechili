@@ -128,6 +128,12 @@ export const GOLDEN_AURA_APPLY_AT = 0.1;
 export const STORM_HEX_SEC = 5;
 /** wheeled units start rolling downhill past this grade (rise per run; walkers are only stopped at SLOPE_BLOCK_GRADE) */
 const WHEEL_SLIP_GRADE = 0.45;
+/**
+ * Ice is slippery: per second, the share of the gap between how a unit on ice moves (its
+ * last step's motion) and how it wants to move that it can close. Low = it drifts on the way
+ * it was going, turns wide and slides on when it stops (1 ≈ a second to come round).
+ */
+const ICE_GRIP = 1.1;
 /** downhill roll speed per unit of grade past WHEEL_SLIP_GRADE (world units / s) */
 const WHEEL_SLIP_SPEED = 6;
 /** the downhill roll never gets faster than this (world units / s) */
@@ -1888,8 +1894,8 @@ export class BattleSim {
     }
 
     /**
-     * Ground frost from a hit (Frost Bolt): the same frost layer as Frost Spill — it freezes
-     * whoever stands in it, friend or foe, and water under it freezes over. A ward dome keeps it out.
+     * Ground frost from a hit (Frost Bolt, Frost Arrows): the same frost layer as Frost Spill —
+     * walking in it freezes no one, water under it freezes over. A ward dome keeps it out.
      */
     private frostGroundAt(x: number, z: number, radius: number, seconds: number): void {
         const shields = livingShieldDisks(this.actors.map((b) => b.unit));
@@ -1915,16 +1921,22 @@ export class BattleSim {
         }
     }
 
-    /** a frost talent's hit (see {@link applyFrost}) */
-    private applyFrostOnHit(source: Unit, target: Actor): void {
+    /**
+     * a frost talent's hit (see {@link applyFrost}); with `ground` on the talent (Frost Arrows,
+     * like Frost Bolt) it frosts the ground where the target stands too — under a flyer as well.
+     * `frostGround` false: a blast's splash, which frosts no ground per unit it reaches.
+     */
+    private applyFrostOnHit(source: Unit, target: Actor, frostGround = true): void {
         const profile = this.frostProfileOf(source);
-        if (profile) this.applyFrost(target, profile);
+        if (!profile) return;
+        this.applyFrost(target, profile);
+        if (frostGround && profile.ground) this.frostGroundAt(target.x, target.z, profile.ground.radius, profile.ground.seconds);
     }
 
     /**
      * Frost on a unit: frozen solid for `freeze` s (half as long on a big unit), then chilled
      * for `chill` s more — slowed, and not to be frozen again until the chill wears off (no
-     * chain-freezing). A flyer only chills. It puts out a burn. Buildings and board extras
+     * chain-freezing; hits in the chill don't lengthen it). A flyer only chills. It puts out a burn. Buildings and board extras
      * are untouched; like fire, Golden packs are not spared. Friendly fire:
      * no team filter (the caller decides who it reaches).
      */
@@ -1943,9 +1955,12 @@ export class BattleSim {
             // a blow wound up when the ice took it never lands
             target.meleePendingDamage = 0;
             target.meleePendingAt = 0;
-        } else if (!this.isFrozen(target)) {
+        } else if (target.altitude > 0 || frost.freeze <= 0) {
+            // never frozen (a flyer, a chill-only hit): each hit keeps it chilled
             target.chillUntil = Math.max(target.chillUntil, this.elapsed + frost.chill);
         }
+        // a ground unit already chilled keeps its chill as it was: hits then don't push it on, so
+        // under steady fire it freezes again as soon as the chill wears off (every freeze + chill s)
     }
 
     /** Fire on a frozen unit: the ice melts off at once (it stays chilled). */
@@ -5385,6 +5400,7 @@ export class BattleSim {
         this.stepFlames(dt);
         add('convert');
 
+        this.stepIceSlide(dt);
         this.stepWheelSlip(dt);
 
         mark();
@@ -6962,6 +6978,31 @@ export class BattleSim {
      * faster the steeper — a carriage doesn't contour along a cliff the way walkers do
      * (resolveSlopeMove). Runs before the overlap pass, so walls and buildings still stop it.
      */
+    /**
+     * Units on ice drift: what they walked this step (AI, steering) only bends their motion
+     * a little toward it ({@link ICE_GRIP}) — they turn wide and slide on when they stop. Runs
+     * before the overlaps are resolved, so bumps and walls still push them as always.
+     */
+    private stepIceSlide(dt: number): void {
+        const source = this.config.water;
+        const now = this.water;
+        // no water, or none of it frozen: the summer's water untouched is config.water itself
+        // (winter starts dry, frost and fire work on a copy)
+        if (!source || !now || now === source) return;
+        const k = Math.min(1, ICE_GRIP * dt);
+        for (const a of this.actors) {
+            if (!a.alive || a.altitude !== 0 || a.unit.type.structure || a.unit.pinnedY != null || a.unit.marchIn) continue;
+            if (a.ride || a.climb || a.docked || a.unit.type.boat || this.isFrozen(a)) continue;
+            const i = waterTileAt(source, a.x, a.z);
+            // ice: the board's water, not open now
+            if (i < 0 || source.deep[i]! <= 0 || now.deep[i]! > 0) continue;
+            const wantX = a.x - a.prevX;
+            const wantZ = a.z - a.prevZ;
+            a.x = a.prevX + a.mvX + (wantX - a.mvX) * k;
+            a.z = a.prevZ + a.mvZ + (wantZ - a.mvZ) * k;
+        }
+    }
+
     private stepWheelSlip(dt: number): void {
         for (const a of this.actors) {
             if (!a.alive || a.altitude !== 0 || !a.unit.type.wheeled || a.unit.pinnedY != null || a.unit.marchIn) continue;
@@ -7268,7 +7309,7 @@ export class BattleSim {
             );
             this.applyCorrodeOnHit(p.source, a);
             this.applyEmp(p.source, a);
-            this.applyFrostOnHit(p.source, a);
+            this.applyFrostOnHit(p.source, a, false);
         }
         const blastStrength =
             p.source.type.projectileStyle === 'stone'

@@ -53,7 +53,7 @@
   },
   "frostSpill": {
     "name": "Frostfläche",
-    "description": "Schütte eine Frostkapsel aus – sie liegt binnen einer Sekunde nach Kampfbeginn. Wen die Tropfen treffen, der friert ein – Freund wie Feind; später durch den Frost zu laufen ist ungefährlich. Wasser darunter friert zu: Solange der Frost liegt (10 s), kann Feuer dieses Eis nicht schmelzen, danach bleibt es, bis Feuer es schmilzt."
+    "description": "Schütte eine Frostkapsel aus – sie liegt binnen einer Sekunde nach Kampfbeginn. Wen die Tropfen treffen, der friert ein – Freund wie Feind; später durch den Frost zu laufen ist ungefährlich. Wasser darunter friert zu: Solange der Frost liegt (15 s), kann Feuer dieses Eis nicht schmelzen, danach bleibt es, bis Feuer es schmilzt."
   },
   "dragonAttack": {
     "name": "Drachenangriff",

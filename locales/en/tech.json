@@ -170,7 +170,7 @@
   },
   "frostArrows": {
     "name": "Frost",
-    "description": "Hits freeze the target solid for 2.5s (+30% damage taken), then it is chilled and 40% slower for 3s. Flyers are only chilled."
+    "description": "Hits freeze the target solid for 2.5s (+30% damage taken), then it is chilled and 40% slower for 3s. Flyers are only chilled. Frosts the ground there for 6s."
   },
   "frostBolt": {
     "name": "Frost Bolt",

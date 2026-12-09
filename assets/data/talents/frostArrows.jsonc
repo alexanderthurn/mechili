@@ -1,12 +1,14 @@
 // Frost — like Fire Arrows, but ice: a hit freezes the target solid for 2.5 s (it can't move or
 // attack and takes +30% damage), then it stays chilled (40% slower, can't be frozen again) for 3 s.
 // Flyers only chill, big units freeze half as long, buildings never. It puts out a burn; fire thaws.
+// Like Frost Bolt, a hit frosts the ground where the target stands (radius 4.25, 6 s; under a flyer
+// too): walking in it freezes no one, but water under it freezes over.
 {
     "id": "frostArrows",
     "name": "Frost",
     "cost": 250,
     "mods": {},
-    "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6 },
+    "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 6 } },
     "icon": "tech-frost-arrows",
-    "description": "Hits freeze the target solid for 2.5s (+30% damage taken), then it is chilled and 40% slower for 3s. Flyers are only chilled.",
+    "description": "Hits freeze the target solid for 2.5s (+30% damage taken), then it is chilled and 40% slower for 3s. Flyers are only chilled. Frosts the ground there for 6s.",
 }

@@ -1,7 +1,8 @@
 // Frost Bolt — the wizard's lightning turns to ice: a bolt freezes what it strikes (like Frost
 // Arrows: 2.5 s solid and +30% damage taken, then 3 s chilled; flyers only chill, big units freeze
 // half as long) and leaves a patch of ground frost where it struck — under a flyer too. The frost
-// freezes whoever stands in it, friend or foe, and water under it freezes over for the battle.
+// (radius 4.25: twice the area of the first 3) freezes no one who walks in it, but water under
+// it freezes over for the battle.
 // It also lets the bolts reach flyers (like Sky Bind).
 {
     "id": "frostBolt",
@@ -9,7 +10,7 @@
     "cost": 400,
     "mods": {},
     "targets": { "ground": true, "air": true },
-    "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 3, "seconds": 6 } },
+    "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 6 } },
     "icon": "tech-cold-blood",
     "description": "Bolts freeze what they hit (2.5s, +30% damage taken; flyers are only chilled) and frost the ground there for 6s. Hits air units.",
 }
