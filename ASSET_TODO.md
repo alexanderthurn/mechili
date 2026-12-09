@@ -32,10 +32,9 @@ Checked against the repo on 2026-12-07. Tick off here when it ships.
 ## Voices (ElevenLabs; lines go in the unit's `voice.lines` first — short, 1–4 words)
 Every voiced unit has all its files. Units with no voice at all:
 - [x] `oliphant` — speaks with the War Mammoth draft's handler (audio.ts alias); its own take would be nicer
-- [ ] `ram`, `siegeTower` (crew)
-- [ ] `boat` (crew)
+- [x] `ram`, `siegeTower`, `boat` (crew) — the living Farmer draft's voice (alias); own takes would be nicer
 - [ ] `rocket`
-- [ ] `teutonic`, `teutonicRifleman`, `teutonicTank` (if they stay in the pack)
+- [x] `teutonic`, `teutonicRifleman`, `teutonicTank` — the Order Knight draft's voice (alias)
 - (`wallArcher` uses the old archer voice via alias, the big `archer` the removed crossbowman's;
   walls / gate / shield need none)
 

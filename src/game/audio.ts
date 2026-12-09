@@ -47,6 +47,14 @@ const UNIT_VOICE_ALIAS: Record<string, string> = {
     archer: 'crossbowman',
     // the War Mammoth draft's handler talks to his beast — the oliphant's driver now
     oliphant: 'warMammoth',
+    // the Order Knight draft: a grim man-at-arms of a militant order — the Teutonic units
+    teutonic: 'hordeKnight',
+    teutonicRifleman: 'hordeKnight',
+    teutonicTank: 'hordeKnight',
+    // the living Farmer draft, pressed into service — pushing and rowing the siege gear
+    ram: 'hordeFarmerAlive',
+    siegeTower: 'hordeFarmerAlive',
+    boat: 'hordeFarmerAlive',
 };
 
 /**
