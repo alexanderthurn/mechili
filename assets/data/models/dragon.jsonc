@@ -1,18 +1,19 @@
-// The dragon — for now the Dragon Attack spell's Tripo mesh (static, +X forward like the spell
-// bakes it), its wings beaten by the shader stroke the spell uses (crowWingFlap DRAGON_WING_FLAP).
-// Shared by the big dragon and the young dragons until the dragon's own rigged model arrives.
+// The dragon — a Tripo mesh (segmented) rigged by script (scripts/glb-rig-dragon.mjs; source in
+// misc/model-viewer/raw/dragon-more.glb): the flight pose baked in (wings lowered flat, legs
+// folded back, tail lifted), body, head, three tail bones, three bones per wing, one per leg;
+// walk, idle, fire, death keyframed, GPU-skinned in the instance pools. Head along +X; an
+// AttackNode on the head marks the mouth, for the breath. The game dyes the
+// body by the breath's rune. The young dragons use the same GLB (dragonWhelp.jsonc).
 {
-    "file": "models/spells/dragon.glb",
-    "wingFlap": {
-        "flapAmp": 0.85,
-        "flapSpeed": 7.5,
-        "flapBias": -0.35,
-        "tipFloor": 0.22,
-        "tipPower": 1.05,
-        "innerRFrac": 0.14,
-        "minYFrac": 0,
-        "maxYCutFrac": 0,
-        "outerRScale": 1.06,
-        "softYFrac": 0.02,
+    "file": "models/units/dragon.glb",
+    "instancedSkin": true,
+    // the sim aims the head on its own (UnitType.flame.headArcDeg): it swivels about the Head joint
+    "turret": { "bones": ["Head"] },
+    "animation": {
+        "walk": { "clip": "walk" }, // cruising flight, a heavy beat a second
+        "idle": { "clip": "idle" }, // hovering, slower and shallower
+        // no fire clip: a held beam keeps the fire clip's last pose, and the wings must beat on
+        // while it breathes along a pass
+        "death": { "clip": "death", "turn": false }, // wings crumple, rolls onto its left side
     },
 }

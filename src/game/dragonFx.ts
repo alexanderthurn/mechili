@@ -611,6 +611,7 @@ export class DragonFx {
             }
             seen.add(a.index);
             jet.element = breathElement(a.unit.type, a.unit.items) ?? 'fire';
+            jet.steady = !!a.unit.type.strafe;
             jet.cap = budget;
             jet.landSparks = tier?.landSparks ?? 0;
             // move what is already out first: this frame's new tongues carry their own share of the
@@ -972,6 +973,12 @@ type Jet = {
     dirZ: number;
     /** what it pours (UnitType.breath by its runes): fire and heat look like fire, frost and acid are mist */
     element: 'heat' | 'fire' | 'frost' | 'acid';
+    /**
+     * a strafing flyer's (the dragon's): one even stream — no puff off the line, none hotter or
+     * cooler than its neighbours. The Bull's licking, flickering jet strings into beads when
+     * the mouth sweeps past this fast.
+     */
+    steady: boolean;
     /** the dragon's mouth while it pours: a flame burns there, so the stream visibly starts at it */
     mouthOn: boolean;
     mouthX: number;
@@ -1000,6 +1007,7 @@ function newJet(cap: number): Jet {
         dirX: 0,
         dirZ: 1,
         element: 'fire',
+        steady: false,
         mouthOn: false,
         mouthX: 0,
         mouthY: 0,
@@ -1356,16 +1364,17 @@ function drawJetPuffs(puffs: FlamePuffs, jet: Jet, glow: boolean): void {
             const flare = f * f * (3 - 2 * f);
             const size = (base + Math.max(0, flightEnd - mid) * flare) * jitter;
             // off the line on its own side (fixed per puff), more as it swells
-            const off = (rnd - 0.5) * 2 * size * PUFF_WOBBLE;
+            const wobble = jet.steady ? 0 : PUFF_WOBBLE;
+            const off = (rnd - 0.5) * 2 * size * wobble;
             const vx = p[o + J_VX]!, vz = p[o + J_VZ]!;
             const vl = Math.hypot(vx, vz) || 1;
-            const lift = ((rnd * 7.13) % 1 - 0.5) * size * PUFF_WOBBLE;
+            const lift = ((rnd * 7.13) % 1 - 0.5) * size * wobble;
             // a fifth bright yellow, orange most of the way, dark only in the last stretch
             const baseHeat = u < 0.2 ? u * 1.25 : u < 0.85 ? 0.25 + (u - 0.2) * 0.6 : 0.64 + (u - 0.85) * 1.6;
             // the orange stretch flickers: each puff hotter or cooler than its neighbours (fixed), and
             // pulsing as it flies — yellow flares and deep-orange licks mixed in, none at the mouth or the end
             const zone = u < 0.2 ? u / 0.2 : u < 0.8 ? 1 : Math.max(0, (0.95 - u) / 0.15);
-            const flick = ((rnd * 13.7) % 1 - 0.5) * 0.24 + Math.sin(age * 17 + rnd * 40) * 0.08;
+            const flick = jet.steady ? 0 : ((rnd * 13.7) % 1 - 0.5) * 0.24 + Math.sin(age * 17 + rnd * 40) * 0.08;
             const heat = Math.min(1, Math.max(0, baseHeat + flick * zone));
             // the last 30% of the way it starts to thin out, arriving half see-through (then fades on the ground)
             const fu = u < 0.7 ? 0 : (u - 0.7) / 0.3;

@@ -1,0 +1,12 @@
+// The young dragons — the dragon's GLB (dragon.jsonc, scripts/glb-rig-dragon.mjs), beating
+// faster, with its bite as the fire clip (melee).
+{
+    "file": "models/units/dragon.glb",
+    "instancedSkin": true,
+    "animation": {
+        "walk": { "clip": "walk", "speed": 2.5 },
+        "idle": { "clip": "idle", "speed": 2.2 },
+        "fire": { "clip": "fire", "hitAt": 0.27 }, // wings snap up, head coils, strikes
+        "death": { "clip": "death", "turn": false },
+    },
+}

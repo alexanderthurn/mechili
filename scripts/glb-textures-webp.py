@@ -1,14 +1,18 @@
 """Re-encode a GLB's JPEG/PNG textures to WebP in place: same pixel size, geometry untouched.
 
-usage: python3 scripts/glb-textures-webp.py [--quality N] file.glb …  (default 92; rigged units shipped at 80)"""
+usage: python3 scripts/glb-textures-webp.py [--quality N] [--max PX] file.glb …  (default 92; rigged units shipped at 80)
+--max: shrink textures larger than PX on a side down to it (Lanczos) on the way."""
 import sys,json,struct,io
 from PIL import Image
 def pad4(b,fill=b'\0'):
     return b+fill*((4-len(b)%4)%4)
 args=sys.argv[1:]
 quality=92
-if args[:1]==['--quality']:
-    quality=int(args[1]); args=args[2:]
+maxpx=None
+while args[:1] in (['--quality'],['--max']):
+    if args[0]=='--quality': quality=int(args[1])
+    else: maxpx=int(args[1])
+    args=args[2:]
 for p in args:
     b=open(p,'rb').read()
     jl=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+jl])
@@ -21,6 +25,8 @@ for p in args:
         img=Image.open(io.BytesIO(data)); size=img.size
         hasA = img.mode in ('RGBA','LA') or (img.mode=='P' and 'transparency' in img.info)
         img=img.convert('RGBA' if hasA else 'RGB')
+        if maxpx and max(size)>maxpx:
+            f=maxpx/max(size); size=(round(size[0]*f),round(size[1]*f)); img=img.resize(size,Image.LANCZOS)
         out=io.BytesIO(); img.save(out,'WEBP',quality=quality,method=6); w=out.getvalue()
         if len(w) > len(data)*0.9: continue
         assert Image.open(io.BytesIO(w)).size==size

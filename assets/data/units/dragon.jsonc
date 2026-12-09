@@ -3,7 +3,7 @@
 // flamethrower poured from the air, ahead only. What it breathes follows its runes (breath): the
 // last socketed Fire rune burns and lights the ground, Water freezes and frosts (and freezes
 // water), Earth corrodes and leaves acid; no rune or Wind: plain heat, damage only.
-// First stats, not balanced yet; the model is the Dragon Attack spell's for now.
+// First stats, not balanced yet; model: scripts/glb-rig-dragon.mjs.
 {
     "id": "dragon",
     "name": "Dragon",
@@ -13,7 +13,7 @@
     "formation": { "cols": 1, "rows": 1 },
     "modelId": "dragon",
     "proceduralModel": "crowRider", // stand-in mesh until the GLB has loaded
-    "meshScale": 24,
+    "meshScale": 10.7, // the model is 3× as wide as tall: ≈ 33 wide
     "flying": 18, // as high as the other flyers (crow riders), for now
     "burn": { "takenMult": 1 }, // air: burn status ignored while aloft
     "targets": { "ground": true, "air": false },
@@ -22,7 +22,7 @@
     "colliders": [{ "y": 0.3, "r": 0.4 }],
     "hp": 2000,
     "damage": 60, // per second to everything the breath touches
-    "range": 36, // centre to target, ahead of it (the mouth is ≈ 13 out: 0.55 × meshScale)
+    "range": 36, // centre to target, ahead of it (the mouth is ≈ 8 out: the AttackNode)
     "attackInterval": 1, // not used by the flame
     "flame": { "halfAngleDeg": 6, "headArcDeg": 20, "headTurnRate": 0.8, "braceSec": 0.2 },
     "splashRadius": 5,
