@@ -203,6 +203,52 @@ export function gamepadCursorStyles(u: (typeof THEME)['ui']): string {
     /* fades to 30% over a HUD panel (see HordeMarkers.fadeOverUi) */
     transition: opacity 0.15s ease;
 }
+/* the D-pad's focus (gamepadCursor stepFocus): a bright ring round the control A would press */
+.gp-focus {
+    outline: 3px solid ${u.brassLight} !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 14px rgba(255, 214, 140, 0.55) !important;
+}
+/* a controller button's glyph on the control it works (only while the controller is in use) */
+.gp-glyph {
+    display: none;
+    padding: 0 0.3em;
+    box-sizing: border-box;
+    min-width: 1.35em;
+    height: 1.35em;
+    margin-right: 0.45em;
+    border-radius: 0.7em;
+    background: #f2c14e;
+    color: #1d1a14;
+    font-size: 0.85em;
+    font-weight: 800;
+    line-height: 1.35em;
+    text-align: center;
+    letter-spacing: 0;
+    vertical-align: middle;
+}
+body.gp-mode .gp-glyph { display: inline-block; }
+/* the controller's prompt line along the bottom of a match (GamepadHints) */
+.mechili-gp-hints {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    z-index: 55;
+    gap: 14px;
+    padding: 5px 12px;
+    border-radius: 14px;
+    background: rgba(12, 10, 8, 0.62);
+    color: #f3ead8;
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+body.gp-mode .mechili-gp-hints:not([hidden]) { display: flex; }
+.mechili-gp-hints .gph { display: inline-flex; align-items: center; }
+.mechili-gp-hints .gp-glyph { margin-right: 0.35em; }
+.mechili-gp-hints .gp-glyph + .gp-glyph { margin-left: -0.15em; }
 .mechili-gpcursor {
     position: absolute;
     width: 26px;

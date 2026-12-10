@@ -273,5 +273,15 @@
   "targetMarkDesc": "Mark this wall as a target: your units attack it, nearest target first. Free.",
   "targetMarkOn": "Marked: your units attack this wall, nearest target first. Click to lift the mark.",
   "aiThinkProgress": "Testing plans… ({{count}})",
-  "aiThinkDone": "Plans tested: {{count}}. Ready!"
+  "aiThinkDone": "Plans tested: {{count}}. Ready!",
+  "gpButtons": "Buttons",
+  "gpBase": "Base",
+  "gpFront": "Front",
+  "gpZoom": "Zoom",
+  "gpSelect": "Select / place",
+  "gpRotate": "Rotate",
+  "gpCancel": "Cancel",
+  "gpEndDeploy": "Hold: End deployment",
+  "gpSelectOnly": "Select",
+  "gpMenu": "Menu"
 }

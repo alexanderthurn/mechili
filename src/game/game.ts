@@ -32,6 +32,8 @@ import { CAMERA_SMOOTHING_TUNING, CameraControls } from '../engine/cameraControl
 import { BattleCamera } from './battleCamera';
 import { CameraPathRecorder, type CameraPathPlayer } from './cameraPath';
 import { GamepadCursor } from '../engine/gamepadCursor';
+import { openPadKeyboard } from '../engine/padKeyboard';
+import { GamepadHints } from '../ui/gamepadHints';
 import { disposeScene } from '../engine/disposeScene';
 import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type TacticIdSource } from './actions';
 import {
@@ -559,6 +561,8 @@ export class Game {
     private readonly rig = new CameraRig();
     private readonly controls: CameraControls;
     private readonly gamepad: GamepadCursor;
+    /** the controller's prompt line (shown only while the controller is in use) */
+    private readonly padHints: GamepadHints;
     /**
      * The unit, building, talent, rune and commander definitions this match
      * plays with (plan §17.8): the active level's, which the constructor checks
@@ -1671,6 +1675,28 @@ export class Game {
     }
 
     /** Escape / the topbar ☰ button: open or close the pause menu */
+    /** a side's main building on the board: its Stronghold, else its Church, else any base building */
+    private baseOf(team: 'player' | 'enemy'): Unit | null {
+        const own = [...this.baseBuildingUnits].filter((u) => u.team === team && !u.destroyed);
+        return own.find((u) => u.type.baseAnchor === 'stronghold') ?? own.find((u) => u.type.baseAnchor === 'command') ?? own[0] ?? null;
+    }
+
+    /** the controller's left stick click: the camera glides to your own base */
+    private cameraToBase(): void {
+        const base = this.baseOf('player');
+        if (!base) return;
+        this.rig.glideTo(base.world.x, base.world.z);
+    }
+
+    /** the controller's right stick click: the camera glides to the front — halfway between the two bases */
+    private cameraToFront(): void {
+        const own = this.baseOf('player');
+        const foe = this.baseOf('enemy');
+        const x = own && foe ? (own.world.x + foe.world.x) / 2 : 0;
+        const z = own && foe ? (own.world.z + foe.world.z) / 2 : 0;
+        this.rig.glideTo(x, z);
+    }
+
     private togglePauseMenu(): void {
         if (this.matchOver || this.suspended || this.outroActive) return;
         this.hud.togglePauseMenu();
@@ -2182,6 +2208,12 @@ export class Game {
         this.gamepad.onActivity = () => noteGamepadActivity();
         this.gamepad.onRotate = () => this.placement.rotateSelected();
         this.gamepad.onMenu = () => this.togglePauseMenu();
+        // Y held: End deployment (the editor's Test battle) — as its button
+        this.gamepad.onEndDeploy = () => this.hud.onEndDeployment?.();
+        this.gamepad.onJumpBase = () => this.cameraToBase();
+        this.gamepad.onJumpFront = () => this.cameraToFront();
+        this.gamepad.onTextField = (el) => openPadKeyboard(el);
+        this.padHints = new GamepadHints(surface.parentElement ?? document.body);
         this.gamepad.onCancel = () => {
             if (this.cancelTacticPlacement()) return;
             this.placement.deselect();
@@ -3880,6 +3912,7 @@ export class Game {
         clearWardDomes();
         this.controls.dispose();
         this.gamepad.dispose();
+        this.padHints.dispose();
         this.tutorial?.dispose();
         this.hud.destroy();
         this.hpBars.destroy();
@@ -12879,6 +12912,9 @@ export class Game {
         if (!this.introActive && !this.outroActive && !soloPaused && !this.cameraSwing) {
             this.controls.update(dtSeconds);
             this.gamepad.update(dtSeconds);
+            this.padHints.update(
+                !this.gamepad.enabled ? 'none' : this.phase === 'build' && !this.watching ? 'build' : this.phase === 'battle' || this.watching ? 'battle' : 'none',
+            );
             this.rig.update(dtSeconds);
             this.tutorial?.tickCamera();
             this.updateBattleCamera(dtSeconds, gameDt);

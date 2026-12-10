@@ -17,6 +17,7 @@ import { audio, LOGO_LINE_COUNT, playMatchMusic, playMenuMusic } from './game/au
 import { fetchMatchReplay, replayBuildMismatch, type MatchReplayPayload, type MatchResult, type MatchTelemetry } from './game/telemetry';
 import { ReplayControls } from './ui/replayControls';
 import { GamepadCursor } from './engine/gamepadCursor';
+import { openPadKeyboard } from './engine/padKeyboard';
 import { CameraRig } from './engine/cameraRig';
 import {
     clearSinglePlayer,
@@ -1428,6 +1429,8 @@ function ensureMenuGamepadCursor(): void {
     // Same surface as in-match: the Pixi canvas inside the wrapper.
     menuGamepad = new GamepadCursor(app.canvas, menuGamepadRig);
     menuGamepad.onActivity = () => noteGamepadActivity();
+    // a name or room field chosen with the controller: Steam's on-screen keyboard
+    menuGamepad.onTextField = (el) => openPadKeyboard(el);
 }
 
 function destroyMenuGamepadCursor(): void {

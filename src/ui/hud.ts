@@ -25,6 +25,7 @@ import {
     tacticDescription,
     commanderTitle,
 } from '../i18n';
+import { glyph } from '../engine/gamepadGlyphs';
 import { closeSettings, openSettings } from './settings';
 import { removeWithDialogFade, withDialogFade } from './dialogFade';
 import { ChatBar } from './chatBar';
@@ -1356,6 +1357,12 @@ export class Hud {
             endButton.title = this.endButtonIdleTitle;
         }
         endButton.addEventListener('click', () => this.onEndDeployment?.());
+        // on a controller: hold Y (shown only while the controller is in use)
+        const yGlyph = document.createElement('span');
+        yGlyph.className = 'gp-glyph';
+        yGlyph.dataset.gp = 'y';
+        yGlyph.textContent = glyph('y');
+        endButton.prepend(yGlyph);
         this.endButton = endButton;
         // the scenario editor: its test battle straight into the replay view (to watch and film it)
         const endRow = document.createElement('div');

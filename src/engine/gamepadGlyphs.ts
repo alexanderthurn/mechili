@@ -1,0 +1,41 @@
+/**
+ * Controller button glyphs: the letters / symbols a button carries on the pad in hand, for the
+ * prompts in the HUD (`.gp-glyph[data-gp]` spans). Xbox-style for everything but a PlayStation
+ * pad (a Steam Controller reaches the game through Steam Input as an Xbox pad, and has the
+ * same face letters anyway).
+ */
+
+export type PadButton = 'a' | 'b' | 'x' | 'y' | 'l3' | 'r3' | 'dpad' | 'start' | 'back' | 'lb' | 'rb' | 'lt' | 'rt';
+export type PadFamily = 'xbox' | 'playstation';
+
+const GLYPHS: Record<PadFamily, Record<PadButton, string>> = {
+    xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', l3: 'L3', r3: 'R3', dpad: '✚', start: '☰', back: '⧉', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT' },
+    playstation: { a: '✕', b: '○', x: '□', y: '△', l3: 'L3', r3: 'R3', dpad: '✚', start: '☰', back: '⧉', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2' },
+};
+
+/** the family of the first pad connected (Xbox when none or unknown) */
+export function padFamily(): PadFamily {
+    for (const pad of navigator.getGamepads?.() ?? []) {
+        if (!pad?.connected) continue;
+        return /054c|playstation|dualsense|dualshock/i.test(pad.id) ? 'playstation' : 'xbox';
+    }
+    return 'xbox';
+}
+
+export function glyph(button: PadButton, family: PadFamily = padFamily()): string {
+    return GLYPHS[family][button];
+}
+
+/** a glyph chip's markup (styled by .gp-glyph; shown only while the controller is in use) */
+export function glyphHtml(button: PadButton, family: PadFamily = padFamily()): string {
+    return `<span class="gp-glyph" data-gp="${button}">${glyph(button, family)}</span>`;
+}
+
+/** every glyph chip on the page to the pad in hand (a PlayStation pad plugged in after an Xbox one) */
+export function refreshGlyphs(root: ParentNode = document): void {
+    const family = padFamily();
+    for (const el of root.querySelectorAll<HTMLElement>('.gp-glyph[data-gp]')) {
+        const text = glyph(el.dataset.gp as PadButton, family);
+        if (el.textContent !== text) el.textContent = text;
+    }
+}

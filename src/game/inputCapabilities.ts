@@ -32,6 +32,8 @@ export function touchFirstDevice(): boolean {
 function setMode(next: InputMode): void {
     if (next === mode) return;
     mode = next;
+    // CSS shows the button glyphs (.gp-glyph) only while the controller is in use
+    document.body?.classList.toggle('gp-mode', mode === 'gamepad');
     for (const listener of [...listeners]) listener(mode);
 }
 

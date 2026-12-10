@@ -27,6 +27,13 @@ declare module 'steam-electron-build/native' {
         setStat(name: string, value: number): Promise<void>;
         activateOverlay(dialog?: string): Promise<void>;
         openStore(): Promise<void>;
+        /** Steam's on-screen keyboard over a text field (its rect in CSS px); false when Steam won't show one */
+        showFloatingKeyboard(rect: { x: number; y: number; width: number; height: number }, multiline?: boolean): Promise<boolean>;
+        dismissFloatingKeyboard(): Promise<boolean>;
+        isSteamDeck(): Promise<boolean>;
+        isBigPicture(): Promise<boolean>;
+        /** Steam's controller configurator for this game; false outside Steam */
+        openControllerConfig(): Promise<boolean>;
         /** Electron ≥1.9: friends-list presence. A lobbyId gives friends a Join Game button. */
         setPresence(presence: {
             status?: string;

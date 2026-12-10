@@ -216,12 +216,19 @@
     "cursor": "Move the on-screen cursor",
     "click": "Click. Hold and drag to box-select.",
     "cancel": "Cancel / deselect",
+    "dpad": "Step from button to button (A presses, B leaves)",
+    "endDeploy": "Hold: End deployment",
     "rotate": "Rotate the selected pack",
     "pause": "Pause menu",
     "resetView": "Reset camera view",
     "orbit": "Orbit (heading + tilt)",
     "pan": "Pan",
     "zoom": "Zoom toward the cursor"
+,
+    "jumpBase": "Camera to your base",
+    "jumpFront": "Camera to the front",
+    "steamNote": "Trackpads (Steam Controller, Steam Deck) and your own button layout: set in Steam's controller layout for Melodan — e.g. swap which trackpad moves the cursor.",
+    "steamLayout": "Controller layout (Steam)"
   },
   "debugHelp": {
     "head": "Cheats & debug",

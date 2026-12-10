@@ -13,7 +13,7 @@ import {
     type Prefs,
     type VoiceLanguage,
 } from '../game/prefs';
-import { isElectron, storage, win } from 'steam-electron-build/native';
+import { isElectron, steam, storage, win } from 'steam-electron-build/native';
 
 import { availableTransports } from '../game/multiplayerTransport';
 import {
@@ -773,12 +773,21 @@ export function openControlsHelp(parent: HTMLElement): void {
             row(keyLabel('leftStick'), t('settings:controlsGamepad.cursor')) +
                 row('A', t('settings:controlsGamepad.click')) +
                 row('B', t('settings:controlsGamepad.cancel')) +
+                row('D-Pad', t('settings:controlsGamepad.dpad')) +
+                row('Y', t('settings:controlsGamepad.endDeploy')) +
                 row('X', t('settings:controlsGamepad.rotate')) +
                 row('Start', t('settings:controlsGamepad.pause')) +
                 row('Back / Select', t('settings:controlsGamepad.resetView')) +
                 row(keyLabel('rightStick'), t('settings:controlsGamepad.orbit')) +
                 row(keyLabel('bumpersStick'), t('settings:controlsGamepad.pan')) +
-                row('LT · RT', t('settings:controlsGamepad.zoom')),
+                row('LT · RT', t('settings:controlsGamepad.zoom')) +
+                row('L3', t('settings:controlsGamepad.jumpBase')) +
+                row('R3', t('settings:controlsGamepad.jumpFront')) +
+                // the trackpads (Steam Controller, Deck) and any rebinding: Steam's own layout for the game
+                (steam.isAvailable()
+                    ? `<p class="ch-note">${esc(t('settings:controlsGamepad.steamNote'))}</p>` +
+                      `<button type="button" class="m-btn-bronze" data-act="steam-pad">${esc(t('settings:controlsGamepad.steamLayout'))}</button>`
+                    : ''),
         ) +
         section(
             t('settings:debugHelp.head'),
@@ -813,6 +822,7 @@ export function openControlsHelp(parent: HTMLElement): void {
     overlay.addEventListener('click', (e) => {
         const target = e.target as HTMLElement;
         if (target === overlay || target.closest('[data-act="close"]')) close();
+        if (target.closest('[data-act="steam-pad"]')) void steam.openControllerConfig();
     });
     window.addEventListener('keydown', onKey, true);
     parent.appendChild(overlay);

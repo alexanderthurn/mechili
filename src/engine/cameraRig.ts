@@ -136,6 +136,13 @@ export class CameraRig {
         }
     }
 
+    /** Glides the view's centre to (x, z) — a jump that eases there (a second jump mid-glide retargets). */
+    glideTo(x: number, z: number): void {
+        this.desired.x = x;
+        this.desired.z = z;
+        this.clampDesired();
+    }
+
     /** Zooms by a factor while keeping the ground point under the cursor fixed. */
     zoomAt(factor: number, screenX: number, screenY: number): void {
         // both points on the DESIRED camera: measuring "before" on the live one put the

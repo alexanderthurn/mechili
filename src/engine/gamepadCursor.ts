@@ -6,6 +6,22 @@ const ORBIT_SPEED = 2.4; // rad/s at full right-stick deflection
 const PITCH_SPEED = 1.7;
 const ZOOM_SPEED = 1.6; // exp factor/s at full trigger
 const HIDE_AFTER_MS = 3500;
+/** Y held this long ends the deployment (a tap must not) */
+const END_DEPLOY_HOLD_MS = 500;
+/** what D-pad focus can land on: the HUD's and the menus' controls */
+const FOCUSABLE =
+    'button, select, a[href], input[type="checkbox"], input[type="range"], input[type="text"], input:not([type]), textarea, [data-act], .shop-tile';
+/** over a button the crosshair slows to this share of its speed, so it stops on it (aim assist) */
+const BUTTON_FRICTION = 0.45;
+/** what counts as a button under the crosshair for the friction */
+const CLICKABLE = 'button, a[href], select, input, [data-act], .shop-tile';
+/** standard-mapping D-pad buttons and the direction each one steps */
+const DPAD: readonly [number, number, number][] = [
+    [12, 0, -1],
+    [13, 0, 1],
+    [14, -1, 0],
+    [15, 1, 0],
+];
 /** synthetic events carry this id — never a real pointer, cannot be captured */
 const FAKE_POINTER_ID = 0x7fff;
 
@@ -28,6 +44,14 @@ export class GamepadCursor {
     onMenu: (() => void) | null = null;
     /** real stick/button activity (drives the live input-mode switch) */
     onActivity: (() => void) | null = null;
+    /** Y held: End deployment (the editor's Test battle) */
+    onEndDeploy: (() => void) | null = null;
+    /** left stick click: the camera to your own base */
+    onJumpBase: (() => void) | null = null;
+    /** right stick click: the camera to the front */
+    onJumpFront: (() => void) | null = null;
+    /** A on a text field: a keyboard to type with (Steam's on-screen one) */
+    onTextField: ((el: HTMLInputElement | HTMLTextAreaElement) => void) | null = null;
 
     private readonly el: HTMLDivElement;
     private x = 0;
@@ -37,6 +61,11 @@ export class GamepadCursor {
     private prev: boolean[] = [];
     /** battlefield A held — pointerdown stays up until release for drag-select */
     private pointerDown = false;
+    /** the control the D-pad stepped to (A presses it, B or the crosshair moving leave it) */
+    private focused: HTMLElement | null = null;
+    /** when Y went down, and whether that hold already fired */
+    private yDownAt = 0;
+    private yFired = false;
 
     constructor(
         private readonly surface: HTMLElement,
@@ -57,6 +86,7 @@ export class GamepadCursor {
         if (!this.enabled) {
             if (this.pointerDown) this.releasePointer();
             if (this.visible) this.hide();
+            this.setFocus(null);
             return;
         }
         const pads = navigator.getGamepads?.() ?? [];
@@ -70,6 +100,7 @@ export class GamepadCursor {
         if (!pad) {
             if (this.pointerDown) this.releasePointer();
             if (this.visible) this.hide();
+            this.setFocus(null);
             return;
         }
 
@@ -107,12 +138,22 @@ export class GamepadCursor {
         }
 
         const rect = this.surface.getBoundingClientRect();
+        // aim assist: over a button the crosshair slows down, so it stops on it
+        let speed = CURSOR_SPEED;
+        if (lx !== 0 || ly !== 0) {
+            const under = document.elementFromPoint(rect.left + this.x, rect.top + this.y);
+            if (under && under !== this.surface && !(under instanceof HTMLCanvasElement) && under.closest(CLICKABLE)) {
+                speed *= BUTTON_FRICTION;
+            }
+        }
         // quadratic response: precise when nudged, fast when slammed
-        const nx = this.x + lx * Math.abs(lx) * CURSOR_SPEED * dtSeconds;
-        const ny = this.y + ly * Math.abs(ly) * CURSOR_SPEED * dtSeconds;
+        const nx = this.x + lx * Math.abs(lx) * speed * dtSeconds;
+        const ny = this.y + ly * Math.abs(ly) * speed * dtSeconds;
         const cx = Math.min(Math.max(nx, 0), rect.width);
         const cy = Math.min(Math.max(ny, 0), rect.height);
         if (cx !== this.x || cy !== this.y) {
+            // the crosshair moves on: the D-pad's focus is left
+            this.setFocus(null);
             this.x = cx;
             this.y = cy;
             this.el.style.left = `${cx}px`;
@@ -155,17 +196,114 @@ export class GamepadCursor {
         }
 
         const edge = (i: number) => pressed[i] === true && this.prev[i] !== true;
+        // D-pad: step the focus over the controls on screen
+        for (const [button, dx, dy] of DPAD) if (edge(button)) this.stepFocus(dx, dy, rect);
+        if (this.focused && !this.usable(this.focused)) this.setFocus(null);
         const aDown = pressed[0] === true;
-        if (aDown && !this.prev[0]) this.pressDown(rect); // A: hold for drag-select
-        else if (!aDown && this.prev[0]) this.releasePointer(rect);
+        if (aDown && !this.prev[0]) {
+            if (this.focused) this.pressFocused();
+            else this.pressDown(rect); // A: hold for drag-select
+        } else if (!aDown && this.prev[0]) this.releasePointer(rect);
         if (edge(1)) {
             if (this.pointerDown) this.releasePointer(rect);
-            this.onCancel?.(); // B
+            // B leaves the focus first; with none, it cancels
+            if (this.focused) this.setFocus(null);
+            else this.onCancel?.();
+        }
+        // Y held: end the deployment, once per hold
+        if (pressed[3] === true) {
+            if (!this.prev[3]) {
+                this.yDownAt = now;
+                this.yFired = false;
+            } else if (!this.yFired && now - this.yDownAt >= END_DEPLOY_HOLD_MS) {
+                this.yFired = true;
+                this.onEndDeploy?.();
+            }
         }
         if (edge(2)) this.onRotate?.(); // X
         if (edge(9)) this.onMenu?.(); // Start
         if (edge(8)) this.rig.resetView(); // Select/Back
+        if (edge(10)) this.onJumpBase?.(); // left stick click
+        if (edge(11)) this.onJumpFront?.(); // right stick click
         this.prev = pressed;
+    }
+
+    /** the D-pad's focus moves to `el` (null: none) */
+    private setFocus(el: HTMLElement | null): void {
+        if (this.focused === el) return;
+        this.focused?.classList.remove('gp-focus');
+        this.focused = el;
+        if (!el) return;
+        el.classList.add('gp-focus');
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    /** on screen, enabled and not under anything (a dialog over the HUD hides the HUD's buttons) */
+    private usable(el: HTMLElement): boolean {
+        if (!el.isConnected || (el as HTMLButtonElement).disabled || el.closest('[hidden], [aria-hidden="true"]')) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width < 4 || r.height < 4 || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) return false;
+        const cx = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2));
+        const cy = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+        const top = document.elementFromPoint(cx, cy);
+        return !!top && (el === top || el.contains(top) || top.contains(el));
+    }
+
+    /**
+     * The D-pad steps (dx, dy): to the nearest control that way from the focused one (from the
+     * crosshair when none is) — nearer in line counts more than off to the side.
+     */
+    private stepFocus(dx: number, dy: number, rect: DOMRect): void {
+        let ox = rect.left + this.x;
+        let oy = rect.top + this.y;
+        if (this.focused) {
+            const f = this.focused.getBoundingClientRect();
+            ox = f.left + f.width / 2;
+            oy = f.top + f.height / 2;
+        }
+        let best: HTMLElement | null = null;
+        let bestScore = Infinity;
+        for (const el of document.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+            if (el === this.focused || el.closest('.mechili-gpcursor')) continue;
+            const r = el.getBoundingClientRect();
+            const vx = r.left + r.width / 2 - ox;
+            const vy = r.top + r.height / 2 - oy;
+            const along = vx * dx + vy * dy;
+            if (along <= 4) continue;
+            const score = along + Math.abs(vx * dy - vy * dx) * 2;
+            if (score < bestScore && this.usable(el)) {
+                bestScore = score;
+                best = el;
+            }
+        }
+        // nothing that way: the focus stays where it is
+        if (best) this.setFocus(best);
+    }
+
+    /** A on the focused control: a click, a select steps to its next option */
+    private pressFocused(): void {
+        const el = this.focused!;
+        if (el instanceof HTMLSelectElement) {
+            if (el.options.length === 0) return;
+            el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return;
+        }
+        if (el instanceof HTMLInputElement && el.type === 'range') {
+            const step = Number(el.step) || 1;
+            const next = Number(el.value) + step > Number(el.max) ? Number(el.min) : Number(el.value) + step;
+            el.value = String(next);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return;
+        }
+        if (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && (el.type === 'text' || el.type === ''))) {
+            el.focus();
+            this.onTextField?.(el);
+            return;
+        }
+        el.click();
     }
 
     private pressDown(rect: DOMRect): void {
@@ -173,9 +311,16 @@ export class GamepadCursor {
         // HUD chrome: an ordinary DOM click on the button under the crosshair
         if (target && target !== this.surface && !(target instanceof HTMLCanvasElement)) {
             const clickable = target.closest<HTMLElement>(
-                'button, a, input, select, [data-act]',
+                'button, a, input, select, textarea, [data-act]',
             );
-            (clickable ?? (target as HTMLElement)).click();
+            const field = clickable ?? (target as HTMLElement);
+            // a text field: focused, and a keyboard to type with
+            if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')) {
+                field.focus();
+                this.onTextField?.(field);
+                return;
+            }
+            field.click();
             return;
         }
         this.pointerDown = true;
@@ -215,6 +360,7 @@ export class GamepadCursor {
     }
 
     private hide(): void {
+        // (the D-pad's focus stays: the crosshair fading while a menu is read must not drop it)
         if (this.pointerDown) this.releasePointer();
         this.visible = false;
         this.el.classList.remove('visible', 'pan-mode');
@@ -222,6 +368,7 @@ export class GamepadCursor {
 
     dispose(): void {
         if (this.pointerDown) this.releasePointer();
+        this.setFocus(null);
         this.el.remove();
     }
 }
