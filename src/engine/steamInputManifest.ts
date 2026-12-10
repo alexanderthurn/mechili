@@ -1,4 +1,4 @@
-import manifestText from '../../steam_input/action_manifest.vdf?raw';
+import manifestText from '../../steam_input/action_manifest.txt?raw';
 
 /**
  * Melodan's Steam Input actions: what the game asks of a controller, not which button does it.
@@ -41,7 +41,10 @@ export const STEAM_EXTRA_BUTTONS = [
     'next_building', // lower right back grip
 ] as const;
 
-/** the action manifest Steam reads (steam_input/action_manifest.vdf — also shipped in the depot) */
+/**
+ * the action manifest Steam reads (steam_input/action_manifest.txt — also shipped in the depot).
+ * .txt, not .vdf: game-ci's Steam upload (CLI ≤ v0.1.77) drops every *.vdf from the depots.
+ */
 export function steamInputManifest(): string {
     return manifestText;
 }
