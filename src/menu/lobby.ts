@@ -249,6 +249,7 @@ const TERRAIN_SHAPE_TEXT: Record<TerrainShape, { name: [string, string]; desc: [
     hills: { name: ['terrainHills', 'Rolling hills'], desc: ['terrainHillsDesc', 'many taller, steeper hills'] },
     highlands: { name: ['terrainHighlands', 'Highlands'], desc: ['terrainHighlandsDesc', 'each Stronghold on a high plateau with one ramp up'] },
     wall: { name: ['terrainWall', 'Wall'], desc: ['terrainWallDesc', 'a hilly wall with gaps across the middle, the rest flat'] },
+    islands: { name: ['terrainIslands', 'Islands'], desc: ['terrainIslandsDesc', 'two islands, a narrow land bridge between them, the sea all round'] },
 };
 
 /** the lobby's terrain choice — labels follow the language */

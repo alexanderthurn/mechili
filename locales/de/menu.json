@@ -203,6 +203,8 @@
   "terrainHighlandsDesc": "jede Festung auf einem hohen Plateau mit einer Rampe",
   "terrainWall": "Wall",
   "terrainWallDesc": "ein hügeliger Wall mit Lücken in der Mitte, sonst flach",
+  "terrainIslands": "Inseln",
+  "terrainIslandsDesc": "zwei Inseln, dazwischen eine schmale Landbrücke, ringsum das Meer",
   "money": "Vorrat",
   "startMoney": "Startvorrat",
   "buysPerRound": "Käufe pro Runde",

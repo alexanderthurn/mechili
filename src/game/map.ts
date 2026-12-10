@@ -18,7 +18,7 @@ import {
 import { hypot } from './detMath';
 import { FIRE_PATCH_TILE, firePatchPlaceholder, firePatchTexture } from './firePatchTexture';
 import { TerrainGrid } from './terrainGrid';
-import { DEFAULT_TERRAIN_SHAPE, type TerrainShape } from './terrainShapes';
+import { DEFAULT_TERRAIN_SHAPE, ISLANDS, isSeaShape, type TerrainShape } from './terrainShapes';
 import { groundDetailCacheKey, groundMaterialProfile, PHOTO_BLEND, WEAR_BLEND, bindCloseTileUniforms, closeTileInjectGlsl, closeTileSampleGlsl, closeTileUniformDecls, closeTileVertexShader, closeTileWeightFallbackGlsl, HEX_MAP_FRAGMENT_GLSL, HEX_TILE_FNS, HEX_TILE_UNIFORM_DECL, hexNormalFragmentMapsGlsl, LAWN_SNOW_COLOR_GLSL, SLOPE_ROCK_NORMAL, SLOPE_ROCK_NORMAL_APPLY_GLSL, texRGB, GRASS_VARIANTS, GRASS_VARIANTS_MAP_FRAGMENT_GLSL, grassVariantsGlsl, SLOPE_GROUND_FNS, groundZonesGlsl, slopeGroundGlsl, SNOW_SLOPE_HOLD_GLSL, SOFT_BLOB_MASK_GLSL, textureBombGlsl, WINTER_BARE_GROUND_GLSL } from './groundQuality';
 import {
     grassAlbedoUrl,
@@ -671,9 +671,10 @@ export type GroundBenchFeature =
  * below, brown silt in the deep, everything darker and cooler the deeper it lies —
  * so the depth reads from above. The ground's own texture stays in it as grain.
  * `rich` (high, ultra): a foam line at the water's edge and caustics on the
- * shallow bed, both gone under ice.
+ * shallow bed, both gone under ice. `sea` ('islands'): the surf runs higher up the
+ * beach and breakers roll in through the shallows.
  */
-function boardLakeBedGlsl(rich: boolean): string {
+function boardLakeBedGlsl(rich: boolean, sea: boolean): string {
     return `
 	{
 		float bwDepth = ${LAKE_WATER_Y.toFixed(2)} - vGroundWorld.y;${rich ? `
@@ -707,7 +708,13 @@ function boardLakeBedGlsl(rich: boolean): string {
 			// were as steep as a lake's (the line stays about a metre wide however flat it runs)
 			float bwSteep = max(bwRise / bwRun, 0.02);
 			float bwAsLake = bwDepth * max(1.0, 0.35 / bwSteep);
-			float bwFoam = lakeFoam(vBoardXZ, uLakeTime, bwAsLake, lakeShoreSurge(vBoardXZ, uLakeTime) * min(1.0, bwSteep / 0.35)) * 0.18;
+			float bwFoam = lakeFoam(vBoardXZ, uLakeTime, bwAsLake, lakeShoreSurge(vBoardXZ, uLakeTime) * ${sea ? '2.4' : '1.0'} * min(1.0, bwSteep / 0.35)) * ${sea ? '0.75' : '0.18'};${sea ? `
+			// breakers: white lines parallel to the shore, rolling in (their phase runs toward
+			// the beach), broken up by drifting flecks, only through the shallows
+			float bwRoll = sin(bwAsLake * 5.0 + uLakeTime * 1.4 + lfNoise(vBoardXZ * 0.05) * 6.2831);
+			float bwBreak = smoothstep(0.82, 0.98, bwRoll) * smoothstep(0.1, 0.4, bwAsLake) * (1.0 - smoothstep(1.0, 2.2, bwAsLake))
+				* smoothstep(0.3, 0.6, lfNoise(vBoardXZ * 1.9 + vec2(uLakeTime * 0.2, -uLakeTime * 0.15)));
+			bwFoam = max(bwFoam, bwBreak * 0.6);` : ''}
 			diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 0.96), bwFoam * bwThaw);` : ''}
 		}
 	}
@@ -1050,6 +1057,7 @@ export class BattleMap {
         const edge = Math.min(this.halfW - Math.abs(x), this.halfH - Math.abs(z));
         const zoneDepth = this.size.zoneRows * CELL;
         const zoneWidth = this.size.zoneCols * CELL;
+        if (this.shape === 'islands') return this.islandsHeightAt(x, z);
         if (this.shape === 'hills') {
             // rolling hills (see hillsHeightAt) out to the flanks, easing to the meadow only near the edge
             return this.hillsHeightAt(x, z) * smooth01((edge - rimW * 0.5) / 10);
@@ -1225,6 +1233,37 @@ export class BattleMap {
             fz = rz;
         }
         return sum / norm;
+    }
+
+    /**
+     * 'islands' ({@link ISLANDS}): how far inside the land a point lies (its distance from the
+     * water line, negative out at sea) — a rectangle with round corners per side, joined to the
+     * bridge with a soft fillet — then the ground from the sea floor up to low, gently rolling
+     * land. Written in |x| and |z|, so both sides (and both flanks) are the same; plain
+     * arithmetic and sqrt only, the sim walks it.
+     */
+    private islandsHeightAt(x: number, z: number): number {
+        const I = ISLANDS;
+        const ax = Math.abs(x);
+        const az = Math.abs(z);
+        const wob = (this.reliefNoise(ax / 26 + 14.1, az / 26 + 3.7) - 0.5) * 2 * I.wobble;
+        // the island: a round-cornered rectangle from the front water line to the back one
+        const halfZ = (I.back - I.front) / 2;
+        const qx = ax - (I.side - I.round);
+        const qz = Math.abs(az - (I.front + halfZ)) - (halfZ - I.round);
+        const ox = qx > 0 ? qx : 0;
+        const oz = qz > 0 ? qz : 0;
+        const island = I.round - Math.sqrt(ox * ox + oz * oz) - Math.min(Math.max(qx, qz), 0) + wob;
+        const bridge = Math.min(I.bridgeHalf - ax, I.front + 30 - az);
+        // smooth union (a fillet where the bridge meets the shore)
+        const k = I.bridgeFillet;
+        const h = Math.min(1, Math.max(0, 0.5 + (0.5 * (bridge - island)) / k));
+        const d = island + (bridge - island) * h + k * h * (1 - h);
+        const land = 0.4 + smooth01((this.symNoise(x, z, 40, 31.7, 8.2) - 0.45) / 0.45) * 1.6;
+        // the floor sinks away from the coast: a shelf, then the slope to the deep (also past the board)
+        const off = d < 0 ? -d : 0;
+        const bed = I.bed - I.shelfDrop * smooth01(off / I.shelfWidth) - I.deepDrop * smooth01((off - I.deepFrom) / I.deepWidth);
+        return bed + (land - bed) * smooth01((d + 5.5) / 9);
     }
 
     /** the classic relief: sparse low mounds, flat around every building */
@@ -2527,6 +2566,8 @@ void main() {`,
         const earthOwn = !!slopeEarth && earthSampler === 'uSlopeEarth';
         const useCloseTile = detail && profile.closeRepeat > 1.01 && !off.has('closeTile');
         const richHazards = profile.tier === 'high' || profile.tier === 'ultra';
+        /** 'islands': the board's water is the sea (surf and breakers on its beaches) */
+        const sea = isSeaShape(this.shape);
         material.onBeforeCompile = (shader, renderer) => {
             // The ground also reads the fire patch texture: on a GPU with only 16 texture units that
             // is one too many with everything high / ultra bind, so there the steep-slope rock goes
@@ -2787,7 +2828,7 @@ void main() {`,
             shader.uniforms.uLakeTime = lakeShared.time;
             shader.uniforms.uLakeFreeze = lakeShared.freeze;
             extraUniforms += 'uniform float uLakeTime;\nuniform float uLakeFreeze;\n' + LAKE_FOAM_FNS_GLSL;
-            inject += boardLakeBedGlsl(richHazards);
+            inject += boardLakeBedGlsl(richHazards, sea);
             // oil / fire / acid — always readable; high/ultra add motion
             inject += groundHazardColorGlsl(richHazards);
             let frag =
@@ -2850,7 +2891,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             shader.fragmentShader = frag;
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v99${richHazards ? '-dyn' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v99${richHazards ? '-dyn' : ''}${sea ? '-sea' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }

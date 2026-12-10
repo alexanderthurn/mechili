@@ -1937,7 +1937,10 @@ export class Game {
         this.threeCanvas = threeCanvas;
         // canonical colors first — units, overlays and HUD CSS all read them
         assignTeamColors(side);
-        this.map = new BattleMap(settings.map, settings.terrainShape, isSiege(settings));
+        // the islands are no ground for the horde's forest camps or the Year's siege: standard there
+        const terrainShape =
+            settings.terrainShape === 'islands' && (hordeEnabled(settings) || isSiege(settings)) ? 'standard' : settings.terrainShape;
+        this.map = new BattleMap(settings.map, terrainShape, isSiege(settings));
         // a static map replaces the procedural relief before anything reads it
         // (ground mesh, deploy grid, sim): a scenario's own terrain (packaged,
         // or the editor's draft), else a bundled map main loaded beforehand
@@ -3423,7 +3426,7 @@ export class Game {
         }
         // snap weather back to the real atmosphere (prime left rain/stars visible)
         if (this.weather) {
-            this.scenery.update(0, this.rig.camera.position);
+            this.scenery.update(0, this.rig.camera.position, this.rig.camera.far);
         }
         this.updateBlobShadows();
         // replace the primed frame so the player never sees a flash of rain/flames
@@ -13100,7 +13103,7 @@ export class Game {
         // ambient motion runs on real time, unaffected by battle fast-forward
         // (solo pause freezes it with the rest of the match)
         if (!soloPaused) {
-            this.scenery.update(dtSeconds, this.rig.camera.position);
+            this.scenery.update(dtSeconds, this.rig.camera.position, this.rig.camera.far);
         }
         // Flash the cinema scene label whenever the season turns over (manual N/X
         // keys or the automatic per-round scene) — only while cinema mode is on.

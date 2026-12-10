@@ -65,6 +65,8 @@ import {
     worldHeightAt,
     type BattleMap,
 } from './map';
+import { isSeaShape } from './terrainShapes';
+import { injectSeaSwell, SEA_DEPTH_SNIPPET, SEA_FRAGMENT_DECLS, SEA_REACH, SEA_SWELL_SNIPPET, SeaWorld, seaWaterGeometry } from './seaWorld';
 import { groundDetailCacheKey, groundMaterialProfile, PHOTO_BLEND, bindCloseTileUniforms, closeTileInjectGlsl, closeTileSampleGlsl, closeTileUniformDecls, closeTileVertexShader, closeTileWeightFallbackGlsl, HEX_MAP_FRAGMENT_GLSL, HEX_TILE_FNS, HEX_TILE_UNIFORM_DECL, hexNormalFragmentMapsGlsl, texRGB, GRASS_VARIANTS, grassVariantsGlsl, grassVariantsMapFragment, grassVariantsMeadowEdge, LAWN_SNOW_COLOR_GLSL, OUTER_LAWN_EDGE, OUTER_LAWN_FADE, OUTER_LAWN_TINT_GLSL, SLOPE_GROUND_FNS, slopeGroundGlsl, SNOW_SLOPE_HOLD_GLSL, SOFT_BLOB_MASK_GLSL, textureBombGlsl, WINTER_BARE_GROUND_GLSL, slopeNoiseJs } from './groundQuality';
 import {
     barkUrl,
@@ -680,6 +682,12 @@ export class Scenery {
     private readonly cloudBoundsX: number;
     /** Square outer-ground size (world units) — mountain ring plus a short skirt. */
     private readonly worldSize: number;
+    /** the 'islands' terrain's sea world (open sea, islands, far mainland — see seaWorld.ts); else null */
+    private seaWorld: SeaWorld | null = null;
+    /** at sea ('islands' terrain): the water runs out to the horizon */
+    private get sea(): boolean {
+        return this.seaWorld !== null;
+    }
     private readonly map: BattleMap;
     private weather: Weather | null = null;
     /** far-card contact shadows (sun-aligned); built when billboards are placed */
@@ -830,9 +838,11 @@ export class Scenery {
         this.map = map;
         // the procedural ring is scaled as a whole; a static map keeps its authored reach
         this.os = landscape ? 1 : OUTER_SCALE;
-        this.reach = MOUNTAIN_PEAK_END * this.os;
+        // at sea the outer ground reaches much further: the islands lie far out
+        const seaShape = !landscape && isSeaShape(map.shape);
+        this.reach = (seaShape ? SEA_REACH : MOUNTAIN_PEAK_END) * this.os;
         const S = this.os;
-        this.worldSize = outerWorldSize(map.halfW, map.halfH, S);
+        this.worldSize = seaShape ? 2 * (Math.max(map.halfW, map.halfH) + this.reach) : outerWorldSize(map.halfW, map.halfH, S);
         this.cloudBoundsX = map.halfW + this.reach;
 
         // the match seed picks this match's mountains and lakes (heights are gameplay-visible, so
@@ -850,7 +860,11 @@ export class Scenery {
         // sits in the landscape instead of being cut into a slope.
         const lakeRng = mulberry32((seed ^ 0x1a4e5b) >>> 0);
         const lakeSites: { x: number; z: number; r: number; phase: number }[] = [];
-        {
+        // the islands: the sea all round instead of meadow, lakes and the mountain ring
+        const seaRelief = map.reliefSampler();
+        if (seaShape) this.seaWorld = new SeaWorld(seed, noise, seaRelief, WATER_LEVEL_Y);
+        const sea = this.seaWorld;
+        if (!sea) {
             const radii: number[] = [];
             const layout = lakeRng();
             const big = (lo: number, hi: number) => radii.push((lo + lakeRng() * (hi - lo)) * S);
@@ -935,6 +949,13 @@ export class Scenery {
         const baseHeight: HeightSampler = (x, z) => {
             // keep the playable AABB flat — field mesh owns that surface
             if (Math.abs(x) <= map.halfW && Math.abs(z) <= map.halfH) return 0;
+            if (sea) {
+                // the islands' relief goes on past the board (the floor sinks on to the deep): what
+                // it adds to the board's edge, under which the world height samples the board
+                const cx = Math.max(-map.halfW, Math.min(map.halfW, x));
+                const cz = Math.max(-map.halfH, Math.min(map.halfH, z));
+                return sea.groundAt(x, z) - seaRelief(cx, cz);
+            }
 
             // rounded distance past the board + mild noise (not a square cliff line)
             const ox = Math.max(0, Math.abs(x) - map.halfW);
@@ -1008,7 +1029,7 @@ export class Scenery {
         // rest of the range (which stays as it is). It is added on top of the ordinary height, so
         // the seed only decides where it stands: on the highest ground it finds there, off any lake.
         // Only this peak wears the big summit cloud (see createSnowPlumes).
-        if (!landscape) {
+        if (!landscape && !sea) {
             const superRng = mulberry32((seed ^ 0x77ab13) >>> 0);
             let bestH = -Infinity;
             for (let i = 0; i < 400; i++) {
@@ -1045,7 +1066,7 @@ export class Scenery {
         // Two alms: broad level meadows high on the range, where a few trees stand. Where they
         // sit comes from the match seed (same for every peer), and each is a flat disc pressed
         // into the mountainside at the height it was found — cut into the slope like a real bench.
-        if (!landscape) {
+        if (!landscape && !sea) {
             const almRng = mulberry32((seed ^ 0x5a17c3) >>> 0);
             const found: { x: number; z: number; y: number; score: number }[] = [];
             for (let i = 0; i < 900; i++) {
@@ -1128,6 +1149,10 @@ export class Scenery {
         this.skyGroup.add(this.createSkyDome(), this.createSunGlow());
         this.group.add(this.skyGroup);
         this.group.add(this.createOuterGround(map));
+        if (sea) {
+            this.group.add(sea.createFloor(this.waterSize));
+            this.skyGroup.add(sea.createMainland(THEME.scenery.skyHorizon));
+        }
         if (landscape) {
             this.authoredPlants = landscape.plants.map((p) => ({ ...p }));
             this.plantClears = landscape.plantClears.map((c) => ({ ...c }));
@@ -1144,8 +1169,10 @@ export class Scenery {
         }
         this.createCloudAssets(rng);
         if (this.detailed) this.createHorizonCloudMeshes(map, rng);
-        if (this.detailed) this.createForestFog(map, rng);
-        if (this.quality === 'ultra') {
+        // (at sea there is no forest belt or mountain shelf for the fog and mist to lie on: they
+        // would lie as flat streaks on the islands and the open water)
+        if (this.detailed && !this.sea) this.createForestFog(map, rng);
+        if (this.quality === 'ultra' && !this.sea) {
             this.createMountainMist(map, rng);
             this.createSnowPlumes(rng);
         }
@@ -1776,8 +1803,15 @@ export class Scenery {
         snapBuildingSnowCover(this.groundSnowCover, this.weather?.weatherKind === 'snow');
     }
 
-    update(dtSeconds: number, cameraPos: Vector3): void {
+    update(dtSeconds: number, cameraPos: Vector3, cameraFar = 1100): void {
         this.skyGroup.position.set(cameraPos.x, 0, cameraPos.z);
+        if (this.seaWorld) {
+            // the open sea's horizon lies at eye level: the sky (and the mainland on it) is
+            // centred on the eye, and the water fades out before the far plane cuts it, into
+            // the sky's sea colour below that line
+            this.skyGroup.position.y = cameraPos.y;
+            this.seaWorld.farUniform.value = cameraFar;
+        }
         this.weather?.update(dtSeconds, cameraPos);
         updateVegetationSeason(dtSeconds);
         windTimeUniform.value = this.time;
@@ -1989,10 +2023,13 @@ export class Scenery {
         this.waterTexture = new CanvasTexture(canvas);
         this.waterTexture.colorSpace = SRGBColorSpace;
         this.waterTexture.wrapS = this.waterTexture.wrapT = RepeatWrapping;
-        this.waterTexture.repeat.set(this.worldSize / 14, this.worldSize / 14);
+        this.waterTexture.repeat.set(this.waterSize / 14, this.waterSize / 14);
 
-        const geometry = new PlaneGeometry(this.worldSize, this.worldSize);
-        geometry.rotateX(-Math.PI / 2);
+        // at sea (high, ultra) the far water rolls in real swells: a round grid, fine near the
+        // islands and coarser out to the horizon, lifted in the vertex shader (SEA_SWELL_VERTEX_DECLS)
+        const swell = this.sea && (this.quality === 'ultra' || this.quality === 'high');
+        const geometry = swell ? seaWaterGeometry(this.waterSize / 2) : new PlaneGeometry(this.waterSize, this.waterSize);
+        if (!swell) geometry.rotateX(-Math.PI / 2);
         const freezeUniform = { value: 0 };
         const iceUniform: { value: import('three').Texture | null } = { value: null };
         this.waterFreezeUniform = freezeUniform;
@@ -2032,10 +2069,11 @@ export class Scenery {
         this.waterTimeUniform = rich ? timeUniform : null;
         // one program per variant: the source differs, the function text does not
         material.customProgramCacheKey = () =>
-            reflection ? 'water-mirror2' : rich ? 'water-sky2' : lite ? 'water-depth' : 'water';
+            (reflection ? 'water-mirror2' : rich ? 'water-sky2' : lite ? 'water-depth' : 'water') + (this.sea ? '-sea' : '') + (swell ? '-swell' : '');
         material.onBeforeCompile = (shader) => {
             shader.uniforms.uFreeze = freezeUniform;
             shader.uniforms.uIce = iceUniform;
+            if (this.seaWorld) shader.uniforms.uSeaFar = this.seaWorld.farUniform;
             let frag = shader.fragmentShader.replace(
                 '#include <map_fragment>',
                 `#include <map_fragment>
@@ -2056,6 +2094,7 @@ export class Scenery {
                         `#include <project_vertex>
 	vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
                     );
+                if (swell) shader.vertexShader = injectSeaSwell(shader.vertexShader);
                 let reflectBlock: string;
                 let reflectDecls: string;
                 if (reflection) {
@@ -2106,7 +2145,7 @@ export class Scenery {
                     frag
                         .replace(
                             '#include <map_fragment>',
-                            `#include <map_fragment>${WATER_DEPTH_SNIPPET}`,
+                            `#include <map_fragment>${WATER_DEPTH_SNIPPET}${this.sea ? SEA_DEPTH_SNIPPET : ''}`,
                         )
                         // ripple the normal so the sun breaks into sparkle
                         .replace(
@@ -2114,7 +2153,7 @@ export class Scenery {
                             `#include <normal_fragment_maps>
 	// small water is calmer: less fetch, so the ripples ease off on ponds and narrow lakes
 	float wSize = smoothstep(${LAKE_SIZE_SMALL.toFixed(2)}, ${LAKE_SIZE_BIG.toFixed(2)}, texture2D(uLakeDepthTex, (vWaterWorld.xz + uLakeDepthSpan) / (2.0 * uLakeDepthSpan)).g);
-	vec2 wGrad = waterWaveGrad(vWaterWorld.xz, uWaterTime) * mix(${LAKE_SMALL_RIPPLE.toFixed(2)}, 1.0, wSize);
+	vec2 wGrad = waterWaveGrad(vWaterWorld.xz, uWaterTime) * mix(${LAKE_SMALL_RIPPLE.toFixed(2)}, 1.0, wSize);${this.sea ? SEA_SWELL_SNIPPET : ''}
 	normal = normalize(normal + (viewMatrix * vec4(-wGrad.x, 0.0, -wGrad.y, 0.0)).xyz * ${WATER_NORMAL_TILT});`,
                         )
                         .replace(
@@ -2137,7 +2176,7 @@ export class Scenery {
                     WATER_DEPTH_DECLS +
                     frag.replace(
                         '#include <map_fragment>',
-                        `#include <map_fragment>${WATER_DEPTH_SNIPPET}`,
+                        `#include <map_fragment>${WATER_DEPTH_SNIPPET}${this.sea ? SEA_DEPTH_SNIPPET : ''}`,
                     );
             }
             // melted holes (setIceHoles): the ice's own freeze, less where it is open
@@ -2183,7 +2222,10 @@ export class Scenery {
 	roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.72), wFreeze);`,
             );
             shader.fragmentShader =
-                'uniform float uFreeze;\nuniform sampler2D uIce;\nuniform sampler2D uThaw;\nuniform vec4 uThawRect;\nvarying vec2 vThawXZ;\n' + THAW_NOISE_GLSL + frag;
+                'uniform float uFreeze;\nuniform sampler2D uIce;\nuniform sampler2D uThaw;\nuniform vec4 uThawRect;\nvarying vec2 vThawXZ;\n' +
+                (this.sea ? SEA_FRAGMENT_DECLS : '') +
+                THAW_NOISE_GLSL +
+                frag;
         };
         void loadWorldTexture(iceAlbedoUrl()).then((ice) => {
             if (!ice) return;
@@ -2259,7 +2301,7 @@ export class Scenery {
      * dry pits. It still follows the scene light (day, night) and the fog.
      */
     private createFlatWater(): Mesh {
-        const geometry = new PlaneGeometry(this.worldSize, this.worldSize);
+        const geometry = new PlaneGeometry(this.waterSize, this.waterSize);
         geometry.rotateX(-Math.PI / 2);
         const material = new MeshLambertMaterial({
             color: FLAT_WATER_COLOR.clone(),
@@ -3092,6 +3134,11 @@ export class Scenery {
         this.updateReedFrost(this.groundSnowCover);
     }
 
+    /** the water plane's size: the world's, or at sea ten times it (out past the fog, to the horizon) */
+    private get waterSize(): number {
+        return this.sea ? this.worldSize * 10 : this.worldSize;
+    }
+
     /** big back-side sphere with a painted zenith-to-horizon gradient */
     private createSkyDome(): Mesh {
         const s = THEME.scenery;
@@ -3106,7 +3153,10 @@ export class Scenery {
             grad.addColorStop(0, zenith);
             grad.addColorStop(0.32, mid);
             grad.addColorStop(0.5, horizon); // equator = horizon = fog color
-            grad.addColorStop(1, horizon);
+            // at sea, below the horizon the sky turns to the sea's colour: past the water plane's
+            // far edge the sea seems to go on
+            if (this.seaWorld) this.seaWorld.paintSkyBelowHorizon(grad, horizon);
+            else grad.addColorStop(1, horizon);
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, 4, 256);
             texture.needsUpdate = true;
@@ -3114,6 +3164,8 @@ export class Scenery {
             this.waterSky.zenith.value.set(zenith);
             this.waterSky.mid.value.set(mid);
             this.waterSky.horizon.value.set(horizon);
+            // the far land is the horizon's haze, a little darker
+            this.seaWorld?.tintMainland(horizon);
         };
         this.repaintSky(s.skyZenith, s.skyMid, s.skyHorizon);
 
@@ -3176,8 +3228,9 @@ export class Scenery {
         // Ultra: keep the old board+780 budget so those verts densify the climb,
         // plus the adaptive mountain lattice in createOuterGroundGeometry.
         const REF_WORLD = 3000;
+        // (at sea: one even step everywhere, the far islands want it as much as the near ones)
         const segsBasis =
-            this.quality === 'ultra'
+            this.quality === 'ultra' && !this.sea
                 ? outerWorldBudgetSize(map.halfW, map.halfH, this.os)
                 : SIZE;
         const SEGS = Math.max(
@@ -3185,9 +3238,10 @@ export class Scenery {
             Math.round((this.detailed ? this.density.segs : 96) * (segsBasis / REF_WORLD)),
         );
         const geometry = createOuterGroundGeometry(SIZE, SEGS, {
-            dense: this.quality === 'ultra',
+            dense: this.quality === 'ultra' && !this.sea,
             // High/medium: keep near-board step, sparsify the mountain rim (optics).
-            mountainSparse: this.quality === 'high' || this.quality === 'medium',
+            // (at sea there are no mountains: the islands out there want the near step)
+            mountainSparse: !this.sea && (this.quality === 'high' || this.quality === 'medium'),
             halfW: map.halfW,
             halfH: map.halfH,
             denseFrom: MOUNTAIN_DENSE_FROM * this.os,
@@ -3219,7 +3273,11 @@ export class Scenery {
         for (let i = 0; i < pos.count; i++) {
             const x = pos.getX(i);
             const z = pos.getZ(i);
-            const h = this.terrainHeight(x, z);
+            // at sea the board's edge is sea floor too: the mesh's vertices on (and inside) the
+            // board's edge sit there, not on the meadow's y 0 (no strip of land along the board)
+            // (strictly inside the board the mesh ducks under the board's own ground, or the two fight)
+            const inBoard = Math.abs(x) < map.halfW - 0.01 && Math.abs(z) < map.halfH - 0.01;
+            const h = this.seaWorld ? this.seaWorld.groundAt(x, z) - (inBoard ? 4 : 0) : this.terrainHeight(x, z);
             pos.setY(i, h);
 
             // gravel shore around (and under) the lakes: a solid basin is needed.
@@ -3234,7 +3292,9 @@ export class Scenery {
             const boardFade = smooth01((dOut - 15) / 25);
             beach[i] = Math.min(1, patch) * boardFade;
             // a static map paints its own beach; only the procedural lakes get this
-            shoreLake[i] = this.landscape ? 0 : shoreW * boardFade;
+            // at sea the islands' coasts get the lakes' sand and gravel (round the water line)
+            const seaShore = this.seaWorld ? this.seaWorld.shoreAt(h) : 0;
+            shoreLake[i] = this.landscape ? 0 : Math.max(shoreW, seaShore) * boardFade;
             scree[i] = this.screeAccumAt(x, z, h);
             alpine[i] = this.alpineMeadowAt(x, z, h);
 
@@ -4238,6 +4298,14 @@ ${OUTER_MOUNTAIN_LIGHTING_GLSL}`;
 
         /** random grassy point outside the field (never on mountain stone / past crest) */
         const forestSpot = (maxHeight: number): { x: number; z: number } => {
+            // at sea: on the islands' grass only, about one tree in four (the rest go under the
+            // water, out of sight — the counts are made for a whole forest belt)
+            if (this.seaWorld) {
+                return this.seaWorld.forestSpot(rng, (x, z) => !this.plantClearedAt(x, z) && this.isGrassy(x, z), waterGroundAt, {
+                    x: (map.halfW + 300) * (rng() < 0.5 ? -1 : 1),
+                    z: (rng() * 2 - 1) * map.halfH,
+                });
+            }
             // now and then a spot on one of the alms, so they are not bare
             if (this.almSites.length > 0 && rng() < 0.04) {
                 const site = this.almSites[Math.floor(rng() * this.almSites.length)]!;
