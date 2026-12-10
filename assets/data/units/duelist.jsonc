@@ -7,7 +7,7 @@
     "id": "duelist",
     "name": "Lancelette",
     "cost": 200,
-    "unlockCost": 100,
+    "unlockCost": 50,
     "footprint": { "cols": 2, "rows": 2 },
     "formation": { "cols": 1, "rows": 1 }, // one of a kind
     "meshScale": 2.2,

@@ -5,7 +5,7 @@
     "id": "dragonWhelp",
     "name": "Young Dragons",
     "cost": 200,
-    "unlockCost": 100,
+    "unlockCost": 50,
     "footprint": { "cols": 4, "rows": 2 },
     "formation": { "cols": 2, "rows": 1 },
     "modelId": "dragonWhelp",

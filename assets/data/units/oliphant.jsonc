@@ -6,8 +6,8 @@
     // First stats.
     "id": "oliphant",
     "name": "Oliphant",
-    "cost": 250,
-    "unlockCost": 150,
+    "cost": 400,
+    "unlockCost": 200,
     "footprint": { "cols": 4, "rows": 4 },
     "formation": { "cols": 1, "rows": 1 },
     "meshScale": 16.24, // 13.8 to the basket's top like the bull (0.85 dwarf probe × 16.24): 16.9 long, 7.1 wide

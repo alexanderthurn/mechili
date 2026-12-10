@@ -4,7 +4,7 @@
     "id": "paladin",
     "name": "Paladin",
     "cost": 200,
-    "unlockCost": 100,
+    "unlockCost": 50,
     "footprint": { "cols": 2, "rows": 2 },
     "formation": { "cols": 2, "rows": 1 }, // a pair of shieldbearers
     "meshScale": 2.3,

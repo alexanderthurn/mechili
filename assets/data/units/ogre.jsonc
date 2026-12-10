@@ -2,8 +2,8 @@
     // Fantasy Rhino — single fast melee tank; small cleave, breakthrough / aggro soak
     "id": "ogre",
     "name": "Ogre",
-    "cost": 200,
-    "unlockCost": 50,
+    "cost": 300,
+    "unlockCost": 100,
     "footprint": { "cols": 2, "rows": 2 },
     "formation": { "cols": 1, "rows": 1 },
     "meshScale": 3.48, // 1.2× base 2.9

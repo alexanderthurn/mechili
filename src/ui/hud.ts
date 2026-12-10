@@ -3201,6 +3201,7 @@ export class Hud {
                 id,
                 name: unitName(type.id, type.name),
                 unlockCost,
+                baseUnlockCost: this.types.unlockCost(id),
                 deployCost: this.costOf(type),
                 affordable: unlockCost <= this.shopBalance,
             };
@@ -3221,8 +3222,14 @@ export class Hud {
     }
 
     private renderUnlockPickTile(
-        o: { id: string; name: string; deployCost: number; affordable: boolean },
+        o: { id: string; name: string; deployCost: number; affordable: boolean; unlockCost: number; baseUnlockCost?: number },
     ): string {
+        // a commander's discount: the tile keeps its tier, the fee shows struck through
+        const base = o.baseUnlockCost ?? o.unlockCost;
+        const deal =
+            base > o.unlockCost
+                ? `<span class="unlock-deal"><s>${moneyHtml(base)}</s>${moneyHtml(o.unlockCost)}</span>`
+                : '';
         const art = this.unitIcons.get(o.id);
         const artStyle = art ? ` style="background-image:${cssUrl(art)}"` : '';
         // same hover window as the shop tiles — the player wants to see which
@@ -3236,6 +3243,7 @@ export class Hud {
             `<span class="title">${escapeAttr(o.name)}</span>` +
             `<span class="art"${artStyle}></span>` +
             `<span class="cost">${o.deployCost}</span>` +
+            deal +
             `</button>`
         );
     }
@@ -3246,15 +3254,18 @@ export class Hud {
             id: string;
             name: string;
             unlockCost: number;
+            /** the fee before the commander's discount — the tier the unit stands in */
+            baseUnlockCost?: number;
             deployCost: number;
             affordable: boolean;
         }[],
     ): void {
         const tiers = new Map<number, typeof options[number][]>();
         for (const option of options) {
-            const group = tiers.get(option.unlockCost) ?? [];
+            const tier = option.baseUnlockCost ?? option.unlockCost;
+            const group = tiers.get(tier) ?? [];
             group.push(option);
-            tiers.set(option.unlockCost, group);
+            tiers.set(tier, group);
         }
         const tierCosts = [...tiers.keys()].sort((a, b) => a - b);
         const tierHtml = tierCosts

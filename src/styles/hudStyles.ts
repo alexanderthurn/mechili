@@ -678,6 +678,30 @@ ${chatFloatStyles(u, pc, ec)}
         inset 0 2px 5px rgba(0, 0, 0, 0.55),
         0 1px 0 rgba(180, 140, 80, 0.1);
 }
+.mechili-cards .unlock-picker .shop-tile .unlock-deal {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px 3px;
+    font-size: 12px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    color: #b8f08a;
+    background: rgba(20, 16, 12, 0.88);
+    border-top-left-radius: 3px;
+    pointer-events: none;
+}
+.mechili-cards .unlock-picker .shop-tile .unlock-deal s {
+    display: inline-flex;
+    align-items: center;
+    color: ${u.cream};
+    opacity: 0.6;
+    text-decoration-thickness: 2px;
+}
 .mechili-shop-col .shop-tile .title,
 .mechili-cards .unlock-picker .shop-tile .title {
     position: absolute;

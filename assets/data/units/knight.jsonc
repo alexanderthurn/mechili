@@ -3,7 +3,7 @@
     // First stats (the drafted ones; the size fitted to the model).
     "id": "knight",
     "name": "Knight",
-    "cost": 200,
+    "cost": 300,
     "unlockCost": 100,
     "footprint": { "cols": 3, "rows": 2 },
     "formation": { "cols": 3, "rows": 2 }, // six riders
