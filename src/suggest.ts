@@ -226,3 +226,53 @@ export function openSuggest(opts: OpenSuggestOptions): void {
     opts.parent.appendChild(overlay);
     msg.focus();
 }
+
+/**
+ * The same feedback, docked open on the main menu's left (desktop-sized windows only — CSS
+ * hides it on smaller ones, where the corner button opens the dialog instead): title, lead,
+ * message, Submit. No category: it goes in as "Other".
+ */
+export function mountFeedbackDock(parent: HTMLElement, source: SuggestSource): HTMLElement {
+    const dock = document.createElement('div');
+    dock.className = 'mechili-feedback-dock';
+    const paint = (): void => {
+        const draft = dock.querySelector<HTMLTextAreaElement>('.s-msg')?.value ?? '';
+        dock.innerHTML =
+            `<div class="box">` +
+            `<div class="s-title">${t('suggest:title')}</div>` +
+            `<p class="s-lead">${t('suggest:lead')}</p>` +
+            `<textarea class="s-msg" rows="5"></textarea>` +
+            `<p class="s-status" aria-live="polite"></p>` +
+            `<div class="s-foot">` +
+            `<a class="s-discord" href="${DISCORD_URL}" rel="noopener noreferrer" target="_blank">Discord</a>` +
+            `<button type="button" class="primary" data-act="submit">${t('suggest:send')}</button>` +
+            `</div>` +
+            `</div>`;
+        dock.querySelector<HTMLTextAreaElement>('.s-msg')!.value = draft;
+    };
+    paint();
+    dock.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act="submit"]');
+        if (!btn) return;
+        const msg = dock.querySelector<HTMLTextAreaElement>('.s-msg')!;
+        const status = dock.querySelector<HTMLElement>('.s-status')!;
+        btn.disabled = true;
+        status.textContent = t('suggest:sending');
+        void submitSuggest({
+            category: 'Other',
+            message: msg.value,
+            source,
+            specs: collectClientSpecs(),
+        }).then((result) => {
+            btn.disabled = false;
+            if (result.ok) {
+                msg.value = '';
+                status.textContent = t('suggest:thanksSaved');
+            } else {
+                status.textContent = result.error;
+            }
+        });
+    });
+    parent.appendChild(dock);
+    return Object.assign(dock, { repaint: paint });
+}

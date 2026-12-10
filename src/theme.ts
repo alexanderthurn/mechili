@@ -792,6 +792,7 @@ html .mechili-friends .fr-invite:hover:not(:disabled) { border-color: #6a6058; c
    their buttons are wood, their input fields dark wells */
 html .mechili-name-edit .box,
 html .mechili-suggest .box,
+html .mechili-feedback-dock .box,
 html .mechili-pause .pause-box,
 html .mechili-resume .resume-box {
     position: relative;
@@ -805,17 +806,21 @@ html .mechili-resume .resume-box {
     backdrop-filter: none;
 }
 html .mechili-name-edit .title,
-html .mechili-suggest .s-title { color: ${INK}; }
+html .mechili-suggest .s-title,
+html .mechili-feedback-dock .s-title { color: ${INK}; }
 html .mechili-pause .pause-title,
 html .mechili-resume .resume-msg,
 html .mechili-suggest .s-field,
 html .mechili-suggest .s-status,
-html .mechili-suggest .s-discord a { color: ${INK_RUST}; }
+html .mechili-feedback-dock .s-status,
+html .mechili-suggest .s-discord a,
+html .mechili-feedback-dock .s-discord { color: ${INK_RUST}; }
 html .mechili-pause .pause-subtitle,
 html .mechili-resume .resume-sub,
 html .mechili-name-edit .field,
 html .mechili-name-edit .hint,
 html .mechili-suggest .s-lead,
+html .mechili-feedback-dock .s-lead,
 html .mechili-suggest .s-discord { color: ${INK_MUTED}; }
 html .mechili-name-edit .error { color: #9a2a1a; }
 html .mechili-replays .rp-row { border-color: rgba(90, 48, 16, 0.35); }
@@ -830,16 +835,19 @@ html .mechili-name-edit .avatar-pick {
 html .mechili-name-edit .avatar-pick:hover { border-color: #6a6058; color: ${u.brassLight}; }
 html .mechili-name-edit .box button,
 html .mechili-suggest .box button,
+html .mechili-feedback-dock .box button,
 html .mechili-pause .pause-box button,
 html .mechili-resume .resume-box button {
     ${WOOD_BUTTON}
 }
 html .mechili-name-edit .box button:hover:not(:disabled),
 html .mechili-suggest .box button:hover,
+html .mechili-feedback-dock .box button:hover,
 html .mechili-pause .pause-box button:hover,
 html .mechili-resume .resume-box button:hover { border-color: #6a6058; color: ${u.brassLight}; }
 html .mechili-name-edit .box button.primary,
-html .mechili-suggest .box button.primary { color: ${u.brassLight}; }
+html .mechili-suggest .box button.primary,
+html .mechili-feedback-dock .box button.primary { color: ${u.brassLight}; }
 html .mechili-pause .pause-box .pause-quit { color: ${u.undoText}; }
 /* Soft clash plaque — match the pre-match intro roster (no leather card / gems). */
 html .mechili-gameover {

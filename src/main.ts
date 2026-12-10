@@ -121,7 +121,7 @@ import { cameraPathFor, cameraPathPlayer, setCameraPathUse } from './game/camera
 import { decodeTerrainText, draftTerrainText, setDraftTerrain } from './game/scenario/scenarioTerrain';
 import { openSettings } from './ui/settings';
 import { openAbout } from './ui/about';
-import { openSuggest } from './suggest';
+import { mountFeedbackDock, openSuggest } from './suggest';
 import { cssUrl, iconHtml } from './ui/iconAtlas';
 import {
     yearTotal,
@@ -1223,6 +1223,8 @@ suggestCornerEl.addEventListener('click', () => {
     openSuggest({ parent: wrapper, source: 'game menu' });
 });
 menuChromeEl.appendChild(suggestCornerEl);
+// …and on desktop-sized windows the feedback stands open on the main menu's left (CSS decides)
+const feedbackDock = mountFeedbackDock(menuChromeEl, 'game menu') as HTMLElement & { repaint: () => void };
 
 /**
  * Soft chrome UI click/hover roots — dialogs & menu panels only.
@@ -1262,6 +1264,7 @@ const UI_SFX_HIT_SEL = [
     '.m-seat',
     '.mechili-username',
     '.mechili-suggest-btn',
+    '.mechili-feedback-dock',
     '.lo-tech',
     '.lo-slot',
     '.lo-arrow',
@@ -1664,6 +1667,7 @@ function paintMenuChrome(): void {
     settingsCornerEl.title = t('menu:settings');
     exitDesktopEl.title = t('menu:exitDesktop');
     exitDesktopEl.setAttribute('aria-label', t('menu:exitDesktop'));
+    feedbackDock.repaint();
     suggestCornerEl.textContent = t('menu:reportBug');
     suggestCornerEl.title = t('menu:reportBug');
     playtestEl.textContent = t('menu:playtest');
@@ -1773,6 +1777,8 @@ function showMenuView(view: MenuViewId, opts?: { quiet?: boolean }): void {
     for (const [id, el] of Object.entries(menuViews) as [MenuViewId, HTMLElement][]) {
         el.classList.toggle('is-active', id === view);
     }
+    // the docked feedback only beside the main menu's first screen
+    feedbackDock.hidden = view !== 'main';
     if (swapping) animateMenuSwap(menu, menuViews[view], fromHeight);
     scheduleLayoutTitle();
     if (!opts?.quiet && view !== prev && menuChromeVisible) {

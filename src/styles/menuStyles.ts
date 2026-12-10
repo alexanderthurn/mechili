@@ -2123,6 +2123,52 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
     transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .mechili-suggest-btn::before { content: '✦ '; color: ${u.brass}; opacity: 0.9; }
+/* the feedback docked open at the main menu's top left — desktop-sized windows only;
+   there the corner button (which opens the same as a dialog) steps aside */
+.mechili-feedback-dock { display: none; }
+@media (min-width: 1200px) and (min-height: 640px) {
+    .mechili-feedback-dock:not([hidden]) {
+        display: block;
+        position: absolute;
+        inset-inline-start: calc(16px + env(safe-area-inset-left));
+        /* top left, where the corner button stands on smaller windows */
+        top: calc(10px + env(safe-area-inset-top));
+        width: 300px;
+        z-index: 30;
+    }
+    .mechili-menu-chrome:has(.mechili-feedback-dock:not([hidden])) .mechili-suggest-btn { display: none; }
+}
+.mechili-feedback-dock .box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 18px;
+    box-sizing: border-box;
+}
+.mechili-feedback-dock .s-title { font-size: 15px; font-weight: bold; letter-spacing: 2px; }
+.mechili-feedback-dock .s-lead { margin: 0; font-size: 13px; line-height: 1.45; }
+.mechili-feedback-dock .s-msg {
+    font: inherit;
+    font-weight: 600;
+    color: ${u.text};
+    background: ${u.panelBgDark};
+    border: 1.5px solid ${u.border};
+    border-radius: 3px;
+    padding: 8px 10px;
+    min-height: 96px;
+    resize: vertical;
+    line-height: 1.45;
+}
+.mechili-feedback-dock .s-msg:focus-visible {
+    outline: none;
+    border-color: ${u.brassLight};
+    box-shadow: 0 0 0 3px rgba(184, 146, 74, 0.35);
+}
+.mechili-feedback-dock .s-status { margin: 0; min-height: 1.2em; font-size: 12px; }
+.mechili-feedback-dock .s-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mechili-feedback-dock .s-discord { font-size: 13px; font-weight: 700; text-decoration: none; }
+.mechili-feedback-dock .s-discord:hover { text-decoration: underline; }
+.mechili-feedback-dock button { cursor: pointer; }
 .mechili-suggest-btn:hover { border-color: ${u.hover}; color: ${u.brassLight}; transform: translateY(-1px); }
 .mechili-suggest-btn:focus-visible { outline: none; border-color: ${u.brassLight}; box-shadow: 0 0 0 3px rgba(184, 146, 74, 0.3); }
 
