@@ -267,14 +267,15 @@ body.gp-mode .mechili-gp-hints:not([hidden]) { display: flex; }
 .mechili-gp-hints .gp-glyph { margin-right: 0.35em; }
 .mechili-gp-hints .gp-glyph + .gp-glyph { margin-left: -0.15em; }
 .mechili-gpcursor {
-    position: absolute;
+    position: fixed;
     width: 26px;
     height: 26px;
     margin: -13px 0 0 -13px;
     border: 2.5px solid ${u.brassLight};
     border-radius: 50%;
     box-shadow: 0 0 10px rgba(0, 0, 0, 0.65), inset 0 0 5px rgba(0, 0, 0, 0.5);
-    z-index: 60;
+    /* above every menu, dialog and tooltip */
+    z-index: 2147483000;
     pointer-events: none;
     display: none;
 }

@@ -1689,6 +1689,8 @@ export class Game {
     /** Escape / the topbar ☰ button: open or close the pause menu */
     /** the camera view the controller's stick clicks stand at (index into PAD_VIEWS) */
     private padView = -1;
+    /** whether the pause menu was open last frame (its opening focuses Continue for the pad) */
+    private padPauseWasOpen = false;
     /** when LB was last pressed (a second press soon after steps on through the views) */
     private padViewAt = 0;
 
@@ -2249,10 +2251,18 @@ export class Game {
         this.gamepad.onEndDeploy = () => this.hud.onEndDeployment?.();
         // the D-pad's first step with nothing focused: right into the shop (its unlock tile first),
         // left onto the detail page or the spells, up onto End deployment; down does nothing yet
-        this.gamepad.focusStart = {
+        // — with a menu or dialog up (pause, defeat/victory, cards …) any arrow lands on its first
+        // button, and from there they step over its buttons
+        const hudEntries = {
             right: ['.shop-tile.unlock', focusablesIn('.mechili-shop-col')],
             left: [focusablesIn('.mechili-panel'), focusablesIn('.mechili-sidebar.left')],
             up: ['.end-deploy:not(.end-replay)'],
+        };
+        this.gamepad.focusStart = () => {
+            const menu = this.padMenu();
+            if (!menu) return hudEntries;
+            const inMenu = [focusablesIn(menu)];
+            return { up: inMenu, down: inMenu, left: inMenu, right: inMenu };
         };
         // stick clicks: the next of your packs to the left / right
         // (in the battle: previous / next camera view)
@@ -10495,6 +10505,18 @@ export class Game {
         return true;
     }
 
+    /** the menu or dialog over the match, as a selector (the topmost: the last one in the page), or null */
+    private padMenu(): string | null {
+        const menus = '.mechili-controls-help, .mechili-cards, .mechili-pause, .mechili-gameover, [role="dialog"], dialog[open]';
+        const open = [...document.querySelectorAll<HTMLElement>(menus)].filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+        const top = open[open.length - 1];
+        if (!top) return null;
+        // a selector for just that one
+        top.dataset.gpMenu = '1';
+        for (const el of open) if (el !== top) delete el.dataset.gpMenu;
+        return '[data-gp-menu="1"]';
+    }
+
     /** the controller's stick clicks in the battle: the speed a step down / up (as the HUD's buttons) */
     private padSpeed(direction: 1 | -1): boolean {
         if (this.phase === 'build' && !this.watching) return false;
@@ -12982,6 +13004,10 @@ export class Game {
 
         // the editor's side-switch swing owns the camera while it runs
         if (this.cameraSwing) this.applyCameraSwing(dtSeconds);
+        // the pause menu opening with the controller in hand: Continue is focused
+        const pauseOpen = this.hud.isPauseMenuOpen();
+        if (pauseOpen && !this.padPauseWasOpen && inputMode() === 'gamepad') this.gamepad.focusOn('.mechili-pause .pause-resume');
+        this.padPauseWasOpen = pauseOpen;
         if (!this.introActive && !this.outroActive && !soloPaused && !this.cameraSwing) {
             this.controls.update(dtSeconds);
             this.gamepad.update(dtSeconds);
@@ -12992,6 +13018,11 @@ export class Game {
             this.tutorial?.tickCamera();
             this.updateBattleCamera(dtSeconds, gameDt);
             this.recordCameraPath();
+        } else if (soloPaused && !this.introActive && !this.outroActive && !this.cameraSwing) {
+            // the pause menu: the pad still works its buttons (the camera stays put)
+            this.gamepad.cameraLocked = true;
+            this.gamepad.update(dtSeconds);
+            this.gamepad.cameraLocked = false;
         }
         // Audio listener: xz on look-at (stable under orbit), y rises with the
         // camera so max zoom ducks ground SFX instead of staying "in the fight".
