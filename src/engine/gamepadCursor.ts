@@ -1,16 +1,38 @@
+import { setPadHover } from './padHover';
+import { notePadInHand } from './gamepadGlyphs';
 import type { CameraRig } from './cameraRig';
 
 const DEADZONE = 0.18;
 const CURSOR_SPEED = 950; // px/s at full stick deflection (quadratic response)
-const ORBIT_SPEED = 2.4; // rad/s at full right-stick deflection
-const PITCH_SPEED = 1.7;
+const ORBIT_SPEED = 2.2; // rad/s, right stick fully over while RB is held
+const PITCH_SPEED = 1.4;
+/** RB released within this without turning: a tap */
+const RB_TAP_MS = 350;
 const ZOOM_SPEED = 1.6; // exp factor/s at full trigger
 const HIDE_AFTER_MS = 3500;
 /** Y held this long ends the deployment (a tap must not) */
 const END_DEPLOY_HOLD_MS = 500;
+/** a mouse move this far (screen px) takes the crosshair along — less is jitter or a fake move */
+const MOUSE_TAKEOVER_PX = 3;
 /** what D-pad focus can land on: the HUD's and the menus' controls */
 const FOCUSABLE =
     'button, select, a[href], input[type="checkbox"], input[type="range"], input[type="text"], input:not([type]), textarea, [data-act], .shop-tile';
+/** a control's kind: tag and data (classes change with its state) — the same after a re-render */
+function focusKey(el: HTMLElement): string {
+    const data = Object.entries(el.dataset)
+        .filter(([k]) => !/^t(title|desc|rows)$/.test(k))
+        .map(([k, v]) => `${k}=${v}`)
+        .sort()
+        .join('&');
+    return `${el.tagName}|${data}`;
+}
+
+/** a selector for every control the D-pad can focus inside `scope` */
+export function focusablesIn(scope: string): string {
+    return FOCUSABLE.split(',')
+        .map((s) => `${scope} ${s.trim()}`)
+        .join(', ');
+}
 /** over a button the crosshair slows to this share of its speed, so it stops on it (aim assist) */
 const BUTTON_FRICTION = 0.45;
 /** what counts as a button under the crosshair for the friction */
@@ -44,12 +66,22 @@ export class GamepadCursor {
     onMenu: (() => void) | null = null;
     /** real stick/button activity (drives the live input-mode switch) */
     onActivity: (() => void) | null = null;
+    /**
+     * Where the D-pad's first step lands when nothing is focused, per direction: the first usable
+     * control of the first selector that has one — none, and that arrow does nothing. Null: the
+     * step goes from the crosshair (the menus).
+     */
+    focusStart: Partial<Record<'up' | 'down' | 'left' | 'right', readonly string[]>> | null = null;
+    /** no camera to turn (the menus): the right stick moves the crosshair too */
+    stickCursorOnly = false;
     /** Y held: End deployment (the editor's Test battle) */
     onEndDeploy: (() => void) | null = null;
-    /** left stick click: the camera to your own base */
-    onJumpBase: (() => void) | null = null;
-    /** right stick click: the camera to the front */
-    onJumpFront: (() => void) | null = null;
+    /** LB (1) / a tap on RB (-1): the camera back to its view from behind; again soon after, on / back through the views */
+    onViewButton: ((step: 1 | -1) => void) | null = null;
+    /** left stick click: the previous of your movable packs */
+    onPrevPack: (() => void) | null = null;
+    /** right stick click: the next of your movable packs */
+    onNextPack: (() => void) | null = null;
     /** A on a text field: a keyboard to type with (Steam's on-screen one) */
     onTextField: ((el: HTMLInputElement | HTMLTextAreaElement) => void) | null = null;
 
@@ -66,6 +98,13 @@ export class GamepadCursor {
     /** when Y went down, and whether that hold already fired */
     private yDownAt = 0;
     private yFired = false;
+    /** where the real mouse last stood (screen px) */
+    private lastMouse: { x: number; y: number } | null = null;
+    /** the focused control's kind and where it stood (to find it again after a re-render) */
+    private focusAt: { key: string; x: number; y: number } | null = null;
+    /** RB: when it went down, and whether the right stick turned the view meanwhile (then it's no tap) */
+    private rbDownAt = 0;
+    private rbTurned = false;
 
     constructor(
         private readonly surface: HTMLElement,
@@ -80,27 +119,51 @@ export class GamepadCursor {
             this.el.appendChild(arrow);
         }
         (surface.parentElement ?? document.body).appendChild(this.el);
+        window.addEventListener('pointermove', this.onMouseMove, { capture: true, passive: true });
     }
+
+    /**
+     * One pointer, not two: the real mouse (or a Steam trackpad set to mouse) carries the
+     * crosshair along, so the stick goes on from where you last pointed and A clicks there.
+     */
+    private readonly onMouseMove = (e: PointerEvent): void => {
+        if (!e.isTrusted || e.pointerType !== 'mouse') return;
+        // the browser also sends moves for a mouse standing still (the page changing under it):
+        // only a real move of a few pixels takes the crosshair along
+        // (measured from where it last took over, so a slow real move adds up)
+        const last = this.lastMouse;
+        if (!last || Math.hypot(e.screenX - last.x, e.screenY - last.y) < MOUSE_TAKEOVER_PX) {
+            this.lastMouse ??= { x: e.screenX, y: e.screenY };
+            return;
+        }
+        this.lastMouse = { x: e.screenX, y: e.screenY };
+        const rect = this.surface.getBoundingClientRect();
+        this.x = Math.min(Math.max(e.clientX - rect.left, 0), rect.width);
+        this.y = Math.min(Math.max(e.clientY - rect.top, 0), rect.height);
+        this.el.style.left = `${this.x}px`;
+        this.el.style.top = `${this.y}px`;
+        // the mouse took over: the crosshair yields to the mouse pointer until the stick moves again
+        if (this.visible) this.hide();
+        this.setFocus(null);
+        setPadHover(null, 0, 0);
+    };
 
     update(dtSeconds: number): void {
         if (!this.enabled) {
             if (this.pointerDown) this.releasePointer();
             if (this.visible) this.hide();
             this.setFocus(null);
+            setPadHover(null, 0, 0);
             return;
         }
-        const pads = navigator.getGamepads?.() ?? [];
-        let pad: Gamepad | null = null;
-        for (const p of pads) {
-            if (p?.connected) {
-                pad = p;
-                break;
-            }
-        }
-        if (!pad) {
+        // every pad connected counts (a Steam Controller and a PlayStation pad side by side):
+        // buttons from any of them, each stick axis from whichever pushes it furthest
+        const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p?.connected);
+        if (pads.length === 0) {
             if (this.pointerDown) this.releasePointer();
             if (this.visible) this.hide();
             this.setFocus(null);
+            setPadHover(null, 0, 0);
             return;
         }
 
@@ -108,13 +171,37 @@ export class GamepadCursor {
             const n = v ?? 0;
             return Math.abs(n) < DEADZONE ? 0 : n;
         };
-        const lx = dz(pad.axes[0]);
-        const ly = dz(pad.axes[1]);
-        const rx = dz(pad.axes[2]);
-        const ry = dz(pad.axes[3]);
-        const lt = pad.buttons[6]?.value ?? 0;
-        const rt = pad.buttons[7]?.value ?? 0;
-        const pressed = pad.buttons.map((b) => b.pressed);
+        const axis = (i: number) => {
+            let best = 0;
+            for (const p of pads) {
+                const v = dz(p.axes[i]);
+                if (Math.abs(v) > Math.abs(best)) best = v;
+            }
+            return best;
+        };
+        const buttonValue = (i: number) => Math.max(0, ...pads.map((p) => p.buttons[i]?.value ?? 0));
+        // the pad in hand: the last one that did anything (its glyphs are shown)
+        for (const p of pads) {
+            if (p.buttons.some((b) => b.pressed) || p.axes.some((v) => Math.abs(v) >= DEADZONE)) {
+                notePadInHand(p.id);
+                break;
+            }
+        }
+        // in a match: the left stick is the cursor, the right stick moves over the map;
+        // in the menus (no camera) either stick moves the cursor
+        const lx = axis(0);
+        const ly = axis(1);
+        const rx = axis(2);
+        const ry = axis(3);
+        const leftWins = Math.hypot(lx, ly) > Math.hypot(rx, ry);
+        const curX = !this.stickCursorOnly || leftWins ? lx : rx;
+        const curY = !this.stickCursorOnly || leftWins ? ly : ry;
+        const panX = this.stickCursorOnly ? 0 : rx;
+        const panY = this.stickCursorOnly ? 0 : ry;
+        const lt = buttonValue(6);
+        const rt = buttonValue(7);
+        const buttons = Math.max(...pads.map((p) => p.buttons.length));
+        const pressed = Array.from({ length: buttons }, (_, i) => pads.some((p) => p.buttons[i]?.pressed === true));
 
         const active =
             lx !== 0 ||
@@ -140,15 +227,15 @@ export class GamepadCursor {
         const rect = this.surface.getBoundingClientRect();
         // aim assist: over a button the crosshair slows down, so it stops on it
         let speed = CURSOR_SPEED;
-        if (lx !== 0 || ly !== 0) {
+        if (curX !== 0 || curY !== 0) {
             const under = document.elementFromPoint(rect.left + this.x, rect.top + this.y);
             if (under && under !== this.surface && !(under instanceof HTMLCanvasElement) && under.closest(CLICKABLE)) {
                 speed *= BUTTON_FRICTION;
             }
         }
         // quadratic response: precise when nudged, fast when slammed
-        const nx = this.x + lx * Math.abs(lx) * speed * dtSeconds;
-        const ny = this.y + ly * Math.abs(ly) * speed * dtSeconds;
+        const nx = this.x + curX * Math.abs(curX) * speed * dtSeconds;
+        const ny = this.y + curY * Math.abs(curY) * speed * dtSeconds;
         const cx = Math.min(Math.max(nx, 0), rect.width);
         const cy = Math.min(Math.max(ny, 0), rect.height);
         if (cx !== this.x || cy !== this.y) {
@@ -164,41 +251,27 @@ export class GamepadCursor {
             );
         }
 
-        const lb = pressed[4] === true;
-        const rb = pressed[5] === true;
-        this.el.classList.toggle('pan-mode', lb || rb);
-        // Gamepad stick "up" is usually -Y, but we want intuitive camera control:
-        // stick up should move the view in the opposite direction of stick down.
-        const invRy = -ry;
-        if (rx !== 0 || ry !== 0) {
-            if (lb || rb) {
-                // pan is heading-relative (like keyboard WASD/edge scroll)
-                const dx = rx;
-                const dz = invRy;
-                const len = Math.hypot(dx, dz);
-                if (len > 0) {
-                    const speed = this.rig.zoom * 0.9 * dtSeconds;
-                    const invLen = 1 / len;
-                    const fwd = this.rig.groundForward;
-                    const right = this.rig.groundRight;
-                    this.rig.pan(
-                        (right.x * dx + fwd.x * dz) * speed * invLen,
-                        (right.z * dx + fwd.z * dz) * speed * invLen,
-                    );
-                }
-            } else {
-                // orbit: heading left/right, pitch forward/backward
-                this.rig.orbit(-rx * ORBIT_SPEED * dtSeconds, invRy * PITCH_SPEED * dtSeconds);
-            }
+        // RB held: the right stick turns the view (left/right) and tilts it (up/down)
+        const rbHeld = !this.stickCursorOnly && pressed[5] === true;
+        if (rbHeld && (panX !== 0 || panY !== 0)) {
+            this.rbTurned = true;
+            this.rig.orbit(panX * ORBIT_SPEED * dtSeconds, -panY * PITCH_SPEED * dtSeconds);
+        } else if (panX !== 0 || panY !== 0) {
+            // right stick: over the map, heading-relative (like WASD); stick up = forward
+            const step = this.rig.zoom * 0.9 * dtSeconds;
+            const fwd = this.rig.groundForward;
+            const right = this.rig.groundRight;
+            this.rig.pan((right.x * panX - fwd.x * panY) * step, (right.z * panX - fwd.z * panY) * step);
         }
         if (lt > 0.02 || rt > 0.02) {
-            this.rig.zoomAt(Math.exp((lt - rt) * ZOOM_SPEED * dtSeconds), this.x, this.y);
+            // toward the middle of the view, not the crosshair (the mouse wheel zooms to the pointer)
+            this.rig.zoomAt(Math.exp((lt - rt) * ZOOM_SPEED * dtSeconds), rect.width / 2, rect.height / 2);
         }
 
         const edge = (i: number) => pressed[i] === true && this.prev[i] !== true;
         // D-pad: step the focus over the controls on screen
         for (const [button, dx, dy] of DPAD) if (edge(button)) this.stepFocus(dx, dy, rect);
-        if (this.focused && !this.usable(this.focused)) this.setFocus(null);
+        this.keepFocus();
         const aDown = pressed[0] === true;
         if (aDown && !this.prev[0]) {
             if (this.focused) this.pressFocused();
@@ -210,7 +283,7 @@ export class GamepadCursor {
             if (this.focused) this.setFocus(null);
             else this.onCancel?.();
         }
-        // Y held: end the deployment, once per hold
+        // Y held: end the deployment, once per hold (its glyph fills up meanwhile)
         if (pressed[3] === true) {
             if (!this.prev[3]) {
                 this.yDownAt = now;
@@ -220,12 +293,47 @@ export class GamepadCursor {
                 this.onEndDeploy?.();
             }
         }
+        this.showHold(pressed[3] === true && !this.yFired ? Math.min(1, (now - this.yDownAt) / END_DEPLOY_HOLD_MS) : null);
         if (edge(2)) this.onRotate?.(); // X
         if (edge(9)) this.onMenu?.(); // Start
         if (edge(8)) this.rig.resetView(); // Select/Back
-        if (edge(10)) this.onJumpBase?.(); // left stick click
-        if (edge(11)) this.onJumpFront?.(); // right stick click
+        if (edge(4) && !this.stickCursorOnly) this.onViewButton?.(1); // LB
+        // RB: a tap (no turning while it was held) steps the views backwards
+        if (edge(5)) {
+            this.rbDownAt = now;
+            this.rbTurned = false;
+        } else if (pressed[5] !== true && this.prev[5] === true && !this.stickCursorOnly) {
+            if (!this.rbTurned && now - this.rbDownAt < RB_TAP_MS) this.onViewButton?.(-1);
+        }
+        if (edge(10)) this.onPrevPack?.(); // left stick click
+        if (edge(11)) this.onNextPack?.(); // right stick click
         this.prev = pressed;
+        this.updateHover(rect);
+    }
+
+    /** what the pad points at gets the hover (tooltips, :hover looks): the focus, else the HUD under the crosshair */
+    private updateHover(rect: DOMRect): void {
+        if (this.focused) {
+            const r = this.focused.getBoundingClientRect();
+            setPadHover(this.focused, r.left + r.width / 2, r.top + r.height / 2);
+            return;
+        }
+        if (!this.visible) {
+            setPadHover(null, 0, 0);
+            return;
+        }
+        const x = rect.left + this.x;
+        const y = rect.top + this.y;
+        const under = document.elementFromPoint(x, y);
+        // the board itself hovers through the surface's pointermove (3D picking)
+        setPadHover(under && under !== this.surface && !(under instanceof HTMLCanvasElement) ? under : null, x, y);
+    }
+
+    /** the Y glyphs' fill while Y is held (null: not held) */
+    private showHold(progress: number | null): void {
+        const body = document.body;
+        body.classList.toggle('gp-holding-y', progress !== null);
+        if (progress !== null) body.style.setProperty('--gp-hold', progress.toFixed(2));
     }
 
     /** the D-pad's focus moves to `el` (null: none) */
@@ -237,6 +345,51 @@ export class GamepadCursor {
         el.classList.add('gp-focus');
         el.focus({ preventScroll: true });
         el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    /**
+     * The focus stays put through a press: a control the HUD re-renders (a talent bought, a
+     * panel refreshed) is found again in the new markup — the same kind and data, nearest to
+     * where it stood. A control merely covered (its own info frame) or turned disabled keeps it.
+     */
+    private keepFocus(): void {
+        const el = this.focused;
+        if (!el) return;
+        if (el.isConnected) {
+            const r = el.getBoundingClientRect();
+            if (r.width >= 4 && r.height >= 4 && !el.closest('[hidden], [aria-hidden="true"]')) {
+                this.focusAt = { key: focusKey(el), x: r.left + r.width / 2, y: r.top + r.height / 2 };
+                return;
+            }
+        }
+        const was = this.focusAt;
+        let next: HTMLElement | null = null;
+        if (was) {
+            let best = Infinity;
+            for (const c of document.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+                if (c === el || focusKey(c) !== was.key) continue;
+                const r = c.getBoundingClientRect();
+                if (r.width < 4 || r.height < 4) continue;
+                const d = Math.hypot(r.left + r.width / 2 - was.x, r.top + r.height / 2 - was.y);
+                if (d < best) {
+                    best = d;
+                    next = c;
+                }
+            }
+            // nothing of that kind: whatever control now stands on the spot
+            if (!next) {
+                for (const hit of document.elementsFromPoint(was.x, was.y)) {
+                    const at = hit.closest<HTMLElement>(FOCUSABLE);
+                    if (at && at !== el && !at.closest('.mechili-gpcursor')) {
+                        next = at;
+                        break;
+                    }
+                }
+            }
+        }
+        // (setFocus(null) first: the old element may be gone, its class with it)
+        this.focused = null;
+        this.setFocus(next);
     }
 
     /** on screen, enabled and not under anything (a dialog over the HUD hides the HUD's buttons) */
@@ -254,24 +407,72 @@ export class GamepadCursor {
      * The D-pad steps (dx, dy): to the nearest control that way from the focused one (from the
      * crosshair when none is) — nearer in line counts more than off to the side.
      */
+    /**
+     * Where the crosshair points on the board (surface px), or null when it sits over the HUD
+     * (the shop, a panel …) or has never been placed.
+     */
+    boardPoint(): { x: number; y: number } | null {
+        if (this.x === 0 && this.y === 0) return null;
+        const rect = this.surface.getBoundingClientRect();
+        const under = document.elementFromPoint(rect.left + this.x, rect.top + this.y);
+        // the crosshair itself takes no hits (pointer-events: none); anything but the board is HUD
+        if (!under || !(under === this.surface || under instanceof HTMLCanvasElement)) return null;
+        return { x: this.x, y: this.y };
+    }
+
+    /** the crosshair to the middle of the view (where a camera glide puts its target) */
+    centerCursor(): void {
+        const rect = this.surface.getBoundingClientRect();
+        this.x = rect.width / 2;
+        this.y = rect.height / 2;
+        this.el.style.left = `${this.x}px`;
+        this.el.style.top = `${this.y}px`;
+        this.setFocus(null);
+        this.show();
+    }
+
+    /**
+     * The D-pad's step: to the nearest control that way. Controls in the same row (or column)
+     * come first — a step right stays on its row as long as there is something to the right —
+     * then the nearest in a 45° cone, measured edge to edge, so large panels and small chips mix.
+     */
     private stepFocus(dx: number, dy: number, rect: DOMRect): void {
-        let ox = rect.left + this.x;
-        let oy = rect.top + this.y;
-        if (this.focused) {
-            const f = this.focused.getBoundingClientRect();
-            ox = f.left + f.width / 2;
-            oy = f.top + f.height / 2;
+        // nothing focused yet: each arrow has its entry controls (or does nothing)
+        if (!this.focused && this.focusStart) {
+            const dir = dy < 0 ? 'up' : dy > 0 ? 'down' : dx < 0 ? 'left' : 'right';
+            for (const selector of this.focusStart[dir] ?? []) {
+                const start = [...document.querySelectorAll<HTMLElement>(selector)].find((el) => this.usable(el));
+                if (start) {
+                    this.setFocus(start);
+                    return;
+                }
+            }
+            return;
         }
+        const from = this.focused
+            ? this.focused.getBoundingClientRect()
+            : new DOMRect(rect.left + this.x, rect.top + this.y, 0, 0);
+        const horizontal = dx !== 0;
         let best: HTMLElement | null = null;
         let bestScore = Infinity;
         for (const el of document.querySelectorAll<HTMLElement>(FOCUSABLE)) {
             if (el === this.focused || el.closest('.mechili-gpcursor')) continue;
             const r = el.getBoundingClientRect();
-            const vx = r.left + r.width / 2 - ox;
-            const vy = r.top + r.height / 2 - oy;
-            const along = vx * dx + vy * dy;
-            if (along <= 4) continue;
-            const score = along + Math.abs(vx * dy - vy * dx) * 2;
+            // the gap ahead, edge to edge (negative: behind or overlapping)
+            const gap = horizontal
+                ? dx > 0 ? r.left - from.right : from.left - r.right
+                : dy > 0 ? r.top - from.bottom : from.top - r.bottom;
+            const centreAhead = horizontal
+                ? (r.left + r.width / 2 - (from.left + from.width / 2)) * dx
+                : (r.top + r.height / 2 - (from.top + from.height / 2)) * dy;
+            if (gap < -2 || centreAhead <= 2) continue;
+            // sideways: 0 when the two overlap across the step (same row / column)
+            const side = horizontal
+                ? Math.max(0, r.top - from.bottom, from.top - r.bottom)
+                : Math.max(0, r.left - from.right, from.left - r.right);
+            const ahead = Math.max(0, gap);
+            if (side > 0 && side > ahead + 40) continue; // outside the cone
+            const score = (side === 0 ? 0 : 100_000) + ahead + side * 2;
             if (score < bestScore && this.usable(el)) {
                 bestScore = score;
                 best = el;
@@ -303,7 +504,30 @@ export class GamepadCursor {
             this.onTextField?.(el);
             return;
         }
-        el.click();
+        const r = el.getBoundingClientRect();
+        this.pressElement(el, r.left + r.width / 2, r.top + r.height / 2);
+    }
+
+    /**
+     * A on a HUD control, as a mouse press: pointerdown, pointerup, click. Some controls act on
+     * pointerdown (the runes and spells on the left arm there); one that took the pointerdown
+     * (preventDefault) gets no click on top, so nothing fires twice.
+     */
+    private pressElement(el: HTMLElement, clientX: number, clientY: number): void {
+        const init = (buttons: number): PointerEventInit => ({
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            clientY,
+            button: 0,
+            buttons,
+            pointerId: FAKE_POINTER_ID,
+            pointerType: 'gamepad',
+            isPrimary: true,
+        });
+        const taken = !el.dispatchEvent(new PointerEvent('pointerdown', init(1)));
+        el.dispatchEvent(new PointerEvent('pointerup', init(0)));
+        if (!taken) el.click();
     }
 
     private pressDown(rect: DOMRect): void {
@@ -320,7 +544,7 @@ export class GamepadCursor {
                 this.onTextField?.(field);
                 return;
             }
-            field.click();
+            this.pressElement(field, rect.left + this.x, rect.top + this.y);
             return;
         }
         this.pointerDown = true;
@@ -362,11 +586,15 @@ export class GamepadCursor {
     private hide(): void {
         // (the D-pad's focus stays: the crosshair fading while a menu is read must not drop it)
         if (this.pointerDown) this.releasePointer();
+        if (!this.focused) setPadHover(null, 0, 0);
+        this.showHold(null);
         this.visible = false;
         this.el.classList.remove('visible', 'pan-mode');
     }
 
     dispose(): void {
+        setPadHover(null, 0, 0);
+        window.removeEventListener('pointermove', this.onMouseMove, true);
         if (this.pointerDown) this.releasePointer();
         this.setFocus(null);
         this.el.remove();

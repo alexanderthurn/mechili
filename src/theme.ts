@@ -204,10 +204,20 @@ export function gamepadCursorStyles(u: (typeof THEME)['ui']): string {
     transition: opacity 0.15s ease;
 }
 /* the D-pad's focus (gamepadCursor stepFocus): a bright ring round the control A would press */
+/* the D-pad's focus: drawn inside the control (scrolling shop columns clip anything outside),
+   white on a dark ring so it reads on light and dark tiles alike, and pulsing so the eye finds it */
 .gp-focus {
-    outline: 3px solid ${u.brassLight} !important;
-    outline-offset: 2px;
-    box-shadow: 0 0 14px rgba(255, 214, 140, 0.55) !important;
+    outline: 3px solid #fff !important;
+    outline-offset: -3px !important;
+    box-shadow:
+        inset 0 0 0 6px rgba(0, 0, 0, 0.55),
+        0 0 0 2px rgba(0, 0, 0, 0.6),
+        0 0 18px 4px rgba(255, 220, 120, 0.85) !important;
+    animation: gp-focus-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes gp-focus-pulse {
+    from { outline-color: #fff; }
+    to { outline-color: #ffd34d; }
 }
 /* a controller button's glyph on the control it works (only while the controller is in use) */
 .gp-glyph {
@@ -228,6 +238,13 @@ export function gamepadCursorStyles(u: (typeof THEME)['ui']): string {
     vertical-align: middle;
 }
 body.gp-mode .gp-glyph { display: inline-block; }
+/* Y being held: its chips fill up until the hold fires (--gp-hold 0…1, set by GamepadCursor) */
+body.gp-holding-y .gp-glyph[data-gp="y"] {
+    background: linear-gradient(to top, #7ad35a calc(var(--gp-hold, 0) * 100%), #f2c14e 0);
+    box-shadow: 0 0 0 2px #7ad35a;
+}
+/* the crosshair is the pointer while the pad is in use: no second (mouse) arrow under it */
+body.gp-mode, body.gp-mode * { cursor: none !important; }
 /* the controller's prompt line along the bottom of a match (GamepadHints) */
 .mechili-gp-hints {
     display: none;

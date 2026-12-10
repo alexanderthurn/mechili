@@ -771,6 +771,9 @@ export function openControlsHelp(parent: HTMLElement): void {
         section(
             t('settings:controlsGamepad.head'),
             row(keyLabel('leftStick'), t('settings:controlsGamepad.cursor')) +
+                row(keyLabel('rightStick'), t('settings:controlsGamepad.pan')) +
+                row(`RB + ${keyLabel('rightStick')}`, t('settings:controlsGamepad.orbit')) +
+                row('LB', t('settings:controlsGamepad.views')) +
                 row('A', t('settings:controlsGamepad.click')) +
                 row('B', t('settings:controlsGamepad.cancel')) +
                 row('D-Pad', t('settings:controlsGamepad.dpad')) +
@@ -778,11 +781,9 @@ export function openControlsHelp(parent: HTMLElement): void {
                 row('X', t('settings:controlsGamepad.rotate')) +
                 row('Start', t('settings:controlsGamepad.pause')) +
                 row('Back / Select', t('settings:controlsGamepad.resetView')) +
-                row(keyLabel('rightStick'), t('settings:controlsGamepad.orbit')) +
-                row(keyLabel('bumpersStick'), t('settings:controlsGamepad.pan')) +
                 row('LT · RT', t('settings:controlsGamepad.zoom')) +
-                row('L3', t('settings:controlsGamepad.jumpBase')) +
-                row('R3', t('settings:controlsGamepad.jumpFront')) +
+                row('L3', t('settings:controlsGamepad.prevPack')) +
+                row('R3', t('settings:controlsGamepad.nextPack')) +
                 // the trackpads (Steam Controller, Deck) and any rebinding: Steam's own layout for the game
                 (steam.isAvailable()
                     ? `<p class="ch-note">${esc(t('settings:controlsGamepad.steamNote'))}</p>` +

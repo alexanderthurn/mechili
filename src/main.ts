@@ -1429,6 +1429,8 @@ function ensureMenuGamepadCursor(): void {
     // Same surface as in-match: the Pixi canvas inside the wrapper.
     menuGamepad = new GamepadCursor(app.canvas, menuGamepadRig);
     menuGamepad.onActivity = () => noteGamepadActivity();
+    // no camera in the menus: both sticks move the crosshair
+    menuGamepad.stickCursorOnly = true;
     // a name or room field chosen with the controller: Steam's on-screen keyboard
     menuGamepad.onTextField = (el) => openPadKeyboard(el);
 }

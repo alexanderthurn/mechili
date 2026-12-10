@@ -5,21 +5,28 @@
  * same face letters anyway).
  */
 
-export type PadButton = 'a' | 'b' | 'x' | 'y' | 'l3' | 'r3' | 'dpad' | 'start' | 'back' | 'lb' | 'rb' | 'lt' | 'rt';
+export type PadButton = 'a' | 'b' | 'x' | 'y' | 'l3' | 'r3' | 'dpad' | 'dup' | 'ddown' | 'dleft' | 'dright' | 'start' | 'back' | 'lb' | 'rb' | 'lt' | 'rt';
 export type PadFamily = 'xbox' | 'playstation';
 
 const GLYPHS: Record<PadFamily, Record<PadButton, string>> = {
-    xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', l3: 'L3', r3: 'R3', dpad: '✚', start: '☰', back: '⧉', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT' },
-    playstation: { a: '✕', b: '○', x: '□', y: '△', l3: 'L3', r3: 'R3', dpad: '✚', start: '☰', back: '⧉', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2' },
+    xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', l3: 'L3', r3: 'R3', dpad: '✚', dup: '▲', ddown: '▼', dleft: '◀', dright: '▶', start: '☰', back: '⧉', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT' },
+    playstation: { a: '✕', b: '○', x: '□', y: '△', l3: 'L3', r3: 'R3', dpad: '✚', dup: '▲', ddown: '▼', dleft: '◀', dright: '▶', start: '☰', back: '⧉', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2' },
 };
 
-/** the family of the first pad connected (Xbox when none or unknown) */
+let inHand: string | null = null;
+
+/** the pad last used (several can be connected at once) — its glyphs are the ones shown */
+export function notePadInHand(id: string): void {
+    inHand = id;
+}
+
+const isPlayStation = (id: string) => /054c|playstation|dualsense|dualshock|wireless controller/i.test(id);
+
+/** the family of the pad in hand, else of the first one connected (Xbox when none or unknown) */
 export function padFamily(): PadFamily {
-    for (const pad of navigator.getGamepads?.() ?? []) {
-        if (!pad?.connected) continue;
-        return /054c|playstation|dualsense|dualshock/i.test(pad.id) ? 'playstation' : 'xbox';
-    }
-    return 'xbox';
+    const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p?.connected);
+    const pad = pads.find((p) => p.id === inHand) ?? pads[0];
+    return pad && isPlayStation(pad.id) ? 'playstation' : 'xbox';
 }
 
 export function glyph(button: PadButton, family: PadFamily = padFamily()): string {

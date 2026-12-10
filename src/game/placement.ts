@@ -1285,6 +1285,11 @@ export class PlacementController {
         return this.repositioningEnabled && unit.seat === this.localSeat && this.canReposition(unit);
     }
 
+    /** your own packs on the board (not walls, towers and other buildings) */
+    ownPacks(): Unit[] {
+        return this.units.filter((u) => u.seat === this.localSeat && !u.type.structure);
+    }
+
     unitById(id: number): Unit | null {
         return this.units.find((u) => u.id === id) ?? null;
     }

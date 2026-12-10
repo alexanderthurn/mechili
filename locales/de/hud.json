@@ -275,13 +275,20 @@
   "aiThinkProgress": "Teste Pläne… ({{count}})",
   "aiThinkDone": "Pläne getestet: {{count}}. Bereit!",
   "gpButtons": "Knöpfe",
-  "gpBase": "Basis",
-  "gpFront": "Front",
   "gpZoom": "Zoom",
   "gpSelect": "Wählen / platzieren",
   "gpRotate": "Drehen",
   "gpCancel": "Abbrechen",
   "gpEndDeploy": "Halten: Aufstellung beenden",
   "gpSelectOnly": "Wählen",
-  "gpMenu": "Menü"
+  "gpMenu": "Menü",
+  "gpTurn": "+ Stick: drehen",
+  "gpPacks": "Einheit links / rechts",
+  "gpViewBehind": "Von hinten",
+  "gpViewLeft": "Von links",
+  "gpViewEnemy": "Vom Gegner",
+  "gpViewRight": "Von rechts",
+  "gpViewTop": "Von oben",
+  "gpView": "90° drehen",
+  "gpSpeed": "Tempo"
 }

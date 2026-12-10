@@ -31,7 +31,7 @@ import { CameraRig, type RigState } from '../engine/cameraRig';
 import { CAMERA_SMOOTHING_TUNING, CameraControls } from '../engine/cameraControls';
 import { BattleCamera } from './battleCamera';
 import { CameraPathRecorder, type CameraPathPlayer } from './cameraPath';
-import { GamepadCursor } from '../engine/gamepadCursor';
+import { focusablesIn, GamepadCursor } from '../engine/gamepadCursor';
 import { openPadKeyboard } from '../engine/padKeyboard';
 import { GamepadHints } from '../ui/gamepadHints';
 import { disposeScene } from '../engine/disposeScene';
@@ -550,6 +550,18 @@ const BREATH_BODY_TINT: Record<'heat' | 'fire' | 'frost' | 'acid', readonly [num
     frost: [0.72, 1.0, 1.45],
     acid: [0.75, 1.3, 0.55],
 };
+
+/** LB pressed again within this: on to the next view (else back to the view from behind) */
+const PAD_VIEW_AGAIN_MS = 1500;
+
+/** the controller's camera views in a battle (heading from your own side, round the field, then from above) */
+const PAD_VIEWS: readonly { key: string; label: string; heading: number; pitchDeg: number; zoom: number | 'max'; centre?: boolean }[] = [
+    { key: 'gpViewBehind', label: 'From behind', heading: 0, pitchDeg: 38, zoom: 110 },
+    { key: 'gpViewLeft', label: 'From the left', heading: -Math.PI / 2, pitchDeg: 28, zoom: 120 },
+    { key: 'gpViewEnemy', label: 'From the enemy', heading: Math.PI, pitchDeg: 38, zoom: 110 },
+    { key: 'gpViewRight', label: 'From the right', heading: Math.PI / 2, pitchDeg: 28, zoom: 120 },
+    { key: 'gpViewTop', label: 'From above', heading: 0, pitchDeg: 85, zoom: 'max', centre: true },
+];
 
 export class Game {
     private readonly map: BattleMap;
@@ -1675,26 +1687,51 @@ export class Game {
     }
 
     /** Escape / the topbar ☰ button: open or close the pause menu */
-    /** a side's main building on the board: its Stronghold, else its Church, else any base building */
-    private baseOf(team: 'player' | 'enemy'): Unit | null {
-        const own = [...this.baseBuildingUnits].filter((u) => u.team === team && !u.destroyed);
-        return own.find((u) => u.type.baseAnchor === 'stronghold') ?? own.find((u) => u.type.baseAnchor === 'command') ?? own[0] ?? null;
+    /** the camera view the controller's stick clicks stand at (index into PAD_VIEWS) */
+    private padView = -1;
+    /** when LB was last pressed (a second press soon after steps on through the views) */
+    private padViewAt = 0;
+
+    /** the camera views (behind, left, enemy, right, top): step back / on, or 0 = back to "behind" */
+    private padCameraView(step: 1 | -1 | 0): boolean {
+        const n = PAD_VIEWS.length;
+        this.padView = step === 0 ? 0 : this.padView < 0 ? (step > 0 ? 0 : n - 1) : (this.padView + step + n) % n;
+        const view = PAD_VIEWS[this.padView]!;
+        this.rig.glideToView({
+            heading: view.heading,
+            pitch: (view.pitchDeg * Math.PI) / 180,
+            zoom: view.zoom === 'max' ? this.rig.maxZoom * 0.8 : view.zoom,
+            at: view.centre ? { x: 0, z: 0 } : undefined,
+        });
+        this.hud.flashCinemaHint(t(`hud:${view.key}`, { defaultValue: view.label }), 1400);
+        return true;
     }
 
-    /** the controller's left stick click: the camera glides to your own base */
-    private cameraToBase(): void {
-        const base = this.baseOf('player');
-        if (!base) return;
-        this.rig.glideTo(base.world.x, base.world.z);
-    }
-
-    /** the controller's right stick click: the camera glides to the front — halfway between the two bases */
-    private cameraToFront(): void {
-        const own = this.baseOf('player');
-        const foe = this.baseOf('enemy');
-        const x = own && foe ? (own.world.x + foe.world.x) / 2 : 0;
-        const z = own && foe ? (own.world.z + foe.world.z) / 2 : 0;
-        this.rig.glideTo(x, z);
+    /** the next (or previous) movable pack from the selected one (round and round): selected, the camera on it */
+    private padNextPack(step: 1 | -1): boolean {
+        if (this.phase !== 'build' || this.watching) return false;
+        const packs = this.placement.ownPacks();
+        if (packs.length === 0) return false;
+        // left to right as the camera sees them (then near to far), so R3 steps right, L3 left
+        const right = this.rig.groundRight;
+        const fwd = this.rig.groundForward;
+        const across = (u: Unit) => u.world.x * right.x + u.world.z * right.z;
+        const ahead = (u: Unit) => u.world.x * fwd.x + u.world.z * fwd.z;
+        const list = [...packs].sort((a, b) => across(a) - across(b) || ahead(a) - ahead(b) || a.id - b.id);
+        const selected = this.placement.selectedUnit;
+        let at = selected ? list.indexOf(selected) : -1;
+        if (at < 0) {
+            // nothing of yours selected: start from the middle of the view
+            const mid = this.rig.target.x * right.x + this.rig.target.z * right.z;
+            const firstRight = list.findIndex((u) => across(u) > mid);
+            at = step > 0 ? (firstRight < 0 ? list.length : firstRight) - 1 : firstRight < 0 ? list.length : firstRight;
+        }
+        const unit = list[(((at + step) % list.length) + list.length) % list.length]!;
+        this.placement.selectUnit(unit);
+        this.rig.glideTo(unit.world.x, unit.world.z);
+        // the crosshair waits where the camera brings the pack: A picks it up
+        this.gamepad.centerCursor();
+        return true;
     }
 
     private togglePauseMenu(): void {
@@ -2210,8 +2247,31 @@ export class Game {
         this.gamepad.onMenu = () => this.togglePauseMenu();
         // Y held: End deployment (the editor's Test battle) — as its button
         this.gamepad.onEndDeploy = () => this.hud.onEndDeployment?.();
-        this.gamepad.onJumpBase = () => this.cameraToBase();
-        this.gamepad.onJumpFront = () => this.cameraToFront();
+        // the D-pad's first step with nothing focused: right into the shop (its unlock tile first),
+        // left onto the detail page or the spells, up onto End deployment; down does nothing yet
+        this.gamepad.focusStart = {
+            right: ['.shop-tile.unlock', focusablesIn('.mechili-shop-col')],
+            left: [focusablesIn('.mechili-panel'), focusablesIn('.mechili-sidebar.left')],
+            up: ['.end-deploy:not(.end-replay)'],
+        };
+        // stick clicks: the next of your packs to the left / right
+        // (in the battle: previous / next camera view)
+        // (in the battle: slower / faster)
+        this.gamepad.onPrevPack = () => this.padNextPack(-1) || this.padSpeed(-1);
+        this.gamepad.onNextPack = () => this.padNextPack(1) || this.padSpeed(1);
+        // LB: from behind again; pressed again within a moment, on through the views
+        // LB / a tap on RB: the view turns a quarter left / right
+        this.gamepad.onViewButton = (step) => this.rig.rotate((step * Math.PI) / 2);
+        // (parked — the camera views will likely move to other buttons:
+        // this.gamepad.onViewButton = (step) => {
+        //     const now = performance.now();
+        //     const again = now - this.padViewAt < PAD_VIEW_AGAIN_MS;
+        //     this.padViewAt = now;
+        //     if (again) this.padCameraView(step);
+        //     else this.padCameraView(0);
+        // };
+        // keeps the parked views compiling until they get their buttons
+        void [PAD_VIEW_AGAIN_MS, this.padViewAt, this.padCameraView];
         this.gamepad.onTextField = (el) => openPadKeyboard(el);
         this.padHints = new GamepadHints(surface.parentElement ?? document.body);
         this.gamepad.onCancel = () => {
@@ -10435,6 +10495,13 @@ export class Game {
         return true;
     }
 
+    /** the controller's stick clicks in the battle: the speed a step down / up (as the HUD's buttons) */
+    private padSpeed(direction: 1 | -1): boolean {
+        if (this.phase === 'build' && !this.watching) return false;
+        this.cycleSpeed(direction);
+        return true;
+    }
+
     private cycleSpeed(direction: number): void {
         const next = this.speedIndex + direction;
         if (next < 0 || next >= this.speedSteps.length) return;
@@ -10680,6 +10747,12 @@ export class Game {
     private buyAimWorld(): { x: number; z: number } {
         const w = this.wrapper.clientWidth;
         const h = this.wrapper.clientHeight;
+        // with the controller: as near the crosshair as there is room — unless it sits over the shop / HUD
+        if (inputMode() === 'gamepad') {
+            const p = this.gamepad.boardPoint();
+            const hit = p ? this.rig.screenToGround(p.x, p.y, w, h) : null;
+            if (hit) return { x: hit.x, z: hit.z };
+        }
         const screenY = isCompactChrome() ? h * 0.28 : h * 0.5;
         const hit = this.rig.screenToGround(w * 0.5, screenY, w, h);
         if (hit) return { x: hit.x, z: hit.z };

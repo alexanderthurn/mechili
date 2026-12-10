@@ -27,19 +27,22 @@ export class GamepadHints {
         const row = (b: PadButton | PadButton[], text: string) =>
             `<span class="gph">${(Array.isArray(b) ? b : [b]).map((x) => glyphHtml(x, family)).join('')}${text}</span>`;
         const common =
+            row('rb', t('hud:gpTurn', { defaultValue: '+ stick: turn' })) +
+            row('lb', t('hud:gpView', { defaultValue: 'View' })) +
             row('dpad', t('hud:gpButtons', { defaultValue: 'Buttons' })) +
-            row('l3', t('hud:gpBase', { defaultValue: 'Base' })) +
-            row('r3', t('hud:gpFront', { defaultValue: 'Front' })) +
             row(['lt', 'rt'], t('hud:gpZoom', { defaultValue: 'Zoom' }));
         this.el.innerHTML =
             phase === 'build'
                 ? row('a', t('hud:gpSelect', { defaultValue: 'Select / place' })) +
+                  row(['l3', 'r3'], t('hud:gpPacks', { defaultValue: 'Prev / next pack' })) +
                   row('x', t('hud:gpRotate', { defaultValue: 'Rotate' })) +
                   row('b', t('hud:gpCancel', { defaultValue: 'Cancel' })) +
                   common +
                   row('y', t('hud:gpEndDeploy', { defaultValue: 'Hold: End deployment' }))
                 : phase === 'battle'
-                  ? row('a', t('hud:gpSelectOnly', { defaultValue: 'Select' })) + common + row('start', t('hud:gpMenu', { defaultValue: 'Menu' }))
+                  ? row('a', t('hud:gpSelectOnly', { defaultValue: 'Select' })) +
+                    row(['l3', 'r3'], t('hud:gpSpeed', { defaultValue: 'Speed' })) +
+                    common + row('start', t('hud:gpMenu', { defaultValue: 'Menu' }))
                   : '';
         this.el.hidden = phase === 'none';
         refreshGlyphs();

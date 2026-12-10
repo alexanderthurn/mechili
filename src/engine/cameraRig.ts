@@ -143,6 +143,23 @@ export class CameraRig {
         this.clampDesired();
     }
 
+    /**
+     * Glides to a view: heading relative to the side's own heading (0 = from behind your lines),
+     * pitch and zoom; `at` also moves the target. The turn takes the short way round.
+     */
+    glideToView(view: { heading: number; pitch: number; zoom: number; at?: { x: number; z: number } }): void {
+        const goal = this.baseHeading + view.heading;
+        const delta = goal - this.desired.heading;
+        this.desired.heading += delta - Math.round(delta / (Math.PI * 2)) * Math.PI * 2;
+        this.desired.pitch = MathUtils.clamp(view.pitch, this.minPitch, this.maxPitch);
+        this.desired.zoom = MathUtils.clamp(view.zoom, this.minZoom, this.maxZoom);
+        if (view.at) {
+            this.desired.x = view.at.x;
+            this.desired.z = view.at.z;
+        }
+        this.clampDesired();
+    }
+
     /** Zooms by a factor while keeping the ground point under the cursor fixed. */
     zoomAt(factor: number, screenX: number, screenY: number): void {
         // both points on the DESIRED camera: measuring "before" on the live one put the
