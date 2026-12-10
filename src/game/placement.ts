@@ -1285,7 +1285,27 @@ export class PlacementController {
         return this.repositioningEnabled && unit.seat === this.localSeat && this.canReposition(unit);
     }
 
-    /** a click selecting one of your packs picks it up at once (the controller in hand) */
+    /**
+     * Right click on a pack: select it without picking it up (a left click picks it up at once).
+     * False when nothing selectable is under the pointer, or something rides it already.
+     */
+    selectOnlyAtPointer(): boolean {
+        const at = this.pointer;
+        if (!at || !this.enabled || this.inputLocked || this.pendingType || this.pointerCarries) return false;
+        const unit = this.pickUnitAt(at.x, at.y);
+        if (!unit || unit.destroyed || !(unit.team === 'player' || this.enemyIntelVisible(unit))) return false;
+        if (this.selectedUnit === unit && this.selectedGroup.length === 0) return true;
+        const previous = this.selectedUnit;
+        this.restoreSelectedView();
+        this.selectedUnit = unit;
+        this.selectedGroup = [];
+        this.rectFormation = false;
+        this.carryingSelected = false;
+        this.onSelect?.(unit, previous);
+        return true;
+    }
+
+    /** a left click selecting one of your packs picks it up at once (mouse and controller; not touch) */
     selectPicksUp: (() => boolean) | null = null;
 
     /** your own packs on the board (not walls, towers and other buildings) */
@@ -3081,8 +3101,8 @@ export class PlacementController {
                 this.selectedUnit = clicked;
                 this.selectedGroup = [];
                 this.rectFormation = false;
-                // first click only selects — with the controller it picks the pack up as well
-                // (no second press to move it)
+                // the first click picks the pack up as well (mouse, controller — touch has its Move
+                // button); a right click only selects
                 this.carryingSelected = !!this.selectPicksUp?.() && this.isMovable(clicked);
             }
             this.onSelect?.(clicked, previouslySelected);

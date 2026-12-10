@@ -2277,8 +2277,8 @@ export class Game {
         this.gamepad = new GamepadCursor(surface, this.rig);
         if (matchIntro) this.gamepad.enabled = false;
         this.gamepad.onActivity = () => noteGamepadActivity();
-        // with the controller one A on a pack selects and picks it up (the mouse clicks twice)
-        this.placement.selectPicksUp = () => inputMode() === 'gamepad';
+        // one left click / A on a pack selects and picks it up (a right click only selects)
+        this.placement.selectPicksUp = () => inputMode() !== 'touch';
         this.gamepad.onRotate = () => this.placement.rotateSelected();
         this.gamepad.onMenu = () => this.togglePauseMenu();
         // Y held: End deployment (the editor's Test battle) — as its button
@@ -2323,6 +2323,8 @@ export class Game {
         this.padHints = new GamepadHints(surface.parentElement ?? document.body);
         this.gamepad.onCancel = () => {
             if (this.cancelTacticPlacement()) return;
+            // on a pack: select it without picking it up (the left click picks it up)
+            if (this.phase === 'build' && !this.watching && this.placement.selectOnlyAtPointer()) return;
             this.placement.deselect();
             this.selectedActor = null;
             this.armedItem = null;
