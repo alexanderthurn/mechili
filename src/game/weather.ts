@@ -430,6 +430,14 @@ export function sceneIndexForRound(round: number, plan: SeasonsPlan): number {
             return wrap(plan.pick + step);
         case 'randomSeason':
             return SEASON_SCENE[SEASON_CYCLE[plan.pick % SEASON_CYCLE.length]!];
+        case 'fourRoundSeasons':
+            // four rounds a season, from spring
+            return SEASON_SCENE[SEASON_CYCLE[Math.floor(step / 4) % SEASON_CYCLE.length]!];
+        case 'alternateWinter': {
+            // round 1 the match's green season, round 2 deep winter, and so on
+            const green: Season[] = ['spring', 'summer', 'autumn'];
+            return SEASON_SCENE[step % 2 === 1 ? 'winter' : green[plan.pick % green.length]!];
+        }
         default:
             return SEASON_SCENE[plan.mode];
     }

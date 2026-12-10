@@ -73,11 +73,12 @@ class GrowingHorde extends HordeAlgorithm {
 
 export const DEFAULT_HORDE_PRESET_ID = 'off';
 
+// Low / Medium / High at 70 % of their first steps (50 / 100 / 150, weakened 2026-12-10); Ultra unchanged
 export const HORDE_ALGORITHMS: readonly HordeAlgorithm[] = [
     new OffHorde(),
-    new GrowingHorde('low', 50, () => t('settings:hordeLow', { income: 50, defaultValue: 'Low — income +50 every round' })),
-    new GrowingHorde('medium', 100, () => t('settings:hordeMedium', { income: 100, defaultValue: 'Medium — income +100 every round' })),
-    new GrowingHorde('high', 150, () => t('settings:hordeHigh', { income: 150, defaultValue: 'High — income +150 every round' })),
+    new GrowingHorde('low', 35, () => t('settings:hordeLow', { income: 35, defaultValue: 'Low — income +35 every round' })),
+    new GrowingHorde('medium', 70, () => t('settings:hordeMedium', { income: 70, defaultValue: 'Medium — income +70 every round' })),
+    new GrowingHorde('high', 105, () => t('settings:hordeHigh', { income: 105, defaultValue: 'High — income +105 every round' })),
     new GrowingHorde('ultra', 200, () => t('settings:hordeUltra', { income: 200, defaultValue: 'Ultra — income +200 every round' })),
 ];
 

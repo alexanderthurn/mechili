@@ -5,6 +5,7 @@ import {
     CAMERA_SMOOTHING_LEVELS,
     detectGraphicsPreset,
     GRAPHICS_PRESET_IDS,
+    PACK_PICKUPS,
     prefs,
     resetSettingsStorage,
     updatePrefs,
@@ -60,11 +61,12 @@ export function openSettings(parent: HTMLElement): void {
     // (opened from pause) looks fine but nothing inside is clickable.
     overlay.style.pointerEvents = 'auto';
 
-    type SettingsTab = 'general' | 'audio' | 'graphics';
+    type SettingsTab = 'general' | 'audio' | 'graphics' | 'input';
     const TAB_KEYS: Record<SettingsTab, string> = {
         general: 'settings:general',
         audio: 'settings:audio',
         graphics: 'settings:graphics',
+        input: 'settings:input',
     };
 
     const paintChrome = (): void => {
@@ -86,6 +88,12 @@ export function openSettings(parent: HTMLElement): void {
             opt.textContent = t(`settings:smoothing.${opt.value}`);
         }
         overlay.querySelector('[data-act="controls-help"]')!.textContent = t('settings:controlsHelp');
+        overlay.querySelector('.s-pickup-label')!.textContent = t('settings:packPickup', { defaultValue: 'Move a pack' });
+        for (const opt of overlay.querySelectorAll<HTMLOptionElement>('.s-pickup option')) {
+            opt.textContent = t(`settings:packPickupMode.${opt.value}`, {
+                defaultValue: opt.value === 'fast' ? 'Fast (one click)' : 'Classic (double click)',
+            });
+        }
         overlay.querySelector('.s-chat-head')!.textContent = t('settings:chat');
         overlay.querySelector('.s-combat-text')!.textContent = t('settings:combatChat');
         overlay.querySelector('.s-audio-mute-text')!.textContent = t('settings:audioMuted');
@@ -218,6 +226,7 @@ export function openSettings(parent: HTMLElement): void {
         `<button type="button" class="s-tab active" role="tab" data-tab="general" aria-selected="true"></button>` +
         `<button type="button" class="s-tab" role="tab" data-tab="audio" aria-selected="false"></button>` +
         `<button type="button" class="s-tab" role="tab" data-tab="graphics" aria-selected="false"></button>` +
+        `<button type="button" class="s-tab" role="tab" data-tab="input" aria-selected="false"></button>` +
         `</div>` +
         `<div class="s-body">` +
         `<div class="s-panel" data-panel="general" role="tabpanel">` +
@@ -270,6 +279,13 @@ export function openSettings(parent: HTMLElement): void {
         `<label class="s-row s-audio-slider"><span class="s-sfx-vol-label"></span> <input type="range" class="s-sfx-vol" min="0" max="100" step="1" /></label>` +
         `<label class="s-row s-audio-slider"><span class="s-music-vol-label"></span> <input type="range" class="s-music-vol" min="0" max="100" step="1" /></label>` +
         `<label class="s-row s-audio-slider"><span class="s-ui-vol-label"></span> <input type="range" class="s-ui-vol" min="0" max="100" step="1" /></label>` +
+        `</section>` +
+        `</div>` +
+        `<div class="s-panel" data-panel="input" role="tabpanel" hidden>` +
+        `<section class="s-section">` +
+        `<label class="s-row"><span class="s-pickup-label"></span> <select class="s-pickup">` +
+        PACK_PICKUPS.map((id) => `<option value="${id}"></option>`).join('') +
+        `</select></label>` +
         `</section>` +
         `</div>` +
         `<div class="s-panel" data-panel="graphics" role="tabpanel" hidden>` +
@@ -423,6 +439,7 @@ export function openSettings(parent: HTMLElement): void {
     const langSel = overlay.querySelector<HTMLSelectElement>('.s-lang')!;
     const shakeSel = overlay.querySelector<HTMLSelectElement>('.s-shake')!;
     const smoothSel = overlay.querySelector<HTMLSelectElement>('.s-smooth')!;
+    const pickupSel = overlay.querySelector<HTMLSelectElement>('.s-pickup')!;
     const scenery = overlay.querySelector<HTMLSelectElement>('.s-scenery')!;
     const ground = overlay.querySelector<HTMLSelectElement>('.s-ground')!;
     const fire = overlay.querySelector<HTMLSelectElement>('.s-fire')!;
@@ -464,6 +481,7 @@ export function openSettings(parent: HTMLElement): void {
         langSel.value = p.language;
         shakeSel.value = p.cameraShake;
         smoothSel.value = p.cameraSmoothing;
+        pickupSel.value = p.packPickup;
         scenery.value = p.scenery;
         ground.value = p.groundEffects;
         fire.value = p.fireVfx;
@@ -559,6 +577,9 @@ export function openSettings(parent: HTMLElement): void {
     combat.addEventListener('change', () => updatePrefs({ combatChat: combat.checked }));
     shakeSel.addEventListener('change', () => {
         updatePrefs({ cameraShake: shakeSel.value as Prefs['cameraShake'] });
+    });
+    pickupSel.addEventListener('change', () => {
+        updatePrefs({ packPickup: pickupSel.value as Prefs['packPickup'] });
     });
     smoothSel.addEventListener('change', () => {
         updatePrefs({ cameraSmoothing: smoothSel.value as Prefs['cameraSmoothing'] });

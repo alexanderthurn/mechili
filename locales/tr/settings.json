@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Rastgele yıl",
     "year": "Yıl",
+    "fourRoundSeasons": "Mevsimler, her biri 4 tur",
+    "alternateWinter": "Her iki turda bir kış",
     "randomSeason": "Rastgele mevsim",
     "spring": "İlkbahar",
     "summer": "Yaz",

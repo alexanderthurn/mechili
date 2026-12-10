@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "무작위 한 해",
     "year": "한 해",
+    "fourRoundSeasons": "계절별 4라운드",
+    "alternateWinter": "한 라운드 걸러 겨울",
     "randomSeason": "무작위 계절",
     "spring": "봄",
     "summer": "여름",

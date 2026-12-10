@@ -224,8 +224,7 @@
     "orbit": "Turn and tilt the view",
     "views": "Turn the view a quarter left (tap RB: right)",
     "pan": "Move over the map",
-    "zoom": "Zoom (toward the middle of the view)"
-,
+    "zoom": "Zoom (toward the middle of the view)",
     "prevPack": "Your next pack to the left (battle: slower)",
     "nextPack": "Your next pack to the right (battle: faster)",
     "swapPads": "Swap the trackpads (left: cursor, right: camera)",
@@ -308,6 +307,8 @@
   "seasons": {
     "randomYear": "Random year",
     "year": "Year",
+    "fourRoundSeasons": "Seasons, 4 rounds each",
+    "alternateWinter": "Winter every other round",
     "randomSeason": "Random season",
     "spring": "Spring",
     "summer": "Summer",
@@ -326,5 +327,11 @@
     "ai": "AI",
     "openSourceTitle": "Open Source",
     "support": "Enjoying Melodan? Buy it on {{steam}} to support its development."
+  },
+  "input": "Input",
+  "packPickup": "Move a pack",
+  "packPickupMode": {
+    "fast": "Fast (one click)",
+    "classic": "Classic (double click)"
   }
 }

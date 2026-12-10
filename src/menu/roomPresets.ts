@@ -59,7 +59,8 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
             commanderHpFactor: 1,
             fixedSideHp: null,
             walls: 'normal',
-            postedUnits: 'normal',
+            // the archers on walls and buildings only defend (they don't score, take no buy)
+            postedUnits: 'passive',
             seasons: 'randomSeason',
             terrainShape: 'standard',
         },

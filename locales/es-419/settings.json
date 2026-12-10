@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Año aleatorio",
     "year": "Año",
+    "fourRoundSeasons": "Estaciones, 4 rondas cada una",
+    "alternateWinter": "Invierno cada dos rondas",
     "randomSeason": "Estación aleatoria",
     "spring": "Primavera",
     "summer": "Verano",

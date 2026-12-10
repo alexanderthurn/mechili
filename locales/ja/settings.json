@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "ランダムな一年",
     "year": "一年",
+    "fourRoundSeasons": "季節ごとに4ラウンド",
+    "alternateWinter": "1ラウンドおきに冬",
     "randomSeason": "ランダムな季節",
     "spring": "春",
     "summer": "夏",

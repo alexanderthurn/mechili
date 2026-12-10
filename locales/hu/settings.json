@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Véletlen év",
     "year": "Év",
+    "fourRoundSeasons": "Évszakok, egyenként 4 kör",
+    "alternateWinter": "Minden második kör tél",
     "randomSeason": "Véletlen évszak",
     "spring": "Tavasz",
     "summer": "Nyár",

@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Năm ngẫu nhiên",
     "year": "Cả năm",
+    "fourRoundSeasons": "Các mùa, mỗi mùa 4 vòng",
+    "alternateWinter": "Mùa đông cách một vòng",
     "randomSeason": "Mùa ngẫu nhiên",
     "spring": "Xuân",
     "summer": "Hạ",

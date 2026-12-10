@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Tilfældigt år",
     "year": "År",
+    "fourRoundSeasons": "Årstider, 4 runder hver",
+    "alternateWinter": "Vinter hver anden runde",
     "randomSeason": "Tilfældig årstid",
     "spring": "Forår",
     "summer": "Sommer",

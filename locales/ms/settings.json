@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Tahun rawak",
     "year": "Setahun",
+    "fourRoundSeasons": "Musim, 4 pusingan setiap satu",
+    "alternateWinter": "Musim sejuk setiap dua pusingan",
     "randomSeason": "Musim rawak",
     "spring": "Bunga",
     "summer": "Panas",

@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "An aleatoriu",
     "year": "An",
+    "fourRoundSeasons": "Anotimpuri, câte 4 runde",
+    "alternateWinter": "Iarnă din două în două runde",
     "randomSeason": "Anotimp aleatoriu",
     "spring": "Primăvară",
     "summer": "Vară",

@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Satunnainen vuosi",
     "year": "Vuosi",
+    "fourRoundSeasons": "Vuodenajat, 4 kierrosta kukin",
+    "alternateWinter": "Talvi joka toinen kierros",
     "randomSeason": "Satunnainen vuodenaika",
     "spring": "Kevät",
     "summer": "Kesä",

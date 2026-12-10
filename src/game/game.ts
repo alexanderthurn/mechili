@@ -2278,7 +2278,8 @@ export class Game {
         if (matchIntro) this.gamepad.enabled = false;
         this.gamepad.onActivity = () => noteGamepadActivity();
         // one left click / A on a pack selects and picks it up (a right click only selects)
-        this.placement.selectPicksUp = () => inputMode() !== 'touch';
+        // (Settings → Input: 'classic' keeps the two clicks)
+        this.placement.selectPicksUp = () => inputMode() !== 'touch' && prefs().packPickup === 'fast';
         this.gamepad.onRotate = () => this.placement.rotateSelected();
         this.gamepad.onMenu = () => this.togglePauseMenu();
         // Y held: End deployment (the editor's Test battle) — as its button

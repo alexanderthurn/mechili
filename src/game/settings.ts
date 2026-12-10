@@ -637,6 +637,7 @@ export function wallsModeName(mode: WallsMode): string {
  */
 export type PostedUnitsMode = 'normal' | 'passive' | 'passiveCheap';
 export const POSTED_UNITS_MODES: readonly PostedUnitsMode[] = ['normal', 'passive', 'passiveCheap'];
+/** what an omitted value means (old saves, replays, scenarios) — the menu's default is the Standard preset's */
 export const DEFAULT_POSTED_UNITS_MODE: PostedUnitsMode = 'normal';
 
 export function postedUnitsModeOption(raw: unknown): PostedUnitsMode {
@@ -648,6 +649,8 @@ export function seasonsModeName(mode: SeasonsMode): string {
     const fallback = {
         randomYear: 'Random year',
         year: 'Year',
+        fourRoundSeasons: 'Seasons, 4 rounds each',
+        alternateWinter: 'Winter every other round',
         randomSeason: 'Random season',
         spring: 'Spring',
         summer: 'Summer',

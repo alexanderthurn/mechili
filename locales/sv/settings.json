@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Slumpat år",
     "year": "År",
+    "fourRoundSeasons": "Årstider, 4 rundor var",
+    "alternateWinter": "Vinter varannan runda",
     "randomSeason": "Slumpad årstid",
     "spring": "Vår",
     "summer": "Sommar",

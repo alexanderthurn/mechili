@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Losowy rok",
     "year": "Rok",
+    "fourRoundSeasons": "Pory roku, po 4 rundy",
+    "alternateWinter": "Zima co drugą rundę",
     "randomSeason": "Losowa pora roku",
     "spring": "Wiosna",
     "summer": "Lato",

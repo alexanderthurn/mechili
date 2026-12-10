@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "随机年份",
     "year": "全年",
+    "fourRoundSeasons": "四季，每季4回合",
+    "alternateWinter": "每隔一回合冬季",
     "randomSeason": "随机季节",
     "spring": "春",
     "summer": "夏",

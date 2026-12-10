@@ -223,8 +223,7 @@
     "orbit": "Ansicht drehen und neigen",
     "views": "Ansicht um 90° nach links drehen (RB antippen: rechts)",
     "pan": "Über die Karte bewegen",
-    "zoom": "Zoomen (zur Bildmitte)"
-,
+    "zoom": "Zoomen (zur Bildmitte)",
     "prevPack": "Deine nächste Einheit links (Kampf: langsamer)",
     "nextPack": "Deine nächste Einheit rechts (Kampf: schneller)",
     "swapPads": "Trackpads tauschen (links: Cursor, rechts: Kamera)",
@@ -308,6 +307,8 @@
   "seasons": {
     "randomYear": "Zufälliges Jahr",
     "year": "Jahr",
+    "fourRoundSeasons": "Jahreszeiten, je 4 Runden",
+    "alternateWinter": "Jede zweite Runde Winter",
     "randomSeason": "Zufällige Jahreszeit",
     "spring": "Frühling",
     "summer": "Sommer",
@@ -326,5 +327,11 @@
     "ai": "KI",
     "openSourceTitle": "Open Source",
     "support": "Gefällt dir Melodan? Kauf es auf {{steam}} und unterstütze damit die Entwicklung."
+  },
+  "input": "Eingabe",
+  "packPickup": "Einheit bewegen",
+  "packPickupMode": {
+    "fast": "Schnell (ein Klick)",
+    "classic": "Klassisch (Doppelklick)"
   }
 }

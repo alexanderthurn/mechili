@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Náhodný rok",
     "year": "Rok",
+    "fourRoundSeasons": "Roční období, každé 4 kola",
+    "alternateWinter": "Zima každé druhé kolo",
     "randomSeason": "Náhodné období",
     "spring": "Jaro",
     "summer": "Léto",

@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Случайна година",
     "year": "Година",
+    "fourRoundSeasons": "Сезони, по 4 рунда",
+    "alternateWinter": "Зима през рунд",
     "randomSeason": "Случаен сезон",
     "spring": "Пролет",
     "summer": "Лято",

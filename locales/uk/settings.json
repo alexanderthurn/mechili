@@ -298,6 +298,8 @@
   "seasons": {
     "randomYear": "Випадковий рік",
     "year": "Рік",
+    "fourRoundSeasons": "Пори року, по 4 раунди",
+    "alternateWinter": "Зима через раунд",
     "randomSeason": "Випадкова пора року",
     "spring": "Весна",
     "summer": "Літо",
