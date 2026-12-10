@@ -93,6 +93,18 @@ Not done, on purpose:
   two official layouts (normal / mirrored) give the choice.
 - Radial tactics menu, snapping to units, stepping through your own units: after the first test.
 
+## Steam Input API (2026-12-10, in code, untested)
+
+- Actions in `src/engine/steamInputManifest.ts` (one set "Play": sticks `cursor`/`camera`,
+  trackpads `cursor_pad`/`camera_pad` as mouse, triggers `zoom_in`/`zoom_out`, buttons laid out as
+  the standard pad's); `steamInput.ts` hands them to Steam (steam-electron-build `steam.input`)
+  and reads them as one more pad for GamepadCursor, plus the trackpads' movement.
+- Right pad = cursor, left pad = grab the camera; "Swap the trackpads" in Settings → Controls.
+- Haptic ticks on D-pad steps and when the crosshair reaches a button.
+- Off with `localStorage.mechiliSteamInput = '0'`.
+- Needs: the official binding for these actions, made in Steam's configurator and set as the
+  default in Steamworks — until then a Steam Controller does nothing in the game.
+
 ## Open
 
 - The default trackpad split, after he has tried the controller.

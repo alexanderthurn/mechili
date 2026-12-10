@@ -24,6 +24,8 @@ const isPlayStation = (id: string) => /054c|playstation|dualsense|dualshock|wire
 
 /** the family of the pad in hand, else of the first one connected (Xbox when none or unknown) */
 export function padFamily(): PadFamily {
+    // Steam Input (Steam Controller, Deck): A/B/X/Y
+    if (inHand === 'Steam Input') return 'xbox';
     const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p?.connected);
     const pad = pads.find((p) => p.id === inHand) ?? pads[0];
     return pad && isPlayStation(pad.id) ? 'playstation' : 'xbox';

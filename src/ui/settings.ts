@@ -786,7 +786,8 @@ export function openControlsHelp(parent: HTMLElement): void {
                 row('R3', t('settings:controlsGamepad.nextPack')) +
                 // the trackpads (Steam Controller, Deck) and any rebinding: Steam's own layout for the game
                 (steam.isAvailable()
-                    ? `<p class="ch-note">${esc(t('settings:controlsGamepad.steamNote'))}</p>` +
+                    ? `<label class="s-row"><input type="checkbox" data-act="swap-pads"${prefs().swapTrackpads ? ' checked' : ''} /> ${esc(t('settings:controlsGamepad.swapPads'))}</label>` +
+                      `<p class="ch-note">${esc(t('settings:controlsGamepad.steamNote'))}</p>` +
                       `<button type="button" class="m-btn-bronze" data-act="steam-pad">${esc(t('settings:controlsGamepad.steamLayout'))}</button>`
                     : ''),
         ) +
@@ -824,6 +825,10 @@ export function openControlsHelp(parent: HTMLElement): void {
         const target = e.target as HTMLElement;
         if (target === overlay || target.closest('[data-act="close"]')) close();
         if (target.closest('[data-act="steam-pad"]')) void steam.openControllerConfig();
+    });
+    overlay.addEventListener('change', (e) => {
+        const box = (e.target as HTMLElement).closest<HTMLInputElement>('[data-act="swap-pads"]');
+        if (box) updatePrefs({ swapTrackpads: box.checked });
     });
     window.addEventListener('keydown', onKey, true);
     parent.appendChild(overlay);

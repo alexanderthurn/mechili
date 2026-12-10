@@ -1,3 +1,4 @@
+import { steamInput, type PadLike } from './steamInput';
 import { setPadHover } from './padHover';
 import { notePadInHand } from './gamepadGlyphs';
 import type { CameraRig } from './cameraRig';
@@ -6,6 +7,10 @@ const DEADZONE = 0.18;
 const CURSOR_SPEED = 950; // px/s at full stick deflection (quadratic response)
 const ORBIT_SPEED = 2.2; // rad/s, right stick fully over while RB is held
 const PITCH_SPEED = 1.4;
+/** crosshair pixels per trackpad pixel (Steam Input's cursor pad) */
+const TRACKPAD_CURSOR = 1;
+/** world units per trackpad pixel, per unit of zoom (the camera pad's grab) */
+const TRACKPAD_CAMERA = 0.0025;
 /** RB released within this without turning: a tap */
 const RB_TAP_MS = 350;
 const ZOOM_SPEED = 1.6; // exp factor/s at full trigger
@@ -105,6 +110,8 @@ export class GamepadCursor {
     private yFired = false;
     /** where the real mouse last stood (screen px) */
     private lastMouse: { x: number; y: number } | null = null;
+    /** the button under the crosshair last frame (a new one ticks) */
+    private lastButton: Element | null = null;
     /** the focused control's kind and where it stood (to find it again after a re-render) */
     private focusAt: { key: string; x: number; y: number } | null = null;
     /** RB: when it went down, and whether the right stick turned the view meanwhile (then it's no tap) */
@@ -163,7 +170,13 @@ export class GamepadCursor {
         }
         // every pad connected counts (a Steam Controller and a PlayStation pad side by side):
         // buttons from any of them, each stick axis from whichever pushes it furthest
-        const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p?.connected);
+        // (and the Steam Controller / Deck through Steam Input, laid out as one more pad)
+        steamInput.tick();
+        const pads: PadLike[] = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p?.connected);
+        const steamPad = steamInput.pad();
+        if (steamPad) pads.push(steamPad);
+        // the trackpads (Steam Input): the cursor pad moves the crosshair, the camera pad grabs the board
+        const trackpads = steamInput.takeDeltas();
         if (pads.length === 0) {
             if (this.pointerDown) this.releasePointer();
             if (this.visible) this.hide();
@@ -215,7 +228,11 @@ export class GamepadCursor {
             ry !== 0 ||
             lt > 0.05 ||
             rt > 0.05 ||
-            pressed.some(Boolean);
+            pressed.some(Boolean) ||
+            trackpads.cursorX !== 0 ||
+            trackpads.cursorY !== 0 ||
+            trackpads.cameraX !== 0 ||
+            trackpads.cameraY !== 0;
         const now = performance.now();
         if (active) {
             this.lastActivity = now;
@@ -239,8 +256,11 @@ export class GamepadCursor {
             }
         }
         // quadratic response: precise when nudged, fast when slammed
-        const nx = this.x + curX * Math.abs(curX) * speed * dtSeconds;
-        const ny = this.y + curY * Math.abs(curY) * speed * dtSeconds;
+        // (a trackpad moves it like a mouse; in the menus the camera pad does too)
+        const padX = trackpads.cursorX + (this.stickCursorOnly ? trackpads.cameraX : 0);
+        const padY = trackpads.cursorY + (this.stickCursorOnly ? trackpads.cameraY : 0);
+        const nx = this.x + curX * Math.abs(curX) * speed * dtSeconds + padX * TRACKPAD_CURSOR;
+        const ny = this.y + curY * Math.abs(curY) * speed * dtSeconds + padY * TRACKPAD_CURSOR;
         const cx = Math.min(Math.max(nx, 0), rect.width);
         const cy = Math.min(Math.max(ny, 0), rect.height);
         if (cx !== this.x || cy !== this.y) {
@@ -253,6 +273,16 @@ export class GamepadCursor {
             this.surface.dispatchEvent(
                 this.pointerEvent('pointermove', rect, this.pointerDown ? 1 : 0),
             );
+        }
+
+        // the camera trackpad: grab the board and drag it (with Steam's trackball, it glides on)
+        if (!this.cameraLocked && !this.stickCursorOnly && (trackpads.cameraX !== 0 || trackpads.cameraY !== 0)) {
+            const k = this.rig.zoom * TRACKPAD_CAMERA;
+            const fwd = this.rig.groundForward;
+            const right = this.rig.groundRight;
+            const dx = trackpads.cameraX;
+            const dy = trackpads.cameraY;
+            this.rig.pan((-right.x * dx + fwd.x * dy) * k, (-right.z * dx + fwd.z * dy) * k);
         }
 
         // RB held: the right stick turns the view (left/right) and tilts it (up/down)
@@ -331,6 +361,10 @@ export class GamepadCursor {
         const x = rect.left + this.x;
         const y = rect.top + this.y;
         const under = document.elementFromPoint(x, y);
+        // the crosshair reaching a button: a haptic tick
+        const button = under?.closest(CLICKABLE) ?? null;
+        if (button && button !== this.lastButton) steamInput.haptic('right', 0.15);
+        this.lastButton = button;
         // the board itself hovers through the surface's pointermove (3D picking)
         setPadHover(under && under !== this.surface && !(under instanceof HTMLCanvasElement) ? under : null, x, y);
     }
@@ -348,6 +382,7 @@ export class GamepadCursor {
         this.focused?.classList.remove('gp-focus');
         this.focused = el;
         if (!el) return;
+        steamInput.haptic('left', 0.2); // a tick per step (Steam Controller / Deck)
         el.classList.add('gp-focus');
         el.focus({ preventScroll: true });
         el.scrollIntoView({ block: 'nearest', inline: 'nearest' });

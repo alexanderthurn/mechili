@@ -228,7 +228,8 @@
 ,
     "prevPack": "Your next pack to the left (battle: slower)",
     "nextPack": "Your next pack to the right (battle: faster)",
-    "steamNote": "Trackpads (Steam Controller, Steam Deck) and your own button layout: set in Steam's controller layout for Melodan — e.g. swap which trackpad moves the cursor.",
+    "swapPads": "Swap the trackpads (left: cursor, right: camera)",
+    "steamNote": "Steam Controller and Steam Deck: the right trackpad moves the cursor, the left one grabs the camera (swap above). Buttons can be rebound in Steam's controller layout for Melodan.",
     "steamLayout": "Controller layout (Steam)"
   },
   "debugHelp": {

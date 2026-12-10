@@ -227,7 +227,8 @@
 ,
     "prevPack": "Deine nächste Einheit links (Kampf: langsamer)",
     "nextPack": "Deine nächste Einheit rechts (Kampf: schneller)",
-    "steamNote": "Trackpads (Steam Controller, Steam Deck) und eigene Tastenbelegung: in Steams Controller-Layout für Melodan — z. B. tauschen, welches Trackpad den Cursor bewegt.",
+    "swapPads": "Trackpads tauschen (links: Cursor, rechts: Kamera)",
+    "steamNote": "Steam Controller und Steam Deck: Das rechte Trackpad bewegt den Cursor, das linke greift die Kamera (oben tauschbar). Tasten lassen sich in Steams Controller-Layout für Melodan neu belegen.",
     "steamLayout": "Controller-Layout (Steam)"
   },
   "debugHelp": {

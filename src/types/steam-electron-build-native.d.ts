@@ -34,6 +34,19 @@ declare module 'steam-electron-build/native' {
         isBigPicture(): Promise<boolean>;
         /** Steam's controller configurator for this game; false outside Steam */
         openControllerConfig(): Promise<boolean>;
+        /** Steam Input API: controllers read through the game's actions */
+        input: {
+            init(opts: { manifest: string; actionSet: string; digital: string[]; analog: string[] }): Promise<boolean>;
+            /** the state since the last poll; null before init */
+            poll(): Promise<{
+                controllers: number;
+                digital: Record<string, boolean>;
+                analog: Record<string, { x: number; y: number }>;
+                deltas: Record<string, { x: number; y: number }>;
+            } | null>;
+            haptic(side: 'left' | 'right' | 'both', intensity: number): Promise<void>;
+            bindingPanel(): Promise<boolean>;
+        };
         /** Electron ≥1.9: friends-list presence. A lobbyId gives friends a Join Game button. */
         setPresence(presence: {
             status?: string;

@@ -73,6 +73,8 @@ export interface Prefs {
     uiVolume: number;
     /** Spoken unit + commander VO (select, death, pick, win). Off = silence those only. */
     voicesEnabled: boolean;
+    /** Steam Controller / Deck: the left trackpad moves the cursor, the right one the camera (default: the other way) */
+    swapTrackpads: boolean;
     /** Language of the spoken lines, independent of the UI language (English until the dubs match its variety). */
     voiceLanguage: VoiceLanguage;
     /**
@@ -370,6 +372,7 @@ const DEFAULTS: Prefs = {
     musicVolume: 0.7,
     uiVolume: 1,
     voicesEnabled: true,
+    swapTrackpads: false,
     voiceLanguage: 'en',
     ...GRAPHICS_PRESETS.medium,
     controlScheme: 'auto',
@@ -757,6 +760,7 @@ const SANITIZERS: Partial<Record<keyof Prefs, Sanitizer>> = {
     musicVolume: asUnitInterval(),
     uiVolume: asUnitInterval(),
     voicesEnabled: asBool,
+    swapTrackpads: asBool,
     voiceLanguage: asWord(VOICE_LANGUAGES),
     debugOverlay: asBool,
     renderDeadUnits: asBool,
