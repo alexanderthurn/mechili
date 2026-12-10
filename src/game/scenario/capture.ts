@@ -97,7 +97,9 @@ export function captureScene(
     }
     // a wall's manned posts travel with the wall (its archers are skipped below)
     // (a carrier's riders too — the oliphant's basket, UnitType.mount)
-    const postsOf = (unit: Unit) => (unit.type.wall || unit.type.mount ? all.filter((u) => u.hostUnitId === unit.id).length : 0);
+    // a wall's walkway, a carrier's basket, a bought tower's top (garrison): its posted units
+    const postsOf = (unit: Unit) =>
+        unit.type.wall || unit.type.mount || unit.type.garrison ? all.filter((u) => u.hostUnitId === unit.id).length : 0;
     for (const unit of all) {
         // wave packs and one-battle summons leave the board; posted archers are their building's garrison
         if (unit.consumed || unit.summoned || unit.hostUnitId !== null) continue;

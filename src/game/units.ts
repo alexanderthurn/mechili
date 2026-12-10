@@ -2406,7 +2406,8 @@ export class Unit {
         const base = this.type.meshScale;
         // a wall keeps its length and depth (it must match its footprint); see visualHeightScale
         if (this.type.wall) return base;
-        if (this.type.structure && !this.type.extra) {
+        // base buildings, and the tower bought at the walls (an extra with a garrison)
+        if (this.type.structure && (!this.type.extra || this.type.garrison)) {
             // +5% per level above 1 → L5 ≈ 1.2× (tower upgrade max)
             return base * (1 + (level - 1) * this.levelGrowth);
         }

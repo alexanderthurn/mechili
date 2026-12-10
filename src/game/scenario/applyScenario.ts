@@ -98,12 +98,14 @@ export function applyScenario(host: ScenarioHost, def: ScenarioDef): AppliedScen
             if (placed.level > 1) setLevel(unit, placed.level);
             // after the level: the posts stand on its walkway's (level) height
             const posts = type.wall?.posts;
-            const postedId = posts?.unitTypeId ?? type.mount?.unitTypeId;
+            const postedId = posts?.unitTypeId ?? type.mount?.unitTypeId ?? type.garrison?.unitTypeId;
             const postedType = postedId ? host.types.byId(postedId) : null;
             for (let i = 0; postedType && team !== 'horde' && i < (placed.posts ?? 0); i++) {
                 const spawned = type.mount
                     ? spawnMountPost(host.placement, postedType, unit, team, host.primarySeat(team))
-                    : spawnWallPost(host.placement, postedType, unit, team, host.primarySeat(team));
+                    : type.garrison
+                      ? spawnGarrisonPost(host.placement, postedType, unit, team, host.primarySeat(team))
+                      : spawnWallPost(host.placement, postedType, unit, team, host.primarySeat(team));
                 if (!spawned) break;
             }
             if (placed.marked && team !== 'horde') {
