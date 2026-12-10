@@ -68,6 +68,7 @@ import { beginBuildingCollapse, beginHammerCrush, clearHammerCrush, groundTipAt,
 import { clearCorpsePose, clearDeathClip, clearDeathFall, clearDeathTip } from './deathFall';
 import { preserveBuildingSnow } from './buildingSnow';
 import { createWardDomeMesh } from './wardDomeFx';
+import { packHeadcount } from './formationCount';
 
 export type Team = 'player' | 'enemy';
 
@@ -562,6 +563,12 @@ export interface UnitType {
     footprint: GridExtent;
     /** how many individual mechs stand inside the footprint (width x depth) */
     formation: GridExtent;
+    /**
+     * Members per row, front row first (e.g. [3, 2]: three riders ahead, two behind in the
+     * gaps) — for packs that aren't a full rectangle. Omit: `formation` cols × rows.
+     * `formation` still gives the grid the rows are spread over.
+     */
+    formationRows?: readonly number[];
     /** uniform scale applied to each mech mesh */
     meshScale: number;
     /**
@@ -1843,7 +1850,48 @@ export const SHIELD_HEIGHT = WARD_DOME.height;
 
 /** Mechs in a pack — used for default hpWithdraw derivation. */
 export function formationHeadcount(type: UnitType): number {
-    return Math.max(1, type.formation.cols * type.formation.rows);
+    return packHeadcount(type);
+}
+
+/**
+ * Where a pack's members stand, around its centre (world units, unturned by facing): the
+ * rectangle of `formation`, or the rows of `formationRows` with the first row toward the
+ * enemy (`frontZ`: the z direction the pack faces). `key` seeds the member's scatter.
+ */
+export function formationSlots(
+    type: UnitType,
+    rotated: boolean,
+    frontZ: 1 | -1,
+): { x: number; z: number; key: number }[] {
+    const slots: { x: number; z: number; key: number }[] = [];
+    const rows = type.formationRows;
+    if (!rows || rows.length === 0) {
+        const footprint = rotated ? swapExtent(type.footprint) : type.footprint;
+        const formation = rotated ? swapExtent(type.formation) : type.formation;
+        const spacingX = (footprint.cols * CELL) / formation.cols;
+        const spacingZ = (footprint.rows * CELL) / formation.rows;
+        for (let i = 0; i < formation.cols; i++) {
+            for (let j = 0; j < formation.rows; j++) {
+                slots.push({
+                    x: (i - (formation.cols - 1) / 2) * spacingX,
+                    z: (j - (formation.rows - 1) / 2) * spacingZ,
+                    key: i * 131 + j * 7919,
+                });
+            }
+        }
+        return slots;
+    }
+    // laid out unturned (rows across x, front toward frontZ), then turned by swapping the axes
+    const spacingX = (type.footprint.cols * CELL) / type.formation.cols;
+    const spacingZ = (type.footprint.rows * CELL) / rows.length;
+    rows.forEach((count, r) => {
+        const z = frontZ * ((rows.length - 1) / 2 - r) * spacingZ;
+        for (let i = 0; i < count; i++) {
+            const x = (i - (count - 1) / 2) * spacingX;
+            slots.push(rotated ? { x: z, z: x, key: i * 131 + r * 7919 } : { x, z, key: i * 131 + r * 7919 });
+        }
+    });
+    return slots;
 }
 
 /**
@@ -2090,8 +2138,9 @@ export class Unit {
         // id, but a horde-only variant (e.g. HORDE_ZOMBIE) can point this at a
         // dedicated GLB via modelId (see UnitType.modelId)
         const modelKey = type.modelId ?? type.id;
-        for (let i = 0; i < formation.cols; i++) {
-            for (let j = 0; j < formation.rows; j++) {
+        // (faces −z on the near half, +z on the far one — as the default facing below)
+        for (const slot of formationSlots(type, rotated, world.z >= 0 ? -1 : 1)) {
+            {
                 const mesh = new Group();
                 // rigged/animated FBX first, then static GLB (instanced when
                 // possible), else procedural primitives. Models are
@@ -2129,10 +2178,10 @@ export class Unit {
                     }
                 }
                 mesh.scale.setScalar(type.meshScale);
-                let ox = (i - (formation.cols - 1) / 2) * spacingX;
-                let oz = (j - (formation.rows - 1) / 2) * spacingZ;
+                let ox = slot.x;
+                let oz = slot.z;
                 if (spread > 0) {
-                    const key = i * 131 + j * 7919;
+                    const key = slot.key;
                     ox += (hash01(key + 1) - 0.5) * spacingX * spread;
                     oz += (hash01(key + 104729) - 0.5) * spacingZ * spread;
                 }
@@ -2315,21 +2364,12 @@ export class Unit {
     /** Re-arranges the formation for the new orientation, in place. */
     setRotated(rotated: boolean): void {
         this.rotated = rotated;
-        const footprint = rotated ? swapExtent(this.type.footprint) : this.type.footprint;
-        const formation = rotated ? swapExtent(this.type.formation) : this.type.formation;
-        const spacingX = (footprint.cols * CELL) / formation.cols;
-        const spacingZ = (footprint.rows * CELL) / formation.rows;
         let k = 0;
-        for (let i = 0; i < formation.cols; i++) {
-            for (let j = 0; j < formation.rows; j++) {
-                const m = this.members[k++]!;
-                m.home.set(
-                    (i - (formation.cols - 1) / 2) * spacingX,
-                    0,
-                    (j - (formation.rows - 1) / 2) * spacingZ,
-                );
-                m.mesh.position.copy(m.home);
-            }
+        for (const slot of formationSlots(this.type, rotated, this.world.z >= 0 ? -1 : 1)) {
+            const m = this.members[k++];
+            if (!m) break;
+            m.home.set(slot.x, 0, slot.z);
+            m.mesh.position.copy(m.home);
         }
         // buildings never turn — but a wall lies along its footprint, so a
         // turned wall turns its model with it (board-keyed like the default facing)

@@ -7,6 +7,7 @@
  */
 import type { TypeRegistry } from './content/typeRegistry';
 import type { UnitType } from './units';
+import { packHeadcount } from './formationCount';
 
 /** unit id → the unit ids that are good against it */
 export type CounterTable = ReadonlyMap<string, readonly string[]>;
@@ -35,7 +36,7 @@ interface Traits {
 }
 
 function traitsOf(t: UnitType): Traits {
-    const models = t.formation.cols * t.formation.rows;
+    const models = packHeadcount(t);
     const splashR = Math.max(t.splashRadius ?? 0, t.cleave?.radius ?? 0, t.rampBeam?.splashRadius ?? 0);
     const bigHitter = t.damage >= BIG_HIT_FROM || !!t.rampBeam || !!t.convertRay;
     return {
@@ -77,7 +78,7 @@ function counterStrength(x: Traits, y: Traits): number {
  * one of them, which keeps the own expensive single units alive.
  */
 export function isChaff(t: UnitType): boolean {
-    return fighter(t) && t.formation.cols * t.formation.rows >= SWARM_FROM;
+    return fighter(t) && packHeadcount(t) >= SWARM_FROM;
 }
 
 /** the units that fight in battle: no buildings, walls, extras or harmless units */

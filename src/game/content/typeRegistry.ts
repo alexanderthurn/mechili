@@ -17,6 +17,7 @@ import type { ItemDef } from '../items';
 import { generateElementalRunes, isRuneElement } from '../runeMix';
 import type { TacticDef } from '../tactics';
 import type { TechDef, UnitType } from '../units';
+import { packHeadcount } from '../formationCount';
 import type { ModelSpecData } from '../unitModels';
 import type { BasePack } from './basePack';
 
@@ -208,6 +209,6 @@ export class TypeRegistry {
         const id = host.garrison?.unitTypeId ?? host.wall?.posts?.unitTypeId ?? host.mount?.unitTypeId;
         const posted = id ? this.byId(id) : null;
         // one man of the pack: its share of the pack's price
-        return posted ? posted.cost / Math.max(1, posted.formation.cols * posted.formation.rows) : Number.POSITIVE_INFINITY;
+        return posted ? posted.cost / packHeadcount(posted) : Number.POSITIVE_INFINITY;
     }
 }

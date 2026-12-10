@@ -12,6 +12,7 @@ import { BattleSim } from './sim';
 import { buildHpDrawSources } from './hpDraw';
 import { levelBasisOf, Unit, type UnitType } from './units';
 import { CELL, mulberry32 } from './map';
+import { packHeadcount } from './formationCount';
 import type { TypeRegistry } from './content/typeRegistry';
 import type { LevelingSettings, TowerSettings } from './settings';
 
@@ -58,7 +59,7 @@ export function labPool(types: TypeRegistry): UnitType[] {
 /** a fingerprint of the numbers the lab's results stand on: change a unit and it no longer matches */
 export function labContentHash(types: TypeRegistry): string {
     const parts = labPool(types).map((t) =>
-        [t.id, t.cost, t.hp, t.damage, t.range, t.speed, t.attackInterval, t.splashRadius ?? 0, t.projectileCount ?? 1, t.flying ?? 0, t.formation.cols * t.formation.rows].join(':'),
+        [t.id, t.cost, t.hp, t.damage, t.range, t.speed, t.attackInterval, t.splashRadius ?? 0, t.projectileCount ?? 1, t.flying ?? 0, packHeadcount(t)].join(':'),
     );
     let h = 2166136261;
     for (const ch of parts.join('|')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;

@@ -38,6 +38,13 @@
           "$ref": "#/definitions/GridExtent",
           "description": "how many individual mechs stand inside the footprint (width x depth)"
         },
+        "formationRows": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Members per row, front row first (e.g. [3, 2]: three riders ahead, two behind in the gaps) — for packs that aren't a full rectangle. Omit: `formation` cols × rows. `formation` still gives the grid the rows are spread over."
+        },
         "meshScale": {
           "type": "number",
           "description": "uniform scale applied to each mech mesh"

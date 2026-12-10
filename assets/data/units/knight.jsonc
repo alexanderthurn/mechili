@@ -6,7 +6,8 @@
     "cost": 300,
     "unlockCost": 100,
     "footprint": { "cols": 3, "rows": 2 },
-    "formation": { "cols": 3, "rows": 2 }, // six riders
+    "formation": { "cols": 3, "rows": 2 },
+    "formationRows": [3, 2], // five riders: three ahead, two behind in the gaps
     "meshScale": 2.95, // 7.5 to the sword's tip (0.85 dwarf probe × 3 × 2.95): the horse's back at a man's shoulder
     "burn": { "takenMult": 0.9 },
     "targets": { "ground": true, "air": false },
@@ -15,16 +16,16 @@
     "hoofprints": true, // each hoof prints the ground where it comes down (models/knight.jsonc), instead of a wear trail
     "soundSize": "medium",
     "colliders": [{ "y": 2.0, "r": 1.4 }],
-    "hp": 420,
-    "damage": 60,
+    "hp": 630, // 420 × 1.5 (five riders, each tougher)
+    "damage": 72, // 60 × 1.2
     "range": 3,
     "attackInterval": 1.0,
     "speed": 12, // fastest walker — closes gaps first
     "turnRate": 5,
     "meleeHitDelay": 0.5, // the sword lands 0.5 s into the fire clip
     // rides the small ones down at speed (dwarves, goblins, zombies, farmers: collisionRadius ≤ 0.6),
-    // each costing a third of its speed, won back in 1 s — a few deep into a crowd, then it fights
-    "trample": { "maxRadius": 0.6 },
+    // each costing 12 % of its speed, won back in 1 s — about four deep into a crowd, then it fights
+    "trample": { "maxRadius": 0.6, "slowPerVictim": 0.12 },
     "meleeLunge": 6,
     "meleePress": 0.85,
     // PLANNED mechanic (not in the sim yet): the first hit after a long run deals bonus damage
