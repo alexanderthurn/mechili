@@ -5340,7 +5340,14 @@ export class Game {
         // own drops only — the enemy's placements stay hidden behind the deploy intel
         if (stamped.kind === 'move') this.landPacks([this.placement.unitById(stamped.unitId)]);
         else if (stamped.kind === 'moveGroup') this.landPacks(stamped.unitIds.map((id) => this.placement.unitById(id)));
-        else if (before) this.landPacks(this.placement.allUnits().filter((u) => !before.has(u.id)), true);
+        else if (before) {
+            const added = this.placement.allUnits().filter((u) => !before.has(u.id));
+            this.landPacks(added, true);
+            // what was just bought comes selected (its panel open), not on the cursor —
+            // walls and gates excepted: the next one rides the cursor at once (Placement)
+            const bought = added.length === 1 ? added[0]! : null;
+            if (bought && !bought.type.wall && stamped.batch === undefined) this.placement.selectUnit(bought);
+        }
         // the sandbox deployment: whatever the game UI changed goes into the draft
         if (this.editorSession && this.round >= 1) this.editorSession.syncFromBoard();
         if (stamped.kind === 'buyTech' || stamped.kind === 'buy') this.refreshFlightAlts();
