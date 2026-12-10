@@ -2277,6 +2277,8 @@ export class Game {
         this.gamepad = new GamepadCursor(surface, this.rig);
         if (matchIntro) this.gamepad.enabled = false;
         this.gamepad.onActivity = () => noteGamepadActivity();
+        // with the controller one A on a pack selects and picks it up (the mouse clicks twice)
+        this.placement.selectPicksUp = () => inputMode() === 'gamepad';
         this.gamepad.onRotate = () => this.placement.rotateSelected();
         this.gamepad.onMenu = () => this.togglePauseMenu();
         // Y held: End deployment (the editor's Test battle) — as its button

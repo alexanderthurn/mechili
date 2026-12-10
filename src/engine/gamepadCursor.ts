@@ -295,7 +295,8 @@ export class GamepadCursor {
             const fwd = this.rig.groundForward;
             const right = this.rig.groundRight;
             const dx = trackpads.cameraX;
-            const dy = trackpads.cameraY;
+            // up/down reversed against a grab: finger up moves the view forward (like the stick)
+            const dy = -trackpads.cameraY;
             this.rig.pan((-right.x * dx + fwd.x * dy) * k, (-right.z * dx + fwd.z * dy) * k);
         }
 
@@ -543,6 +544,9 @@ export class GamepadCursor {
         const horizontal = dx !== 0;
         let best: HTMLElement | null = null;
         let bestScore = Infinity;
+        // nothing in the cone: the nearest control anywhere that way (side buttons back to the middle)
+        let wide: HTMLElement | null = null;
+        let wideScore = Infinity;
         for (const el of document.querySelectorAll<HTMLElement>(FOCUSABLE)) {
             if (el === this.focused || el.closest('.mechili-gpcursor')) continue;
             const r = el.getBoundingClientRect();
@@ -559,13 +563,22 @@ export class GamepadCursor {
                 ? Math.max(0, r.top - from.bottom, from.top - r.bottom)
                 : Math.max(0, r.left - from.right, from.left - r.right);
             const ahead = Math.max(0, gap);
-            if (side > 0 && side > ahead + 40) continue; // outside the cone
+            if (side > 0 && side > ahead + 40) {
+                // outside the cone: only a fallback, the nearer the better (straight ahead counts more)
+                const far = Math.hypot(ahead * 2, side);
+                if (far < wideScore && this.usable(el)) {
+                    wideScore = far;
+                    wide = el;
+                }
+                continue;
+            }
             const score = (side === 0 ? 0 : 100_000) + ahead + side * 2;
             if (score < bestScore && this.usable(el)) {
                 bestScore = score;
                 best = el;
             }
         }
+        if (!best) best = wide;
         // nothing focused and nothing that way from the crosshair: the page's first control
         if (!best && !this.focused) {
             best = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].find(

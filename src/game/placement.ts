@@ -1285,6 +1285,9 @@ export class PlacementController {
         return this.repositioningEnabled && unit.seat === this.localSeat && this.canReposition(unit);
     }
 
+    /** a click selecting one of your packs picks it up at once (the controller in hand) */
+    selectPicksUp: (() => boolean) | null = null;
+
     /** your own packs on the board (not walls, towers and other buildings) */
     ownPacks(): Unit[] {
         return this.units.filter((u) => u.seat === this.localSeat && !u.type.structure);
@@ -3078,7 +3081,9 @@ export class PlacementController {
                 this.selectedUnit = clicked;
                 this.selectedGroup = [];
                 this.rectFormation = false;
-                this.carryingSelected = false; // first click only selects
+                // first click only selects — with the controller it picks the pack up as well
+                // (no second press to move it)
+                this.carryingSelected = !!this.selectPicksUp?.() && this.isMovable(clicked);
             }
             this.onSelect?.(clicked, previouslySelected);
             return;
