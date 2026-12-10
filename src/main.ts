@@ -3069,6 +3069,12 @@ function openReplayView(record: MatchTelemetry, key: string, round: number): voi
             void withReplayLoader(roundLoadingText(replayRound), () => rebuildReplay(replayRound));
         },
         onSkipDeployment: () => activeGame?.skipReplayDeployment(true),
+        onBackToDeployment: () => {
+            if (filmBusy) return;
+            clearTimeout(testReplayRestart ?? undefined);
+            testReplayRestart = null;
+            void withReplayLoader(roundLoadingText(replayRound), () => rebuildReplay(replayRound));
+        },
         onTryRound: () => void withReplayLoader(roundLoadingText(replayRound), () => startPracticeRound()),
         onPreview: () => void openReplayFilm('preview'),
         onCameraPath: (use) => setCameraPathUse(use),
@@ -3166,7 +3172,8 @@ function followReplayRound(): void {
     };
     refreshReplayCameraPath();
     game.onReplayPhase = (phase, cinema) => {
-        replayControlsPanel?.setHidden(cinema || phase === 'battle' || phase === 'hpDraw');
+        replayControlsPanel?.setHidden(cinema);
+        replayControlsPanel?.setInBattle(phase === 'battle' || phase === 'hpDraw');
         // a test battle's replay is one fight: over, it waits at its deployment again
         if (testBattleReplay && phase === 'hpDraw' && !filmBusy && !testReplayRestart) {
             testReplayRestart = setTimeout(() => {

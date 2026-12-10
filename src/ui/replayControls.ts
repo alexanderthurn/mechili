@@ -19,6 +19,8 @@ export interface ReplayControlsCallbacks {
     onJump(round: number): void;
     onSeat(seat: number): void;
     onSkipDeployment(): void;
+    /** the battle on: back to its round's deployment */
+    onBackToDeployment(): void;
     /** play this round's deployment yourself, as the watched seat */
     onTryRound(): void;
     /** a quick film of this round's battle (replayFilm.ts), played on the spot: the real film (wide or a Short) is taken from there */
@@ -48,6 +50,8 @@ export class ReplayControls {
             .map((s) => `<option value="${s.seat}"${s.seat === cb.seat ? ' selected' : ''}>${escapeHtml(s.label)}</option>`)
             .join('');
         this.root.innerHTML =
+            // in the battle the panel is just this: back to the round's deployment
+            `<button type="button" class="rc-redeploy" title="Back to this round's deployment (the battle starts over from there)">⟲ Deployment</button>` +
             `<div class="rc-row">` +
             `<label>${t('hud:replaySeat', { defaultValue: 'Player' })} <select class="rc-seat">${seatOptions}</select></label>` +
             `</div>` +
@@ -75,6 +79,7 @@ export class ReplayControls {
             if (Number.isFinite(round) && round >= 1) cb.onJump(round);
         });
         this.root.querySelector('.rc-skip-deploy')!.addEventListener('click', () => cb.onSkipDeployment());
+        this.root.querySelector('.rc-redeploy')!.addEventListener('click', () => cb.onBackToDeployment());
         this.root.querySelector('.rc-try')!.addEventListener('click', () => cb.onTryRound());
         this.root.querySelector('.rc-preview')!.addEventListener('click', () => cb.onPreview());
         // one choice: as left / auto / my move (only when one is kept for this round)
@@ -107,6 +112,11 @@ export class ReplayControls {
     /** a battle is on or cinema mode (Shift+C): the panel steps aside (the speed button stays) */
     setHidden(on: boolean): void {
         this.root.classList.toggle('is-hidden', on);
+    }
+
+    /** the battle is on: only the way back to its deployment stays */
+    setInBattle(on: boolean): void {
+        this.root.classList.toggle('is-battle', on);
     }
 
     /** a round is being tried: no replay controls until it is back to watching */

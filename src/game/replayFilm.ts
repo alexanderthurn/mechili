@@ -87,7 +87,8 @@ export const FILM_SPECS: Record<
     film: { height: 2160, aspect: null, fps: 60, preset: 'ultra' },
     short: { height: 3840, fallbackHeight: 1920, aspect: SHORT_ASPECT, fps: 60, preset: 'ultra' },
     '2k': { height: 1080, aspect: TWO_K_ASPECT, fps: 60, preset: 'ultra', maxBitrate: 12_000_000, oneSoundTrack: true },
-    preview: { height: 540, aspect: null, fps: 15, preset: null, oneSoundTrack: true },
+    // the preview only picks the part to film: few frames, no sound — quick
+    preview: { height: 540, aspect: null, fps: 10, preset: null, oneSoundTrack: true },
 };
 
 /** about 0.1 bits per pixel per frame — crisp for a busy battlefield (4K60: ~50 Mbit/s) */
@@ -220,8 +221,8 @@ export function showPreviewPlayer(
         `<div class="fp-actions">` +
         `<button type="button" data-act="play">Pause</button>` +
         `<button type="button" data-act="all">Whole battle</button>` +
-        `<button type="button" data-act="mix" data-part="sfx" class="fp-mix is-on" title="The battle's sounds — in the preview and the film's sound (a film also has them as a track of their own)">🔊 SFX</button>` +
-        `<button type="button" data-act="mix" data-part="music" class="fp-mix is-on" title="The match's music — in the preview and the film's sound (a film also has it as a track of its own)">♪ Music</button>` +
+        `<button type="button" data-act="mix" data-part="sfx" class="fp-mix is-on" title="The battle's sounds in the film's sound (a film also has them as a track of their own) — the preview is silent">🔊 SFX</button>` +
+        `<button type="button" data-act="mix" data-part="music" class="fp-mix is-on" title="The match's music in the film's sound (a film also has it as a track of its own) — the preview is silent">♪ Music</button>` +
         `<span class="fp-gap"></span>` +
         `<button type="button" data-act="close">Close</button>` +
         `<button type="button" class="primary" data-act="film"></button>` +
@@ -566,10 +567,10 @@ export async function filmBattle(
         output.addAudioTrack(src, { name, disposition: { default: primary, primary } });
         return src;
     };
-    // the preview's file stays silent: its player mixes the parts itself (any codec or none)
+    // the preview has no sound at all (it only picks the part): rendering the soundtrack slowed it down
     const sound =
         kind === 'preview'
-            ? { mix: null, apart: null }
+            ? null
             : soundCodec
               ? {
                     mix: track('Mix', true),
@@ -594,8 +595,8 @@ export async function filmBattle(
     let frames = 0;
     let finished = false;
     try {
-        // the speakers stay silent; from the chosen part on, every sound goes to the soundtrack
-        if (sound) audio.filmAudioBegin();
+        // the speakers stay silent (a silent preview too); from the chosen part on, every sound goes to the soundtrack
+        audio.filmAudioBegin();
         game.setFilmSize({ width, height });
         // a Short draws its area of the window's view (sharp at full size), not a squeezed view
         // a framed take (Wide, Short, 2K) draws its frame's part of the window's view, sharp at full size

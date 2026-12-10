@@ -1882,6 +1882,9 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
 }
 .mechili-replay-controls.is-hidden,
 .mechili-replay-controls.is-practicing { display: none; }
+.mechili-replay-controls .rc-redeploy { display: none; align-self: flex-start; }
+.mechili-replay-controls.is-battle .rc-redeploy { display: block; }
+.mechili-replay-controls.is-battle .rc-row { display: none; }
 .mechili-replay-controls .rc-warning { color: #fff; max-width: 34em; line-height: 1.35; }
 .mechili-replay-controls label { display: flex; align-items: center; gap: 4px; }
 .mechili-replay-controls input, .mechili-replay-controls select {
