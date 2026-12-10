@@ -1711,8 +1711,38 @@ export class Game {
 
     /** the next (or previous) movable pack from the selected one (round and round): selected, the camera on it */
     private padNextPack(step: 1 | -1): boolean {
+        return this.padStepThrough(this.placement.ownPacks(), step);
+    }
+
+    /** the next (or previous) of your main buildings (the back grips), like padNextPack */
+    private padNextBuilding(step: 1 | -1): boolean {
+        return this.padStepThrough(this.placement.ownBaseBuildings(), step);
+    }
+
+    /**
+     * Once the panel shows what the pad just stepped to: the focus onto its first talent not yet
+     * bought, else its first other action not yet bought, else its Level / Upgrade button.
+     * Tried each frame until the panel is there (a short while at most).
+     */
+    private padPanelFocusUntil = 0;
+    /** the pack / building whose panel the pad last saw open */
+    private padPanelUnit: Unit | null = null;
+    private padFocusPanel(): void {
+        if (this.padPanelFocusUntil === 0) return;
+        if (performance.now() > this.padPanelFocusUntil || inputMode() !== 'gamepad') {
+            this.padPanelFocusUntil = 0;
+            return;
+        }
+        const done = this.gamepad.focusFirst([
+            '.mechili-panel .tech-slots .action-tile:not(.owned):not(.empty)',
+            '.mechili-panel .action-row:not(.tech-slots) .action-tile:not(.owned)',
+            '.mechili-panel .level-actions .action-tile',
+        ]);
+        if (done) this.padPanelFocusUntil = 0;
+    }
+
+    private padStepThrough(packs: Unit[], step: 1 | -1): boolean {
         if (this.phase !== 'build' || this.watching) return false;
-        const packs = this.placement.ownPacks();
         if (packs.length === 0) return false;
         // left to right as the camera sees them (then near to far), so R3 steps right, L3 left
         const right = this.rig.groundRight;
@@ -1733,6 +1763,8 @@ export class Game {
         this.rig.glideTo(unit.world.x, unit.world.z);
         // the crosshair waits where the camera brings the pack: A picks it up
         this.gamepad.centerCursor();
+        // …and the panel's next buy is focused (the D-pad moves on from there, B drops it)
+        this.padPanelFocusUntil = performance.now() + 600;
         return true;
     }
 
@@ -2269,6 +2301,9 @@ export class Game {
         // (in the battle: slower / faster)
         this.gamepad.onPrevPack = () => this.padNextPack(-1) || this.padSpeed(-1);
         this.gamepad.onNextPack = () => this.padNextPack(1) || this.padSpeed(1);
+        // back grips (Steam Controller / Deck): the previous / next of your main buildings
+        this.gamepad.onPrevBuilding = () => this.padNextBuilding(-1);
+        this.gamepad.onNextBuilding = () => this.padNextBuilding(1);
         // LB: from behind again; pressed again within a moment, on through the views
         // LB / a tap on RB: the view turns a quarter left / right
         this.gamepad.onViewButton = (step) => this.rig.rotate((step * Math.PI) / 2);
@@ -13726,6 +13761,16 @@ export class Game {
                 buildInfo = unit ? this.selectionInfo.unitInfo(unit) : null;
                 this.hud.setSelection(buildInfo);
             }
+            // a details panel opening with the pad in hand (a stick click, a grip, or a pack
+            // picked with the crosshair): the focus onto its next buy — unless the focus is busy
+            // elsewhere (the shop) or the pack rides the crosshair
+            const shown = group.length > 1 ? null : this.placement.selectedUnit;
+            if (shown !== this.padPanelUnit) {
+                this.padPanelUnit = shown;
+                if (shown && inputMode() === 'gamepad' && !this.gamepad.hasFocus && !this.placement.pointerCarries)
+                    this.padPanelFocusUntil = performance.now() + 600;
+            }
+            this.padFocusPanel();
         }
         const build = this.phase !== 'battle';
         const lvl = build ? buildInfo?.levelUp : undefined;

@@ -1,7 +1,7 @@
 "controller_mappings"
 {
 	"version"		"3"
-	"revision"		"1"
+	"revision"		"5"
 	"title"		"#ConfigTitle"
 	"description"		"#ConfigDesc"
 	"controller_type"		"controller_triton"
@@ -134,6 +134,58 @@
 						"bindings"
 						{
 							"binding"		"game_action Play reset_view, , "
+						}
+					}
+				}
+			}
+			"button_back_right_upper"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"game_action Play prev_building, , "
+						}
+					}
+				}
+			}
+			"button_back_right"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"game_action Play next_building, , "
+						}
+					}
+				}
+			}
+			"button_back_left_upper"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"game_action Play prev_pack, , "
+						}
+					}
+				}
+			}
+			"button_back_left"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"game_action Play next_pack, , "
 						}
 					}
 				}
@@ -280,6 +332,19 @@
 		"mode"		"absolute_mouse"
 		"inputs"
 		{
+			"click"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"game_action Play select, , "
+						}
+					}
+				}
+			}
 		}
 		"gameactions"
 		{
@@ -292,6 +357,19 @@
 		"mode"		"absolute_mouse"
 		"inputs"
 		{
+			"click"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"game_action Play cancel, , "
+						}
+					}
+				}
+			}
 		}
 		"gameactions"
 		{

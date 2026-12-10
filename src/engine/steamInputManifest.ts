@@ -35,6 +35,12 @@ export const STEAM_BUTTONS = [
     'nav_right', // 15
 ] as const;
 
+/** buttons beyond the standard pad's (read by name, see SteamInputSource.extraButtons) */
+export const STEAM_EXTRA_BUTTONS = [
+    'prev_building', // upper right back grip (original Steam Controller: left grip)
+    'next_building', // lower right back grip
+] as const;
+
 /** the action manifest Steam reads (steam_input/action_manifest.vdf — also shipped in the depot) */
 export function steamInputManifest(): string {
     return manifestText;

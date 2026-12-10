@@ -108,6 +108,8 @@
 				"nav_down"	"#nav_down"
 				"nav_left"	"#nav_left"
 				"nav_right"	"#nav_right"
+				"prev_building"	"#prev_building"
+				"next_building"	"#next_building"
 			}
 		}
 	}
@@ -138,6 +140,8 @@
 			"nav_down"	"Buttons: down"
 			"nav_left"	"Buttons: left"
 			"nav_right"	"Buttons: right"
+			"prev_building"	"Main building to the left"
+			"next_building"	"Main building to the right"
 		}
 		"german"
 		{
@@ -164,6 +168,8 @@
 			"nav_down"	"Knöpfe: runter"
 			"nav_left"	"Knöpfe: links"
 			"nav_right"	"Knöpfe: rechts"
+			"prev_building"	"Hauptgebäude links"
+			"next_building"	"Hauptgebäude rechts"
 		}
 	}
 }

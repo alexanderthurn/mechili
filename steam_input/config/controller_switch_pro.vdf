@@ -1,7 +1,7 @@
 "controller_mappings"
 {
 	"version"		"3"
-	"revision"		"1"
+	"revision"		"5"
 	"title"		"#ConfigTitle"
 	"description"		"#ConfigDesc"
 	"controller_type"		"controller_switch_pro"

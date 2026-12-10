@@ -1,7 +1,7 @@
 "controller_mappings"
 {
 	"version"		"3"
-	"revision"		"1"
+	"revision"		"5"
 	"title"		"#ConfigTitle"
 	"description"		"#ConfigDesc"
 	"controller_type"		"controller_ps4"
@@ -280,6 +280,19 @@
 		"mode"		"absolute_mouse"
 		"inputs"
 		{
+			"click"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"game_action Play select, , "
+						}
+					}
+				}
+			}
 		}
 		"gameactions"
 		{
@@ -292,6 +305,19 @@
 		"mode"		"absolute_mouse"
 		"inputs"
 		{
+			"click"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"game_action Play cancel, , "
+						}
+					}
+				}
+			}
 		}
 		"gameactions"
 		{

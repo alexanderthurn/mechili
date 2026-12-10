@@ -3,6 +3,7 @@ import { prefs } from '../game/prefs';
 import {
     STEAM_ACTION_SET,
     STEAM_BUTTONS,
+    STEAM_EXTRA_BUTTONS,
     STEAM_MOUSE,
     STEAM_STICKS,
     STEAM_TRIGGERS,
@@ -49,7 +50,7 @@ class SteamInputSource {
             .init({
                 manifest: steamInputManifest(),
                 actionSet: STEAM_ACTION_SET,
-                digital: STEAM_BUTTONS.filter(Boolean),
+                digital: [...STEAM_BUTTONS.filter(Boolean), ...STEAM_EXTRA_BUTTONS],
                 analog: [...STEAM_STICKS, ...STEAM_MOUSE, ...STEAM_TRIGGERS],
             })
             .then((ok) => {
@@ -66,6 +67,10 @@ class SteamInputSource {
         void steam.input
             .poll()
             .then((p: Poll | null) => {
+                // the controller coming and going (main.log)
+                const had = (this.last?.controllers ?? 0) > 0;
+                const has = (p?.controllers ?? 0) > 0;
+                if (had !== has) console.warn(`[pad] steam input: ${has ? 'controller back' : p ? 'no controller' : 'no answer'}`);
                 this.last = p;
                 // (the trackpads swapped in the settings: each does the other's job)
                 const swap = prefs().swapTrackpads;
@@ -102,6 +107,15 @@ class SteamInputSource {
             return { pressed: value > 0.5, value };
         });
         return { id: 'Steam Input', axes, buttons };
+    }
+
+    /** the buttons a standard pad lacks (the back grips), pressed or not */
+    extraButtons(): Record<string, boolean> {
+        const p = this.last;
+        const out: Record<string, boolean> = {};
+        if (!p || p.controllers === 0) return out;
+        for (const name of STEAM_EXTRA_BUTTONS) out[name] = p.digital[name] === true;
+        return out;
     }
 
     /** the trackpads' movement since the last call (pixels) */

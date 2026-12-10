@@ -1290,6 +1290,11 @@ export class PlacementController {
         return this.units.filter((u) => u.seat === this.localSeat && !u.type.structure);
     }
 
+    /** your main buildings still standing (Stronghold, Command Tower, Research Center — those the scenario gave you) */
+    ownBaseBuildings(): Unit[] {
+        return this.units.filter((u) => u.seat === this.localSeat && u.baseAnchored && !u.destroyed);
+    }
+
     unitById(id: number): Unit | null {
         return this.units.find((u) => u.id === id) ?? null;
     }

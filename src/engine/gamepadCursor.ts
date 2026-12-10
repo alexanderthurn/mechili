@@ -19,6 +19,8 @@ const HIDE_AFTER_MS = 3500;
 const END_DEPLOY_HOLD_MS = 500;
 /** a mouse move this far (screen px) takes the crosshair along — less is jitter or a fake move */
 const MOUSE_TAKEOVER_PX = 3;
+/** how long after the last pad input a mouse move can't take the crosshair over */
+const PAD_KEEPS_CURSOR_MS = 1500;
 /** what D-pad focus can land on: the HUD's and the menus' controls */
 const FOCUSABLE =
     'button, select, a[href], input[type="checkbox"], input[type="range"], input[type="text"], input:not([type]), textarea, [data-act], .shop-tile';
@@ -92,6 +94,9 @@ export class GamepadCursor {
     onPrevPack: (() => void) | null = null;
     /** right stick click: the next of your movable packs */
     onNextPack: (() => void) | null = null;
+    /** left / right back grip (Steam Input only): the previous / next of your main buildings */
+    onPrevBuilding: (() => void) | null = null;
+    onNextBuilding: (() => void) | null = null;
     /** A on a text field: a keyboard to type with (Steam's on-screen one) */
     onTextField: ((el: HTMLInputElement | HTMLTextAreaElement) => void) | null = null;
 
@@ -114,6 +119,8 @@ export class GamepadCursor {
     private lastButton: Element | null = null;
     /** the focused control's kind and where it stood (to find it again after a re-render) */
     private focusAt: { key: string; x: number; y: number } | null = null;
+    /** the back grips last frame (Steam Input's extra buttons) */
+    private prevGrips: Record<string, boolean> = {};
     /** RB: when it went down, and whether the right stick turned the view meanwhile (then it's no tap) */
     private rbDownAt = 0;
     private rbTurned = false;
@@ -150,6 +157,9 @@ export class GamepadCursor {
             return;
         }
         this.lastMouse = { x: e.screenX, y: e.screenY };
+        // the pad in use just now: a stray mouse move (a bumped mouse, a Steam layout that also
+        // moves the pointer) doesn't take the crosshair and the focus away from it
+        if (performance.now() - this.lastActivity < PAD_KEEPS_CURSOR_MS) return;
         const rect = this.surface.getBoundingClientRect();
         this.x = Math.min(Math.max(e.clientX - rect.left, 0), rect.width);
         this.y = Math.min(Math.max(e.clientY - rect.top, 0), rect.height);
@@ -221,7 +231,10 @@ export class GamepadCursor {
         const buttons = Math.max(...pads.map((p) => p.buttons.length));
         const pressed = Array.from({ length: buttons }, (_, i) => pads.some((p) => p.buttons[i]?.pressed === true));
 
+        // the back grips (Steam Input actions only — a standard pad has no such buttons)
+        const grips = steamInput.extraButtons();
         const active =
+            Object.values(grips).some(Boolean) ||
             lx !== 0 ||
             ly !== 0 ||
             rx !== 0 ||
@@ -243,6 +256,7 @@ export class GamepadCursor {
         }
         if (!this.visible) {
             this.prev = pressed;
+            this.prevGrips = grips;
             return;
         }
 
@@ -343,6 +357,9 @@ export class GamepadCursor {
         }
         if (edge(10) && !this.cameraLocked) this.onPrevPack?.(); // left stick click
         if (edge(11) && !this.cameraLocked) this.onNextPack?.(); // right stick click
+        if (grips.prev_building && !this.prevGrips.prev_building && !this.cameraLocked) this.onPrevBuilding?.();
+        if (grips.next_building && !this.prevGrips.next_building && !this.cameraLocked) this.onNextBuilding?.();
+        this.prevGrips = grips;
         this.prev = pressed;
         this.updateHover(rect);
     }
@@ -459,6 +476,23 @@ export class GamepadCursor {
         // the crosshair itself takes no hits (pointer-events: none); anything but the board is HUD
         if (!under || !(under === this.surface || under instanceof HTMLCanvasElement)) return null;
         return { x: this.x, y: this.y };
+    }
+
+    /** whether the D-pad's focus is on a control right now */
+    get hasFocus(): boolean {
+        return this.focused !== null;
+    }
+
+    /** the focus onto the first usable control of the first selector that has one; false: none yet */
+    focusFirst(selectors: readonly string[]): boolean {
+        for (const selector of selectors) {
+            const el = [...document.querySelectorAll<HTMLElement>(selector)].find((c) => this.usable(c));
+            if (el) {
+                this.setFocus(el);
+                return true;
+            }
+        }
+        return false;
     }
 
     /** the D-pad's focus onto the first control matching `selector` (a menu just opened) */
