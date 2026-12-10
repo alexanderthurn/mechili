@@ -725,6 +725,11 @@ export interface UnitType {
      */
     secret?: boolean;
     /**
+     * When `true`, the AI never unlocks or buys it (as a {@link secret} unit), though it is in
+     * the shop for every player — the siege units the AI isn't taught to use, say.
+     */
+    aiNever?: boolean;
+    /**
      * When `true`, eligible for The Komtur wave plan / forest roster.
      * Independent of {@link buyable} — set both for dual-use types.
      */

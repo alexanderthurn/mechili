@@ -6,7 +6,7 @@
     "name": "Monk",
     "cost": 300,
     "unlockCost": 100,
-    "secret": true, // still being tuned: in the unlock dialog only after Shift+P; never the AI
+    "aiNever": true, // in the shop for everyone; the AI doesn't buy it (yet)
     "footprint": { "cols": 2, "rows": 2 },
     "formation": { "cols": 1, "rows": 1 },
     "meshScale": 2.1,

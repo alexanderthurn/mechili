@@ -4,7 +4,7 @@
     "name": "Siege Tower",
     "cost": 200,
     "unlockCost": 50,
-    "secret": true, // still being tuned: in the unlock dialog only after Shift+P; never the AI
+    "aiNever": true, // in the shop for everyone; the AI never buys it (siege decisions)
     "footprint": { "cols": 3, "rows": 3 },
     "formation": { "cols": 1, "rows": 1 },
     "meshScale": 2.6, // its hatch (0.7 of its height) at the crown of a level 3 wall

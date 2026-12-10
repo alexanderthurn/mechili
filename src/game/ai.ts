@@ -1104,12 +1104,12 @@ export class AiOpponent implements Opponent, ThinkingAi {
 
     /**
      * the unit types this seat's shop holds (its commander's own shop, else the
-     * normal one) — without the `secret` ones: those are the human's cheat only
+     * normal one) — without the `secret` ones (the human's cheat only) and the `aiNever` ones
      */
     private shop(): readonly string[] {
         const shop = this.ctx.types.shopFor(this.ctx.types.commander(this.ctx.commander[this.seat] ?? ''));
         if (this.aiShop?.from !== shop) {
-            this.aiShop = { from: shop, ids: shop.filter((id) => !this.ctx.types.byId(id)?.secret) };
+            this.aiShop = { from: shop, ids: shop.filter((id) => !this.ctx.types.byId(id)?.secret && !this.ctx.types.byId(id)?.aiNever) };
         }
         return this.aiShop.ids;
     }

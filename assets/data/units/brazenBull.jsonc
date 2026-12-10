@@ -8,6 +8,7 @@
     "name": "Brazen Bull",
     "cost": 400,
     "unlockCost": 200,
+    "secret": true, // still being tuned: in the unlock dialog only after Shift+P; never the AI
     "footprint": { "cols": 4, "rows": 4 },
     "formation": { "cols": 1, "rows": 1 },
     "meshScale": 5.75, // a giant: ≈ 13.8 tall with the pipes (ogre stand-in height 2.4 × 5.75), ≈ 21 long
