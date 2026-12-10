@@ -1,0 +1,34 @@
+// A watchtower bought where the walls are (a board extra, from the extras budget) and placed
+// next to them: up to four small archers on its top (wallArcher, bought one at a time, its
+// owner's only), levelled like the base buildings (towers.upgrade). The old Vanguard's
+// stone tower (models/tower.jsonc: its top pad and ring) — no seat debuff when it falls, no abilities.
+{
+    "id": "tower",
+    "name": "Tower",
+    "cost": 100,
+    "modelId": "tower",
+    // grid collision footprint; the mesh is a bit bigger and overlaps it visually
+    "footprint": { "cols": 3, "rows": 3 },
+    "formation": { "cols": 1, "rows": 1 },
+    "meshScale": 3,
+    "structure": true,
+    "extra": true,
+    "burn": { "takenMult": 0.35 }, // stone / masonry resists
+    "targets": { "ground": false, "air": false }, // the tower itself doesn't shoot — its archers do
+    "collisionRadius": 6.84, // footprint tiles × CELL × 0.57
+    "soundSize": "large",
+    "colliders": [
+        { "y": 0.5, "r": 1.6 },
+        { "y": 1.9, "r": 1.1 },
+        { "y": 3.5, "r": 0.8 },
+    ],
+    "hp": 1600,
+    "damage": 0,
+    "range": 0,
+    "attackInterval": 1,
+    "speed": 0,
+    "proceduralModel": "tower",
+    "sandPadScale": 1.35,
+    // as the Vanguard's top had them: four posts in a ring round its one pad, all round
+    "garrison": { "slots": [1, 2, 3, 4], "perSeat": 4, "unitTypeId": "wallArcher", "ownerOnly": true, "ring": { "pad": 1, "radius": 0.13, "startDeg": 315 } },
+}

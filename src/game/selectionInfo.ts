@@ -201,7 +201,7 @@ export class SelectionInfoBuilder {
             record: u.type.structure ? undefined : { damageDealt: u.damageDealt, kills: u.kills, damageTaken: u.damageTaken, damageTakenRaw: u.damageTakenRaw },
             // base buildings level for supply alone, on a rising price ladder
             towerUpgrade: (() => {
-                if (!ownInteractive || !u.type.structure || (u.type.extra && !u.type.wall) || this.host.tutorial?.boostLessonOnly) return undefined;
+                if (!ownInteractive || !u.type.structure || (u.type.extra && !u.type.wall && !u.type.garrison) || this.host.tutorial?.boostLessonOnly) return undefined;
                 if (this.host.tutorial?.allowedGarrisonOffers()?.upgrade === false) return undefined;
                 const up = buildingUpgradeFor(u, this.host.humanSeat, this.host.settings.towers);
                 if (!up) return undefined; // an ally's own tower

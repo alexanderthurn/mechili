@@ -1196,8 +1196,8 @@ export class ActionDispatcher {
             }
             case 'upgradeTower': {
                 const unit = placement.unitById(action.unitId);
-                // base buildings, and the wall — the one extra that levels
-                if (!unit || unit.team !== action.team || !unit.type.structure || (unit.type.extra && !unit.type.wall)) {
+                // base buildings, and the extras that level: the wall, the tower (a garrison)
+                if (!unit || unit.team !== action.team || !unit.type.structure || (unit.type.extra && !unit.type.wall && !unit.type.garrison)) {
                     return false;
                 }
                 const up = buildingUpgradeFor(unit, seat, this.ctx.towers);

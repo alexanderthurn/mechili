@@ -1690,14 +1690,16 @@ export const BASE_TYPES = new TypeRegistry(BASE_PACK);
  */
 export function strongholdArcherSlotWorld(keep: Unit, slot: number): { x: number; y: number; z: number } | null {
     const ring = keep.type.garrison?.ring;
-    const pad = getUnitSlotLocal(keep.type.id, ring ? ring.pad : slot);
+    // a bought tower wears another type's model (modelId): its pads are that model's
+    const model = keep.type.modelId ?? keep.type.id;
+    const pad = getUnitSlotLocal(model, ring ? ring.pad : slot);
     if (!pad) return null;
     let local = pad;
     if (ring) {
         const posts = keep.type.garrison!.slots;
         const i = posts.indexOf(slot);
         const a = ((ring.startDeg ?? 45) * Math.PI) / 180 + ((i < 0 ? 0 : i) * 2 * Math.PI) / Math.max(1, posts.length);
-        const r = ring.radius * getUnitVisualHeight(keep.type.id);
+        const r = ring.radius * getUnitVisualHeight(model);
         local = { x: pad.x + r * detCos(a), y: pad.y, z: pad.z + r * detSin(a) };
     }
     const footY = worldHeightAt(keep.world.x, keep.world.z) + GROUND_UNIT_Y;

@@ -1,3 +1,3 @@
-// the two base buildings — distinct castles instead of the shared procedural tower
-// stone watchtower
-{ "file": "models/units/command-tower.glb" }
+// the Church (base building command-tower): a chapel as exported (raw: misc/model-viewer/raw/chapel.glb),
+// its double layers lifted apart against flicker: NUDGE=0.004 scripts/glb-coplanar.mjs, run twice
+{ "file": "models/units/chapel.glb", "yawDeg": 180 }

@@ -5,7 +5,7 @@
  */
 {
     "id": "command-tower",
-    "name": "Vanguard",
+    "name": "Church",
     "cost": 0,
     // grid collision footprint; the mesh is a bit bigger and overlaps it visually
     "footprint": { "cols": 3, "rows": 3 },
@@ -29,9 +29,7 @@
     "proceduralModel": "tower",
     "sandPadScale": 1.35,
     "onDestroyed": { "seatDebuff": true },
+    // the Church (was the Vanguard): everything it did but the archers — those stand on the
+    // towers bought at the walls now (units/tower.jsonc). Its model: the chapel (models/command-tower.jsonc).
     "abilities": ["armyBoosts", "selling", "rallyRoute", "vanguardSpells"],
-    // up to four small archers (wallArcher, bought one at a time) on the tower's top, in a ring round
-    // its one pad (Unit1; the floor inside the battlements reaches ~0.24 model heights out), all
-    // round — this seat's own tower. The first post at 315°, then on round as before (45°, 135°, 225°)
-    "garrison": { "slots": [1, 2, 3, 4], "perSeat": 4, "unitTypeId": "wallArcher", "ownerOnly": true, "ring": { "pad": 1, "radius": 0.13, "startDeg": 315 } },
 }

@@ -3256,6 +3256,7 @@ const RAW = import.meta.glob(
         '../../assets/models/units/bat.glb',
         '../../assets/models/units/boat.glb',
         '../../assets/models/units/brazenbull.glb',
+        '../../assets/models/units/chapel.glb',
         '../../assets/models/units/command-tower.glb',
         '../../assets/models/units/crow-rider.glb',
         '../../assets/models/units/dragon.glb',

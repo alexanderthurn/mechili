@@ -121,8 +121,10 @@ export function climbAttackerTeam(climb: ClimbSettings, localSide = 0): 'player'
  * (not a Siege: practice, multiplayer, …) both sides get the Wall and the Ward Stone.
  */
 export const ATTACKER_BOARD_EXTRAS: readonly string[] = ['rocket', 'shield'];
-export const DEFENDER_BOARD_EXTRAS: readonly string[] = ['wall'];
-export const DEFAULT_BOARD_EXTRAS: readonly string[] = ['wall', 'shield'];
+export const DEFENDER_BOARD_EXTRAS: readonly string[] = ['wall', 'tower'];
+export const DEFAULT_BOARD_EXTRAS: readonly string[] = ['wall', 'tower', 'shield'];
+/** bought with the walls: the walls setting `off` takes them out too */
+const WALL_KIT: readonly string[] = ['wall', 'tower'];
 
 export function boardExtrasFor(
     climbAttacker: 'player' | 'enemy' | null,
@@ -131,7 +133,7 @@ export function boardExtrasFor(
     walls: WallsMode = DEFAULT_WALLS_MODE,
 ): readonly string[] {
     const list = climbAttacker === null ? DEFAULT_BOARD_EXTRAS : team === climbAttacker ? ATTACKER_BOARD_EXTRAS : DEFENDER_BOARD_EXTRAS;
-    return walls === 'off' ? list.filter((id) => id !== 'wall') : list;
+    return walls === 'off' ? list.filter((id) => !WALL_KIT.includes(id)) : list;
 }
 
 export function yearBoardExtraAllowed(

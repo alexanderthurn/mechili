@@ -31,6 +31,7 @@
         "shield",
         "rocket",
         "wall",
+        "tower", // a watchtower bought at the walls: four archers on its top, levelled like the base buildings
         "gate",
         "hordeZombie",
         "hordeBrutSpawn",

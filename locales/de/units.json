@@ -69,7 +69,7 @@
     "name": "Feuerblitz"
   },
   "command-tower": {
-    "name": "Vorhut"
+    "name": "Kirche"
   },
   "research-center": {
     "name": "Garnison"
@@ -103,6 +103,9 @@
   },
   "wall": {
     "name": "Mauer"
+  },
+  "tower": {
+    "name": "Turm"
   },
   "gate": {
     "name": "Tor"

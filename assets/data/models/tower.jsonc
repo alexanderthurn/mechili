@@ -1,0 +1,3 @@
+// the watchtower bought at the walls (units/tower.jsonc) — the old Vanguard's stone tower,
+// its top pad (Unit1) carries the archers' ring
+{ "file": "models/units/command-tower.glb" }

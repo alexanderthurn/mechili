@@ -87,7 +87,7 @@
     "name": "Fire Bolt"
   },
   "command-tower": {
-    "name": "Vanguard"
+    "name": "Church"
   },
   "research-center": {
     "name": "Garrison"
@@ -103,6 +103,9 @@
   },
   "wall": {
     "name": "Wall"
+  },
+  "tower": {
+    "name": "Tower"
   },
   "gate": {
     "name": "Gate"
