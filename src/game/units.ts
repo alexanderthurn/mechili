@@ -689,6 +689,14 @@ export interface UnitType {
          * `startDeg` (default 45°). `slots` then number the posts, not pads.
          */
         ring?: { pad: number; radius: number; startDeg?: number };
+        /**
+         * The parapet round its posts, as a wall's crown: a solid upright cylinder round the
+         * building's middle, `radius` out and up to `top` (both × the model's height, growing
+         * with its level). A shot that meets it below the top stops in the stone, harmlessly
+         * (either side's; the posts on it shoot over it) — so only a posted unit's upper body
+         * is open to flat shots, lobs and flyers come in over it. Omit = no parapet.
+         */
+        crown?: { radius: number; top: number };
     };
     /**
      * Riders bought onto it (the oliphant's basket): like a wall's posts — each one a
@@ -1729,6 +1737,11 @@ export function wallShiftOffset(facing: number, shift: number): { x: number; z: 
 /** whether `seat`'s units attack this unit: its mark for that seat, else its type's default */
 export function targetedBy(unit: Unit, seat: number): boolean {
     return unit.targetBy[seat] ?? unit.type.target ?? true;
+}
+
+/** whether a seat may mark this type as a target (setTargetMark): the wall, the tower bought with it */
+export function isMarkable(type: UnitType): boolean {
+    return !!type.wall || (!!type.extra && !!type.garrison);
 }
 
 /** a mark: `seat` sees it otherwise than the type's default */

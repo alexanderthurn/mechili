@@ -303,6 +303,7 @@ import {
     formationHeadcount,
     isPlayerBuyable,
     SECRET_UNITS_CHEAT,
+    isMarkable,
     isTargetMarked,
     techDescription,
     techIcon,
@@ -2916,7 +2917,7 @@ export class Game {
         };
         this.hud.onToggleTargetMark = () => {
             const unit = this.placement.selectedUnit;
-            if (!unit || this.phase !== 'build' || unit.team === 'player' || !unit.type.wall) return;
+            if (!unit || this.phase !== 'build' || unit.team === 'player' || !isMarkable(unit.type)) return;
             const on = !isTargetMarked(unit, this.humanSeat);
             this.dispatchPlayer({ kind: 'setTargetMark', team: 'player', unitId: unit.id, on });
         };

@@ -13,6 +13,9 @@
     "meshScale": 3,
     "structure": true,
     "extra": true,
+    // nobody attacks it on their own (as the wall): a seat's mark makes it a target for that seat.
+    // Its archers are targets anyway (covered up there, out of reach of ground melee)
+    "target": false,
     "burn": { "takenMult": 0.35 }, // stone / masonry resists
     "targets": { "ground": false, "air": false }, // the tower itself doesn't shoot — its archers do
     "collisionRadius": 6.84, // footprint tiles × CELL × 0.57
@@ -30,5 +33,11 @@
     "proceduralModel": "tower",
     "sandPadScale": 1.35,
     // as the Vanguard's top had them: four posts in a ring round its one pad, all round
-    "garrison": { "slots": [1, 2, 3, 4], "perSeat": 4, "unitTypeId": "wallArcher", "ownerOnly": true, "ring": { "pad": 1, "radius": 0.13, "startDeg": 315 } },
+    // its parapet (crown): round the posts (out to 0.2 of its height; they stand 0.13 out on its top
+    // pad at 0.86), a little above their feet — flat shots meet the stone below their chests
+    "garrison": {
+        "slots": [1, 2, 3, 4], "perSeat": 4, "unitTypeId": "wallArcher", "ownerOnly": true,
+        "ring": { "pad": 1, "radius": 0.13, "startDeg": 315 },
+        "crown": { "radius": 0.2, "top": 0.92 },
+    },
 }

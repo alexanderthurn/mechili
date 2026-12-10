@@ -70,6 +70,7 @@ import {
     wallPostWorld,
     levelBasisOf,
     isPlayerBuyable,
+    isMarkable,
     isTargetMarked,
     type Team,
     type Unit,
@@ -1241,8 +1242,8 @@ export class ActionDispatcher {
             }
             case 'setTargetMark': {
                 const unit = placement.unitById(action.unitId);
-                // an enemy wall that stands on the board (the property is general; walls only, for now)
-                if (!unit || !unit.type.wall || unit.team === action.team || unit.team === 'horde') return false;
+                // an enemy wall or tower that stands on the board (the property is general; those only, for now)
+                if (!unit || !isMarkable(unit.type) || unit.team === action.team || unit.team === 'horde') return false;
                 if (isTargetMarked(unit, seat) === action.on) return false;
                 entry.markBefore = unit.targetBy[seat];
                 unit.targetBy[seat] = action.on ? !(unit.type.target ?? true) : undefined;

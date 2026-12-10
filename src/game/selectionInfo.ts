@@ -21,7 +21,7 @@ import { actorSeat, actorTeam, type Actor, type BattleSim } from './sim';
 import { TechTree, effectiveTargets, type ResolvedStats } from './tech';
 import { type Loadout, allowedTechIds, techSlotLimit, techsForUnit } from './techCatalog';
 import type { TutorialRuntime } from './tutorialRuntime';
-import { type BattleTeam, type BuildingAbilityId, type Team, type Unit, type UnitType, hasAbility, isTargetMarked, techDescription, techIcon } from './units';
+import { type BattleTeam, type BuildingAbilityId, type Team, type Unit, type UnitType, hasAbility, isMarkable, isTargetMarked, techDescription, techIcon } from './units';
 
 /** deploy-intel capture of Research Center / Command Tower / Stronghold seat state */
 export interface BuildingIntelSnapshot {
@@ -243,9 +243,9 @@ export class SelectionInfoBuilder {
                           archers: this.host.placement.hasPosts(u),
                       }
                     : undefined,
-            // an enemy wall: my Target switch, while I deploy
+            // an enemy wall or tower: my Target switch, while I deploy
             targetMark:
-                u.type.wall && u.team === 'enemy' && this.host.phase === 'build' && this.host.playerCanAct
+                isMarkable(u.type) && u.team === 'enemy' && this.host.phase === 'build' && this.host.playerCanAct
                     ? { on: isTargetMarked(u, this.host.humanSeat) }
                     : undefined,
             // the next level is a purchase: needs banked XP and supply

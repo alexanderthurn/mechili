@@ -130,6 +130,14 @@ export const STORM_HEX_SEC = 5;
 /** wheeled units start rolling downhill past this grade (rise per run; walkers are only stopped at SLOPE_BLOCK_GRADE) */
 const WHEEL_SLIP_GRADE = 0.45;
 /**
+ * Posted up on a building or in a carrier's basket: what reaches him of a blast (the
+ * stone or the basket takes the rest; a wall's posts have their own, UnitType.wall.posts.cover).
+ * Melee can't reach him from the ground at all (PERCH_REACH).
+ */
+const PERCHED_COVER = { splash: 0.2, meleeFront: 1, frontReach: 0 } as const;
+/** ground attackers without projectiles reaching less than this can't strike a perched unit */
+const PERCH_REACH = 10;
+/**
  * Ice is slippery: per second, the share of the gap between how a unit on ice moves (its
  * last step's motion) and how it wants to move that it can close. Low = it drifts on the way
  * it was going, turns wide and slides on when it stops (1 ≈ a second to come round).
@@ -1286,8 +1294,9 @@ export class BattleSim {
             }
         }
 
-        // posted units take their part from what they stand on: a wall covers
-        // them and leaves them targetable, a building hides them from aim
+        // posted units take their part from what they stand on: a wall covers them (and its
+        // stone stops melee from its front); up on a building or a carrier they are covered
+        // the same against blasts and out of reach of ground melee — targetable either way
         const hosts = new Map<number, Unit>();
         for (const unit of units) hosts.set(unit.id, unit);
         for (const a of this.actors) {
@@ -1297,7 +1306,10 @@ export class BattleSim {
             if (!host || host.destroyed) continue;
             const posts = host.type.wall?.posts;
             if (posts) a.cover = posts.cover;
-            else a.unaimable = true;
+            else {
+                a.cover = PERCHED_COVER;
+                a.perched = true;
+            }
             if (host.type.mount && a.unit.strongholdArcherSlot !== null) {
                 const carrier = this.actors.find((b) => b.unit === host);
                 if (carrier) a.ride = { host: carrier, slot: a.unit.strongholdArcherSlot };
@@ -2609,10 +2621,10 @@ export class BattleSim {
         const hits: Actor[] = [];
         for (const t of this.actors) {
             if (!t.alive || t === a) continue;
-            if (t.unit.type.extra) continue;
+            if (t.unit.type.extra && !t.unit.type.garrison) continue;
             if (actorTeam(t) === team) continue;
-            // up in a carrier's basket: out of a ground swing's reach
-            if (t.ride && a.altitude === 0) continue;
+            // up in a carrier's basket or on a building: out of a ground swing's reach
+            if ((t.ride || t.perched) && a.altitude === 0) continue;
             const reach = radius + a.radius + t.radius;
             if (hypot(t.x - a.x, t.z - a.z) <= reach && !this.wallBlocksMelee(a, t)) hits.push(t);
         }
@@ -2620,7 +2632,7 @@ export class BattleSim {
         if (
             focus.alive &&
             focus !== a &&
-            !focus.unit.type.extra &&
+            !(focus.unit.type.extra && !focus.unit.type.garrison) &&
             actorTeam(focus) !== team &&
             !hits.includes(focus) &&
             !this.wallBlocksMelee(a, focus)
@@ -6311,7 +6323,8 @@ export class BattleSim {
         const lz = z1 - z0;
         const len2 = lx * lx + lz * lz || 1e-9;
         for (const b of this.structures) {
-            if (b === target || b === a || b.unit.id === a.unit.hostUnitId) continue;
+            // the building a target is posted on: its parapet decides (crownAt), not its bulk
+            if (b === target || b === a || b.unit.id === a.unit.hostUnitId || b.unit.id === target.unit.hostUnitId) continue;
             const type = b.unit.type;
             if (type.colliders.length === 0) continue;
             let reach = 0;
@@ -6408,6 +6421,12 @@ export class BattleSim {
             const at = why ? ` at ${x.toFixed(1)},${z.toFixed(1)} y ${y.toFixed(1)} (${(flat * t).toFixed(1)} of ${total.toFixed(1)})` : '';
             if (buildings.length > 0 && this.insideBuilding(buildings, x, y, z)) {
                 why?.push(`building${at}`);
+                return false;
+            }
+            // a parapet (a tower's crown) below its top — unless it is the building shot at
+            const parapet = this.crownAt(x, y, z, a, target);
+            if (parapet) {
+                why?.push(`crown #${parapet.unit.id}${at}`);
                 return false;
             }
             // a wall shot at (a marked one) is where the flight is meant to end, not in its way
@@ -6856,6 +6875,11 @@ export class BattleSim {
             if (this.wallBoxes.length > 0) {
                 const stone = this.wallOnSegment(p, sx, sy, sz);
                 if (stone && (!wall || stone.t < wall.t)) wall = stone;
+            }
+            // and so does a tower's parapet (UnitType.garrison.crown) — harmlessly
+            {
+                const parapet = this.crownOnSegment(p, sx, sy, sz);
+                if (parapet && (!wall || parapet.t < wall.t)) wall = parapet;
             }
             if (wall && (!hit || wall.t < hitT)) {
                 const ix = p.x + sx * wall.t;
@@ -7724,8 +7748,8 @@ export class BattleSim {
 
     /**
      * Whether `from` goes for `t` by the nearest-target rule: its mark for
-     * from's seat, else its type's default (a wall: no). The horde attacks
-     * walls regardless — monsters.
+     * from's seat, else its type's default (a wall, a tower: no). The horde attacks
+     * walls and towers regardless — monsters.
      */
     private targetFor(t: Actor, from: Actor): boolean {
         const v = (t.targetBy ?? t.unit.targetBy)[actorSeat(from)];
@@ -7733,7 +7757,7 @@ export class BattleSim {
         // this seat marked it (break the gate), the horde included
         // (to a huge unit only once the stone stands open)
         if (t.gateOpen && (!from.unit.type.gateHuge || !stoneGate(t) || (t.gateLift ?? 0) >= 1) && v !== true) return false;
-        if (t.unit.type.wall && actorTeam(from) === 'horde') return true;
+        if ((t.unit.type.wall || (t.unit.type.extra && t.unit.type.garrison)) && actorTeam(from) === 'horde') return true;
         return v ?? t.unit.type.target ?? true;
     }
 
@@ -9126,7 +9150,7 @@ export class BattleSim {
 
     /** never chosen as a target (UnitType.notAcquired, or posted on a building) */
     private unaimable(a: Actor): boolean {
-        return !!a.unit.type.notAcquired || !!a.unaimable;
+        return !!a.unit.type.notAcquired;
     }
 
     /** a flyer — not a wall archer, who stands high on stone but is a ground target */
@@ -9165,6 +9189,72 @@ export class BattleSim {
         if (!cover || a.unit.type.projectileSpeed) return false;
         if (!this.onWallFront(target, a.x, a.z)) return false;
         return this.statsOf(a).range < cover.frontReach;
+    }
+
+    /**
+     * A building's parapet (UnitType.garrison.crown) in world units: its middle, radius and
+     * the top's height — growing with its level as the model does. Null without one.
+     */
+    private crownOf(b: Actor): { r: number; top: number } | null {
+        const crown = b.unit.type.garrison?.crown;
+        if (!crown || !b.alive) return null;
+        const h = getUnitVisualHeight(b.unit.type.modelId ?? b.unit.type.id) * b.unit.visualMeshScale();
+        return { r: crown.radius * h, top: b.footY + crown.top * h };
+    }
+
+    /** the parapet a point lies in, below its top — not the shooter's own (he shoots over it), not the one shot at */
+    private crownAt(x: number, y: number, z: number, a: Actor, target: Actor): Actor | null {
+        for (const b of this.structures) {
+            if (b === target || b.unit.id === a.unit.hostUnitId) continue;
+            const c = this.crownOf(b);
+            if (!c || y >= c.top) continue;
+            const dx = x - b.x;
+            const dz = z - b.z;
+            if (dx * dx + dz * dz < c.r * c.r) return b;
+        }
+        return null;
+    }
+
+    /**
+     * The first parapet a flight segment runs into below its top (see crownOf): either side's,
+     * not the one the shooter stands on, nor the building it was fired at (that hit is its own).
+     */
+    private crownOnSegment(p: Projectile, sx: number, sy: number, sz: number): { building: Actor; t: number } | null {
+        let best: { building: Actor; t: number } | null = null;
+        for (const b of this.structures) {
+            if (b.unit.id === p.source.hostUnitId || (p.target && b === p.target)) continue;
+            const c = this.crownOf(b);
+            if (!c) continue;
+            // the segment against the upright cylinder, in xz
+            const ox = p.x - b.x;
+            const oz = p.z - b.z;
+            const qa = sx * sx + sz * sz;
+            const qc = ox * ox + oz * oz - c.r * c.r;
+            let t0: number;
+            let t1: number;
+            if (qa < 1e-12) {
+                if (qc > 0) continue;
+                t0 = 0;
+                t1 = 1;
+            } else {
+                const qb = 2 * (ox * sx + oz * sz);
+                const disc = qb * qb - 4 * qa * qc;
+                if (disc < 0) continue;
+                const root = Math.sqrt(disc);
+                t0 = Math.max(0, (-qb - root) / (2 * qa));
+                t1 = Math.min(1, (-qb + root) / (2 * qa));
+                if (t0 > t1) continue;
+            }
+            // below the top where it enters, or dipping under it before it leaves
+            const y0 = p.y + sy * t0 - c.top;
+            const y1 = p.y + sy * t1 - c.top;
+            let t: number;
+            if (y0 < 0) t = t0;
+            else if (y1 < 0) t = t0 + ((t1 - t0) * y0) / (y0 - y1);
+            else continue;
+            if (!best || t < best.t) best = { building: b, t };
+        }
+        return best;
     }
 
     private ownBuildingOnSegment(
@@ -10058,7 +10148,10 @@ export class BattleSim {
     ): boolean {
         if (!t.alive || t.unit.marchIn || actorTeam(t) === actorTeam(from)) return false;
         const tt = t.unit.type;
-        if (tt.extra && !tt.wall) return false;
+        // extras nobody fights (shield, fire bolt); the wall and the tower only when marked (targetFor)
+        if (tt.extra && !tt.wall && !tt.garrison) return false;
+        // up on a building or in a basket: ground melee can't reach him
+        if (t.perched && from.altitude === 0 && !from.unit.type.projectileSpeed && this.statsOf(from).range < PERCH_REACH) return false;
         if (this.unaimable(t) || !(this.targetFor(t, from) || (t === from.breachWall && !t.gateOpen))) return false;
         // a boat only for one that can get within reach of it (asked only of boats: nobody else pays)
         if (tt.boat && !this.boatReachable(from, t)) return false;

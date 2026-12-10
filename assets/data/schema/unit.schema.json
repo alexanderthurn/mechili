@@ -187,6 +187,23 @@
               ],
               "additionalProperties": false,
               "description": "Every post on one pad (a tower with one spot on its top): post n stands on `UnitN` of `pad`, out by `radius` (in model heights) around it, evenly round — the first at `startDeg` (default 45°). `slots` then number the posts, not pads."
+            },
+            "crown": {
+              "type": "object",
+              "properties": {
+                "radius": {
+                  "type": "number"
+                },
+                "top": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "radius",
+                "top"
+              ],
+              "additionalProperties": false,
+              "description": "The parapet round its posts, as a wall's crown: a solid upright cylinder round the building's middle, `radius` out and up to `top` (both × the model's height, growing with its level). A shot that meets it below the top stops in the stone, harmlessly (either side's; the posts on it shoot over it) — so only a posted unit's upper body is open to flat shots, lobs and flyers come in over it. Omit = no parapet."
             }
           },
           "required": [

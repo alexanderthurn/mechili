@@ -113,11 +113,11 @@ export interface Actor {
      */
     cover?: WallCover;
     /**
-     * Posted on a building (a keep's battlements, a Vanguard's top): nobody aims
-     * at it — you besiege the building — though stray shots, splash and fire
-     * still reach it. Set at battle start from its host.
+     * Posted up on a building or a carrier (a keep's battlements, a tower's top, the
+     * oliphant's basket): out of reach of melee from the ground — only ranged
+     * weapons and flyers go for it. Set at battle start from its host.
      */
-    unaimable?: boolean;
+    perched?: boolean;
     /**
      * Riding a carrier (UnitType.mount, the oliphant's basket): its seat there — carried along
      * each step ({@link BattleSim.carryRiders}). Set at battle start from its host.
@@ -491,7 +491,7 @@ class ActorRecord {
         this.gateLiftAt = undefined;
         this.gateHugeIn = undefined;
         this.cover = undefined;
-        this.unaimable = undefined;
+        this.perched = undefined;
         this.ride = undefined;
         this.rootedUntil = undefined;
         this.crushHitAt = undefined;

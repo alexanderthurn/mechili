@@ -23,11 +23,13 @@ import type { TypeRegistry } from './content/typeRegistry';
 import type { Phase } from '../ui/hud';
 import {
     STRONGHOLD_ARCHER_FOV_HALF,
+    isMarkable,
     isTargetMarked,
     wallShiftOffset,
     type BattleTeam,
     type Unit,
 } from './units';
+import { getUnitVisualHeight } from './unitModels';
 
 /** in battle the fire coverage follows its shooter, worked out again at most this often (ms) */
 const FIRE_COVERAGE_BATTLE_MS = 250;
@@ -115,7 +117,7 @@ export class BattleOverlays {
             const marks: { unit: Unit; faint: boolean }[] = [];
             if (this.host.phase === 'battle' && this.host.sim) {
                 for (const a of this.host.sim.actors) {
-                    if (!a.alive || !a.unit.type.wall) continue;
+                    if (!a.alive || !isMarkable(a.unit.type)) continue;
                     const def = a.unit.type.target ?? true;
                     (a.targetBy ?? a.unit.targetBy).forEach((v, seat) => {
                         if (v === undefined || v === def) return;
@@ -126,7 +128,7 @@ export class BattleOverlays {
                 const live = this.host.revealEnemyDeployIntel();
                 const enemySeats = new Set(seatIdsOf(this.host.seats, 'enemy'));
                 for (const u of this.host.placement.allUnits()) {
-                    if (!u.type.wall || u.destroyed) continue;
+                    if (!isMarkable(u.type) || u.destroyed) continue;
                     u.targetBy.forEach((_v, seat) => {
                         if (!isTargetMarked(u, seat) || (!live && enemySeats.has(seat))) return;
                         marks.push({ unit: u, faint: false });
@@ -135,7 +137,7 @@ export class BattleOverlays {
                 if (!live) {
                     for (const m of this.host.enemyIntelSnapshot?.targetMarks ?? []) {
                         const u = this.host.placement.unitById(m.unitId);
-                        if (u?.type.wall && !u.destroyed) marks.push({ unit: u, faint: false });
+                        if (u && isMarkable(u.type) && !u.destroyed) marks.push({ unit: u, faint: false });
                     }
                 }
             }
@@ -145,10 +147,17 @@ export class BattleOverlays {
             const placed = new Map<Unit, number>();
             for (const m of marks) {
                 const u = m.unit;
-                const wall = u.type.wall!;
+                const wall = u.type.wall;
                 const k = placed.get(u) ?? 0;
                 placed.set(u, k + 1);
                 const along = (k - (perWall.get(u)! - 1) / 2) * 3;
+                if (!wall) {
+                    // a tower: over its top, side by side across the board
+                    const x = u.world.x + along;
+                    const top = getUnitVisualHeight(u.type.modelId ?? u.type.id) * u.visualMeshScale() + 1;
+                    views.push({ x, z: u.world.z, y: this.host.map.heightAt(x, u.world.z) + top, faint: m.faint });
+                    continue;
+                }
                 const off = wallShiftOffset(u.facing, wall.shift ?? 0);
                 const x = u.world.x + off.x + (u.rotated ? 0 : along);
                 const z = u.world.z + off.z + (u.rotated ? along : 0);
