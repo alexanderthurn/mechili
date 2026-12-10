@@ -15,7 +15,8 @@
     "executableName": "Melodan",
     "fullscreen": false,
     "lan": true,
-    "crashReportUrl": "https://play.melodan.com/backend/diag.php?action=submit"
+    "crashReportUrl": "https://play.melodan.com/backend/diag.php?action=submit",
+    "steamInputDir": "steam_input"
   },
   "scripts": {
     "dev": "vite --host",

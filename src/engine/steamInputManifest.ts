@@ -1,3 +1,5 @@
+import manifestText from '../../steam_input/action_manifest.vdf?raw';
+
 /**
  * Melodan's Steam Input actions: what the game asks of a controller, not which button does it.
  * Steam binds them per controller (the official configuration made in Steam's configurator —
@@ -33,54 +35,7 @@ export const STEAM_BUTTONS = [
     'nav_right', // 15
 ] as const;
 
-const TITLES: Record<string, { en: string; de: string }> = {
-    Set_Play: { en: 'Play', de: 'Spielen' },
-    cursor: { en: 'Move the cursor', de: 'Cursor bewegen' },
-    camera: { en: 'Move the camera (with Turn held: turn it)', de: 'Kamera bewegen (mit „Drehen rechts“ gehalten: drehen)' },
-    cursor_pad: { en: 'Cursor (trackpad, mouse-like)', de: 'Cursor (Trackpad, wie eine Maus)' },
-    camera_pad: { en: 'Grab and move the camera (trackpad)', de: 'Kamera greifen und schieben (Trackpad)' },
-    zoom_in: { en: 'Zoom in', de: 'Hineinzoomen' },
-    zoom_out: { en: 'Zoom out', de: 'Herauszoomen' },
-    select: { en: 'Select / place / press', de: 'Wählen / platzieren / drücken' },
-    cancel: { en: 'Cancel / back', de: 'Abbrechen / zurück' },
-    rotate: { en: 'Rotate the pack', de: 'Einheit drehen' },
-    end_deploy: { en: 'End deployment (hold)', de: 'Aufstellung beenden (halten)' },
-    turn_left: { en: 'Turn the view left', de: 'Ansicht links drehen' },
-    turn_right: { en: 'Turn the view right (hold: turn with the camera stick)', de: 'Ansicht rechts drehen (halten: mit dem Kamera-Stick drehen)' },
-    reset_view: { en: 'Reset the view', de: 'Ansicht zurücksetzen' },
-    menu: { en: 'Menu', de: 'Menü' },
-    prev_pack: { en: 'Pack to the left (battle: slower)', de: 'Einheit links (Kampf: langsamer)' },
-    next_pack: { en: 'Pack to the right (battle: faster)', de: 'Einheit rechts (Kampf: schneller)' },
-    nav_up: { en: 'Buttons: up', de: 'Knöpfe: hoch' },
-    nav_down: { en: 'Buttons: down', de: 'Knöpfe: runter' },
-    nav_left: { en: 'Buttons: left', de: 'Knöpfe: links' },
-    nav_right: { en: 'Buttons: right', de: 'Knöpfe: rechts' },
-};
-
-const q = (s: string) => `"${s.replace(/"/g, '\\"')}"`;
-
-/** the game_actions .vdf Steam reads */
+/** the action manifest Steam reads (steam_input/action_manifest.vdf — also shipped in the depot) */
 export function steamInputManifest(): string {
-    const stick = (name: string, mode: string) =>
-        `\t\t\t\t${q(name)}\n\t\t\t\t{\n\t\t\t\t\t"title"\t${q(`#${name}`)}\n\t\t\t\t\t"input_mode"\t${q(mode)}\n\t\t\t\t}\n`;
-    const plain = (name: string) => `\t\t\t\t${q(name)}\t${q(`#${name}`)}\n`;
-    const loc = (lang: 'en' | 'de') =>
-        Object.entries(TITLES)
-            .map(([k, v]) => `\t\t\t${q(k)}\t${q(v[lang])}\n`)
-            .join('');
-    return (
-        `"In Game Actions"\n{\n\t"actions"\n\t{\n\t\t${q(STEAM_ACTION_SET)}\n\t\t{\n` +
-        `\t\t\t"title"\t"#Set_Play"\n` +
-        `\t\t\t"StickPadGyro"\n\t\t\t{\n` +
-        STEAM_STICKS.map((n) => stick(n, 'joystick_move')).join('') +
-        STEAM_MOUSE.map((n) => stick(n, 'absolute_mouse')).join('') +
-        `\t\t\t}\n` +
-        `\t\t\t"AnalogTrigger"\n\t\t\t{\n` +
-        STEAM_TRIGGERS.map(plain).join('') +
-        `\t\t\t}\n` +
-        `\t\t\t"Button"\n\t\t\t{\n` +
-        STEAM_BUTTONS.filter(Boolean).map(plain).join('') +
-        `\t\t\t}\n\t\t}\n\t}\n` +
-        `\t"localization"\n\t{\n\t\t"english"\n\t\t{\n${loc('en')}\t\t}\n\t\t"german"\n\t\t{\n${loc('de')}\t\t}\n\t}\n}\n`
-    );
+    return manifestText;
 }
