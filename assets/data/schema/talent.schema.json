@@ -72,6 +72,16 @@
           "additionalProperties": false,
           "description": "Point-blank disk attack: on each swing, every enemy in this XZ radius around the attacker takes this pack's damage (no projectile)."
         },
+        "charge": {
+          "type": "object",
+          "properties": {
+            "cap": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Owning it lets a charger's momentum (UnitType.charge) grow on past full while it keeps riding fast — up to `cap` (1 = full; omit = no limit), so its strikes grow stronger than its listed damage."
+        },
         "targets": {
           "type": "object",
           "properties": {

@@ -1,0 +1,10 @@
+// Knight — momentum keeps building past full while it rides on.
+{
+    "id": "endlessCharge",
+    "name": "Endless Charge",
+    "cost": 200,
+    "mods": {},
+    "charge": {},
+    "icon": "tech-ramp-charge",
+    "description": "Momentum no longer stops at full: the longer it gallops, the harder its next strike.",
+}

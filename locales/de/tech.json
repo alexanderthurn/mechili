@@ -175,5 +175,9 @@
   "frostBolt": {
     "name": "Frostblitz",
     "description": "Blitze frieren das Ziel ein (2,5 s, +30% Schaden erlitten; Flieger werden nur unterkühlt) und lassen dort 6 s Bodenfrost liegen, für Freund und Feind. Trifft auch Lufteinheiten."
+  },
+  "endlessCharge": {
+    "name": "Endloser Ansturm",
+    "description": "Der Schwung hört nicht bei voll auf: Je länger er galoppiert, desto härter sein nächster Schlag."
   }
 }

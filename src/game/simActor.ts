@@ -147,6 +147,8 @@ export interface Actor {
     crushHitAt?: Map<number, number>;
     /** a trampler's lost speed (UnitType.trample): 0 = full, won back over time */
     trampleSlow?: number;
+    /** a charger's momentum (UnitType.charge): 0 standing … 1 at full gallop */
+    chargeMomentum?: number;
     /** a vehicle's last scrape against a wall or building (bricks fall every SCRAPE_BRICKS_EVERY) */
     scrapeAt?: number;
     /** sticky attack target — held while in range; closest search when not */

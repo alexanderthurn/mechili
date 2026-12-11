@@ -175,5 +175,9 @@
   "frostBolt": {
     "name": "Frost Bolt",
     "description": "Bolts freeze what they hit (2.5s, +30% damage taken; flyers are only chilled) and frost the ground there for 6s, friend and foe alike. Hits air units."
+  },
+  "endlessCharge": {
+    "name": "Endless Charge",
+    "description": "Momentum no longer stops at full: the longer it gallops, the harder its next strike."
   }
 }

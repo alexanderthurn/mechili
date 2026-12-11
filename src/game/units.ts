@@ -144,6 +144,12 @@ export interface TechDef {
      * around the attacker takes this pack's damage (no projectile).
      */
     cleave?: { radius: number };
+    /**
+     * Owning it lets a charger's momentum ({@link UnitType.charge}) grow on past full while it
+     * keeps riding fast — up to `cap` (1 = full; omit = no limit), so its strikes grow stronger
+     * than its listed damage.
+     */
+    charge?: { cap?: number };
     /** Owning it replaces the pack's attack layers (Sky Bind: ground and air). */
     targets?: { ground: boolean; air: boolean };
     /**
@@ -1184,6 +1190,15 @@ export interface UnitType {
      * smaller than the killer; anything else dies as usual.
      */
     crushOnKill?: boolean;
+    /**
+     * Hits hard only with momentum (the knight's charge): it gathers momentum while it moves at
+     * `minSpeedFrac` of its speed or more (full after `buildTime` seconds), and loses it at other
+     * times (from full, gone after `decayTime`; more than full fades as fast in proportion — see
+     * {@link TechDef.charge}). A strike deals its damage × between `standMult` (no
+     * momentum: standing to fight) and 1 (full gallop). Hits don't spend it: a rider who strikes
+     * on the move and rides on keeps it.
+     */
+    charge?: { standMult: number; buildTime?: number; decayTime?: number; minSpeedFrac?: number };
     /**
      * Rides small enemies down (the knight's horse, the oliphant's feet): while it moves at
      * `minSpeedFrac` of its speed or more, ground enemies no bigger than `maxRadius`

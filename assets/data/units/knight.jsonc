@@ -28,9 +28,11 @@
     "trample": { "maxRadius": 0.6, "slowPerVictim": 0.12 },
     "meleeLunge": 6,
     "meleePress": 0.85,
-    // PLANNED mechanic (not in the sim yet): the first hit after a long run deals bonus damage
-    // "charge": { "minRun": 12, "damageMult": 2.5 },
+    // hits with momentum: the full 72 at a gallop (3 s of riding fast builds it), a third
+    // standing to fight (gone 1 s after it stops); a strike on the move doesn't spend it
+    "charge": { "standMult": 0.333, "buildTime": 3, "decayTime": 1 },
     "proceduralModel": "dwarf", // stand-in until the GLB loads
+    "talents": ["endlessCharge"],
     "talentSlots": 4,
     "itemSlots": 2,
     "voice": {

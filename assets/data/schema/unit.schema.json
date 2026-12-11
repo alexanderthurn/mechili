@@ -968,6 +968,28 @@
           "type": "boolean",
           "description": "Its kills are pressed flat from above (the hammer pancake, without the tumble) — the ogre's club. Only grounded, non-structure victims clearly smaller than the killer; anything else dies as usual."
         },
+        "charge": {
+          "type": "object",
+          "properties": {
+            "standMult": {
+              "type": "number"
+            },
+            "buildTime": {
+              "type": "number"
+            },
+            "decayTime": {
+              "type": "number"
+            },
+            "minSpeedFrac": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "standMult"
+          ],
+          "additionalProperties": false,
+          "description": "Hits hard only with momentum (the knight's charge): it gathers momentum while it moves at `minSpeedFrac` of its speed or more (full after `buildTime` seconds), and loses it at other times (from full, gone after `decayTime`; more than full fades as fast in proportion — see TechDef.charge). A strike deals its damage × between `standMult` (no momentum: standing to fight) and 1 (full gallop). Hits don't spend it: a rider who strikes on the move and rides on keeps it."
+        },
         "trample": {
           "type": "object",
           "properties": {

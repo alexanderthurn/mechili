@@ -1750,8 +1750,12 @@ export class BattleSim {
         statsDamage: number,
         attackMult: number,
     ): number {
+        const ch = attacker.unit.type.charge;
+        // a charger hits with its momentum: standMult at a stand, full at a gallop
+        const momentum = ch ? ch.standMult + (1 - ch.standMult) * (attacker.chargeMomentum ?? 0) : 1;
         return (
             statsDamage *
+            momentum *
             this.levelMult(attacker.unit) *
             this.debuff(attacker, attackMult) *
             this.levelScaleMult(attacker, 'damage') *
@@ -5163,6 +5167,7 @@ export class BattleSim {
 
         mark();
         for (const a of this.actors) if (a.alive && a.unit.type.trample) this.trampleUnder(a, dt);
+        for (const a of this.actors) if (a.alive && a.unit.type.charge) this.gatherMomentum(a, dt);
         add('trample');
 
         mark();
@@ -5669,6 +5674,33 @@ export class BattleSim {
             this.applyDamage(a.unit, b, dmg, knock, 'direct');
             this.crushingVehicle = null;
         }
+    }
+
+    /**
+     * {@link UnitType.charge}: momentum grows while it really moves fast (mvX/mvZ, its last
+     * step — shoved along in a scrum or standing to fight it does not) and fades otherwise.
+     */
+    private gatherMomentum(a: Actor, dt: number): void {
+        const ch = a.unit.type.charge!;
+        const m = a.chargeMomentum ?? 0;
+        const speed = hypot(a.mvX, a.mvZ) / Math.max(dt, 1e-6);
+        const fast = a.altitude <= 0 && !a.ride && !this.isSpawning(a) && speed >= (ch.minSpeedFrac ?? 0.6) * this.statsOf(a).speed;
+        if (fast) {
+            a.chargeMomentum = Math.min(this.momentumCap(a), m + dt / (ch.buildTime ?? 1.5));
+        } else {
+            // from full it is gone in decayTime; more than full fades as fast in proportion
+            a.chargeMomentum = Math.max(0, m - (Math.max(1, m) * dt) / (ch.decayTime ?? 1));
+        }
+    }
+
+    /** how far a charger's momentum may grow: 1 (full), or past it with a talent's {@link TechDef.charge} */
+    private momentumCap(a: Actor): number {
+        let cap = 1;
+        for (const tech of this.config.types.talentsOf(a.unit.type)) {
+            if (!tech.charge || !this.actorHasTech(a, tech.id)) continue;
+            cap = Math.max(cap, tech.charge.cap ?? Infinity);
+        }
+        return cap;
     }
 
     /** {@link UnitType.trample}: at speed, and `t` is small enough to ride down */
