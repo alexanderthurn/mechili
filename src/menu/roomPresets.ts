@@ -61,7 +61,7 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
             walls: 'normal',
             // the archers on walls and buildings only defend (they don't score, take no buy)
             postedUnits: 'passive',
-            seasons: 'randomSeason',
+            seasons: 'fourRoundSeasons',
             terrainShape: 'standard',
         },
     },
@@ -84,20 +84,20 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
         },
     },
     {
-        // a standard match against the strongest Komtur on rolling hills: double HP, a head
-        // start, and cheap archers on the walls that only defend
+        // a Year of 12 rounds against the strongest Komtur on rolling hills, from a head
+        // start; the archers on the walls only defend
         id: 'komtur',
         values: {
             siege: false,
-            victory: 'hp',
+            victory: 'rounds',
             hordePreset: 'ultra',
             moneyFactor: 1,
             startMoney: 300,
             commanderHpFactor: 2,
             fixedSideHp: null,
             walls: 'normal',
-            postedUnits: 'passiveCheap',
-            seasons: 'randomYear',
+            postedUnits: 'passive',
+            seasons: 'year',
             terrainShape: 'hills',
         },
     },

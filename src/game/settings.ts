@@ -649,7 +649,7 @@ export function seasonsModeName(mode: SeasonsMode): string {
     const fallback = {
         randomYear: 'Random year',
         year: 'Year',
-        fourRoundSeasons: 'Seasons, 4 rounds each',
+        fourRoundSeasons: 'Year in 4 rounds',
         alternateWinter: 'Winter every other round',
         randomSeason: 'Random season',
         spring: 'Spring',

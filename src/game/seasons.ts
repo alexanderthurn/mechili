@@ -6,7 +6,7 @@
  *
  * - `year`         — the whole year from early spring, one scene a round (wraps)
  * - `randomYear`   — the whole year, from a random scene
- * - `fourRoundSeasons` — spring, summer, autumn, winter, four rounds each (then round again)
+ * - `fourRoundSeasons` — a year in four rounds: spring, summer, autumn, deep winter (then round again)
  * - `alternateWinter`  — every other round deep winter (snow, the lakes ice); the rounds
  *                    between it one season picked at random (spring, summer or autumn)
  * - `randomSeason` — one season picked at random, kept the whole match
