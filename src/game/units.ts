@@ -616,6 +616,14 @@ export interface UnitType {
      */
     target?: boolean;
     /**
+     * Climbs walls and buildings instead of fighting them (the small spiders; later worms…): it
+     * never attacks a structure (no wall, gate, tower, building or Stronghold — its shots, blasts
+     * and swings only ever hurt units), walls and buildings are no obstacle to it (it walks up and
+     * over them: its feet on their top), and it goes only for units — those posted up there too.
+     * Water still stops it. With no unit it can reach it stands; a flyer it walks toward.
+     */
+    wallCrawler?: boolean;
+    /**
      * Never CHOSEN as a target — an enemy walks past looking for something
      * else. Unlike {@link extra} this is only about acquisition: the unit is
      * still in the target hash, so a shot crossing it connects, and splash,

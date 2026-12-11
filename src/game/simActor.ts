@@ -147,6 +147,15 @@ export interface Actor {
     crushHitAt?: Map<number, number>;
     /** a trampler's lost speed (UnitType.trample): 0 = full, won back over time */
     trampleSlow?: number;
+    /** a wall crawler off the ground (UnitType.wallCrawler, the sim's stepCrawl): its feet's height, unset on the ground */
+    crawlY?: number;
+    /** …climbing up a face (1), down one (−1), or walking (0 / unset) */
+    crawlDir?: number;
+    /** where it meant to go this step, before the crowd shoved it (the sim's stepCrawl) */
+    crawlWantX?: number;
+    crawlWantZ?: number;
+    /** render: the height it is shown at (eased toward crawlY) */
+    crawlShownY?: number;
     /** a charger's momentum (UnitType.charge): 0 standing … 1 at full gallop */
     chargeMomentum?: number;
     /** a vehicle's last scrape against a wall or building (bricks fall every SCRAPE_BRICKS_EVERY) */

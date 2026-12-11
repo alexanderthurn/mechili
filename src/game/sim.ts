@@ -74,6 +74,7 @@ import {
     breathOf,
     levelBasisOf,
     walkRateAtFullSpeed,
+    strongholdArcherSlotWorld,
 } from './units';
 import { getUnitInstanceRenderer } from './unitInstances';
 import type { TypeRegistry } from './content/typeRegistry';
@@ -137,6 +138,22 @@ const WHEEL_SLIP_GRADE = 0.45;
 const PERCHED_COVER = { splash: 0.2, meleeFront: 1, frontReach: 0 } as const;
 /** ground attackers without projectiles reaching less than this can't strike a perched unit */
 const PERCH_REACH = 10;
+/** a wall crawler on a building: its faces stand this much of the model's widest half-extent out */
+const CRAWL_BUILDING_FIT = 0.8;
+/** …and how high it stands there, of the model's height (a roof without a parapet) */
+const CRAWL_ROOF = 0.8;
+/** a wall crawler on a building: its battlements' rim (inside the face) and how high they stand over its posts; tweak live */
+const CRAWL_RIM = 1;
+const CRAWL_MERLON = 1.3;
+/** a wall crawler on a face: how far out of the stone its feet (its belly) are held */
+const CRAWL_FACE_GAP = 0.1;
+/** a wall crawler up or down a face: of its walking pace, straight up or down (1 = as fast as it walks); tweak live */
+const CRAWL_CLIMB_SPEED = 1;
+/** a melee wall crawler (and who fights one) reaches no higher or lower than this */
+const CRAWL_REACH_Y = 3;
+/** render: how far a wall crawler tips its nose up (or down) on a face, radians, and how fast it tips */
+const CRAWL_PITCH_MAX = 1.45;
+const CRAWL_PITCH_RATE = 8;
 /**
  * Ice is slippery: per second, the share of the gap between how a unit on ice moves (its
  * last step's motion) and how it wants to move that it can close. Low = it drifts on the way
@@ -1028,6 +1045,8 @@ export class BattleSim {
      * offers them, as it does the walls (whether one goes for them: foeFor / targetFor)
      */
     private readonly garrisonExtras: Actor[] = [];
+    /** a wall crawler's standing height on each building (crawlRoofOf), until the structures change */
+    private readonly crawlRoofs = new Map<Actor, number>();
     /** living immovable structures — rebuilt each step for overlap resolution */
     private readonly structures: Actor[] = [];
     /** this step's live walls as board rectangles (see rebuildStructureList) */
@@ -2261,6 +2280,8 @@ export class BattleSim {
     ): boolean {
         if (rangedWeapon(a.unit.type)) return false;
         if (this.wallBlocksMelee(a, target)) return false;
+        // (a wall crawler under its foe: up the stone first)
+        if (this.crawlTooHigh(a, target)) return false;
         const reach = this.reachOf(a, target, stats.range);
         const commit = reach + (a.unit.type.meleeLunge ?? 0);
         if (tDist > commit) return false;
@@ -2633,6 +2654,7 @@ export class BattleSim {
             if (!t.alive || t === a) continue;
             if (t.unit.type.extra && !t.unit.type.garrison) continue;
             if (actorTeam(t) === team) continue;
+            if (t.unit.type.structure && a.unit.type.wallCrawler) continue; // it climbs stone, it doesn't hit it
             // up in a carrier's basket or on a building: out of a ground swing's reach
             if ((t.ride || t.perched) && a.altitude === 0) continue;
             const reach = radius + a.radius + t.radius;
@@ -4541,9 +4563,10 @@ export class BattleSim {
 
         // Fraction of UnitType.speed actually traveled this step (0 idle, ~1
         // full, ~0.1 when stunned). Same idea as skinned walk timeScale.
-        const stepDist = Math.hypot(a.x - a.prevX, a.z - a.prevZ);
         const stepDt = this.prevStepDt || BattleSim.STEP;
         const nominal = a.unit.type.speed * stepDt;
+        // a wall crawler on a face walks it, up or down (its feet cover the stone, not the ground)
+        const stepDist = a.crawlDir ? nominal * CRAWL_CLIMB_SPEED : Math.hypot(a.x - a.prevX, a.z - a.prevZ);
         // a rider is carried (Actor.ride): it stands in the basket, it doesn't walk
         const moving = nominal > 1e-6 && !a.ride ? Math.min(1, stepDist / nominal) : 0;
         const yaw = a.mesh.rotation.y;
@@ -4564,10 +4587,14 @@ export class BattleSim {
             let groundY = worldHeightAt(a.rx, a.rz) + GROUND_UNIT_Y;
             // a living boat floats on the water (a sunk one goes down to the bed)
             if (a.unit.type.boat && a.alive) groundY = Math.max(groundY, BOAT_KEEL_Y + Math.sin(timeSeconds * 1.3 + a.index) * 0.03);
+            // a wall crawler up a wall or a building: on its face or its top, nose to the slope
+            const crawl = a.unit.type.wallCrawler && a.alive ? this.crawlPose(a, groundY, Math.max(0, Math.min(0.1, timeSeconds - (a.fallClock ?? timeSeconds)))) : null;
+            if (crawl) groundY = crawl.y;
             // the ground dropped away under it (the ice melted): it falls in, it doesn't snap down
+            // (a wall crawler climbs down: it doesn't drop)
             const shown = a.shownGroundY;
             const fallDt = Math.max(0, Math.min(0.1, timeSeconds - (a.fallClock ?? timeSeconds)));
-            if (shown !== undefined && (groundY < shown - FALL_FROM || (a.fallSpeed ?? 0) > 0) && groundY < shown) {
+            if (!crawl && shown !== undefined && (groundY < shown - FALL_FROM || (a.fallSpeed ?? 0) > 0) && groundY < shown) {
                 a.fallSpeed = (a.fallSpeed ?? 0) + FALL_GRAVITY * fallDt;
                 groundY = Math.max(groundY, shown - a.fallSpeed * fallDt);
                 if (groundY <= worldHeightAt(a.rx, a.rz) + GROUND_UNIT_Y) a.fallSpeed = 0;
@@ -4592,7 +4619,11 @@ export class BattleSim {
             } else {
                 const conform = skin ? groundConformOf(a.unit.type.modelId ?? a.unit.type.id) : null;
                 // (falling: the plain fall above — the ground it would fit lies below it yet)
-                if (conform && skin && a.alive && !(a.fallSpeed ?? 0)) conformToGround(a.mesh, conform, skin, a.rx, a.rz, GROUND_UNIT_Y);
+                if (crawl) {
+                    a.mesh.position.y = groundY;
+                    a.mesh.rotation.order = 'YXZ';
+                    a.mesh.rotation.x = crawl.pitch;
+                } else if (conform && skin && a.alive && !(a.fallSpeed ?? 0)) conformToGround(a.mesh, conform, skin, a.rx, a.rz, GROUND_UNIT_Y);
                 else a.mesh.position.y = groundY;
             }
             if (a.climb) {
@@ -5425,14 +5456,18 @@ export class BattleSim {
             // let a mech halt up to APPROACH_OFFSET_MAX short of its own
             // firing range (2.2× the whole engagement range for a dwarf) and
             // stand there dealing no damage
-            const goal = this.approachGoal(a, target);
+            // (a wall crawler under its foe heads straight at him: into the face and up — the
+            // pack's spread lane would only lead it along the stone)
+            const climbsTo = this.crawlTooHigh(a, target);
+            const goal = climbsTo ? { x: target.x, z: target.z } : this.approachGoal(a, target);
             const dx = goal.x - a.x;
             const dz = goal.z - a.z;
             const dist = hypot(dx, dz) || 1e-6;
             // blocked: keep closing in (over or around the hill) instead of halting at range
             // (a flamethrower: in reach or not yet — else it turns back at the edge of its reach)
             const walled = !!a.unit.type.flame && tDist > reach && this.wallBoxes.length > 0 && !this.attackLineOpen(a, target);
-            const stopMargin = lineBlocked || walled ? Math.min(reach * 0.95, a.radius + target.radius + 1) : reach * 0.95;
+            // a wall crawler under its foe (up a building, a wall): straight on, into the face and up it
+            const stopMargin = climbsTo ? 0 : lineBlocked || walled ? Math.min(reach * 0.95, a.radius + target.radius + 1) : reach * 0.95;
             this.steerToward(a, dx / dist, dz / dist, tDist, dt, stats, d, target, bigs, stopMargin);
         }
         add('ai');
@@ -5451,7 +5486,14 @@ export class BattleSim {
         this.stepWheelSlip(dt);
 
         mark();
+        // where the wall crawlers meant to go, before the crowd shoves them (stepCrawl)
+        for (const a of this.actors) {
+            if (!a.unit.type.wallCrawler) continue;
+            a.crawlWantX = a.x;
+            a.crawlWantZ = a.z;
+        }
         this.resolveOverlaps();
+        this.stepCrawl(dt);
         add('overlaps');
 
         this.carryRiders();
@@ -5502,6 +5544,8 @@ export class BattleSim {
     private feetY(a: Actor, x = a.x, z = a.z): number {
         if (a.altitude > 0) return a.altitude;
         const y = simGroundSupportAt(x, z, a.radius * 0.65) + GROUND_UNIT_Y;
+        // a wall crawler up a wall or a building (stepCrawl): its feet there
+        if (a.crawlY !== undefined) return Math.max(y, a.crawlY + GROUND_UNIT_Y);
         // a boat floats: its keel under the surface, however deep the water
         return a.unit.type.boat ? Math.max(y, BOAT_KEEL_Y) : y;
     }
@@ -5791,7 +5835,7 @@ export class BattleSim {
             // walk round — plan to the foe himself, who stands on his side
             // (nor is it one in front of the stone for a short weapon: an archer on a wall is reached from behind)
             if (routeDist < goalDist && avoid?.cover && this.wallBlocksMelee(a, avoid)) routeDist = goalDist;
-            if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95)) {
+            if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95, this.crawls(a))) {
                 routeDist = goalDist;
             }
             let goalX = a.x + seekX * routeDist;
@@ -5833,8 +5877,10 @@ export class BattleSim {
 
         let blocker: Actor | null = null;
         let blockerDist = Infinity;
+        const overStone = !!a.unit.type.wallCrawler;
         for (const o of a.altitude > 0 ? [] : bigs) {
             if (o === a || o === avoid || !o.alive || o.altitude > 0) continue;
+            if (overStone && o.unit.type.structure) continue;
             const ox = o.x - a.x;
             const oz = o.z - a.z;
             const ahead = ox * seekX + oz * seekZ;
@@ -5860,6 +5906,7 @@ export class BattleSim {
 
         for (const b of this.softCrowdActive(a) ? this.nearby(a) : []) {
             if (b === a || !b.alive || (b.altitude > 0) !== (a.altitude > 0)) continue;
+            if ((a.crawlY !== undefined || b.crawlY !== undefined) && Math.abs(a.footY - b.footY) > CRAWL_REACH_Y) continue;
             if (a.unit.type.freeFlight || b.unit.type.freeFlight) continue; // ghost pierce
             const sx = a.x - b.x;
             const sz = a.z - b.z;
@@ -6449,8 +6496,10 @@ export class BattleSim {
         const skipStart = a.radius + 0.5;
         const skipEnd = target.radius + 0.8;
         const n = Math.min(160, Math.max(2, Math.ceil(total / LOS_SAMPLE_WU)));
-        const buildings = this.buildingsNearLine(a, target, p.mx, p.mz, p.mx + p.vx * flight, p.mz + p.vz * flight);
-        const walls = this.wallBoxes.length > 0;
+        // a wall crawler's shot hits only units: it flies through walls and buildings
+        const stone = !a.unit.type.wallCrawler;
+        const buildings = stone ? this.buildingsNearLine(a, target, p.mx, p.mz, p.mx + p.vx * flight, p.mz + p.vz * flight) : [];
+        const walls = stone && this.wallBoxes.length > 0;
         for (let i = 1; i < n; i++) {
             const t = (flight * i) / n;
             const x = p.mx + p.vx * t;
@@ -6462,7 +6511,7 @@ export class BattleSim {
                 return false;
             }
             // a parapet (a tower's crown) below its top — unless it is the building shot at
-            const parapet = this.crownAt(x, y, z, a, target);
+            const parapet = stone ? this.crownAt(x, y, z, a, target) : null;
             if (parapet) {
                 why?.push(`crown #${parapet.unit.id}${at}`);
                 return false;
@@ -6864,8 +6913,10 @@ export class BattleSim {
             const candidates = p.target?.alive
                 ? [p.target]
                 : this.actorsNearSegment(p.x, p.z, nx, nz, reach, p.team);
+            const unitsOnly = !!p.source.type.wallCrawler;
             for (const a of candidates) {
                 if (!a.alive || actorTeam(a) === p.team) continue;
+                if (unitsOnly && a.unit.type.structure) continue; // a wall crawler's shot flies through stone
                 if (p.stone?.hit.has(a.index)) continue; // a stone strikes each body once
                 const bx = a.x - p.x;
                 const bz = a.z - p.z;
@@ -6908,14 +6959,14 @@ export class BattleSim {
             const splash = this.resolved.get(p.source)?.splashRadius ?? p.source.type.splashRadius ?? 0;
             // own buildings are solid too: a shot that reaches one first stops in the stone, harmlessly
             // (homing shots steer to their victim; a garrison shoots over its own walls)
-            let wall = p.target ? null : this.ownBuildingOnSegment(p, sx, sy, sz, segLen2);
+            let wall = p.target || unitsOnly ? null : this.ownBuildingOnSegment(p, sx, sy, sz, segLen2);
             // walls stop every shot below their crown, homing ones too
-            if (this.wallBoxes.length > 0) {
+            if (this.wallBoxes.length > 0 && !unitsOnly) {
                 const stone = this.wallOnSegment(p, sx, sy, sz);
                 if (stone && (!wall || stone.t < wall.t)) wall = stone;
             }
             // and so does a tower's parapet (UnitType.garrison.crown) — harmlessly
-            {
+            if (!unitsOnly) {
                 const parapet = this.crownOnSegment(p, sx, sy, sz);
                 if (parapet && (!wall || parapet.t < wall.t)) wall = parapet;
             }
@@ -7416,6 +7467,8 @@ export class BattleSim {
             if (!a.alive || actorTeam(a) === p.team) continue;
             // extras are immune to blasts too — except a wall, which takes them in full, and a tower
             if (a.unit.type.extra && !a.unit.type.wall && !a.unit.type.garrison) continue;
+            // a wall crawler's blast hurts units only
+            if (a.unit.type.structure && p.source.type.wallCrawler) continue;
             if (a.unit.type.wall) {
                 // a long rectangle: the blast reaches it where its nearest stone is
                 const box = this.wallBoxes.find((r) => r.owner === a);
@@ -7483,13 +7536,16 @@ export class BattleSim {
                     if (b.index <= a.index || !b.alive || b.climb || b.unit.type.structure || b.unit.pinnedY != null) continue;
                     if (a.unit.type.freeFlight || b.unit.type.freeFlight) continue; // ghost pierce
                     if ((b.altitude > 0) !== (a.altitude > 0)) continue; // air passes over ground
+                    // a wall crawler up on the stone is in nobody's way below (nor they in its)
+                    if ((a.crawlY !== undefined || b.crawlY !== undefined) && Math.abs(a.footY - b.footY) > CRAWL_REACH_Y) continue;
                     this.pushApart(a, b);
                 }
             }
             if (a.altitude > 0) continue; // air units ignore structures entirely
             // towers and rubble-free structures are immovable walls
             // (other board extras take no space — everything walks through them)
-            for (const s of this.structures) {
+            // — a wall crawler walks up and over them
+            for (const s of a.unit.type.wallCrawler ? [] : this.structures) {
                 if (!s.alive) continue;
                 if (s.unit.type.wall) {
                     // (most stand far off: nothing to ask)
@@ -7928,23 +7984,24 @@ export class BattleSim {
      * What `team`'s walkers go round: walls and buildings — less the gates
      * of its own side, which it walks through.
      */
-    private routeBoxesFor(team: BattleTeam, huge = false, wades = 0): WallBox[] {
+    private routeBoxesFor(team: BattleTeam, huge = false, wades = 0, crawl = false): WallBox[] {
         const through = wades > 0 && this.water !== undefined;
-        if (!this.gates && !through) return this.routeBoxes;
-        const key = this.walkKey(team, huge, wades);
+        if (!this.gates && !through && !crawl) return this.routeBoxes;
+        const key = this.walkKey(team, huge, wades, crawl);
         let boxes = this.sideRouteBoxes.get(key);
         if (!boxes) {
             // water no deeper than it wades it walks through
             const shallow = WATER_OWNERS.slice(1, wades + 1);
-            boxes = this.routeBoxes.filter((r) => !(through && shallow.includes(r.owner)) && !this.opensFor(r.owner, team, huge));
+            // a wall crawler goes over walls and buildings: only the water is in its way
+            boxes = this.routeBoxes.filter((r) => !(through && shallow.includes(r.owner)) && !(crawl && !WATER_OWNER_SET.has(r.owner)) && !this.opensFor(r.owner, team, huge));
             this.sideRouteBoxes.set(key, boxes);
         }
         return boxes;
     }
 
     /** what routeBoxesFor tells apart */
-    private walkKey(team: BattleTeam, huge: boolean, wades: number): string {
-        return `${team}${huge ? ':huge' : ''}${wades ? `:w${wades}` : ''}`;
+    private walkKey(team: BattleTeam, huge: boolean, wades: number, crawl = false): string {
+        return `${team}${huge ? ':huge' : ''}${wades ? `:w${wades}` : ''}${crawl ? ':crawl' : ''}`;
     }
 
     /**
@@ -8145,8 +8202,8 @@ export class BattleSim {
     }
 
     /** whether a point is in some wall's walkers' box (walkway included), grown by `pad` */
-    private inWallMoveBox(team: BattleTeam, huge: boolean, wades: number, x: number, z: number, pad: number): boolean {
-        for (const r of this.routeBoxesFor(team, huge, wades)) {
+    private inWallMoveBox(team: BattleTeam, huge: boolean, wades: number, x: number, z: number, pad: number, crawl = false): boolean {
+        for (const r of this.routeBoxesFor(team, huge, wades, crawl)) {
             if ((r.owner.unit.type.wall || WATER_OWNER_SET.has(r.owner)) && insideBox(x, z, r, pad)) return true;
         }
         return false;
@@ -8199,10 +8256,11 @@ export class BattleSim {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
         const wades = this.wadeStepOf(a);
-        const boxes = this.routeBoxesFor(team, huge, wades);
+        const crawl = this.crawls(a);
+        const boxes = this.routeBoxesFor(team, huge, wades, crawl);
         // far from every wall and building (its line to the goal clears the rectangle round them
         // all): straight on, nothing to ask
-        const bb = this.routeBoundsFor(this.walkKey(team, huge, wades), boxes);
+        const bb = this.routeBoundsFor(this.walkKey(team, huge, wades, crawl), boxes);
         if (
             Math.max(a.x, goalX) + pad < bb.x0 ||
             Math.min(a.x, goalX) - pad > bb.x1 ||
@@ -8396,10 +8454,11 @@ export class BattleSim {
         const wades = this.wadeStepOf(a);
         const size = Math.ceil(a.radius / WALL_ROUTE_RADIUS_STEP) * WALL_ROUTE_RADIUS_STEP;
         const climbs = this.crossings.length > 0 && this.climber(a);
-        const key = (this.gates || climbs ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`) + (climbs ? ':over' : '') + (wades ? `:w${wades}` : '');
+        const crawl = this.crawls(a);
+        const key = (this.gates || climbs ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`) + (climbs ? ':over' : '') + (wades ? `:w${wades}` : '') + (crawl ? ':crawl' : '');
         let graph = this.routeGraphs.get(key);
         if (!graph) {
-            const boxes = this.routeBoxesFor(team, huge, wades);
+            const boxes = this.routeBoxesFor(team, huge, wades, crawl);
             const pad = size * 0.95;
             const out = size + AVOID_MARGIN;
             const corners: { x: number; z: number }[] = [];
@@ -8514,7 +8573,7 @@ export class BattleSim {
     }
 
     private walkView(a: Actor): WalkView {
-        const boxes = this.routeBoxesFor(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a));
+        const boxes = this.routeBoxesFor(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), this.crawls(a));
         const graph = this.routeGraphFor(a);
         return { boxes, graph, own: this.regionOf(graph, boxes, a) };
     }
@@ -8653,7 +8712,7 @@ export class BattleSim {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
         const wades = this.wadeStepOf(a);
-        const boxes = this.routeBoxesFor(team, huge, wades);
+        const boxes = this.routeBoxesFor(team, huge, wades, this.crawls(a));
         const graph = this.routeGraphFor(a);
         const nodes = graph.nodes;
         const m = nodes.length;
@@ -8934,6 +8993,7 @@ export class BattleSim {
 
     private rebuildStructureList(): void {
         this.structures.length = 0;
+        this.crawlRoofs.clear();
         this.wallBoxes.length = 0;
         this.routeBoxes.length = 0;
         this.gates = false;
@@ -9227,7 +9287,8 @@ export class BattleSim {
      */
     private wallBlocksMelee(a: Actor, target: Actor): boolean {
         const cover = target.cover;
-        if (!cover || a.unit.type.projectileSpeed) return false;
+        // (a wall crawler comes up the stone at him)
+        if (!cover || a.unit.type.projectileSpeed || a.unit.type.wallCrawler) return false;
         if (!this.onWallFront(target, a.x, a.z)) return false;
         return this.statsOf(a).range < cover.frontReach;
     }
@@ -10189,10 +10250,12 @@ export class BattleSim {
     ): boolean {
         if (!t.alive || t.unit.marchIn || actorTeam(t) === actorTeam(from)) return false;
         const tt = t.unit.type;
+        // a wall crawler fights no stone: it climbs it, and goes for the units only
+        if (tt.structure && from.unit.type.wallCrawler) return false;
         // extras nobody fights (shield, fire bolt); the wall and the tower only when marked (targetFor)
         if (tt.extra && !tt.wall && !tt.garrison) return false;
         // up on a building or in a basket: ground melee can't reach him
-        if (t.perched && from.altitude === 0 && !from.unit.type.projectileSpeed && this.statsOf(from).range < PERCH_REACH) return false;
+        if (t.perched && from.altitude === 0 && !from.unit.type.projectileSpeed && !from.unit.type.wallCrawler && this.statsOf(from).range < PERCH_REACH) return false;
         if (this.unaimable(t) || !(this.targetFor(t, from) || (t === from.breachWall && !t.gateOpen))) return false;
         // a boat only for one that can get within reach of it (asked only of boats: nobody else pays)
         if (tt.boat && !this.boatReachable(from, t)) return false;
@@ -10269,7 +10332,22 @@ export class BattleSim {
 
     private inReachOf(from: Actor, t: Actor, range: number): boolean {
         const reach = this.reachOf(from, t, range);
-        return this.gap2(from, t) <= reach * reach;
+        if (this.gap2(from, t) > reach * reach) return false;
+        return !this.crawlTooHigh(from, t);
+    }
+
+    /**
+     * A swing that can't reach up or down: a wall crawler's (it has to climb to its foe — one
+     * posted on a building or a wall too) or one at a crawler up a face. Shots reach anyway.
+     */
+    private crawlTooHigh(from: Actor, t: Actor): boolean {
+        if (from.unit.type.projectileSpeed || from.altitude > 0 || this.airborne(t)) return false;
+        if (!from.unit.type.wallCrawler && t.crawlY === undefined) return false;
+        // an archer posted on a wall or a building: only from up there — over the battlements,
+        // not from the face below them
+        const posted = !t.ride && (t.unit.pinnedY != null || !!t.perched);
+        if (from.unit.type.wallCrawler && posted && (from.crawlY === undefined || !!from.crawlDir)) return true;
+        return Math.abs(from.footY - t.footY) > CRAWL_REACH_Y;
     }
 
     /**
@@ -10337,7 +10415,212 @@ export class BattleSim {
     /** small enough to cross a wall by ladder or tower */
     private climber(a: Actor): boolean {
         const t = a.unit.type;
-        return a.radius <= CLIMB_MAX_RADIUS && a.altitude === 0 && !t.structure && !t.vehicle && !t.gateHuge && a.unit.pinnedY == null;
+        return a.radius <= CLIMB_MAX_RADIUS && a.altitude === 0 && !t.structure && !t.vehicle && !t.gateHuge && a.unit.pinnedY == null && !t.wallCrawler;
+    }
+
+    /** a ground unit that walks up and over walls and buildings (UnitType.wallCrawler) */
+    private crawls(a: Actor): boolean {
+        return !!a.unit.type.wallCrawler && a.altitude === 0;
+    }
+
+    /**
+     * What a wall crawler stands on or against at (x, z): the highest wall or building whose
+     * stone it is in (grown by `pad`) — its top, and how to step out of it (the nearest face).
+     * Sim state only (positions, the data's and model's sizes), so the same on every peer.
+     */
+    private crawlFootAt(x: number, z: number, pad = 0): { top: number; b: Actor; out: (p: { x: number; z: number }, gap: number, from: { x: number; z: number }) => void } | null {
+        let best: { top: number; b: Actor; out: (p: { x: number; z: number }, gap: number, from: { x: number; z: number }) => void } | null = null;
+        for (const b of this.structures) {
+            if (!b.alive || b.gateOpen) continue;
+            if (b.unit.type.wall) {
+                const r = this.wallBoxes.find((w) => w.owner === b);
+                if (!r || !insideBox(x, z, r, pad)) continue;
+                const top = simGroundHeightAt(b.x, b.z) + r.top;
+                if (best && best.top >= top) continue;
+                best = {
+                    top,
+                    b,
+                    out: (p, gap, from) => {
+                        // out through the face nearest where it came from (a crowd's shove never takes it through)
+                        const dl = from.x - r.x0;
+                        const dr = r.x1 - from.x;
+                        const db = from.z - r.z0;
+                        const df = r.z1 - from.z;
+                        const m = Math.min(dl, dr, db, df);
+                        if (m === dl) p.x = r.x0 - gap;
+                        else if (m === dr) p.x = r.x1 + gap;
+                        else if (m === db) p.z = r.z0 - gap;
+                        else p.z = r.z1 + gap;
+                    },
+                };
+            } else {
+                const face = this.crawlFaceOf(b);
+                const d = hypot(x - b.x, z - b.z);
+                if (d >= face + pad) continue;
+                // the battlements round the edge stand higher than the roof inside, where the posts are
+                // (a building with posts: a keep, a tower — the others have a plain roof)
+                const inner = b.unit.type.garrison ? Math.max(0, face - CRAWL_RIM) : face;
+                const rim = d > inner;
+                const top = this.crawlRoofOf(b) + (rim ? CRAWL_MERLON : 0);
+                if (best && best.top >= top) continue;
+                best = {
+                    top,
+                    b,
+                    out: (p, gap, from) => {
+                        // held at the face where it is (the crowd shoves it along it): the outer
+                        // one — or, coming from the roof inside, the battlements' inner face
+                        const inside = rim && hypot(from.x - b.x, from.z - b.z) < inner;
+                        const dx = p.x - b.x;
+                        const dz = p.z - b.z;
+                        const dd = hypot(dx, dz);
+                        const r = inside ? Math.max(0, inner - gap) : face + gap;
+                        const k = r / (dd > 1e-6 ? dd : 1);
+                        p.x = b.x + (dd > 1e-6 ? dx : 1) * k;
+                        p.z = b.z + (dd > 1e-6 ? dz : 0) * k;
+                    },
+                };
+            }
+        }
+        return best;
+    }
+
+    /** a building's faces for a wall crawler: how far out of its middle (the model's width, not its collision circle) */
+    private crawlFaceOf(b: Actor): number {
+        const w = getUnitVisualHalfWidth(b.unit.type.modelId ?? b.unit.type.id) * b.unit.visualMeshScale();
+        return w > 0 ? w * CRAWL_BUILDING_FIT : b.radius * 0.6;
+    }
+
+    /**
+     * Wall crawlers on the stone, after everything moved this step: one that walked into a wall
+     * or a building lower than its top is held at the face and climbs straight up (at
+     * CRAWL_CLIMB_SPEED of its pace) until it is up — then it walks on over the top; one that
+     * walked off the edge is held at the face and climbs straight down to the ground.
+     * Its height is sim state (Actor.crawlY), its feet there (feetY).
+     */
+    private stepCrawl(dt: number): void {
+        if (this.structures.length === 0) {
+            for (const a of this.actors) if (a.crawlY !== undefined) a.crawlY = a.crawlDir = undefined;
+            return;
+        }
+        const p = { x: 0, z: 0 };
+        const prev = { x: 0, z: 0 };
+        for (const a of this.actors) {
+            if (!a.alive || !a.unit.type.wallCrawler || a.altitude > 0 || a.unit.marchIn) continue;
+            const was = a.crawlY ?? simGroundHeightAt(a.prevX, a.prevZ);
+            const climb = this.statsOf(a).speed * CRAWL_CLIMB_SPEED * dt;
+            // where it meant to walk decides (up, on, down) — not where the crowd shoved it
+            const wantX = a.crawlWantX ?? a.x;
+            const wantZ = a.crawlWantZ ?? a.z;
+            const foot = this.crawlFootAt(wantX, wantZ) ?? this.crawlFootAt(a.x, a.z);
+            if (foot) {
+                if (was >= foot.top - 1e-3) {
+                    // up: it walks on the top
+                    a.crawlY = foot.top;
+                    a.crawlDir = 0;
+                    continue;
+                }
+                // below the top: held at the face, up it
+                p.x = a.x;
+                p.z = a.z;
+                prev.x = a.prevX;
+                prev.z = a.prevZ;
+                foot.out(p, CRAWL_FACE_GAP, prev);
+                a.x = p.x;
+                a.z = p.z;
+                a.crawlY = Math.min(foot.top, was + climb);
+                a.crawlDir = 1;
+                continue;
+            }
+            const ground = simGroundHeightAt(a.x, a.z);
+            const near = this.crawlFootAt(a.x, a.z, a.radius + 1);
+            // its foe up on this very building or wall: up the face, whichever way the crowd turns it
+            const foe = a.cachedEnemy;
+            const foeHere = !!near && !!foe && foe.alive && this.crawlFootAt(foe.x, foe.z, 1)?.b === near.b;
+            if (foeHere && near && foe && was >= near.top - 1e-3) {
+                // up at the edge: over it, toward him
+                const fd = hypot(foe.x - a.x, foe.z - a.z) || 1;
+                a.x += ((foe.x - a.x) / fd) * Math.min(fd, climb + a.radius);
+                a.z += ((foe.z - a.z) / fd) * Math.min(fd, climb + a.radius);
+                a.crawlY = near.top;
+                a.crawlDir = 0;
+                continue;
+            }
+            if (foeHere && near && foe && foe.footY > was + GROUND_UNIT_Y + 0.5) {
+                p.x = a.x;
+                p.z = a.z;
+                near.out(p, CRAWL_FACE_GAP, p);
+                a.x = p.x;
+                a.z = p.z;
+                a.crawlY = Math.min(near.top, was + climb);
+                a.crawlDir = 1;
+                continue;
+            }
+            if (was <= ground + 1e-3) {
+                a.crawlY = a.crawlDir = undefined;
+                continue;
+            }
+            // on a face and not walking off it (fighting from there, waiting, only shoved): it hangs on
+            if (near && hypot(wantX - a.prevX, wantZ - a.prevZ) < 1e-5) {
+                a.crawlY = was;
+                continue;
+            }
+            // off the edge, or come away from the face: down it, held at the face it hangs on
+            if (near) {
+                p.x = a.x;
+                p.z = a.z;
+                near.out(p, CRAWL_FACE_GAP, p);
+                a.x = p.x;
+                a.z = p.z;
+            }
+            const y = Math.max(ground, was - climb);
+            a.crawlY = y > ground + 1e-3 ? y : undefined;
+            a.crawlDir = a.crawlY === undefined ? undefined : -1;
+        }
+    }
+
+    /**
+     * The height a wall crawler stands at on a building: where its archers stand (a keep, a
+     * tower: their posts), else CRAWL_ROOF of the model's height. Kept until the structures
+     * change (rebuildStructureList).
+     */
+    private crawlRoofOf(b: Actor): number {
+        const known = this.crawlRoofs.get(b);
+        if (known !== undefined) return known;
+        let top: number | null = null;
+        const posts = b.unit.type.garrison?.slots;
+        if (posts && posts.length > 0) {
+            const spot = strongholdArcherSlotWorld(b.unit, posts[0]!);
+            if (spot) top = spot.y - GROUND_UNIT_Y;
+        }
+        if (top === null) {
+            const h = getUnitVisualHeight(b.unit.type.modelId ?? b.unit.type.id) * b.unit.visualMeshScale();
+            top = b.footY + CRAWL_ROOF * h;
+        }
+        this.crawlRoofs.set(b, top);
+        return top;
+    }
+
+    /**
+     * Render: where a wall crawler is shown (`ground`: the terrain under it, seated) — its feet
+     * where the sim holds them (Actor.crawlY), eased per frame; its nose tipped straight up a
+     * face it climbs, down one it comes down, level again on the top and the ground. Null while
+     * it is on the ground and level.
+     */
+    private crawlPose(a: Actor, ground: number, frameDt: number): { y: number; pitch: number } | null {
+        const want = a.crawlY !== undefined ? Math.max(ground, a.crawlY + GROUND_UNIT_Y) : ground;
+        const rate = this.statsOf(a).speed * CRAWL_CLIMB_SPEED * 1.5 * frameDt + 1e-4;
+        const shown = a.crawlShownY ?? want;
+        const y = Math.abs(want - shown) <= rate ? want : shown + Math.sign(want - shown) * rate;
+        const pitchWant = (a.crawlDir ?? 0) * CRAWL_PITCH_MAX;
+        const pitchNow = a.mesh.rotation.x;
+        const turn = CRAWL_PITCH_RATE * frameDt;
+        const pitch = Math.abs(pitchWant - pitchNow) <= turn ? pitchWant : pitchNow + Math.sign(pitchWant - pitchNow) * turn;
+        if (a.crawlY === undefined && Math.abs(y - ground) < 1e-3 && pitch === 0 && pitchNow === 0) {
+            a.crawlShownY = undefined;
+            return null;
+        }
+        a.crawlShownY = y;
+        return { y: Math.max(y, ground), pitch };
     }
 
     /** the way over `wall` from `from`'s side, about where (x, z) is — null: no room at one of its ends */
@@ -10863,7 +11146,7 @@ export class BattleSim {
         // nothing clear to shoot, but a foe in reach behind an enemy wall: the wall is the target
         // (a beam may hold it too: beamHolds)
         // — not a flame's: it only scorches stone, and walks round instead
-        if (!best && bestAside && ranged && !anyLayer && native.ground && !from.unit.type.flame) {
+        if (!best && bestAside && ranged && !anyLayer && native.ground && !from.unit.type.flame && !from.unit.type.wallCrawler) {
             result = this.wallInTheWay(from, bestAside, stats.range, minRange) ?? result;
         }
         let breach: Actor | null = null;
@@ -10887,7 +11170,8 @@ export class BattleSim {
                 }
             }
             if (known) {
-                breach = known.wall;
+                // (a wall crawler breaks no wall: shut off by water, it waits)
+                breach = from.unit.type.wallCrawler ? null : known.wall;
                 // too close to shoot: still backs away
                 const near = bestAny as Actor | null;
                 const close = minRange > 0 && near !== null && bestAnyD < (minRange + from.radius + near.radius) ** 2;
