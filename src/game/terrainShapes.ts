@@ -19,13 +19,20 @@ export const TERRAIN_SHAPES: readonly TerrainShape[] = ['standard', 'hills', 'hi
  * board edge |x| 160, |z| 156.
  */
 export const ISLANDS = {
-    /** the island's water line toward the middle: the channel is twice this wide */
-    front: 19,
-    /** its water line at the sides and at the back */
-    side: 126,
+    /**
+     * the island's water line toward the middle: the channel is twice this wide. The front row
+     * of base buildings (towers, research, command) stands at |z| ≈ 66 with a radius of 9: 46
+     * leaves two tiles before them (a wall all round with room to walk), then the water.
+     */
+    front: 46,
+    /**
+     * its water line at the sides and at the back. The outer towers stand at |x| ≈ 79 with a
+     * radius of 9: 98 leaves two tiles beside them, then the water.
+     */
+    side: 98,
     back: 146,
     /** how round the island's corners are (radius): the zones' corners lie in the bays this leaves */
-    round: 50,
+    round: 44,
     /** half the land bridge's width (12 = six tiles wide) */
     bridgeHalf: 12,
     /** how softly the bridge meets the islands (radius of the fillet) */
