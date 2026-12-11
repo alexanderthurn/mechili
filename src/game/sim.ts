@@ -1022,6 +1022,12 @@ export class BattleSim {
     private readonly targetHash = new Map<number, Actor[]>();
     /** the biggest radius in {@link targetHash} — bounds how far a search must look */
     private targetHashMaxRadius = 0;
+    /**
+     * Board extras that can still be fought (a tower with posts, UnitType.garrison): kept out of
+     * {@link targetHash} like every extra — shots don't run into them — but {@link scanFoes}
+     * offers them, as it does the walls (whether one goes for them: foeFor / targetFor)
+     */
+    private readonly garrisonExtras: Actor[] = [];
     /** living immovable structures — rebuilt each step for overlap resolution */
     private readonly structures: Actor[] = [];
     /** this step's live walls as board rectangles (see rebuildStructureList) */
@@ -7408,8 +7414,8 @@ export class BattleSim {
         const targets = effectiveTargets(p.source.type, p.source.seat, this.config.hasTech, this.config.types);
         for (const a of this.actors) {
             if (!a.alive || actorTeam(a) === p.team) continue;
-            // extras are immune to blasts too — except a wall, which takes them in full
-            if (a.unit.type.extra && !a.unit.type.wall) continue;
+            // extras are immune to blasts too — except a wall, which takes them in full, and a tower
+            if (a.unit.type.extra && !a.unit.type.wall && !a.unit.type.garrison) continue;
             if (a.unit.type.wall) {
                 // a long rectangle: the blast reaches it where its nearest stone is
                 const box = this.wallBoxes.find((r) => r.owner === a);
@@ -7482,7 +7488,7 @@ export class BattleSim {
             }
             if (a.altitude > 0) continue; // air units ignore structures entirely
             // towers and rubble-free structures are immovable walls
-            // (board extras take no space — everything walks through them)
+            // (other board extras take no space — everything walks through them)
             for (const s of this.structures) {
                 if (!s.alive) continue;
                 if (s.unit.type.wall) {
@@ -8914,7 +8920,9 @@ export class BattleSim {
         this.targetHash.clear();
         if (this.boatReach.size > 0) this.boatReach.clear();
         this.targetHashMaxRadius = 0;
+        this.garrisonExtras.length = 0;
         for (const a of this.actors) {
+            if (a.alive && a.unit.type.extra && a.unit.type.garrison && !a.unit.type.wall && !a.unit.marchIn) this.garrisonExtras.push(a);
             if (!a.alive || a.unit.type.extra || a.unit.marchIn) continue;
             if (a.radius > this.targetHashMaxRadius) this.targetHashMaxRadius = a.radius;
             const key = this.hashKey(a.x, a.z);
@@ -8944,8 +8952,9 @@ export class BattleSim {
             }
         }
         for (const a of this.actors) {
-            // board extras take no space — except a wall, which is all about space
-            if (!a.alive || !a.unit.type.structure || (a.unit.type.extra && !a.unit.type.wall)) continue;
+            // board extras take no space — except a wall, which is all about space, and a tower
+            // with posts (UnitType.garrison: its bulk, its parapet)
+            if (!a.alive || !a.unit.type.structure || (a.unit.type.extra && !a.unit.type.wall && !a.unit.type.garrison)) continue;
             this.structures.push(a);
             const wall = a.unit.type.wall;
             if (wall) {
@@ -10307,6 +10316,13 @@ export class BattleSim {
             const w = r.owner;
             if (!w.alive || actorTeam(w) === team) continue;
             visit(w, this.gap2(from, w));
+        }
+        // the towers: not in the hash (extras), offered by their centres
+        for (const t of this.garrisonExtras) {
+            if (!t.alive || actorTeam(t) === team) continue;
+            const dx = t.x - from.x;
+            const dz = t.z - from.z;
+            visit(t, dx * dx + dz * dz);
         }
     }
 
