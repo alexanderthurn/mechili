@@ -176,7 +176,8 @@ export function normalizeScenario(raw: unknown, types: TypeRegistry): Normalized
         }
         if (u.level < 1) error(`${where}: level must be at least 1`);
         if (u.posts !== undefined) {
-            const slots = type.wall?.posts?.count ?? type.mount?.seats.length ?? type.garrison?.perSeat ?? 0;
+            const g = type.garrison;
+            const slots = type.wall?.posts?.count ?? type.mount?.seats.length ?? (g ? (g.ownerOnly ? g.perSeat : g.slots.length) : 0);
             if (u.posts < 0 || u.posts > slots) error(`${where}: posts ${u.posts} but it has ${slots}`);
         }
         if (u.items) {
@@ -249,8 +250,10 @@ export function normalizeScenario(raw: unknown, types: TypeRegistry): Normalized
                 warn(`scene.buildings.${side}.${id}: "destroyed" is ignored — buildings stand again every round`);
             }
             if (state.garrison !== undefined) {
-                // scenario posts go to the side's first seat, so its own block caps them
-                const slots = types.byId(id)?.garrison?.perSeat ?? 0;
+                // scenario posts go to the side's first seat: alone on its side it mans every post
+                // (garrisonSeatSlots) — a seat's own building only its block
+                const g = types.byId(id)?.garrison;
+                const slots = g ? (g.ownerOnly ? g.perSeat : g.slots.length) : 0;
                 if (state.garrison < 0 || state.garrison > slots) {
                     error(`scene.buildings.${side}.${id}: garrison ${state.garrison} but it has ${slots} posts`);
                 }

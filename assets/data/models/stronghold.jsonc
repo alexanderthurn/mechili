@@ -1,2 +1,14 @@
-// castle keep + Flag empty for the mast
-{ "file": "models/units/stronghold.glb" }
+{
+    "file": "models/units/stronghold.glb",
+    // Unit1–Unit10 in the GLB: the corners 1, 2 (front) and 3, 4 (back), on the front 9, 5, 7
+    // between 1 and 2, the middles 8 (1–4), 6 (2–3) and 10 (3–4). Two more along each side
+    // and the back, at thirds:
+    "extraSlots": [
+        { "between": [1, 4], "t": 0.333 }, // Unit11
+        { "between": [1, 4], "t": 0.667 }, // Unit12
+        { "between": [2, 3], "t": 0.333 }, // Unit13
+        { "between": [2, 3], "t": 0.667 }, // Unit14
+        { "between": [3, 4], "t": 0.333 }, // Unit15
+        { "between": [3, 4], "t": 0.667 }, // Unit16
+    ],
+}

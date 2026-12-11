@@ -116,6 +116,12 @@ export interface ModelSpec {
     wingFlap?: WingFlapData;
     /** a wall's plain stretch built in code at load, merlons and all, in place of its sections (wallBuild.ts) */
     wallBuild?: WallBuildSpec;
+    /**
+     * More standing spots than the GLB's `Unit1`, `Unit2`, … nodes: each a point on the line
+     * from pad `between[0]` to pad `between[1]`, `t` of the way (0–1). Numbered on after the
+     * last node (the GLB's ten: `Unit11` is the first of these), in this order.
+     */
+    extraSlots?: { between: [number, number]; t: number }[];
 }
 
 function resolveModelSpec(data: ModelSpecData): ModelSpec {
@@ -946,6 +952,14 @@ async function loadUnitModelsNow(
                 const p = new Vector3();
                 node.getWorldPosition(p);
                 slots.push({ x: p.x, y: p.y, z: p.z });
+            }
+            // more spots between the authored ones (ModelSpec.extraSlots)
+            const authored = slots.length;
+            for (const e of spec.extraSlots ?? []) {
+                const a = slots[e.between[0] - 1];
+                const b = slots[e.between[1] - 1];
+                if (!a || !b || e.between[0] > authored || e.between[1] > authored) continue;
+                slots.push({ x: a.x + (b.x - a.x) * e.t, y: a.y + (b.y - a.y) * e.t, z: a.z + (b.z - a.z) * e.t });
             }
             if (slots.length > 0) {
                 slotNodes.set(id, slots);

@@ -594,7 +594,9 @@ export class SelectionInfoBuilder {
                 ? garrisonSeatSlots(u, this.host.seats, this.host.humanSeat).length
                 : garrison.ownerOnly
                   ? Math.min(garrison.slots.length, garrison.perSeat)
-                  : Math.min(garrison.slots.length, garrison.perSeat * teamSeats.length);
+                  : teamSeats.length === 1
+                    ? garrison.slots.length
+                    : Math.min(garrison.slots.length, garrison.perSeat * teamSeats.length);
             out.strongholdArchers = {
                 tower: !!garrison.ownerOnly,
                 cost: nextCost,

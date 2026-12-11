@@ -2436,8 +2436,11 @@ export function garrisonSeatSlots(
     // a seat's own building (a Vanguard): only its seat mans it, from the first pad
     if (g.ownerOnly) return seat === keep.seat ? g.slots.slice(0, g.perSeat) : [];
     const team = keep.team === 'horde' ? null : keep.team;
-    const rank = team ? seatIdsOf(roster, team).indexOf(seat) : -1;
+    const seats = team ? seatIdsOf(roster, team) : [];
+    const rank = seats.indexOf(seat);
     if (rank < 0) return [];
+    // alone on its side: every post is its own
+    if (seats.length === 1) return g.slots;
     return g.slots.slice(rank * g.perSeat, (rank + 1) * g.perSeat);
 }
 

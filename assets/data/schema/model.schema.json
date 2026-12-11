@@ -117,6 +117,31 @@
         "wallBuild": {
           "$ref": "#/definitions/WallBuildSpec",
           "description": "a wall's plain stretch built in code at load, merlons and all, in place of its sections (wallBuild.ts)"
+        },
+        "extraSlots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "between": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "t": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "between",
+              "t"
+            ],
+            "additionalProperties": false
+          },
+          "description": "More standing spots than the GLB's `Unit1`, `Unit2`, … nodes: each a point on the line from pad `between[0]` to pad `between[1]`, `t` of the way (0–1). Numbered on after the last node (the GLB's ten: `Unit11` is the first of these), in this order."
         }
       },
       "required": [
