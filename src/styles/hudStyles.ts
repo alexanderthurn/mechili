@@ -880,6 +880,15 @@ ${chatFloatStyles(u, pc, ec)}
 .mechili-panel .team.horde { color: ${HORDE_COLOR.css}; }
 .mechili-panel .row { display: flex; justify-content: space-between; gap: 18px; font-size: 12px; padding: 1.5px 0; }
 .mechili-panel .row .v { color: ${INK_RUST}; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* the pack's record along the panel's bottom: icon + number per stat, one line (room for more) */
+.mechili-panel .panel-record {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center;
+    margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(90, 55, 20, 0.25);
+    font-size: 12px;
+}
+.mechili-panel .panel-record .rec { display: inline-flex; align-items: center; gap: 4px; cursor: default; }
+.mechili-panel .panel-record .rec-ico { width: 15px; height: 15px; }
+.mechili-panel .panel-record .v { color: ${INK_RUST}; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* the XP bar as a small banner like the commanders' (a faded shadow of the full
    length, the cloth with a swallowtail end) */
 .mechili-panel .xpbar {

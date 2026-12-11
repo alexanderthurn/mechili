@@ -653,6 +653,9 @@ html :is(.mechili-card-spell-tip, .mechili-panel .action-info) .ai-cost.owned { 
 html :is(.mechili-card-spell-tip, .mechili-panel .action-info) .ai-cost.hexed,
 html .mechili-panel .action-info:has(.ai-cost.hexed) .ai-note { color: #1f6f9a; }
 html .mechili-card-spell-tip .ai-desc + .ai-rows { border-top-color: rgba(90, 55, 20, 0.35); }
+html .mechili-card-spell-tip .ai-stats + .ai-rows { border-top-color: rgba(90, 55, 20, 0.35); }
+html .mechili-card-spell-tip .ai-stat-k { color: ${INK_MUTED}; }
+html .mechili-card-spell-tip :is(.ai-stat-v, .ai-stat-wide) { color: ${INK}; }
 html .mechili-card-spell-tip .ai-forge-ing { box-shadow: 0 0 0 1px rgba(60, 30, 8, 0.45); }
 /* the round report, the touch tip and the forge's recipe preview: parchment notes too */
 html .mechili-report,
@@ -1271,6 +1274,22 @@ export function cardSpellTipStyles(): string {
     flex-direction: column;
     gap: 7px;
     margin-top: 8px;
+}
+/* label/value grid (a unit's base stats in the shop tip) */
+.mechili-card-spell-tip .ai-stats {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.mechili-card-spell-tip .ai-stat-k { color: ${u.textMuted}; }
+.mechili-card-spell-tip .ai-stat-v { color: ${u.text}; font-weight: bold; }
+.mechili-card-spell-tip .ai-stat-wide { grid-column: 1 / -1; color: ${u.text}; }
+.mechili-card-spell-tip .ai-stats + .ai-rows {
+    padding-top: 8px;
+    border-top: 1px solid ${u.divider};
 }
 /* only a rule when something sits above it */
 .mechili-card-spell-tip .ai-desc + .ai-rows {

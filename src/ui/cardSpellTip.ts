@@ -15,6 +15,7 @@ import { iconHtml, moneyHtml } from './iconAtlas';
 import { registerHoverTipClearer } from './hoverTips';
 import { audio } from '../game/audio';
 import { escapeAttr, escapeHtml } from './escapeHtml';
+import { decodeStatRows } from './unitStats';
 
 /** Shared body for panel action-info and floating card tips. */
 export function spellInfoFrameHtml(opts: {
@@ -30,6 +31,8 @@ export function spellInfoFrameHtml(opts: {
     levelIcon?: boolean;
     /** vertical icon+label(+cost, +desc) list — a unit's talent loadout */
     rows?: readonly { icon: string; label: string; cost?: number; desc?: string }[];
+    /** label/value grid — a unit's base stats (an empty label spans the row) */
+    stats?: readonly { label: string; value: string }[];
 }): string {
     const ings =
         opts.ingredientIcons && opts.ingredientIcons.length > 0
@@ -57,6 +60,16 @@ export function spellInfoFrameHtml(opts: {
                   )
                   .join('')}</div>`
             : '';
+    const statsHtml =
+        opts.stats && opts.stats.length > 0
+            ? `<div class="ai-stats">${opts.stats
+                  .map((s) =>
+                      s.label
+                          ? `<span class="ai-stat-k">${escapeHtml(s.label)}</span><span class="ai-stat-v">${escapeHtml(s.value)}</span>`
+                          : `<span class="ai-stat-wide">${escapeHtml(s.value)}</span>`,
+                  )
+                  .join('')}</div>`
+            : '';
     return (
         `<div class="ai-head"${opts.levelIcon ? ` style="color:${THEME.ui.brassLight}"` : ''}>` +
         `${opts.icon ? iconHtml(opts.icon, opts.levelIcon ? 'ai-icon mask-ico' : 'ai-icon') : ''}` +
@@ -69,6 +82,7 @@ export function spellInfoFrameHtml(opts: {
             : `<div class="ai-cost">${
                   opts.costLabel ? `${escapeHtml(opts.costLabel)} ` : ''
               }${moneyHtml(opts.cost)}</div>`) +
+        statsHtml +
         rowsHtml
     );
 }
@@ -223,7 +237,7 @@ export class CardSpellTips {
         const title = el.dataset.ttitle ?? '';
         const desc = el.dataset.tdesc ?? '';
         const icon = el.dataset.ticon ?? '';
-        if (!title && !desc && !el.dataset.trows) return;
+        if (!title && !desc && !el.dataset.trows && !el.dataset.tstats) return;
         this.hoverEl = el;
         if (el !== this.skipEl) this.skipEl = null;
         if (!this.tip) {
@@ -242,6 +256,7 @@ export class CardSpellTips {
             cost: el.dataset.tcost === undefined ? undefined : Number(el.dataset.tcost),
             costLabel: el.dataset.tcostlabel,
             rows: decodeTipRows(el.dataset.trows ?? ''),
+            stats: decodeStatRows(el.dataset.tstats ?? ''),
         });
         const rect = el.getBoundingClientRect();
         const pad = 8;

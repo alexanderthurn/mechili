@@ -26,39 +26,9 @@ import { BASE_TYPES, techDescription, techIcon, type UnitType } from '../game/un
 import { t, techName, unitName as localizedUnitName } from '../i18n';
 import { CardSpellTips } from './cardSpellTip';
 import { iconHtml } from './iconAtlas';
+import { unitStatRows } from './unitStats';
 import { createShowcaseViewer, type ShowcaseViewer } from './modelViewer';
 import { audio } from '../game/audio';
-
-/** Trims the trailing `.0` that whole numbers pick up from toFixed. */
-function num(n: number): string {
-    return Number.isInteger(n) ? String(n) : n.toFixed(1);
-}
-
-function targetsLabel(type: UnitType): string {
-    const { ground, air } = type.targets;
-    if (ground && air) return t('hud:groundAir');
-    if (air) return t('hud:airOnly');
-    if (ground) return t('hud:groundOnly');
-    return t('hud:none');
-}
-
-/** Base combat stats — before any talent applies. */
-function statRows(type: UnitType): { label: string; value: string }[] {
-    const rows = [
-        { label: t('hud:supply'), value: String(type.cost) },
-        { label: t('hud:hp'), value: num(type.hp) },
-        { label: t('hud:damage'), value: num(type.damage) },
-        { label: t('hud:range'), value: num(type.range) },
-        // rate = 1 / interval, shown per second: "interval" reads as a delay,
-        // and players compare attack SPEED
-        { label: t('hud:attacksPerSec'), value: num(1 / type.attackInterval) },
-        { label: t('hud:moveStat'), value: num(type.speed) },
-        { label: t('hud:targets'), value: targetsLabel(type) },
-    ];
-    if (type.minRange) rows.splice(4, 0, { label: t('hud:minRange'), value: num(type.minRange) });
-    if (type.flying) rows.push({ label: t('hud:flying'), value: t('hud:yes') });
-    return rows;
-}
 
 export interface LoadoutPanel {
     readonly el: HTMLElement;
@@ -249,7 +219,7 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
     );
 
     function renderStats(type: UnitType): void {
-        stats.innerHTML = statRows(type)
+        stats.innerHTML = unitStatRows(type)
             .map(
                 (s) =>
                     `<div class="lo-stat"><span class="k">${s.label}</span>` +

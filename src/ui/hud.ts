@@ -32,6 +32,7 @@ import { ChatBar } from './chatBar';
 import { ChatFloat, ChatLog } from './chatFloat';
 import { iconHtml, applyIcon, cssUrl, iconCss, iconMaskCss, moneyHtml, moneyIconHtml } from './iconAtlas';
 import { CardSpellTips, encodeTipRows, spellInfoFrameHtml, startCardFaceHtml } from './cardSpellTip';
+import { encodeStatRows, packTitle, unitStatRows } from './unitStats';
 import { registerHoverTipClearer } from './hoverTips';
 import { roundCardFaceHtml } from './roundCardFace';
 import { speedKeyHint } from './speedKeys';
@@ -893,15 +894,15 @@ export class Hud {
                 `<span class="art"></span>` +
                 `<span class="cost">${costOf(type)}</span>`;
             // Framed hover window, same one the shop runes use — the native
-            // title could not show the player's chosen talents. Deliberately
-            // just the unit name plus that talent list (rows arrive via
-            // setUnitTalents); the tile itself already shows the cost, and
-            // stats belong in the unit details panel, not on every hover.
-            // Board extras have no talents — fill the tip from their ability
-            // copy so Fire Bolt / Ward Stone aren't title-only.
+            // title could not show the player's chosen talents. The unit name,
+            // its base stats (so nobody buys blind: does it hit air?), then
+            // the talent list (rows arrive via setUnitTalents); the tile itself
+            // already shows the cost. Board extras have no talents — fill the
+            // tip from their ability copy so Fire Bolt / Ward Stone aren't title-only.
             button.dataset.spellTip = '1';
-            button.dataset.ttitle = name;
+            button.dataset.ttitle = type.extra ? name : packTitle(type, name);
             button.dataset.typeId = type.id;
+            if (!type.extra) button.dataset.tstats = encodeStatRows(unitStatRows(type, { cost: false }));
             if (type.extra) {
                 const abs = buildingAbilities(type);
                 if (abs.length > 0) {
@@ -1063,7 +1064,7 @@ export class Hud {
         this.panel = document.createElement('div');
         this.panel.className = 'mechili-panel';
         this.panel.style.display = 'none';
-        const infoSel = '.action-tile, .item-sq';
+        const infoSel = '.action-tile, .item-sq, .panel-record .rec';
         this.panel.addEventListener('pointerdown', (e) => {
             if (e.button !== 0) return;
             const rem = (e.target as HTMLElement).closest<HTMLElement>('.item-sq.removable');
@@ -3232,11 +3233,13 @@ export class Hud {
                 : '';
         const art = this.unitIcons.get(o.id);
         const artStyle = art ? ` style="background-image:${cssUrl(art)}"` : '';
-        // same hover window as the shop tiles — the player wants to see which
-        // talents a unit would bring before paying to unlock it
+        // same hover window as the shop tiles — the player wants to see what
+        // a unit is and which talents it would bring before paying to unlock it
         const rows = this.unitTalentRows.get(o.id);
+        const type = this.types.roster.find((t) => t.id === o.id);
         const tipAttrs =
-            ` data-spell-tip="1" data-ttitle="${escapeAttr(o.name)}"` +
+            ` data-spell-tip="1" data-ttitle="${escapeAttr(type ? packTitle(type, o.name) : o.name)}"` +
+            (type ? ` data-tstats="${escapeAttr(encodeStatRows(unitStatRows(type, { cost: false })))}"` : '') +
             (rows ? ` data-trows="${escapeAttr(rows)}"` : '');
         return (
             `<button type="button" class="shop-tile${o.affordable ? '' : ' unaffordable'}" data-unit="${o.id}"${tipAttrs}>` +
@@ -3403,6 +3406,9 @@ export class Hud {
         // like row(), but tags the value so patchLiveStats can refresh it in place
         const liveRow = (k: string, v: string, id: string) =>
             `<div class="row"><span>${k}</span><span class="v" data-live="${id}">${v}</span></div>`;
+        /** one stat of the record line: icon + live number, its name on hover (the talent tiles' info frame) */
+        const recordStat = (icon: string, name: string, v: string, id: string) =>
+            `<span class="rec" data-ttitle="${escapeAttr(name)}">${iconHtml(icon, 'rec-ico mask-ico')}<span class="v" data-live="${id}">${v}</span></span>`;
 
         // leveling sits at the top-right of the frame (next to the name);
         // everything else is a square tile in the bottom action row.
@@ -3848,18 +3854,19 @@ export class Hud {
                       info.minRange ? `${info.minRange} - ${info.range}` : String(info.range),
                   ) +
                   row(t('hud:speed'), String(info.speed))) +
-            (info.record
-                ? liveRow(t('hud:totalDmg'), String(Math.round(info.record.damageDealt)), 'dmg') +
-                  liveRow(t('hud:kills'), String(info.record.kills), 'kills') +
-                  liveRow(t('hud:dmgTaken'), String(Math.round(info.record.damageTaken)), 'taken') +
-                  liveRow(t('hud:dmgTakenRaw'), String(Math.round(info.record.damageTakenRaw)), 'takenRaw')
-                : '') +
             (!combatless
                 ? `<div class="row"><span class="v">${escapeHtml(info.strengths ? `${info.hits}, ${info.strengths}` : info.hits)}</span></div>`
                 : '') +
             techSlots +
             actions +
-            `<div class="action-info" style="display:none"></div>`;
+            `<div class="action-info" style="display:none"></div>` +
+            // its record so far, one compact line along the bottom: icon + number, named on hover
+            (info.record
+                ? `<div class="panel-record">` +
+                  recordStat('ui-dmg-dealt', t('hud:totalDmg'), String(Math.round(info.record.damageDealt)), 'dmg') +
+                  recordStat('ui-kills', t('hud:kills'), String(info.record.kills), 'kills') +
+                  `</div>`
+                : '');
     }
 
     /**
@@ -3876,8 +3883,6 @@ export class Hud {
         if (info.record) {
             set('dmg', String(Math.round(info.record.damageDealt)));
             set('kills', String(info.record.kills));
-            set('taken', String(Math.round(info.record.damageTaken)));
-            set('takenRaw', String(Math.round(info.record.damageTakenRaw)));
         }
     }
 
