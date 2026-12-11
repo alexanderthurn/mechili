@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Mur de terre",
     "description": "Fait surgir le long d’une ligne une crête de terre abrupte qui bloque les tirs tendus pour le reste de la partie."
+  },
+  "frostSpill": {
+    "name": "Nappe de givre",
+    "description": "Verse une capsule de givre — elle est au sol moins d’une seconde après le début du combat. Celui sur qui tombent les gouttes gèle sur place, ami comme ennemi ; traverser le givre ensuite est sans danger. L’eau dessous gèle : tant que le givre est là (15 s), le feu ne peut pas faire fondre cette glace, ensuite elle reste jusqu’à ce que le feu la fasse fondre."
   }
 }

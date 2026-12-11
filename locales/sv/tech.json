@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Solvakt",
     "description": "Immun mot förhäxning (även storm) och tornförsvagningar."
+  },
+  "ladder": {
+    "name": "Stege",
+    "description": "Varje Pack ställer en stege mot en fientlig mur upp till nivå 3. Små markenheter från din sida klättrar över den."
+  },
+  "healingPrayer": {
+    "name": "Läkande bön",
+    "description": "Var 5:e sekund i strid läker den alla allierade inom 36 m med 500 HP."
+  },
+  "stormCall": {
+    "name": "Stormkallelse",
+    "description": "Varje salva träffar 5 fiender i stället för 3."
+  },
+  "arcLeap": {
+    "name": "Bågsprång",
+    "description": "Varje blixt hoppar vidare till närmaste andra fiende inom 14 m, med 60 % skada."
+  },
+  "sappingBolt": {
+    "name": "Tärande blixt",
+    "description": "Blixtar gör bara 15 % skada, men tar 50 % av målets nuvarande HP. Byggnader får bara de 15 %."
+  },
+  "frostArrows": {
+    "name": "Frost",
+    "description": "Träffar fryser målet i 2,5 s (+30 % mottagen skada), därefter är det nedkylt och 40 % långsammare i 3 s. Flygare blir bara nedkylda. Lägger frost på marken där i 6 s."
+  },
+  "frostBolt": {
+    "name": "Frostblixt",
+    "description": "Blixtar fryser det de träffar (2,5 s, +30 % mottagen skada; flygare blir bara nedkylda) och lägger frost på marken där i 6 s, för vän och fiende. Träffar luftenheter."
+  },
+  "endlessCharge": {
+    "name": "Ändlös stormning",
+    "description": "Farten stannar inte längre vid full: ju längre den galopperar, desto hårdare blir nästa hugg."
   }
 }

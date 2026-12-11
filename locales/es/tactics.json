@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Muro de tierra",
     "description": "Levanta a lo largo de una línea una cresta de tierra empinada que bloquea los disparos rasos el resto de la partida."
+  },
+  "frostSpill": {
+    "name": "Charco de escarcha",
+    "description": "Vierte una cápsula de escarcha: cae en menos de un segundo tras empezar la batalla. A quien le caen las gotas se congela, amigo o enemigo; caminar después por la escarcha es seguro. El agua de debajo se congela: mientras dure la escarcha (15 s), el fuego no puede derretir ese hielo; después sigue ahí hasta que el fuego lo derrita."
   }
 }

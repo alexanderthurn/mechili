@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Wał ziemny",
     "description": "Wznosi wzdłuż linii stromy wał ziemi, który blokuje niskie strzały do końca meczu."
+  },
+  "frostSpill": {
+    "name": "Kałuża mrozu",
+    "description": "Wylej kapsułę mrozu: leży w ciągu sekundy od początku bitwy. Kogo trafią krople, ten zamarza, swój czy wróg; przejście przez szron później jest bezpieczne. Woda pod spodem zamarza: dopóki szron leży (15 s), ogień nie stopi tego lodu, potem zostaje, aż stopi go ogień."
   }
 }

@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Jordvall",
     "description": "Reser en brant jordvall längs en linje som blockerar låga skott resten av matchen."
+  },
+  "frostSpill": {
+    "name": "Frostpöl",
+    "description": "Häll ut en frostkapsel: den ligger inom en sekund efter stridens start. Den som dropparna träffar fryser fast, vän som fiende; att gå genom frosten efteråt är ofarligt. Vatten under fryser till: så länge frosten ligger (15 s) kan eld inte smälta den isen, sedan ligger den kvar tills eld smälter den."
   }
 }

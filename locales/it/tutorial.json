@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Massimizza il bonus HP",
   "tutorial3R2HpBody": "Ora compra il bonus HP dell'esercito fino in cima ({{tier}}/{{max}}). Pack più resistenti sopravvivono abbastanza da far pesare il danno extra.",
   "tutorial3R2EndTitle": "Fine dispiegamento",
-  "tutorial3R2EndBody": "Premi Fine dispiegamento — lo stesso Pack, potenziato due volte, dovrebbe passare attraverso il loro.",
-  "tutorial4NudgeRunes": "Compra prima almeno {{need}} rune — ne hai {{bought}}.",
-  "tutorial4R1RunesTitle": "Compra rune",
-  "tutorial4R1RunesBody": "Compra rune base dalla fila luminosa nel negozio — Terra, Fuoco, Acqua e Vento. Prendine almeno {{need}} ({{bought}}/{{need}} finora).",
-  "tutorial4R1EquipTitle": "Incastonale nei tuoi Pack",
-  "tutorial4R1EquipBody": "Trascina una runa dalla sacca su un Pack — oppure preparala e fai clic sul Pack — per riempire i suoi due alloggiamenti. Terra dà HP, Fuoco attacco, Acqua un po' di entrambi, Vento gittata. Incastonate finora: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Compra Gittata",
-  "tutorial4R2LongbowBody": "Compra il talento Gittata: allunga la gittata di ogni Pack di Arcieri. È l’unico acquisto di questo round."
+  "tutorial3R2EndBody": "Premi Fine dispiegamento — lo stesso Pack, potenziato due volte, dovrebbe passare attraverso il loro."
 }

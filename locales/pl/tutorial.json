@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Wymaksuj wzmocnienie HP",
   "tutorial3R2HpBody": "Teraz kup wzmocnienie HP armii do końca ({{tier}}/{{max}}). Twardsze Packi żyją dość długo, żeby dodatkowe obrażenia miały znaczenie.",
   "tutorial3R2EndTitle": "Zakończ rozmieszczenie",
-  "tutorial3R2EndBody": "Naciśnij Zakończ rozmieszczenie — ten sam Pack, wzmocniony podwójnie, powinien przejść przez ich.",
-  "tutorial4NudgeRunes": "Kup najpierw co najmniej {{need}} run — masz {{bought}}.",
-  "tutorial4R1RunesTitle": "Kup runy",
-  "tutorial4R1RunesBody": "Kup runy podstawowe ze świecącego rzędu w sklepie — Ziemia, Ogień, Woda i Wiatr. Zdobądź ich co najmniej {{need}} ({{bought}}/{{need}} jak dotąd).",
-  "tutorial4R1EquipTitle": "Wstaw je w Packi",
-  "tutorial4R1EquipBody": "Przeciągnij runę z sakwy na Pack — albo przygotuj ją i kliknij Pack — żeby zapełnić jego dwa gniazda run. Ziemia daje HP, Ogień atak, Woda po trochu obu, Wiatr zasięg. Wstawione dotąd: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Kup Zasięg",
-  "tutorial4R2LongbowBody": "Kup talent Zasięg — wydłuża zasięg każdego Packa Łuczników. To jedyny zakup w tej rundzie."
+  "tutorial3R2EndBody": "Naciśnij Zakończ rozmieszczenie — ten sam Pack, wzmocniony podwójnie, powinien przejść przez ich."
 }

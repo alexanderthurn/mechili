@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Maxold a HP-bónuszt",
   "tutorial3R2HpBody": "Most vedd a hadsereg HP-bónuszát a tetejéig ({{tier}}/{{max}}). A szívósabb Packok elég sokáig bírják ahhoz, hogy a plusz sebzés számítson.",
   "tutorial3R2EndTitle": "Telepítés vége",
-  "tutorial3R2EndBody": "Nyomd meg a Telepítés vége gombot — ugyanaz a Pack, kétszeresen felturbózva, át kell hogy menjen az övékén.",
-  "tutorial4NudgeRunes": "Előbb vegyél legalább {{need}} rúnát — jelenleg {{bought}} van.",
-  "tutorial4R1RunesTitle": "Vegyél rúnákat",
-  "tutorial4R1RunesBody": "Vegyél alaprúnákat a bolt világító sorából — Föld, Tűz, Víz és Szél. Szerezz belőlük legalább {{need}} darabot (eddig {{bought}}/{{need}}).",
-  "tutorial4R1EquipTitle": "Illeszd őket a Packjaidba",
-  "tutorial4R1EquipBody": "Húzz egy rúnát a zsákodból egy Packra — vagy készítsd elő és kattints a Packra —, hogy megtöltsd a két rúnahelyét. A Föld HP-t ad, a Tűz támadást, a Víz mindkettőből egy keveset, a Szél hatótávot. Eddig beillesztve: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Hatótáv vásárlása",
-  "tutorial4R2LongbowBody": "Vedd meg a Hatótáv képességet — minden íjász Pack hatótávját megnöveli. Ez az egyetlen vásárlás ebben a körben."
+  "tutorial3R2EndBody": "Nyomd meg a Telepítés vége gombot — ugyanaz a Pack, kétszeresen felturbózva, át kell hogy menjen az övékén."
 }

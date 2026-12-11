@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Muro di terra",
     "description": "Solleva lungo una linea una ripida cresta di terra che blocca i colpi radenti per il resto della partita."
+  },
+  "frostSpill": {
+    "name": "Pozza di gelo",
+    "description": "Versa una capsula di gelo: è a terra entro un secondo dall'inizio della battaglia. Chi viene colpito dalle gocce si congela, amico o nemico; attraversare il gelo dopo non è pericoloso. L'acqua sotto gela: finché il gelo resta (15 s) il fuoco non può sciogliere quel ghiaccio, poi resta finché il fuoco non lo scioglie."
   }
 }

@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Zemní val",
     "description": "Vztyčí podél čáry strmý zemní val, který do konce zápasu blokuje nízké střely."
+  },
+  "frostSpill": {
+    "name": "Mrazivá louže",
+    "description": "Vylij mrazivou kapsli: leží do sekundy od začátku bitvy. Koho kapky zasáhnou, ten zmrzne, přítel i nepřítel; projít mrazem později je bezpečné. Voda pod ním zamrzne: dokud mráz leží (15 s), oheň ten led neroztaví, potom zůstane, dokud ho oheň neroztaví."
   }
 }

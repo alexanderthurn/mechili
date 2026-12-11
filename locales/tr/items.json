@@ -47,5 +47,9 @@
     "range": "{{pct}} menzil",
     "speed": "{{pct}} hız",
     "interval": "{{pct}} saldırı aralığı"
+  },
+  "ladder": {
+    "name": "Merdiven",
+    "description": "Pack, 3. seviyeye kadar bir düşman duvarına merdiven dayar. Senin tarafının küçük kara birlikleri onun üzerinden tırmanır. Yalnızca küçük birlikler taşıyabilir."
   }
 }

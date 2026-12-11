@@ -221,7 +221,15 @@
     "resetView": "Kamera görüntüsünü sıfırla",
     "orbit": "Yörünge (başlık + eğim)",
     "pan": "Kaydır",
-    "zoom": "İmlece doğru yakınlaştır"
+    "zoom": "İmlece doğru yakınlaştır",
+    "dpad": "Düğmeden düğmeye: mağaza, büyüler, ayrıntı sayfası, menüler. A basar, B çıkar.",
+    "endDeploy": "Basılı tut: konuşlanmayı bitir",
+    "views": "Görüşü çeyrek tur sola çevir (RB'ye dokun: sağa)",
+    "prevPack": "Soldaki sonraki Pack'in (savaş: daha yavaş)",
+    "nextPack": "Sağdaki sonraki Pack'in (savaş: daha hızlı)",
+    "swapPads": "Dokunmatik yüzeyleri değiştir (sol: imleç, sağ: kamera)",
+    "steamNote": "Steam Controller ve Steam Deck: sağ dokunmatik yüzey imleci hareket ettirir, sol kamerayı tutar (yukarıdan değiştirilebilir). Düğmeler Melodan için Steam kontrolcü düzeninde yeniden atanabilir.",
+    "steamLayout": "Kontrolcü düzeni (Steam)"
   },
   "debugHelp": {
     "head": "Hileler ve hata ayıklama",
@@ -238,7 +246,8 @@
     "cinema": "Sinema modu — ekran görüntüleri için HUD'ı gizle. Escape tuşuyla geri yükle.",
     "material": "Malzeme hata ayıklama döngüsü: kil → tel kafes → normaller → kapalı",
     "layers": "Görsel katmanları aç/kapat: bulutlar, uzak sis, yükseklik sisi, orman sisi, yağmur, kar, yıldızlar",
-    "layersOn": "Tüm görsel katmanları tekrar açın."
+    "layersOn": "Tüm görsel katmanları tekrar açın.",
+    "secretUnits": "Gizli birlikler (Cermen Şövalyeleri tankı ve tüfekçi) bu maçta açılabilir, çok oyunculu modda da"
   },
   "gfx": {
     "fullscreen": "Tam ekran",
@@ -305,5 +314,24 @@
     "summer": "Yaz",
     "autumn": "Sonbahar",
     "winter": "Kış"
+  },
+  "about": {
+    "tab": "Hakkında",
+    "studio": "Melodan, Almanya'nın Bonn şehrinden küçük bir oyun stüdyosu olan Feuerware tarafından yapılıyor.",
+    "legal": "Yasal",
+    "imprint": "Künye",
+    "privacy": "Gizlilik",
+    "thanks": "Teşekkürler",
+    "openSource": "Melodan {{github}} (GPL-3.0) lisanslıdır.",
+    "tools": "Melodan'ın büyük bölümü Anthropic'in Claude'u tarafından geliştirildi. 3D modeller Tripo3D ile, sesler ve efektler ElevenLabs ile yapıldı.",
+    "ai": "YZ",
+    "openSourceTitle": "Açık kaynak",
+    "support": "Melodan'ı sevdin mi? Gelişimini desteklemek için {{steam}} üzerinden satın al."
+  },
+  "input": "Giriş",
+  "packPickup": "Bir Pack'i taşı",
+  "packPickupMode": {
+    "fast": "Hızlı (tek tık)",
+    "classic": "Klasik (çift tık)"
   }
 }

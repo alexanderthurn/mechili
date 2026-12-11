@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Penjaga Surya",
     "description": "Kebal terhadap kutukan (termasuk dari badai) dan pelemahan menara."
+  },
+  "ladder": {
+    "name": "Tangga",
+    "description": "Setiap Pack menyandarkan satu tangga ke tembok musuh hingga level 3. Unit darat kecil di pihakmu memanjatnya."
+  },
+  "healingPrayer": {
+    "name": "Doa penyembuhan",
+    "description": "Setiap 5 dtk dalam pertempuran, memulihkan 500 HP semua sekutu dalam radius 36 m."
+  },
+  "stormCall": {
+    "name": "Panggilan badai",
+    "description": "Setiap rentetan mengenai 5 musuh, bukan 3."
+  },
+  "arcLeap": {
+    "name": "Lompatan busur",
+    "description": "Setiap petir melompat ke musuh lain terdekat dalam 14 m dengan 60% kerusakan."
+  },
+  "sappingBolt": {
+    "name": "Petir penguras",
+    "description": "Petir hanya memberi 15% kerusakan, tetapi mengambil 50% HP target saat ini. Bangunan hanya menerima 15%."
+  },
+  "frostArrows": {
+    "name": "Embun beku",
+    "description": "Serangan membekukan target 2,5 dtk (+30% kerusakan diterima), lalu kedinginan dan 40% lebih lambat selama 3 dtk. Unit terbang hanya kedinginan. Meninggalkan embun beku di tanah di sana selama 6 dtk."
+  },
+  "frostBolt": {
+    "name": "Petir beku",
+    "description": "Petir membekukan yang dikenainya (2,5 dtk, +30% kerusakan diterima; unit terbang hanya kedinginan) dan meninggalkan embun beku di tanah di sana selama 6 dtk, bagi kawan maupun lawan. Mengenai unit udara."
+  },
+  "endlessCharge": {
+    "name": "Serbuan tanpa akhir",
+    "description": "Momentum tidak lagi berhenti saat penuh: makin lama ia berderap, makin keras serangan berikutnya."
   }
 }

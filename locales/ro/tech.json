@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Straja Soarelui",
     "description": "Imun la blestem (inclusiv al furtunii) și la penalizările turnurilor."
+  },
+  "ladder": {
+    "name": "Scară",
+    "description": "Fiecare Pack sprijină o scară de un zid inamic de până la nivelul 3. Unitățile terestre mici din tabăra ta se cațără peste ea."
+  },
+  "healingPrayer": {
+    "name": "Rugăciune vindecătoare",
+    "description": "La fiecare 5 s în luptă, vindecă cu 500 HP toți aliații pe o rază de 36 m."
+  },
+  "stormCall": {
+    "name": "Chemarea furtunii",
+    "description": "Fiecare salvă lovește 5 inamici în loc de 3."
+  },
+  "arcLeap": {
+    "name": "Salt în arc",
+    "description": "Fiecare fulger sare la cel mai apropiat alt inamic pe o rază de 14 m, cu 60% din daune."
+  },
+  "sappingBolt": {
+    "name": "Fulger secătuitor",
+    "description": "Fulgerele fac doar 15% daune, dar iau 50% din HP-ul actual al țintei. Clădirile primesc doar cele 15%."
+  },
+  "frostArrows": {
+    "name": "Ger",
+    "description": "Loviturile îngheață ținta 2,5 s (+30% daune primite), apoi e înghețată pe jumătate și cu 40% mai lentă timp de 3 s. Zburătorii sunt doar răciți. Lasă brumă pe sol acolo timp de 6 s."
+  },
+  "frostBolt": {
+    "name": "Fulger de ger",
+    "description": "Fulgerele îngheață ce lovesc (2,5 s, +30% daune primite; zburătorii sunt doar răciți) și lasă brumă pe sol acolo timp de 6 s, pentru prieteni și dușmani. Lovește unitățile aeriene."
+  },
+  "endlessCharge": {
+    "name": "Șarjă fără sfârșit",
+    "description": "Elanul nu se mai oprește la maximum: cu cât galopează mai mult, cu atât următoarea lovitură e mai puternică."
   }
 }

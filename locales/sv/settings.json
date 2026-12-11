@@ -221,7 +221,15 @@
     "resetView": "Återställ kameravyn",
     "orbit": "Omloppsbana (kurs + lutning)",
     "pan": "Panorera",
-    "zoom": "Zooma mot markören"
+    "zoom": "Zooma mot markören",
+    "dpad": "Från knapp till knapp: butik, besvärjelser, detaljsida, menyer. A trycker, B lämnar.",
+    "endDeploy": "Håll: avsluta uppställningen",
+    "views": "Vrid vyn en kvart åt vänster (tryck RB: höger)",
+    "prevPack": "Ditt nästa Pack åt vänster (strid: långsammare)",
+    "nextPack": "Ditt nästa Pack åt höger (strid: snabbare)",
+    "swapPads": "Byt styrplattor (vänster: markör, höger: kamera)",
+    "steamNote": "Steam Controller och Steam Deck: den högra styrplattan flyttar markören, den vänstra greppar kameran (kan bytas ovan). Knappar kan mappas om i Steams kontrollerlayout för Melodan.",
+    "steamLayout": "Kontrollerlayout (Steam)"
   },
   "debugHelp": {
     "head": "Fusk och felsökning",
@@ -238,7 +246,8 @@
     "cinema": "Bio — dölj HUD för skärmdumpar. Escape återställer den.",
     "material": "Felsökning av cykliskt material: lera → trådram → normaler → av",
     "layers": "Växla visuella lager: moln, avståndsdimma, höjddimma, skogsdimma, regn, snö, stjärnor",
-    "layersOn": "Aktivera alla visuella lager igen"
+    "layersOn": "Aktivera alla visuella lager igen",
+    "secretUnits": "Hemliga enheter (Tyska ordens stridsvagn och skytt) kan låsas upp i den här matchen, även i flerspelarläge"
   },
   "gfx": {
     "fullscreen": "Helskärm",
@@ -305,5 +314,24 @@
     "summer": "Sommar",
     "autumn": "Höst",
     "winter": "Vinter"
+  },
+  "about": {
+    "tab": "Om",
+    "studio": "Melodan görs av Feuerware, en liten spelstudio från Bonn i Tyskland.",
+    "legal": "Juridiskt",
+    "imprint": "Utgivare",
+    "privacy": "Integritet",
+    "thanks": "Tack",
+    "openSource": "Melodan är {{github}} (GPL-3.0).",
+    "tools": "En stor del av Melodan har utvecklats av Claude från Anthropic. 3D-modellerna gjordes med Tripo3D, rösterna och ljuden med ElevenLabs.",
+    "ai": "AI",
+    "openSourceTitle": "Öppen källkod",
+    "support": "Gillar du Melodan? Köp det på {{steam}} för att stödja utvecklingen."
+  },
+  "input": "Inmatning",
+  "packPickup": "Flytta ett Pack",
+  "packPickupMode": {
+    "fast": "Snabb (ett klick)",
+    "classic": "Klassisk (dubbelklick)"
   }
 }

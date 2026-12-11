@@ -221,7 +221,15 @@
     "resetView": "Nulstil kameravisning",
     "orbit": "Bane (kurs + hældning)",
     "pan": "Panorér",
-    "zoom": "Zoom mod markøren"
+    "zoom": "Zoom mod markøren",
+    "dpad": "Fra knap til knap: butik, besværgelser, detaljeside, menuer. A trykker, B forlader.",
+    "endDeploy": "Hold: afslut opstillingen",
+    "views": "Drej visningen en kvart til venstre (tryk RB: højre)",
+    "prevPack": "Dit næste Pack til venstre (kamp: langsommere)",
+    "nextPack": "Dit næste Pack til højre (kamp: hurtigere)",
+    "swapPads": "Byt trackpads (venstre: markør, højre: kamera)",
+    "steamNote": "Steam Controller og Steam Deck: det højre trackpad flytter markøren, det venstre griber kameraet (kan byttes ovenfor). Knapper kan omdefineres i Steams controllerlayout for Melodan.",
+    "steamLayout": "Controllerlayout (Steam)"
   },
   "debugHelp": {
     "head": "Snydekoder og fejlfinding",
@@ -238,7 +246,8 @@
     "cinema": "Biograf — skjul HUD til skærmbilleder. Escape gendanner det.",
     "material": "Fejlfinding af cyklusmateriale: ler → wireframe → normaler → slukket",
     "layers": "Skift visuelle lag: skyer, afstandståge, højdetåge, skovtåge, regn, sne, stjerner",
-    "layersOn": "Slå alle visuelle lag til igen"
+    "layersOn": "Slå alle visuelle lag til igen",
+    "secretUnits": "Hemmelige enheder (Den Tyske Ordens kampvogn og riffelskytte) kan låses op i denne kamp, også i multiplayer"
   },
   "gfx": {
     "fullscreen": "Fuldskærm",
@@ -305,5 +314,24 @@
     "summer": "Sommer",
     "autumn": "Efterår",
     "winter": "Vinter"
+  },
+  "about": {
+    "tab": "Om",
+    "studio": "Melodan er lavet af Feuerware, et lille spilstudie fra Bonn i Tyskland.",
+    "legal": "Juridisk",
+    "imprint": "Kolofon",
+    "privacy": "Privatliv",
+    "thanks": "Tak",
+    "openSource": "Melodan er {{github}} (GPL-3.0).",
+    "tools": "En stor del af Melodan er udviklet af Claude fra Anthropic. 3D-modellerne er lavet med Tripo3D, stemmerne og lydene med ElevenLabs.",
+    "ai": "AI",
+    "openSourceTitle": "Open source",
+    "support": "Kan du lide Melodan? Køb det på {{steam}} for at støtte udviklingen."
+  },
+  "input": "Input",
+  "packPickup": "Flyt et Pack",
+  "packPickupMode": {
+    "fast": "Hurtig (ét klik)",
+    "classic": "Klassisk (dobbeltklik)"
   }
 }

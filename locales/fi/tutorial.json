@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Nosta HP-tehoste maksimiin",
   "tutorial3R2HpBody": "Osta nyt armeijan HP-tehoste huippuun ({{tier}}/{{max}}). Sitkeämmät Packit selviävät tarpeeksi kauan, jotta lisävahinko ratkaisee.",
   "tutorial3R2EndTitle": "Lopeta käyttöönotto",
-  "tutorial3R2EndBody": "Paina Lopeta käyttöönotto — sama Pack, kahdesti tehostettuna, pitäisi kävellä heidän lävitseen.",
-  "tutorial4NudgeRunes": "Osta ensin vähintään {{need}} riimua — sinulla on {{bought}}.",
-  "tutorial4R1RunesTitle": "Osta riimuja",
-  "tutorial4R1RunesBody": "Osta perusriimuja kaupan hehkuvasta rivistä — Maa, Palo, Vesi ja Tuuli. Hanki niitä vähintään {{need}} ({{bought}}/{{need}} tähän mennessä).",
-  "tutorial4R1EquipTitle": "Aseta ne Packeihisi",
-  "tutorial4R1EquipBody": "Vedä riimu pussista Packin päälle — tai viritä se ja napsauta Packia — täyttääksesi sen kaksi riimupaikkaa. Maa antaa HP:tä, Palo hyökkäystä, Vesi vähän molempia, Tuuli kantamaa. Asetettu tähän mennessä: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Osta Kantama",
-  "tutorial4R2LongbowBody": "Osta Kantama-kyky — se pidentää jokaisen jousimies-Packin kantamaa. Se on tämän kierroksen ainoa osto."
+  "tutorial3R2EndBody": "Paina Lopeta käyttöönotto — sama Pack, kahdesti tehostettuna, pitäisi kävellä heidän lävitseen."
 }

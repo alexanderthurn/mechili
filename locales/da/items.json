@@ -47,5 +47,9 @@
     "range": "{{pct}} rækkevidde",
     "speed": "{{pct}} hastighed",
     "interval": "{{pct}} angrebsinterval"
+  },
+  "ladder": {
+    "name": "Stige",
+    "description": "Packet stiller en stige op ad en fjendtlig mur op til niveau 3. Små jordenheder fra din side klatrer over den. Kun små enheder kan bære den."
   }
 }

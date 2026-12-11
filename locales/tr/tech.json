@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Güneş Muhafızı",
     "description": "Lanete (fırtınanınki dahil) ve kule zayıflatmalarına karşı bağışık."
+  },
+  "ladder": {
+    "name": "Merdiven",
+    "description": "Her Pack, 3. seviyeye kadar bir düşman duvarına bir merdiven dayar. Senin tarafının küçük kara birlikleri onun üzerinden tırmanır."
+  },
+  "healingPrayer": {
+    "name": "Şifa duası",
+    "description": "Savaşta her 5 sn'de 36 m içindeki tüm müttefikleri 500 HP iyileştirir."
+  },
+  "stormCall": {
+    "name": "Fırtına çağrısı",
+    "description": "Her yaylım 3 yerine 5 düşmana isabet eder."
+  },
+  "arcLeap": {
+    "name": "Kavis sıçraması",
+    "description": "Her şimşek 14 m içindeki en yakın diğer düşmana %60 hasarla sıçrar."
+  },
+  "sappingBolt": {
+    "name": "Tüketen şimşek",
+    "description": "Şimşekler yalnızca %15 hasar verir ama hedefin mevcut HP'sinin %50'sini alır. Binalar yalnızca %15'i alır."
+  },
+  "frostArrows": {
+    "name": "Ayaz",
+    "description": "İsabetler hedefi 2,5 sn dondurur (+%30 alınan hasar), ardından 3 sn üşümüş ve %40 daha yavaş olur. Uçanlar yalnızca üşür. Orada zemini 6 sn kırağıyla kaplar."
+  },
+  "frostBolt": {
+    "name": "Ayaz şimşeği",
+    "description": "Şimşekler vurduğunu dondurur (2,5 sn, +%30 alınan hasar; uçanlar yalnızca üşür) ve orada zemini 6 sn kırağıyla kaplar, dost ve düşman için. Hava birliklerine isabet eder."
+  },
+  "endlessCharge": {
+    "name": "Sonsuz hücum",
+    "description": "İvme artık dolunca durmuyor: ne kadar uzun dörtnala giderse sonraki darbesi o kadar sert olur."
   }
 }

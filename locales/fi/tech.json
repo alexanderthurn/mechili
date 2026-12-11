@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Auringonvartio",
     "description": "Immuuni kiroukselle (myös myrsky) ja tornien heikennyksille."
+  },
+  "ladder": {
+    "name": "Tikkaat",
+    "description": "Jokainen Pack nostaa yhdet tikkaat vihollisen muuria vasten tasolle 3 asti. Oman puolesi pienet maayksiköt kiipeävät niitä pitkin."
+  },
+  "healingPrayer": {
+    "name": "Parantava rukous",
+    "description": "Taistelussa 5 s välein parantaa kaikkia liittolaisia 36 m:n säteellä 500 HP:llä."
+  },
+  "stormCall": {
+    "name": "Myrskyn kutsu",
+    "description": "Jokainen sarja osuu 5 viholliseen 3:n sijaan."
+  },
+  "arcLeap": {
+    "name": "Kaarihyppy",
+    "description": "Jokainen salama hyppää lähimpään toiseen viholliseen 14 m:n säteellä 60 %:n vahingolla."
+  },
+  "sappingBolt": {
+    "name": "Kuluttava salama",
+    "description": "Salamat tekevät vain 15 % vahinkoa, mutta vievät 50 % kohteen nykyisistä HP:ista. Rakennukset ottavat vain 15 %."
+  },
+  "frostArrows": {
+    "name": "Pakkanen",
+    "description": "Osumat jäädyttävät kohteen 2,5 s:ksi (+30 % otettua vahinkoa), sitten se on kohmeessa ja 40 % hitaampi 3 s ajan. Lentäjät vain kohmettuvat. Jättää maahan huurretta 6 s:ksi."
+  },
+  "frostBolt": {
+    "name": "Pakkassalama",
+    "description": "Salamat jäädyttävät osumansa (2,5 s, +30 % otettua vahinkoa; lentäjät vain kohmettuvat) ja jättävät maahan huurretta 6 s:ksi, ystävälle ja viholliselle. Osuu ilmayksiköihin."
+  },
+  "endlessCharge": {
+    "name": "Loputon rynnäkkö",
+    "description": "Vauhti ei enää pysähdy täyteen: mitä pidempään se laukkaa, sitä kovempi on sen seuraava isku."
   }
 }

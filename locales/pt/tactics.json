@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Muralha de terra",
     "description": "Ergue ao longo de uma linha uma crista de terra íngreme que bloqueia disparos rasantes até ao fim do jogo."
+  },
+  "frostSpill": {
+    "name": "Poça de geada",
+    "description": "Derrame uma cápsula de geada: ela cai em menos de um segundo após o início da batalha. Quem for atingido pelas gotas congela, aliado ou inimigo; atravessar a geada depois é seguro. A água embaixo congela: enquanto a geada durar (15 s), o fogo não derrete esse gelo; depois ele fica até o fogo derretê-lo."
   }
 }

@@ -221,7 +221,15 @@
     "resetView": "Zresetuj widok kamery",
     "orbit": "Orbita (kierunek + pochylenie)",
     "pan": "Przesuwanie",
-    "zoom": "Przybliż kursor"
+    "zoom": "Przybliż kursor",
+    "dpad": "Od przycisku do przycisku: sklep, zaklęcia, strona szczegółów, menu. A naciska, B wychodzi.",
+    "endDeploy": "Przytrzymaj: zakończ rozstawianie",
+    "views": "Obróć widok o ćwierć w lewo (stuknij RB: w prawo)",
+    "prevPack": "Twój następny Pack w lewo (bitwa: wolniej)",
+    "nextPack": "Twój następny Pack w prawo (bitwa: szybciej)",
+    "swapPads": "Zamień trackpady (lewy: kursor, prawy: kamera)",
+    "steamNote": "Steam Controller i Steam Deck: prawy trackpad porusza kursorem, lewy chwyta kamerę (zamiana powyżej). Przyciski można przypisać na nowo w układzie kontrolera Steam dla Melodan.",
+    "steamLayout": "Układ kontrolera (Steam)"
   },
   "debugHelp": {
     "head": "Cheaty i debugowanie",
@@ -238,7 +246,8 @@
     "cinema": "Kino — ukryj HUD do zrzutów ekranu. Escape go przywraca.",
     "material": "Debugowanie materiału cyklu: glina → szkielet → normalne → wyłączone",
     "layers": "Przełącz warstwy wizualne: chmury, mgła odległościowa, mgła wysokościowa, mgła leśna, deszcz, śnieg, gwiazdy",
-    "layersOn": "Włącz ponownie wszystkie warstwy wizualne"
+    "layersOn": "Włącz ponownie wszystkie warstwy wizualne",
+    "secretUnits": "Tajne jednostki (czołg krzyżacki i strzelec) do odblokowania w tym meczu, także w trybie wieloosobowym"
   },
   "gfx": {
     "fullscreen": "Pełny ekran",
@@ -305,5 +314,24 @@
     "summer": "Lato",
     "autumn": "Jesień",
     "winter": "Zima"
+  },
+  "about": {
+    "tab": "O grze",
+    "studio": "Melodan tworzy Feuerware, małe studio gier z Bonn w Niemczech.",
+    "legal": "Informacje prawne",
+    "imprint": "Nota prawna",
+    "privacy": "Prywatność",
+    "thanks": "Podziękowania",
+    "openSource": "Melodan to {{github}} (GPL-3.0).",
+    "tools": "Dużą część Melodan opracował Claude od Anthropic. Modele 3D powstały w Tripo3D, głosy i dźwięki w ElevenLabs.",
+    "ai": "AI",
+    "openSourceTitle": "Open source",
+    "support": "Podoba ci się Melodan? Kup go na {{steam}}, aby wesprzeć jego rozwój."
+  },
+  "input": "Sterowanie",
+  "packPickup": "Przenieś Pack",
+  "packPickupMode": {
+    "fast": "Szybko (jedno kliknięcie)",
+    "classic": "Klasycznie (dwuklik)"
   }
 }

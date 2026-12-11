@@ -47,5 +47,9 @@
     "range": "{{pct}} rekkevidde",
     "speed": "{{pct}} hastighet",
     "interval": "{{pct}} angrepsintervall"
+  },
+  "ladder": {
+    "name": "Stige",
+    "description": "Packet setter en stige mot en fiendtlig mur opptil nivå 3. Små bakkeenheter fra din side klatrer over den. Bare små enheter kan bære den."
   }
 }

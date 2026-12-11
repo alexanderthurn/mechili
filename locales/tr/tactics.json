@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Toprak Sırt",
     "description": "Bir çizgi boyunca, maçın geri kalanında alçak atışları engelleyen dik bir toprak sırt yükseltir."
+  },
+  "frostSpill": {
+    "name": "Ayaz birikintisi",
+    "description": "Bir ayaz kapsülü dök: savaş başladıktan sonra bir saniye içinde yerdedir. Damlaların değdiği kişi donar, dost da düşman da; sonradan ayazın içinden geçmek güvenlidir. Altındaki su donar: ayaz durduğu sürece (15 sn) ateş o buzu eritemez, sonra ateş eritene kadar kalır."
   }
 }

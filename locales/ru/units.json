@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Ворота"
+  },
+  "wallArcher": {
+    "name": "Лучник на стене"
+  },
+  "dragonWhelp": {
+    "name": "Дракончики"
+  },
+  "dragon": {
+    "name": "Дракон"
+  },
+  "siegeTower": {
+    "name": "Осадная башня"
+  },
+  "ram": {
+    "name": "Таран"
+  },
+  "boat": {
+    "name": "Лодка лучников"
+  },
+  "tower": {
+    "name": "Башня"
+  },
+  "monk": {
+    "name": "Монах"
+  },
+  "knight": {
+    "name": "Рыцарь"
+  },
+  "oliphant": {
+    "name": "Олифант"
   }
 }

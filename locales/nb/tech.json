@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Solvakt",
     "description": "Immun mot forheksing (også storm) og tårnsvekkelser."
+  },
+  "ladder": {
+    "name": "Stige",
+    "description": "Hvert Pack setter én stige mot en fiendtlig mur opptil nivå 3. Små bakkeenheter fra din side klatrer over den."
+  },
+  "healingPrayer": {
+    "name": "Helbredende bønn",
+    "description": "Hvert 5. sekund i kamp helbreder den alle allierte innen 36 m med 500 HP."
+  },
+  "stormCall": {
+    "name": "Stormkall",
+    "description": "Hver salve treffer 5 fiender i stedet for 3."
+  },
+  "arcLeap": {
+    "name": "Buesprang",
+    "description": "Hvert lyn hopper videre til nærmeste andre fiende innen 14 m, med 60 % skade."
+  },
+  "sappingBolt": {
+    "name": "Tærende lyn",
+    "description": "Lyn gjør bare 15 % skade, men tar 50 % av målets nåværende HP. Bygninger får bare de 15 %."
+  },
+  "frostArrows": {
+    "name": "Frost",
+    "description": "Treff fryser målet fast i 2,5 s (+30 % mottatt skade), deretter er det nedkjølt og 40 % tregere i 3 s. Flygere blir bare nedkjølt. Legger frost på bakken der i 6 s."
+  },
+  "frostBolt": {
+    "name": "Frostlyn",
+    "description": "Lyn fryser det de treffer (2,5 s, +30 % mottatt skade; flygere blir bare nedkjølt) og legger frost på bakken der i 6 s, for venn og fiende. Treffer luftenheter."
+  },
+  "endlessCharge": {
+    "name": "Endeløst stormløp",
+    "description": "Farten stopper ikke lenger ved full: jo lenger den galopperer, desto hardere blir det neste slaget."
   }
 }

@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Cổng"
+  },
+  "wallArcher": {
+    "name": "Cung thủ trên tường"
+  },
+  "dragonWhelp": {
+    "name": "Rồng con"
+  },
+  "dragon": {
+    "name": "Rồng"
+  },
+  "siegeTower": {
+    "name": "Tháp công thành"
+  },
+  "ram": {
+    "name": "Xe phá thành"
+  },
+  "boat": {
+    "name": "Thuyền cung thủ"
+  },
+  "tower": {
+    "name": "Tháp"
+  },
+  "monk": {
+    "name": "Tu sĩ"
+  },
+  "knight": {
+    "name": "Hiệp sĩ"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

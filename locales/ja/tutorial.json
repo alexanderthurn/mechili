@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "HP強化を上限まで",
   "tutorial3R2HpBody": "次は軍HPの強化を上限まで買おう（{{tier}}/{{max}}）。硬いパックほど長く生き残り、上乗せしたダメージが効いてくる。",
   "tutorial3R2EndTitle": "配備終了",
-  "tutorial3R2EndBody": "「配備終了」を押そう — 同じパックでも二重に強化すれば、相手を押し切れるはずだ。",
-  "tutorial4NudgeRunes": "まずルーンを{{need}}個以上買おう — 現在 {{bought}}個。",
-  "tutorial4R1RunesTitle": "ルーンを買う",
-  "tutorial4R1RunesBody": "ショップの光る列で基本ルーンを買おう — 大地、炎、水、風。最低でも{{need}}個は確保（現在 {{bought}}/{{need}}）。",
-  "tutorial4R1EquipTitle": "パックにはめ込む",
-  "tutorial4R1EquipBody": "袋からルーンをパックへドラッグ — または構えてからパックをクリック — して、2つのルーン枠を埋めよう。大地はHP、炎は攻撃、水は両方を少しずつ、風は射程を伸ばす。装着済み: {{applied}}。",
-  "tutorial4R2LongbowTitle": "射程を買う",
-  "tutorial4R2LongbowBody": "才能「射程」を買おう — すべての弓兵パックの射程が伸びます。このラウンドの購入はそれだけです。"
+  "tutorial3R2EndBody": "「配備終了」を押そう — 同じパックでも二重に強化すれば、相手を押し切れるはずだ。"
 }

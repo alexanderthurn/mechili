@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Urcă bonusul de HP la maxim",
   "tutorial3R2HpBody": "Acum cumpără bonusul de HP al armatei până sus ({{tier}}/{{max}}). Pack-urile mai rezistente supraviețuiesc destul cât să conteze daunele în plus.",
   "tutorial3R2EndTitle": "Încheie desfășurarea",
-  "tutorial3R2EndBody": "Apasă Încheie desfășurarea — același Pack, întărit de două ori, ar trebui să treacă prin al lor.",
-  "tutorial4NudgeRunes": "Cumpără întâi cel puțin {{need}} rune — ai {{bought}}.",
-  "tutorial4R1RunesTitle": "Cumpără rune",
-  "tutorial4R1RunesBody": "Cumpără rune de bază din rândul strălucitor al magazinului — Pământ, Foc, Apă și Vânt. Ia cel puțin {{need}} dintre ele ({{bought}}/{{need}} până acum).",
-  "tutorial4R1EquipTitle": "Montează-le în Pack-uri",
-  "tutorial4R1EquipBody": "Trage o rună din traistă peste un Pack — sau pregătește-o și apasă pe Pack — ca să-i umpli cele două locașuri de rune. Pământ dă HP, Foc atac, Apă puțin din amândouă, Vânt rază. Montate până acum: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Cumpără Rază",
-  "tutorial4R2LongbowBody": "Cumpără talentul Rază — mărește raza fiecărui Pack de Arcași. Este singura achiziție din această rundă."
+  "tutorial3R2EndBody": "Apasă Încheie desfășurarea — același Pack, întărit de două ori, ar trebui să treacă prin al lor."
 }

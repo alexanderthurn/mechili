@@ -258,7 +258,7 @@
   "techHexed": "Verhext — dieses Talent ist aus, bis der Fluch endet.",
   "techHexedShort": "✕ Verhext — inaktiv",
   "moat": "Burggraben",
-  "moatDesc": "Zieht für den Rest des Matches einen Graben um das Stronghold. Bodeneinheiten kommen nur über den Damm vorne hinein. Im tiefen Winter friert er zu und jeder kann hinüber.",
+  "moatDesc": "Zieht für den Rest des Matches einen Graben um die Hochburg. Bodeneinheiten kommen nur über den Damm vorne hinein. Im tiefen Winter friert er zu und jeder kann hinüber.",
   "moatBlocked": "Wo der Graben verlaufen würde, steht etwas, das dir nicht gehört.",
   "moatSinks": "Was von dir im Ring steht (rot markiert, {{n}}), kann im Wasser versinken.",
   "wallWalk": "Wehrgang",

@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Bumi Menjulang",
     "description": "Menaikkan punggungan tanah curam di sepanjang garis yang menghalangi tembakan rendah hingga akhir pertandingan."
+  },
+  "frostSpill": {
+    "name": "Genangan beku",
+    "description": "Tuangkan kapsul beku: ia mendarat dalam satu detik sejak pertempuran dimulai. Siapa pun yang terkena tetesannya membeku, kawan maupun lawan; berjalan melewati embun beku setelahnya aman. Air di bawahnya membeku: selama embun beku masih ada (15 dtk), api tidak bisa mencairkan es itu, setelahnya es tetap ada sampai api mencairkannya."
   }
 }

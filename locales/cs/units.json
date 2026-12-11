@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Brána"
+  },
+  "wallArcher": {
+    "name": "Střelec na hradbách"
+  },
+  "dragonWhelp": {
+    "name": "Dráčata"
+  },
+  "dragon": {
+    "name": "Drak"
+  },
+  "siegeTower": {
+    "name": "Obléhací věž"
+  },
+  "ram": {
+    "name": "Beranidlo"
+  },
+  "boat": {
+    "name": "Lučištnický člun"
+  },
+  "tower": {
+    "name": "Věž"
+  },
+  "monk": {
+    "name": "Mnich"
+  },
+  "knight": {
+    "name": "Rytíř"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

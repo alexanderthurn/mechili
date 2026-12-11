@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Porta"
+  },
+  "wallArcher": {
+    "name": "Arciere delle mura"
+  },
+  "dragonWhelp": {
+    "name": "Draghetti"
+  },
+  "dragon": {
+    "name": "Drago"
+  },
+  "siegeTower": {
+    "name": "Torre d'assedio"
+  },
+  "ram": {
+    "name": "Ariete"
+  },
+  "boat": {
+    "name": "Barca d'arcieri"
+  },
+  "tower": {
+    "name": "Torre"
+  },
+  "monk": {
+    "name": "Monaco"
+  },
+  "knight": {
+    "name": "Cavaliere"
+  },
+  "oliphant": {
+    "name": "Olifante"
   }
 }

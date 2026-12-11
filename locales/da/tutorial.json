@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Maks HP-bonussen",
   "tutorial3R2HpBody": "Køb nu hærens HP-bonus helt op ({{tier}}/{{max}}). Sejere Pack overlever længe nok til, at den ekstra skade tæller.",
   "tutorial3R2EndTitle": "Afslut opstilling",
-  "tutorial3R2EndBody": "Tryk Afslut opstilling — samme Pack, dobbelt forstærket, bør gå lige igennem deres.",
-  "tutorial4NudgeRunes": "Køb mindst {{need}} runer først — du har {{bought}}.",
-  "tutorial4R1RunesTitle": "Køb runer",
-  "tutorial4R1RunesBody": "Køb grundruner fra den lysende række i butikken — Jord, Brand, Vand og Vind. Skaf mindst {{need}} af dem ({{bought}}/{{need}} indtil videre).",
-  "tutorial4R1EquipTitle": "Sæt dem i dine Pack",
-  "tutorial4R1EquipBody": "Træk en rune fra tasken hen på et Pack — eller gør den klar og klik på Packet — for at fylde dets to runepladser. Jord giver HP, Brand angreb, Vand lidt af begge, Vind rækkevidde. Isat indtil videre: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Køb Rækkevidde",
-  "tutorial4R2LongbowBody": "Køb talentet Rækkevidde — det øger rækkevidden for hvert Bueskytte-Pack. Det er rundens eneste køb."
+  "tutorial3R2EndBody": "Tryk Afslut opstilling — samme Pack, dobbelt forstærket, bør gå lige igennem deres."
 }

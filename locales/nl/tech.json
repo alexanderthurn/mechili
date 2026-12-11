@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Zonnewacht",
     "description": "Immuun voor beheksing (ook door storm) en torenverzwakkingen."
+  },
+  "ladder": {
+    "name": "Ladder",
+    "description": "Elk Pack zet één ladder tegen een vijandelijke muur tot niveau 3. Kleine grondeenheden van jouw kant klimmen erover."
+  },
+  "healingPrayer": {
+    "name": "Helend gebed",
+    "description": "Geneest in het gevecht elke 5 s alle bondgenoten binnen 36 m met 500 HP."
+  },
+  "stormCall": {
+    "name": "Stormroep",
+    "description": "Elke salvo raakt 5 vijanden in plaats van 3."
+  },
+  "arcLeap": {
+    "name": "Boogsprong",
+    "description": "Elke bliksemschicht springt over op de dichtstbijzijnde andere vijand binnen 14 m, met 60% schade."
+  },
+  "sappingBolt": {
+    "name": "Slopende schicht",
+    "description": "Schichten doen maar 15% schade, maar nemen 50% van de huidige HP van het doelwit. Gebouwen krijgen alleen de 15%."
+  },
+  "frostArrows": {
+    "name": "Vorst",
+    "description": "Treffers bevriezen het doelwit 2,5 s (+30% schade ontvangen), daarna is het 3 s verkleumd en 40% trager. Vliegers raken alleen verkleumd. Laat daar 6 s vorst op de grond."
+  },
+  "frostBolt": {
+    "name": "Vorstschicht",
+    "description": "Schichten bevriezen wat ze raken (2,5 s, +30% schade ontvangen; vliegers raken alleen verkleumd) en laten daar 6 s vorst op de grond, voor vriend en vijand. Raakt luchteenheden."
+  },
+  "endlessCharge": {
+    "name": "Eindeloze charge",
+    "description": "Vaart stopt niet meer bij vol: hoe langer hij galoppeert, hoe harder zijn volgende slag."
   }
 }

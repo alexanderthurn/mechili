@@ -221,7 +221,15 @@
     "resetView": "Atur ulang tampilan kamera",
     "orbit": "Orbit (arah + kemiringan)",
     "pan": "Geser kamera",
-    "zoom": "Perbesar ke arah kursor"
+    "zoom": "Perbesar ke arah kursor",
+    "dpad": "Dari tombol ke tombol: toko, mantra, halaman detail, menu. A menekan, B keluar.",
+    "endDeploy": "Tahan: akhiri penempatan",
+    "views": "Putar pandangan seperempat ke kiri (ketuk RB: ke kanan)",
+    "prevPack": "Pack berikutnya di kiri (pertempuran: lebih lambat)",
+    "nextPack": "Pack berikutnya di kanan (pertempuran: lebih cepat)",
+    "swapPads": "Tukar trackpad (kiri: kursor, kanan: kamera)",
+    "steamNote": "Steam Controller dan Steam Deck: trackpad kanan menggerakkan kursor, yang kiri memegang kamera (bisa ditukar di atas). Tombol bisa diatur ulang di tata letak kontroler Steam untuk Melodan.",
+    "steamLayout": "Tata letak kontroler (Steam)"
   },
   "debugHelp": {
     "head": "Kode curang & debug",
@@ -238,7 +246,8 @@
     "cinema": "Bioskop — sembunyikan HUD untuk tangkapan layar. Tekan Escape untuk menampilkannya kembali.",
     "material": "Debug material siklus: tanah liat → kerangka kawat → normal → mati",
     "layers": "Alihkan lapisan visual: awan, kabut jarak jauh, kabut ketinggian, kabut hutan, hujan, salju, bintang",
-    "layersOn": "Aktifkan kembali semua lapisan visual."
+    "layersOn": "Aktifkan kembali semua lapisan visual.",
+    "secretUnits": "Unit rahasia (tank Teutonik dan penembak senapan) bisa dibuka di pertandingan ini, juga di multipemain"
   },
   "gfx": {
     "fullscreen": "Layar penuh",
@@ -305,5 +314,24 @@
     "summer": "Panas",
     "autumn": "Gugur",
     "winter": "Dingin"
+  },
+  "about": {
+    "tab": "Tentang",
+    "studio": "Melodan dibuat oleh Feuerware, studio game kecil dari Bonn, Jerman.",
+    "legal": "Hukum",
+    "imprint": "Impresum",
+    "privacy": "Privasi",
+    "thanks": "Terima kasih",
+    "openSource": "Melodan adalah {{github}} (GPL-3.0).",
+    "tools": "Sebagian besar Melodan dikembangkan oleh Claude dari Anthropic. Model 3D dibuat dengan Tripo3D, suara dan efek suara dengan ElevenLabs.",
+    "ai": "AI",
+    "openSourceTitle": "Sumber terbuka",
+    "support": "Suka Melodan? Beli di {{steam}} untuk mendukung pengembangannya."
+  },
+  "input": "Input",
+  "packPickup": "Pindahkan Pack",
+  "packPickupMode": {
+    "fast": "Cepat (satu klik)",
+    "classic": "Klasik (klik ganda)"
   }
 }

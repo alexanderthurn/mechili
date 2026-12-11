@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Port"
+  },
+  "wallArcher": {
+    "name": "Murskytter"
+  },
+  "dragonWhelp": {
+    "name": "Drageunger"
+  },
+  "dragon": {
+    "name": "Drage"
+  },
+  "siegeTower": {
+    "name": "Beleiringstårn"
+  },
+  "ram": {
+    "name": "Rambukk"
+  },
+  "boat": {
+    "name": "Bueskytterbåt"
+  },
+  "tower": {
+    "name": "Tårn"
+  },
+  "monk": {
+    "name": "Munk"
+  },
+  "knight": {
+    "name": "Ridder"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

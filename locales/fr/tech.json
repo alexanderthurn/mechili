@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Garde solaire",
     "description": "Immunisé contre le maléfice (tempête comprise) et les malus de tour."
+  },
+  "ladder": {
+    "name": "Échelle",
+    "description": "Chaque Pack pose une échelle contre un mur ennemi jusqu’au niveau 3. Les petites unités terrestres de ton camp l’escaladent."
+  },
+  "healingPrayer": {
+    "name": "Prière de soin",
+    "description": "Toutes les 5 s en combat, soigne tous les alliés dans un rayon de 36 m de 500 PV."
+  },
+  "stormCall": {
+    "name": "Appel de l’orage",
+    "description": "Chaque salve frappe 5 ennemis au lieu de 3."
+  },
+  "arcLeap": {
+    "name": "Arc bondissant",
+    "description": "Chaque éclair rebondit sur l’ennemi le plus proche dans un rayon de 14 m, à 60 % des dégâts."
+  },
+  "sappingBolt": {
+    "name": "Éclair épuisant",
+    "description": "Les éclairs n’infligent que 15 % de dégâts, mais retirent 50 % des PV actuels de la cible. Les bâtiments ne subissent que les 15 %."
+  },
+  "frostArrows": {
+    "name": "Givre",
+    "description": "Les coups gèlent la cible pendant 2,5 s (+30 % de dégâts subis), puis elle est transie et 40 % plus lente pendant 3 s. Les volants sont seulement transis. Givre le sol pendant 6 s."
+  },
+  "frostBolt": {
+    "name": "Éclair de givre",
+    "description": "Les éclairs gèlent ce qu’ils touchent (2,5 s, +30 % de dégâts subis ; les volants sont seulement transis) et givrent le sol pendant 6 s, amis comme ennemis. Touche les unités aériennes."
+  },
+  "endlessCharge": {
+    "name": "Charge sans fin",
+    "description": "L’élan ne s’arrête plus au maximum : plus il galope longtemps, plus son prochain coup est puissant."
   }
 }

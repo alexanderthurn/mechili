@@ -221,7 +221,15 @@
     "resetView": "Palauta kameranäkymä",
     "orbit": "Kiertorata (suunta + kallistus)",
     "pan": "Kameran siirto",
-    "zoom": "Zoomaa kohdistinta kohti"
+    "zoom": "Zoomaa kohdistinta kohti",
+    "dpad": "Painikkeesta painikkeeseen: kauppa, loitsut, tietosivu, valikot. A painaa, B poistuu.",
+    "endDeploy": "Pidä pohjassa: lopeta sijoitus",
+    "views": "Käännä näkymää neljänneksen vasemmalle (napauta RB: oikealle)",
+    "prevPack": "Seuraava Packisi vasemmalla (taistelu: hitaammin)",
+    "nextPack": "Seuraava Packisi oikealla (taistelu: nopeammin)",
+    "swapPads": "Vaihda kosketuslevyt (vasen: kohdistin, oikea: kamera)",
+    "steamNote": "Steam Controller ja Steam Deck: oikea kosketuslevy liikuttaa kohdistinta, vasen tarttuu kameraan (vaihdettavissa yllä). Painikkeet voi määrittää uudelleen Steamin ohjainasettelussa Melodanille.",
+    "steamLayout": "Ohjainasettelu (Steam)"
   },
   "debugHelp": {
     "head": "Huijaukset ja virheenkorjaus",
@@ -238,7 +246,8 @@
     "cinema": "Elokuvateatteri — piilota HUD kuvakaappauksia varten. Escape palauttaa sen.",
     "material": "Materiaalin virheenkorjaussykli: savi → rautalanka → normaalit → pois päältä",
     "layers": "Visuaalisten tasojen vaihto: pilvet, etäisyyssumu, korkeussumu, metsäsumu, sade, lumi, tähdet",
-    "layersOn": "Ota kaikki visuaaliset kerrokset takaisin käyttöön"
+    "layersOn": "Ota kaikki visuaaliset kerrokset takaisin käyttöön",
+    "secretUnits": "Salaiset yksiköt (Saksalaisen ritarikunnan panssarivaunu ja kivääriampuja) avattavissa tässä ottelussa, myös moninpelissä"
   },
   "gfx": {
     "fullscreen": "Koko näyttö",
@@ -305,5 +314,24 @@
     "summer": "Kesä",
     "autumn": "Syksy",
     "winter": "Talvi"
+  },
+  "about": {
+    "tab": "Tietoja",
+    "studio": "Melodanin tekee Feuerware, pieni pelistudio Bonnista Saksasta.",
+    "legal": "Oikeudelliset tiedot",
+    "imprint": "Julkaisutiedot",
+    "privacy": "Tietosuoja",
+    "thanks": "Kiitokset",
+    "openSource": "Melodan on {{github}} (GPL-3.0).",
+    "tools": "Suuren osan Melodanista on kehittänyt Claude (Anthropic). 3D-mallit tehtiin Tripo3D:llä, äänet ja ääniefektit ElevenLabsilla.",
+    "ai": "Tekoäly",
+    "openSourceTitle": "Avoin lähdekoodi",
+    "support": "Pidätkö Melodanista? Osta se {{steam}}-palvelusta ja tue kehitystä."
+  },
+  "input": "Syöte",
+  "packPickup": "Siirrä Packia",
+  "packPickupMode": {
+    "fast": "Nopea (yksi napsautus)",
+    "classic": "Perinteinen (kaksoisnapsautus)"
   }
 }

@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Kapı"
+  },
+  "wallArcher": {
+    "name": "Sur okçusu"
+  },
+  "dragonWhelp": {
+    "name": "Yavru ejderler"
+  },
+  "dragon": {
+    "name": "Ejderha"
+  },
+  "siegeTower": {
+    "name": "Kuşatma kulesi"
+  },
+  "ram": {
+    "name": "Koçbaşı"
+  },
+  "boat": {
+    "name": "Okçu teknesi"
+  },
+  "tower": {
+    "name": "Kule"
+  },
+  "monk": {
+    "name": "Keşiş"
+  },
+  "knight": {
+    "name": "Şövalye"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

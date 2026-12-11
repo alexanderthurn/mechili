@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Zid de pământ",
     "description": "Ridică de-a lungul unei linii o creastă de pământ abruptă care blochează tirurile joase până la sfârșitul partidei."
+  },
+  "frostSpill": {
+    "name": "Baltă de ger",
+    "description": "Varsă o capsulă de ger: e pe sol într-o secundă de la începutul luptei. Cine e atins de picături îngheață, prieten sau dușman; trecerea prin ger mai târziu e sigură. Apa de dedesubt îngheață: cât timp stă gerul (15 s), focul nu poate topi gheața aceea, apoi rămâne până o topește focul."
   }
 }

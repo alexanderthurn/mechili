@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "HP-Boost maximieren",
   "tutorial3R2HpBody": "Kaufe jetzt den Armee-HP-Boost bis ganz nach oben ({{tier}}/{{max}}). Zähere Packs überleben lange genug, damit der Extraschaden zählt.",
   "tutorial3R2EndTitle": "Aufstellen beenden",
-  "tutorial3R2EndBody": "Drücke „Aufstellen beenden“ — dasselbe Pack, doppelt geboostet, sollte durch ihres marschieren.",
-  "tutorial4NudgeRunes": "Kaufe zuerst mindestens {{need}} Runen — du hast {{bought}}.",
-  "tutorial4R1RunesTitle": "Runen kaufen",
-  "tutorial4R1RunesBody": "Kaufe Basisrunen in der leuchtenden Reihe im Shop — Erde, Feuer, Wasser und Wind. Hole dir mindestens {{need}} davon (bisher {{bought}}/{{need}}).",
-  "tutorial4R1EquipTitle": "Setze sie in deine Packs ein",
-  "tutorial4R1EquipBody": "Ziehe eine Rune aus dem Beutel auf ein Pack — oder aktiviere sie und klicke das Pack an —, um seine zwei Runenplätze zu füllen. Erde gibt HP, Feuer Angriff, Wasser etwas von beidem, Wind Reichweite. Bisher eingesetzt: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Reichweite kaufen",
-  "tutorial4R2LongbowBody": "Kaufe das Talent Reichweite — es verlängert die Reichweite jedes Bogenschützen-Packs. Das ist der einzige Kauf dieser Runde."
+  "tutorial3R2EndBody": "Drücke „Aufstellen beenden“ — dasselbe Pack, doppelt geboostet, sollte durch ihres marschieren."
 }

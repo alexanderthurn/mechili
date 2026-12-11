@@ -240,5 +240,26 @@
     "done": "Zur Schlacht!",
     "waiting": "Warte auf die anderen Spieler",
     "waitingFor": "Warte auf {{names}} ({{ready}} von {{total}} bereit)"
-  }
+  },
+  "replays": "Replays",
+  "replaysTitle": "Replays",
+  "replaysMine": "Meine Matches",
+  "replaysAll": "Alle Spieler",
+  "replaysMore": "Mehr laden",
+  "replaysLoading": "Lädt…",
+  "replaysOffline": "Der Replay-Server ist nicht erreichbar.",
+  "replaysNone": "Noch keine aufgezeichneten Matches.",
+  "replaysWatch": "Ansehen",
+  "replaysNoLog": "Ohne die Züge aufgezeichnet",
+  "replaysVictory": "Sieg",
+  "replaysDefeat": "Niederlage",
+  "replaysDraw": "Unentschieden",
+  "replaysQuit": "Aufgegeben",
+  "replaysRounds_one": "{{count}} Runde",
+  "replaysRounds_other": "{{count}} Runden",
+  "replaysModeAi": "gegen KI",
+  "replaysModeMp": "1v1 online",
+  "replaysAi": "KI",
+  "replaysOtherBuild": "{{why}} – die Kämpfe können anders ausgehen als damals.",
+  "replaysBuild": "Replays laufen mit diesem Build ({{version}}); ⚠ markiert solche, die mit einem anderen aufgezeichnet wurden."
 }

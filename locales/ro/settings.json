@@ -221,7 +221,15 @@
     "resetView": "Resetează vizualizarea camerei",
     "orbit": "Orbită (direcție + înclinare)",
     "pan": "Deplasare cameră",
-    "zoom": "Măriți spre cursor"
+    "zoom": "Măriți spre cursor",
+    "dpad": "Din buton în buton: magazin, vrăji, pagină de detalii, meniuri. A apasă, B iese.",
+    "endDeploy": "Ține apăsat: încheie desfășurarea",
+    "views": "Rotește vederea un sfert spre stânga (apasă scurt RB: dreapta)",
+    "prevPack": "Următorul tău Pack spre stânga (luptă: mai încet)",
+    "nextPack": "Următorul tău Pack spre dreapta (luptă: mai repede)",
+    "swapPads": "Inversează trackpad-urile (stânga: cursor, dreapta: cameră)",
+    "steamNote": "Steam Controller și Steam Deck: trackpad-ul drept mișcă cursorul, cel stâng apucă camera (se pot inversa mai sus). Butoanele pot fi reatribuite în configurația controlerului Steam pentru Melodan.",
+    "steamLayout": "Configurația controlerului (Steam)"
   },
   "debugHelp": {
     "head": "Trucuri și depanare",
@@ -238,7 +246,8 @@
     "cinema": "Cinema — ascunde HUD-ul pentru capturi de ecran. Tasta Escape îl restaurează.",
     "material": "Depanare material ciclat: lut → structură wireframe → normale → dezactivat",
     "layers": "Comutare straturi vizuale: nori, ceață la distanță, ceață la înălțime, ceață la pădure, ploaie, zăpadă, stele",
-    "layersOn": "Reactivați fiecare strat vizual"
+    "layersOn": "Reactivați fiecare strat vizual",
+    "secretUnits": "Unități secrete (tanc teutonic și pușcaș) deblocabile în acest meci, și în multiplayer"
   },
   "gfx": {
     "fullscreen": "Ecran complet",
@@ -305,5 +314,24 @@
     "summer": "Vară",
     "autumn": "Toamnă",
     "winter": "Iarnă"
+  },
+  "about": {
+    "tab": "Despre",
+    "studio": "Melodan este creat de Feuerware, un mic studio de jocuri din Bonn, Germania.",
+    "legal": "Informații legale",
+    "imprint": "Impresum",
+    "privacy": "Confidențialitate",
+    "thanks": "Mulțumiri",
+    "openSource": "Melodan este {{github}} (GPL-3.0).",
+    "tools": "O mare parte din Melodan a fost dezvoltată de Claude de la Anthropic. Modelele 3D au fost făcute cu Tripo3D, vocile și sunetele cu ElevenLabs.",
+    "ai": "IA",
+    "openSourceTitle": "Open source",
+    "support": "Îți place Melodan? Cumpără-l pe {{steam}} ca să-i susții dezvoltarea."
+  },
+  "input": "Intrare",
+  "packPickup": "Mută un Pack",
+  "packPickupMode": {
+    "fast": "Rapid (un clic)",
+    "classic": "Clasic (dublu clic)"
   }
 }

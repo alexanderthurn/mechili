@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Maximaliseer de HP-boost",
   "tutorial3R2HpBody": "Koop nu de leger-HP-boost tot bovenaan ({{tier}}/{{max}}). Stevigere Packs overleven lang genoeg om de extra schade te laten tellen.",
   "tutorial3R2EndTitle": "Einde opstelling",
-  "tutorial3R2EndBody": "Druk op Einde opstelling — hetzelfde Pack, dubbel geboost, hoort dwars door dat van hen te lopen.",
-  "tutorial4NudgeRunes": "Koop eerst minstens {{need}} runen — je hebt er {{bought}}.",
-  "tutorial4R1RunesTitle": "Koop runen",
-  "tutorial4R1RunesBody": "Koop basisrunen uit de oplichtende rij in de winkel — Aarde, Vuur, Water en Wind. Haal er minstens {{need}} ({{bought}}/{{need}} tot nu toe).",
-  "tutorial4R1EquipTitle": "Zet ze in je Packs",
-  "tutorial4R1EquipBody": "Sleep een rune uit je tas op een Pack — of maak hem gereed en klik op het Pack — om de twee runesleuven te vullen. Aarde geeft HP, Vuur aanval, Water een beetje van allebei, Wind bereik. Tot nu toe geplaatst: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Bereik kopen",
-  "tutorial4R2LongbowBody": "Koop het talent Bereik — het vergroot het bereik van elk Boogschutter-Pack. Dat is de enige aankoop deze ronde."
+  "tutorial3R2EndBody": "Druk op Einde opstelling — hetzelfde Pack, dubbel geboost, hoort dwars door dat van hen te lopen."
 }

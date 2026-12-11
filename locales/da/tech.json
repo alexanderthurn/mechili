@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Solvagt",
     "description": "Immun over for forheksning (også storm) og tårnsvækkelser."
+  },
+  "ladder": {
+    "name": "Stige",
+    "description": "Hvert Pack stiller én stige op ad en fjendtlig mur op til niveau 3. Små jordenheder fra din side klatrer over den."
+  },
+  "healingPrayer": {
+    "name": "Helbredende bøn",
+    "description": "Hvert 5. sekund i kamp heler den alle allierede inden for 36 m med 500 HP."
+  },
+  "stormCall": {
+    "name": "Stormkald",
+    "description": "Hver salve rammer 5 fjender i stedet for 3."
+  },
+  "arcLeap": {
+    "name": "Buespring",
+    "description": "Hvert lyn springer videre til den nærmeste anden fjende inden for 14 m, med 60 % skade."
+  },
+  "sappingBolt": {
+    "name": "Tærende lyn",
+    "description": "Lyn gør kun 15 % skade, men tager 50 % af målets nuværende HP. Bygninger får kun de 15 %."
+  },
+  "frostArrows": {
+    "name": "Frost",
+    "description": "Træffere fryser målet fast i 2,5 s (+30 % modtaget skade), derefter er det kuldestivt og 40 % langsommere i 3 s. Flyvere bliver kun kuldestive. Lægger frost på jorden der i 6 s."
+  },
+  "frostBolt": {
+    "name": "Frostlyn",
+    "description": "Lyn fryser det, de rammer (2,5 s, +30 % modtaget skade; flyvere bliver kun kuldestive), og lægger frost på jorden der i 6 s, for ven og fjende. Rammer luftenheder."
+  },
+  "endlessCharge": {
+    "name": "Endeløst stormløb",
+    "description": "Farten stopper ikke længere ved fuld: jo længere den galoperer, desto hårdere bliver dens næste slag."
   }
 }

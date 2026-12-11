@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Hộ vệ Mặt Trời",
     "description": "Miễn nhiễm lời nguyền (kể cả của bão) và hiệu ứng suy yếu từ tháp."
+  },
+  "ladder": {
+    "name": "Thang",
+    "description": "Mỗi Pack dựng một cái thang vào tường địch đến cấp 3. Các đơn vị mặt đất nhỏ phe bạn trèo qua nó."
+  },
+  "healingPrayer": {
+    "name": "Lời cầu nguyện chữa lành",
+    "description": "Mỗi 5 giây trong trận, hồi 500 HP cho mọi đồng minh trong bán kính 36 m."
+  },
+  "stormCall": {
+    "name": "Triệu hồi bão tố",
+    "description": "Mỗi loạt bắn trúng 5 kẻ địch thay vì 3."
+  },
+  "arcLeap": {
+    "name": "Nhảy hồ quang",
+    "description": "Mỗi tia sét nhảy sang kẻ địch khác gần nhất trong 14 m với 60% sát thương."
+  },
+  "sappingBolt": {
+    "name": "Sét hút sinh lực",
+    "description": "Sét chỉ gây 15% sát thương nhưng lấy đi 50% HP hiện tại của mục tiêu. Công trình chỉ nhận 15%."
+  },
+  "frostArrows": {
+    "name": "Băng giá",
+    "description": "Đòn trúng đóng băng mục tiêu 2,5 giây (+30% sát thương nhận vào), sau đó bị tê cóng và chậm hơn 40% trong 3 giây. Đơn vị bay chỉ bị tê cóng. Để lại sương giá trên mặt đất ở đó 6 giây."
+  },
+  "frostBolt": {
+    "name": "Sét băng giá",
+    "description": "Sét đóng băng thứ nó đánh trúng (2,5 giây, +30% sát thương nhận vào; đơn vị bay chỉ bị tê cóng) và để lại sương giá trên mặt đất ở đó 6 giây, cho cả ta lẫn địch. Đánh trúng đơn vị trên không."
+  },
+  "endlessCharge": {
+    "name": "Xung phong bất tận",
+    "description": "Đà lao không còn dừng lại khi đầy: phi càng lâu, đòn tiếp theo càng mạnh."
   }
 }

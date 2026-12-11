@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Maavalli",
     "description": "Nostaa linjaa pitkin jyrkän maavallin, joka estää matalat laukaukset koko loppuottelun ajan."
+  },
+  "frostSpill": {
+    "name": "Huurrelammikko",
+    "description": "Kaada pakkaskapseli: se on maassa sekunnin kuluessa taistelun alusta. Jonka päälle pisarat osuvat, jäätyy, oli ystävä tai vihollinen; huurteen läpi kulkeminen myöhemmin on turvallista. Alla oleva vesi jäätyy: niin kauan kuin huurre on maassa (15 s), tuli ei voi sulattaa jäätä, sen jälkeen se pysyy, kunnes tuli sulattaa sen."
   }
 }

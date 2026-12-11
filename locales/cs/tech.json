@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Sluneční stráž",
     "description": "Imunní vůči kletbě (i z bouře) a oslabením od věží."
+  },
+  "ladder": {
+    "name": "Žebřík",
+    "description": "Každý Pack opře jeden žebřík o nepřátelskou zeď až do úrovně 3. Malé pozemní jednotky tvé strany po něm přelezou."
+  },
+  "healingPrayer": {
+    "name": "Léčivá modlitba",
+    "description": "V bitvě každých 5 s vyléčí všem spojencům v okruhu 36 m 500 HP."
+  },
+  "stormCall": {
+    "name": "Volání bouře",
+    "description": "Každá salva zasáhne 5 nepřátel místo 3."
+  },
+  "arcLeap": {
+    "name": "Obloukový skok",
+    "description": "Každý blesk přeskočí na nejbližšího dalšího nepřítele do 14 m se 60 % poškození."
+  },
+  "sappingBolt": {
+    "name": "Vysávající blesk",
+    "description": "Blesky dávají jen 15 % poškození, ale berou 50 % aktuálních HP cíle. Budovy dostanou jen těch 15 %."
+  },
+  "frostArrows": {
+    "name": "Mráz",
+    "description": "Zásahy zmrazí cíl na 2,5 s (+30 % přijatého poškození), pak je prochladlý a o 40 % pomalejší po 3 s. Létající jsou jen prochladlí. Nechá tam na 6 s námrazu na zemi."
+  },
+  "frostBolt": {
+    "name": "Mrazivý blesk",
+    "description": "Blesky zmrazí, co zasáhnou (2,5 s, +30 % přijatého poškození; létající jsou jen prochladlí), a nechají tam na 6 s námrazu na zemi, pro přítele i nepřítele. Zasahuje vzdušné jednotky."
+  },
+  "endlessCharge": {
+    "name": "Nekonečný útok",
+    "description": "Rozběh se už nezastaví na maximu: čím déle cválá, tím silnější je jeho další úder."
   }
 }

@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "門"
+  },
+  "wallArcher": {
+    "name": "城壁の弓兵"
+  },
+  "dragonWhelp": {
+    "name": "子竜"
+  },
+  "dragon": {
+    "name": "ドラゴン"
+  },
+  "siegeTower": {
+    "name": "攻城塔"
+  },
+  "ram": {
+    "name": "破城槌"
+  },
+  "boat": {
+    "name": "弓兵ボート"
+  },
+  "tower": {
+    "name": "塔"
+  },
+  "monk": {
+    "name": "修道士"
+  },
+  "knight": {
+    "name": "騎士"
+  },
+  "oliphant": {
+    "name": "オリファント"
   }
 }

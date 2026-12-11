@@ -47,5 +47,9 @@
     "range": "{{pct}} hatótáv",
     "speed": "{{pct}} sebesség",
     "interval": "{{pct}} támadási időköz"
+  },
+  "ladder": {
+    "name": "Létra",
+    "description": "A Pack létrát támaszt egy legfeljebb 3. szintű ellenséges falhoz. Az oldalad kis földi egységei átmásznak rajta. Csak kis egységek vihetik."
   }
 }

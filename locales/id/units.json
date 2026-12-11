@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Gerbang"
+  },
+  "wallArcher": {
+    "name": "Pemanah tembok"
+  },
+  "dragonWhelp": {
+    "name": "Anak naga"
+  },
+  "dragon": {
+    "name": "Naga"
+  },
+  "siegeTower": {
+    "name": "Menara pengepungan"
+  },
+  "ram": {
+    "name": "Pendobrak"
+  },
+  "boat": {
+    "name": "Perahu pemanah"
+  },
+  "tower": {
+    "name": "Menara"
+  },
+  "monk": {
+    "name": "Biarawan"
+  },
+  "knight": {
+    "name": "Ksatria"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

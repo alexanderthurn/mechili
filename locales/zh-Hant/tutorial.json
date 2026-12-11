@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "把生命強化點滿",
   "tutorial3R2HpBody": "現在把全軍生命強化買到頂（{{tier}}/{{max}}）。更耐打的編隊能撐得夠久，多出來的傷害才有意義。",
   "tutorial3R2EndTitle": "結束部署",
-  "tutorial3R2EndBody": "按下「結束部署」 — 同樣的編隊，雙重強化之後，應該能直接輾過他們。",
-  "tutorial4NudgeRunes": "先買至少 {{need}} 個符文 — 你現在有 {{bought}} 個。",
-  "tutorial4R1RunesTitle": "購買符文",
-  "tutorial4R1RunesBody": "在商店發光的那一行買基礎符文 — 大地、火焰、流水和疾風。至少買到 {{need}} 個（目前 {{bought}}/{{need}}）。",
-  "tutorial4R1EquipTitle": "把符文嵌進編隊",
-  "tutorial4R1EquipBody": "把符文從背包拖到編隊上 — 或先備好再點擊編隊 — 填滿它的兩個符文槽。大地加生命，火焰加攻擊，流水兩者各加一點，疾風加射程。已嵌入：{{applied}}。",
-  "tutorial4R2LongbowTitle": "購買射程",
-  "tutorial4R2LongbowBody": "購買射程天賦 — 它會提升每個弓手編隊的射程。這是本回合唯一的購買。"
+  "tutorial3R2EndBody": "按下「結束部署」 — 同樣的編隊，雙重強化之後，應該能直接輾過他們。"
 }

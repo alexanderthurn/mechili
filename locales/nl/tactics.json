@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Aardwal",
     "description": "Laat langs een lijn een steile aardwal oprijzen die lage schoten blokkeert voor de rest van de partij."
+  },
+  "frostSpill": {
+    "name": "Vorstplas",
+    "description": "Giet een vorstcapsule uit: binnen een seconde na het begin van het gevecht ligt ze. Wie door de druppels geraakt wordt, bevriest, vriend en vijand; later door de vorst lopen is veilig. Water eronder vriest dicht: zolang de vorst ligt (15 s) kan vuur dat ijs niet smelten, daarna blijft het tot vuur het smelt."
   }
 }

@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Porte"
+  },
+  "wallArcher": {
+    "name": "Archer de rempart"
+  },
+  "dragonWhelp": {
+    "name": "Dragonnets"
+  },
+  "dragon": {
+    "name": "Dragon"
+  },
+  "siegeTower": {
+    "name": "Tour de siège"
+  },
+  "ram": {
+    "name": "Bélier"
+  },
+  "boat": {
+    "name": "Bateau d’archers"
+  },
+  "tower": {
+    "name": "Tour"
+  },
+  "monk": {
+    "name": "Moine"
+  },
+  "knight": {
+    "name": "Chevalier"
+  },
+  "oliphant": {
+    "name": "Oliphant"
   }
 }

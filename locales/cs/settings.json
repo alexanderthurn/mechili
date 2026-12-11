@@ -221,7 +221,15 @@
     "resetView": "Obnovit zobrazení kamery",
     "orbit": "Oběžná dráha (směr + náklon)",
     "pan": "Posun kamery",
-    "zoom": "Přiblížit směrem ke kurzoru"
+    "zoom": "Přiblížit směrem ke kurzoru",
+    "dpad": "Od tlačítka k tlačítku: obchod, kouzla, stránka detailů, nabídky. A stiskne, B opustí.",
+    "endDeploy": "Podržet: ukončit rozmístění",
+    "views": "Otočit pohled o čtvrt doleva (ťukni RB: doprava)",
+    "prevPack": "Tvůj další Pack vlevo (bitva: pomaleji)",
+    "nextPack": "Tvůj další Pack vpravo (bitva: rychleji)",
+    "swapPads": "Prohodit trackpady (levý: kurzor, pravý: kamera)",
+    "steamNote": "Steam Controller a Steam Deck: pravý trackpad pohybuje kurzorem, levý uchopí kameru (prohození výše). Tlačítka lze přemapovat v rozložení ovladače Steam pro Melodan.",
+    "steamLayout": "Rozložení ovladače (Steam)"
   },
   "debugHelp": {
     "head": "Cheaty a ladění",
@@ -238,7 +246,8 @@
     "cinema": "Kino — skrýt HUD pro snímky obrazovky. Stisknutím klávesy Escape jej obnovit.",
     "material": "Ladění materiálu cyklu: hlína → drátěný model → normály → vypnuto",
     "layers": "Přepnout vizuální vrstvy: mraky, mlha v dálce, mlha ve výšce, lesní mlha, déšť, sníh, hvězdy",
-    "layersOn": "Zapněte znovu všechny vizuální vrstvy"
+    "layersOn": "Zapněte znovu všechny vizuální vrstvy",
+    "secretUnits": "Tajné jednotky (tank Řádu německých rytířů a střelec) lze v tomto zápase odemknout, i v multiplayeru"
   },
   "gfx": {
     "fullscreen": "Celá obrazovka",
@@ -305,5 +314,24 @@
     "summer": "Léto",
     "autumn": "Podzim",
     "winter": "Zima"
+  },
+  "about": {
+    "tab": "O hře",
+    "studio": "Melodan vytváří Feuerware, malé herní studio z Bonnu v Německu.",
+    "legal": "Právní informace",
+    "imprint": "Tiráž",
+    "privacy": "Ochrana soukromí",
+    "thanks": "Poděkování",
+    "openSource": "Melodan je {{github}} (GPL-3.0).",
+    "tools": "Velkou část Melodanu vyvinul Claude od Anthropic. 3D modely vznikly v Tripo3D, hlasy a zvuky v ElevenLabs.",
+    "ai": "AI",
+    "openSourceTitle": "Open source",
+    "support": "Líbí se ti Melodan? Kup si ho na {{steam}} a podpoř jeho vývoj."
+  },
+  "input": "Vstup",
+  "packPickup": "Přesunout Pack",
+  "packPickupMode": {
+    "fast": "Rychle (jedno kliknutí)",
+    "classic": "Klasicky (dvojklik)"
   }
 }

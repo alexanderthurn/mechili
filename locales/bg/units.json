@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Порта"
+  },
+  "wallArcher": {
+    "name": "Стрелец на стената"
+  },
+  "dragonWhelp": {
+    "name": "Дракончета"
+  },
+  "dragon": {
+    "name": "Дракон"
+  },
+  "siegeTower": {
+    "name": "Обсадна кула"
+  },
+  "ram": {
+    "name": "Таран"
+  },
+  "boat": {
+    "name": "Лодка със стрелци"
+  },
+  "tower": {
+    "name": "Кула"
+  },
+  "monk": {
+    "name": "Монах"
+  },
+  "knight": {
+    "name": "Рицар"
+  },
+  "oliphant": {
+    "name": "Олифант"
   }
 }

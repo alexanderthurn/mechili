@@ -47,5 +47,9 @@
     "range": "{{pct}} alcance",
     "speed": "{{pct}} velocidade",
     "interval": "{{pct}} intervalo de ataque"
+  },
+  "ladder": {
+    "name": "Escada",
+    "description": "O Pack apoia uma escada numa muralha inimiga de até nível 3. Unidades terrestres pequenas do seu lado sobem por ela. Só unidades pequenas podem carregá-la."
   }
 }

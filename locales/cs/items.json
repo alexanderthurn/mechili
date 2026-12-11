@@ -47,5 +47,9 @@
     "range": "{{pct}} dostřelu",
     "speed": "{{pct}} rychlosti",
     "interval": "{{pct}} intervalu útoku"
+  },
+  "ladder": {
+    "name": "Žebřík",
+    "description": "Pack opře žebřík o nepřátelskou zeď až do úrovně 3. Malé pozemní jednotky tvé strany po něm přelezou. Nést ho mohou jen malé jednotky."
   }
 }

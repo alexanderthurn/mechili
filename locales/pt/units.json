@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Portão"
+  },
+  "wallArcher": {
+    "name": "Arqueiro da muralha"
+  },
+  "dragonWhelp": {
+    "name": "Dragõezinhos"
+  },
+  "dragon": {
+    "name": "Dragão"
+  },
+  "siegeTower": {
+    "name": "Torre de cerco"
+  },
+  "ram": {
+    "name": "Aríete"
+  },
+  "boat": {
+    "name": "Barco de arqueiros"
+  },
+  "tower": {
+    "name": "Torre"
+  },
+  "monk": {
+    "name": "Monge"
+  },
+  "knight": {
+    "name": "Cavaleiro"
+  },
+  "oliphant": {
+    "name": "Olifante"
   }
 }

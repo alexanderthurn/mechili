@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Portti"
+  },
+  "wallArcher": {
+    "name": "Muurijousimies"
+  },
+  "dragonWhelp": {
+    "name": "Lohikäärmeenpoikaset"
+  },
+  "dragon": {
+    "name": "Lohikäärme"
+  },
+  "siegeTower": {
+    "name": "Piiritystorni"
+  },
+  "ram": {
+    "name": "Muurinmurtaja"
+  },
+  "boat": {
+    "name": "Jousimiesvene"
+  },
+  "tower": {
+    "name": "Torni"
+  },
+  "monk": {
+    "name": "Munkki"
+  },
+  "knight": {
+    "name": "Ritari"
+  },
+  "oliphant": {
+    "name": "Olifantti"
   }
 }

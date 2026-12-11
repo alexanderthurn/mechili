@@ -47,5 +47,9 @@
     "range": "{{pct}} tầm bắn",
     "speed": "{{pct}} tốc độ",
     "interval": "{{pct}} nhịp tấn công"
+  },
+  "ladder": {
+    "name": "Thang",
+    "description": "Pack dựng một cái thang vào tường địch đến cấp 3. Các đơn vị mặt đất nhỏ phe bạn trèo qua nó. Chỉ đơn vị nhỏ mới mang được."
   }
 }

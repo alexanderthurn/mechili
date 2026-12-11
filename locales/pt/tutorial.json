@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Maximize o bônus de HP",
   "tutorial3R2HpBody": "Agora compre o bônus de HP do exército até o topo ({{tier}}/{{max}}). Packs mais resistentes sobrevivem tempo suficiente para o dano extra pesar.",
   "tutorial3R2EndTitle": "Terminar mobilização",
-  "tutorial3R2EndBody": "Pressione Terminar mobilização — o mesmo Pack, turbinado duas vezes, deve passar por cima do deles.",
-  "tutorial4NudgeRunes": "Compre pelo menos {{need}} runas primeiro — você tem {{bought}}.",
-  "tutorial4R1RunesTitle": "Compre runas",
-  "tutorial4R1RunesBody": "Compre runas básicas na fileira brilhante da loja — Terra, Fogo, Água e Vento. Consiga pelo menos {{need}} delas ({{bought}}/{{need}} até agora).",
-  "tutorial4R1EquipTitle": "Encaixe-as nos seus Packs",
-  "tutorial4R1EquipBody": "Arraste uma runa da sua bolsa até um Pack — ou prepare-a e clique no Pack — para preencher os dois encaixes de runa. Terra dá HP, Fogo ataque, Água um pouco dos dois, Vento alcance. Encaixadas até agora: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Comprar Alcance",
-  "tutorial4R2LongbowBody": "Compra o talento Alcance — aumenta o alcance de cada Pack de Arqueiros. É a única compra desta ronda."
+  "tutorial3R2EndBody": "Pressione Terminar mobilização — o mesmo Pack, turbinado duas vezes, deve passar por cima do deles."
 }

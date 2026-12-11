@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "HP takviyesini sonuna kadar al",
   "tutorial3R2HpBody": "Şimdi ordu HP takviyesini en üste kadar al ({{tier}}/{{max}}). Daha dayanıklı Packler, fazladan hasarın işe yarayacağı kadar uzun yaşar.",
   "tutorial3R2EndTitle": "Dağıtımı Sonlandır",
-  "tutorial3R2EndBody": "Dağıtımı Sonlandır'a bas — aynı Pack, iki kez takviyeli, onlarınkini biçmeli.",
-  "tutorial4NudgeRunes": "Önce en az {{need}} rün al — elinde {{bought}} var.",
-  "tutorial4R1RunesTitle": "Rün satın al",
-  "tutorial4R1RunesBody": "Mağazadaki parlayan sıradan temel rünler al — Toprak, Ateş, Su ve Rüzgâr. En az {{need}} tane topla (şimdiye {{bought}}/{{need}}).",
-  "tutorial4R1EquipTitle": "Onları Packlerine tak",
-  "tutorial4R1EquipBody": "Çantandan bir rünü bir Packin üzerine sürükle — ya da hazırlayıp Packe tıkla — ve iki rün yuvasını doldur. Toprak HP, Ateş saldırı, Su ikisinden biraz, Rüzgâr menzil verir. Şimdiye takılan: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Menzil satın al",
-  "tutorial4R2LongbowBody": "Menzil yeteneğini satın al — her Okçu Pack’inin menzilini uzatır. Bu turun tek alışverişi bu."
+  "tutorial3R2EndBody": "Dağıtımı Sonlandır'a bas — aynı Pack, iki kez takviyeli, onlarınkini biçmeli."
 }

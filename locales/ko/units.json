@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "성문"
+  },
+  "wallArcher": {
+    "name": "성벽 궁수"
+  },
+  "dragonWhelp": {
+    "name": "새끼 용"
+  },
+  "dragon": {
+    "name": "드래곤"
+  },
+  "siegeTower": {
+    "name": "공성탑"
+  },
+  "ram": {
+    "name": "공성 망치"
+  },
+  "boat": {
+    "name": "궁수 보트"
+  },
+  "tower": {
+    "name": "탑"
+  },
+  "monk": {
+    "name": "수도사"
+  },
+  "knight": {
+    "name": "기사"
+  },
+  "oliphant": {
+    "name": "올리펀트"
   }
 }

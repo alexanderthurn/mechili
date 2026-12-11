@@ -47,5 +47,9 @@
     "range": "{{pct}} alcance",
     "speed": "{{pct}} velocidad",
     "interval": "{{pct}} intervalo de ataque"
+  },
+  "ladder": {
+    "name": "Escalera",
+    "description": "El Pack coloca una escalera en un muro enemigo de hasta nivel 3. Las unidades terrestres pequeñas de tu bando trepan por ella. Solo las unidades pequeñas pueden llevarla."
   }
 }

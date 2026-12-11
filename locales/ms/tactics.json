@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Bumi Menjulang",
     "description": "Menaikkan permatang tanah curam di sepanjang garisan yang menghalang tembakan rendah sehingga tamat perlawanan."
+  },
+  "frostSpill": {
+    "name": "Lopak fros",
+    "description": "Tuangkan kapsul fros: ia mendarat dalam satu saat dari permulaan pertempuran. Sesiapa yang terkena titisannya membeku, kawan atau lawan; berjalan melalui fros selepas itu selamat. Air di bawahnya membeku: selagi fros masih ada (15 saat), api tidak dapat mencairkan ais itu, selepas itu ia kekal sehingga api mencairkannya."
   }
 }

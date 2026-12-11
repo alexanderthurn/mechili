@@ -221,7 +221,15 @@
     "resetView": "카메라 시점 초기화",
     "orbit": "궤도 (방향 + 기울기)",
     "pan": "팬",
-    "zoom": "커서 쪽으로 줌"
+    "zoom": "커서 쪽으로 줌",
+    "dpad": "버튼에서 버튼으로: 상점, 주문, 상세 페이지, 메뉴. A는 누르기, B는 나가기.",
+    "endDeploy": "길게 누르기: 배치 종료",
+    "views": "시점을 왼쪽으로 90° 돌리기 (RB 탭: 오른쪽)",
+    "prevPack": "왼쪽의 다음 편대 (전투: 느리게)",
+    "nextPack": "오른쪽의 다음 편대 (전투: 빠르게)",
+    "swapPads": "트랙패드 바꾸기 (왼쪽: 커서, 오른쪽: 카메라)",
+    "steamNote": "Steam 컨트롤러와 Steam Deck: 오른쪽 트랙패드는 커서를, 왼쪽은 카메라를 움직입니다(위에서 바꿀 수 있음). 버튼은 Steam의 Melodan 컨트롤러 레이아웃에서 다시 지정할 수 있습니다.",
+    "steamLayout": "컨트롤러 레이아웃 (Steam)"
   },
   "debugHelp": {
     "head": "치트 & 디버그",
@@ -238,7 +246,8 @@
     "cinema": "시네마 — 스크린샷용 HUD 숨김. Escape로 복원.",
     "material": "재질 디버그 순환: 클레이 → 와이어프레임 → 노멀 → 끔",
     "layers": "시각 레이어 토글: 구름, 원거리 안개, 고도 안개, 숲 안개, 비, 눈, 별",
-    "layersOn": "모든 시각 레이어 다시 켜기"
+    "layersOn": "모든 시각 레이어 다시 켜기",
+    "secretUnits": "비밀 유닛(튜턴 전차와 소총병)을 이번 경기에서 해금 가능, 멀티플레이에서도"
   },
   "gfx": {
     "fullscreen": "전체 화면",
@@ -305,5 +314,24 @@
     "summer": "여름",
     "autumn": "가을",
     "winter": "겨울"
+  },
+  "about": {
+    "tab": "정보",
+    "studio": "Melodan은 독일 본의 작은 게임 스튜디오 Feuerware가 만듭니다.",
+    "legal": "법적 고지",
+    "imprint": "사업자 정보",
+    "privacy": "개인정보",
+    "thanks": "감사의 말",
+    "openSource": "Melodan은 {{github}} (GPL-3.0)입니다.",
+    "tools": "Melodan의 상당 부분은 Anthropic의 Claude가 개발했습니다. 3D 모델은 Tripo3D로, 음성과 사운드는 ElevenLabs로 만들었습니다.",
+    "ai": "AI",
+    "openSourceTitle": "오픈 소스",
+    "support": "Melodan이 마음에 드시나요? {{steam}}에서 구매해 개발을 응원해 주세요."
+  },
+  "input": "입력",
+  "packPickup": "편대 이동",
+  "packPickupMode": {
+    "fast": "빠르게 (한 번 클릭)",
+    "classic": "클래식 (더블 클릭)"
   }
 }

@@ -47,5 +47,9 @@
     "range": "{{pct}} portée",
     "speed": "{{pct}} vitesse",
     "interval": "{{pct}} intervalle d’attaque"
+  },
+  "ladder": {
+    "name": "Échelle",
+    "description": "Le Pack pose une échelle contre un mur ennemi jusqu’au niveau 3. Les petites unités terrestres de ton camp l’escaladent. Seules les petites unités peuvent la porter."
   }
 }

@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Jordvoll",
     "description": "Reiser en bratt jordvoll langs en linje som blokkerer lave skudd resten av kampen."
+  },
+  "frostSpill": {
+    "name": "Frostpytt",
+    "description": "Hell ut en frostkapsel: den ligger innen ett sekund etter kampstart. Den dråpene treffer, fryser fast, venn som fiende; å gå gjennom frosten senere er trygt. Vann under fryser til: mens frosten ligger (15 s), kan ild ikke smelte den isen, etterpå blir den liggende til ild smelter den."
   }
 }

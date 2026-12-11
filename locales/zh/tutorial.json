@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "把生命强化点满",
   "tutorial3R2HpBody": "现在把全军生命强化买到顶（{{tier}}/{{max}}）。更耐打的编队能撑得够久，多出来的伤害才有意义。",
   "tutorial3R2EndTitle": "结束部署",
-  "tutorial3R2EndBody": "按下「结束部署」 — 同样的编队，双重强化之后，应该能直接碾过他们。",
-  "tutorial4NudgeRunes": "先买至少 {{need}} 个符文 — 你现在有 {{bought}} 个。",
-  "tutorial4R1RunesTitle": "购买符文",
-  "tutorial4R1RunesBody": "在商店发光的那一行买基础符文 — 大地、火焰、流水和疾风。至少买到 {{need}} 个（目前 {{bought}}/{{need}}）。",
-  "tutorial4R1EquipTitle": "把符文嵌进编队",
-  "tutorial4R1EquipBody": "把符文从背包拖到编队上 — 或先备好再点击编队 — 填满它的两个符文槽。大地加生命，火焰加攻击，流水两者各加一点，疾风加射程。已嵌入：{{applied}}。",
-  "tutorial4R2LongbowTitle": "购买射程",
-  "tutorial4R2LongbowBody": "购买射程天赋 — 它会提升每个弓手编队的射程。这是本回合唯一的购买。"
+  "tutorial3R2EndBody": "按下「结束部署」 — 同样的编队，双重强化之后，应该能直接碾过他们。"
 }

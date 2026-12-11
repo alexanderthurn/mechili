@@ -47,5 +47,9 @@
     "range": "{{pct}} kantamaa",
     "speed": "{{pct}} nopeutta",
     "interval": "{{pct}} hyökkäysväliä"
+  },
+  "ladder": {
+    "name": "Tikkaat",
+    "description": "Pack nostaa tikkaat vihollisen muuria vasten tasolle 3 asti. Oman puolesi pienet maayksiköt kiipeävät niitä pitkin. Vain pienet yksiköt voivat kantaa niitä."
   }
 }

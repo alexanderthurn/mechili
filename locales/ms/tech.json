@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Pengawal Suria",
     "description": "Kebal terhadap sumpahan (termasuk daripada ribut) dan kelemahan menara."
+  },
+  "ladder": {
+    "name": "Tangga",
+    "description": "Setiap Pack menyandarkan satu tangga pada tembok musuh hingga tahap 3. Unit darat kecil di pihak anda memanjatnya."
+  },
+  "healingPrayer": {
+    "name": "Doa penyembuhan",
+    "description": "Setiap 5 saat dalam pertempuran, memulihkan 500 HP semua sekutu dalam lingkungan 36 m."
+  },
+  "stormCall": {
+    "name": "Seruan ribut",
+    "description": "Setiap tembakan serentak mengenai 5 musuh, bukan 3."
+  },
+  "arcLeap": {
+    "name": "Lompatan lengkung",
+    "description": "Setiap kilat melompat ke musuh lain yang terdekat dalam 14 m dengan 60% kerosakan."
+  },
+  "sappingBolt": {
+    "name": "Kilat penyedut",
+    "description": "Kilat hanya memberi 15% kerosakan, tetapi mengambil 50% HP semasa sasaran. Bangunan hanya menerima 15%."
+  },
+  "frostArrows": {
+    "name": "Fros",
+    "description": "Serangan membekukan sasaran 2.5 saat (+30% kerosakan diterima), kemudian ia kesejukan dan 40% lebih perlahan selama 3 saat. Unit terbang hanya kesejukan. Meninggalkan fros di tanah di situ selama 6 saat."
+  },
+  "frostBolt": {
+    "name": "Kilat fros",
+    "description": "Kilat membekukan apa yang dikenainya (2.5 saat, +30% kerosakan diterima; unit terbang hanya kesejukan) dan meninggalkan fros di tanah di situ selama 6 saat, untuk kawan dan lawan. Mengenai unit udara."
+  },
+  "endlessCharge": {
+    "name": "Serbuan tanpa henti",
+    "description": "Momentum tidak lagi berhenti apabila penuh: semakin lama ia menderap, semakin kuat pukulan seterusnya."
   }
 }

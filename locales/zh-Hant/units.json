@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "城門"
+  },
+  "wallArcher": {
+    "name": "城牆弓手"
+  },
+  "dragonWhelp": {
+    "name": "幼龍"
+  },
+  "dragon": {
+    "name": "巨龍"
+  },
+  "siegeTower": {
+    "name": "攻城塔"
+  },
+  "ram": {
+    "name": "攻城槌"
+  },
+  "boat": {
+    "name": "弓手船"
+  },
+  "tower": {
+    "name": "塔樓"
+  },
+  "monk": {
+    "name": "僧侶"
+  },
+  "knight": {
+    "name": "騎士"
+  },
+  "oliphant": {
+    "name": "猛獁戰象"
   }
 }

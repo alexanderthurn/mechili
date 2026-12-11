@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "بوابة"
+  },
+  "wallArcher": {
+    "name": "رامي الأسوار"
+  },
+  "dragonWhelp": {
+    "name": "صغار التنين"
+  },
+  "dragon": {
+    "name": "تنين"
+  },
+  "siegeTower": {
+    "name": "برج حصار"
+  },
+  "ram": {
+    "name": "كبش"
+  },
+  "boat": {
+    "name": "قارب رماة"
+  },
+  "tower": {
+    "name": "برج"
+  },
+  "monk": {
+    "name": "راهب"
+  },
+  "knight": {
+    "name": "فارس"
+  },
+  "oliphant": {
+    "name": "أوليفانت"
   }
 }

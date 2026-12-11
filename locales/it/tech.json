@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Guardia solare",
     "description": "Immune alla maledizione (tempesta inclusa) e agli indebolimenti delle torri."
+  },
+  "ladder": {
+    "name": "Scala",
+    "description": "Ogni Pack appoggia una scala a un muro nemico fino al livello 3. Le piccole unità di terra della tua parte ci si arrampicano."
+  },
+  "healingPrayer": {
+    "name": "Preghiera curativa",
+    "description": "Ogni 5 s in battaglia cura di 500 PF tutti gli alleati entro 36 m."
+  },
+  "stormCall": {
+    "name": "Richiamo della tempesta",
+    "description": "Ogni salva colpisce 5 nemici invece di 3."
+  },
+  "arcLeap": {
+    "name": "Arco saltante",
+    "description": "Ogni fulmine salta sul nemico più vicino entro 14 m, con il 60% dei danni."
+  },
+  "sappingBolt": {
+    "name": "Fulmine logorante",
+    "description": "I fulmini infliggono solo il 15% dei danni, ma tolgono il 50% dei PF attuali del bersaglio. Gli edifici subiscono solo il 15%."
+  },
+  "frostArrows": {
+    "name": "Gelo",
+    "description": "I colpi congelano il bersaglio per 2,5 s (+30% danni subiti), poi resta intirizzito e più lento del 40% per 3 s. I volanti sono solo intirizziti. Gela il terreno lì per 6 s."
+  },
+  "frostBolt": {
+    "name": "Fulmine di gelo",
+    "description": "I fulmini congelano ciò che colpiscono (2,5 s, +30% danni subiti; i volanti sono solo intirizziti) e gelano il terreno lì per 6 s, per amici e nemici. Colpisce le unità aeree."
+  },
+  "endlessCharge": {
+    "name": "Carica infinita",
+    "description": "Lo slancio non si ferma più al massimo: più a lungo galoppa, più forte è il colpo successivo."
   }
 }

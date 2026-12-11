@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "체력 강화를 최대로",
   "tutorial3R2HpBody": "이제 전군 체력 강화를 끝까지 사자 ({{tier}}/{{max}}). 더 단단한 편대는 추가 피해가 통할 만큼 오래 버틴다.",
   "tutorial3R2EndTitle": "배치 종료",
-  "tutorial3R2EndBody": "배치 종료를 누르자 — 같은 편대라도 두 배로 강화하면 상대를 뚫고 나갈 것이다.",
-  "tutorial4NudgeRunes": "먼저 룬을 최소 {{need}}개 사자 — 현재 {{bought}}개.",
-  "tutorial4R1RunesTitle": "룬 구매",
-  "tutorial4R1RunesBody": "상점의 빛나는 줄에서 기본 룬을 사자 — 대지, 화염, 물, 바람. 최소 {{need}}개는 확보하자 (현재 {{bought}}/{{need}}).",
-  "tutorial4R1EquipTitle": "편대에 끼워 넣기",
-  "tutorial4R1EquipBody": "가방에서 룬을 편대로 끌어다 놓거나 — 준비한 뒤 편대를 클릭해 — 룬 슬롯 두 칸을 채우자. 대지는 체력, 화염은 공격, 물은 둘 다 조금씩, 바람은 사거리를 준다. 지금까지 장착: {{applied}}.",
-  "tutorial4R2LongbowTitle": "사거리 구매",
-  "tutorial4R2LongbowBody": "사거리 특성을 구매하세요 — 모든 궁수 편대의 사거리가 늘어납니다. 이번 라운드의 유일한 구매입니다."
+  "tutorial3R2EndBody": "배치 종료를 누르자 — 같은 편대라도 두 배로 강화하면 상대를 뚫고 나갈 것이다."
 }

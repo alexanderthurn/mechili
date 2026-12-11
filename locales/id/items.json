@@ -47,5 +47,9 @@
     "range": "{{pct}} jangkauan",
     "speed": "{{pct}} kecepatan",
     "interval": "{{pct}} jeda serangan"
+  },
+  "ladder": {
+    "name": "Tangga",
+    "description": "Pack menyandarkan tangga ke tembok musuh hingga level 3. Unit darat kecil di pihakmu memanjatnya. Hanya unit kecil yang bisa membawanya."
   }
 }

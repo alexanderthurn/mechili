@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Słoneczna straż",
     "description": "Odporność na klątwę (także burzy) i osłabienia od wież."
+  },
+  "ladder": {
+    "name": "Drabina",
+    "description": "Każdy Pack przystawia jedną drabinę do wrogiego muru do poziomu 3. Małe jednostki naziemne twojej strony wspinają się po niej."
+  },
+  "healingPrayer": {
+    "name": "Modlitwa uzdrowienia",
+    "description": "Co 5 s w bitwie leczy wszystkich sojuszników w promieniu 36 m o 500 PŻ."
+  },
+  "stormCall": {
+    "name": "Zew burzy",
+    "description": "Każda salwa trafia 5 wrogów zamiast 3."
+  },
+  "arcLeap": {
+    "name": "Skaczący łuk",
+    "description": "Każdy piorun przeskakuje na najbliższego innego wroga w promieniu 14 m, z 60% obrażeń."
+  },
+  "sappingBolt": {
+    "name": "Wysysający piorun",
+    "description": "Pioruny zadają tylko 15% obrażeń, ale odbierają 50% bieżących PŻ celu. Budynki otrzymują tylko 15%."
+  },
+  "frostArrows": {
+    "name": "Mróz",
+    "description": "Trafienia zamrażają cel na 2,5 s (+30% otrzymywanych obrażeń), potem jest wychłodzony i o 40% wolniejszy przez 3 s. Latające są tylko wychłodzone. Zostawia tam szron na 6 s."
+  },
+  "frostBolt": {
+    "name": "Mroźny piorun",
+    "description": "Pioruny zamrażają to, w co trafią (2,5 s, +30% otrzymywanych obrażeń; latające są tylko wychłodzone) i zostawiają tam szron na 6 s, dla swoich i wrogów. Trafia jednostki powietrzne."
+  },
+  "endlessCharge": {
+    "name": "Niekończąca się szarża",
+    "description": "Rozpęd nie kończy się już na maksimum: im dłużej galopuje, tym mocniejszy jest jego następny cios."
   }
 }

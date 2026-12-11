@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Nâng tối đa buff HP",
   "tutorial3R2HpBody": "Giờ mua buff HP quân đội lên hết mức ({{tier}}/{{max}}). Pack dai hơn sẽ sống đủ lâu để phần sát thương thêm có ý nghĩa.",
   "tutorial3R2EndTitle": "Kết thúc triển khai",
-  "tutorial3R2EndBody": "Nhấn Kết thúc triển khai — cùng một Pack nhưng buff gấp đôi, lẽ ra phải cán qua Pack của chúng.",
-  "tutorial4NudgeRunes": "Mua ít nhất {{need}} rune trước — bạn đang có {{bought}}.",
-  "tutorial4R1RunesTitle": "Mua rune",
-  "tutorial4R1RunesBody": "Mua rune cơ bản ở hàng phát sáng trong cửa hàng — Trái đất, Ngọn lửa, Nước và Gió. Kiếm ít nhất {{need}} viên ({{bought}}/{{need}} tới lúc này).",
-  "tutorial4R1EquipTitle": "Gắn rune vào Pack",
-  "tutorial4R1EquipBody": "Kéo một rune từ túi lên một Pack — hoặc chuẩn bị nó rồi nhấp vào Pack — để lấp đầy hai ô rune. Trái đất cộng HP, Ngọn lửa cộng tấn công, Nước cộng một chút cả hai, Gió cộng tầm bắn. Đã gắn: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Mua Tầm bắn",
-  "tutorial4R2LongbowBody": "Mua tài năng Tầm bắn — tăng tầm bắn của mọi Pack Cung thủ. Đó là lần mua duy nhất của vòng này."
+  "tutorial3R2EndBody": "Nhấn Kết thúc triển khai — cùng một Pack nhưng buff gấp đôi, lẽ ra phải cán qua Pack của chúng."
 }

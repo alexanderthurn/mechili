@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Maxa HP-bonusen",
   "tutorial3R2HpBody": "Köp nu arméns HP-bonus hela vägen upp ({{tier}}/{{max}}). Tåligare Pack överlever länge nog för att den extra skadan ska räknas.",
   "tutorial3R2EndTitle": "Avsluta uppställningen",
-  "tutorial3R2EndBody": "Tryck Avsluta uppställningen — samma Pack, dubbelt förstärkt, borde gå rakt igenom deras.",
-  "tutorial4NudgeRunes": "Köp minst {{need}} runor först — du har {{bought}}.",
-  "tutorial4R1RunesTitle": "Köp runor",
-  "tutorial4R1RunesBody": "Köp grundrunor från den lysande raden i butiken — Jorden, Brand, Vatten och Vind. Skaffa minst {{need}} av dem ({{bought}}/{{need}} hittills).",
-  "tutorial4R1EquipTitle": "Sätt in dem i dina Pack",
-  "tutorial4R1EquipBody": "Dra en runa från väskan till ett Pack — eller gör den redo och klicka på Packet — för att fylla dess två runplatser. Jorden ger HP, Brand attack, Vatten lite av båda, Vind räckvidd. Insatta hittills: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Köp Räckvidd",
-  "tutorial4R2LongbowBody": "Köp talangen Räckvidd — den ökar räckvidden för varje Bågskytte-Pack. Det är det enda köpet den här rundan."
+  "tutorial3R2EndBody": "Tryck Avsluta uppställningen — samma Pack, dubbelt förstärkt, borde gå rakt igenom deras."
 }

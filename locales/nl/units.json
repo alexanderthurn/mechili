@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Poort"
+  },
+  "wallArcher": {
+    "name": "Muurschutter"
+  },
+  "dragonWhelp": {
+    "name": "Jonge draken"
+  },
+  "dragon": {
+    "name": "Draak"
+  },
+  "siegeTower": {
+    "name": "Belegeringstoren"
+  },
+  "ram": {
+    "name": "Stormram"
+  },
+  "boat": {
+    "name": "Boogschuttersboot"
+  },
+  "tower": {
+    "name": "Toren"
+  },
+  "monk": {
+    "name": "Monnik"
+  },
+  "knight": {
+    "name": "Ridder"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

@@ -47,5 +47,9 @@
     "range": "{{pct}} bereik",
     "speed": "{{pct}} snelheid",
     "interval": "{{pct}} aanvalsinterval"
+  },
+  "ladder": {
+    "name": "Ladder",
+    "description": "Het Pack zet een ladder tegen een vijandelijke muur tot niveau 3. Kleine grondeenheden van jouw kant klimmen erover. Alleen kleine eenheden kunnen hem dragen."
   }
 }

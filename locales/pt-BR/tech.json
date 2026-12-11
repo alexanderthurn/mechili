@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Guarda solar",
     "description": "Imune a maldição (tempestade incluída) e a penalidades de torre."
+  },
+  "ladder": {
+    "name": "Escada",
+    "description": "Cada Pack apoia uma escada numa muralha inimiga de até nível 3. Unidades terrestres pequenas do seu lado sobem por ela."
+  },
+  "healingPrayer": {
+    "name": "Prece de cura",
+    "description": "A cada 5 s na batalha, cura 500 PV de todos os aliados num raio de 36 m."
+  },
+  "stormCall": {
+    "name": "Chamado da tempestade",
+    "description": "Cada salva atinge 5 inimigos em vez de 3."
+  },
+  "arcLeap": {
+    "name": "Arco saltitante",
+    "description": "Cada raio salta para o outro inimigo mais próximo num raio de 14 m, com 60% do dano."
+  },
+  "sappingBolt": {
+    "name": "Raio exaustivo",
+    "description": "Os raios causam só 15% de dano, mas tiram 50% do PV atual do alvo. Construções recebem só os 15%."
+  },
+  "frostArrows": {
+    "name": "Geada",
+    "description": "Os acertos congelam o alvo por 2,5 s (+30% de dano recebido); depois ele fica enregelado e 40% mais lento por 3 s. Voadores só ficam enregelados. Congela o chão ali por 6 s."
+  },
+  "frostBolt": {
+    "name": "Raio de geada",
+    "description": "Os raios congelam o que atingem (2,5 s, +30% de dano recebido; voadores só ficam enregelados) e congelam o chão ali por 6 s, para aliados e inimigos. Atinge unidades aéreas."
+  },
+  "endlessCharge": {
+    "name": "Investida sem fim",
+    "description": "O impulso não para mais no máximo: quanto mais ele galopa, mais forte é o próximo golpe."
   }
 }

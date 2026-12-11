@@ -221,7 +221,15 @@
     "resetView": "カメラビューをリセット",
     "orbit": "オービット（向き + チルト）",
     "pan": "パン",
-    "zoom": "カーソルに向かってズーム"
+    "zoom": "カーソルに向かってズーム",
+    "dpad": "ボタンからボタンへ：ショップ、呪文、詳細ページ、メニュー。Aで決定、Bで戻る。",
+    "endDeploy": "長押し：配置を終了",
+    "views": "視点を左に90°回す（RBをタップ：右）",
+    "prevPack": "左の次のパック（戦闘中：減速）",
+    "nextPack": "右の次のパック（戦闘中：加速）",
+    "swapPads": "トラックパッドを入れ替え（左：カーソル、右：カメラ）",
+    "steamNote": "Steamコントローラー／Steam Deck：右トラックパッドでカーソル、左でカメラを操作（上で入れ替え可能）。ボタンはSteamのMelodan用コントローラー設定で割り当て直せます。",
+    "steamLayout": "コントローラー設定（Steam）"
   },
   "debugHelp": {
     "head": "チートとデバッグ",
@@ -238,7 +246,8 @@
     "cinema": "シネマ — スクショ用に HUD を隠す。Escape で復元。",
     "material": "マテリアルデバッグ切替：クレイ → ワイヤーフレーム → 法線 → オフ",
     "layers": "ビジュアルレイヤー切替：雲、遠景フォグ、高さミスト、森フォグ、雨、雪、星",
-    "layersOn": "すべてのビジュアルレイヤーを再オン"
+    "layersOn": "すべてのビジュアルレイヤーを再オン",
+    "secretUnits": "シークレットユニット（ドイツ騎士団戦車とライフル兵）をこの試合で解放可能（マルチプレイでも）"
   },
   "gfx": {
     "fullscreen": "フルスクリーン",
@@ -305,5 +314,24 @@
     "summer": "夏",
     "autumn": "秋",
     "winter": "冬"
+  },
+  "about": {
+    "tab": "概要",
+    "studio": "Melodanは、ドイツ・ボンの小さなゲームスタジオFeuerwareが開発しています。",
+    "legal": "法的情報",
+    "imprint": "運営者情報",
+    "privacy": "プライバシー",
+    "thanks": "謝辞",
+    "openSource": "Melodanは{{github}}（GPL-3.0）です。",
+    "tools": "Melodanの大部分はAnthropicのClaudeが開発しました。3DモデルはTripo3Dで、音声とサウンドはElevenLabsで作られています。",
+    "ai": "AI",
+    "openSourceTitle": "オープンソース",
+    "support": "Melodanを気に入ったら、{{steam}}で購入して開発を応援してください。"
+  },
+  "input": "入力",
+  "packPickup": "パックを移動",
+  "packPickupMode": {
+    "fast": "高速（1クリック）",
+    "classic": "クラシック（ダブルクリック）"
   }
 }

@@ -47,5 +47,9 @@
     "range": "{{pct}} zasięgu",
     "speed": "{{pct}} prędkości",
     "interval": "{{pct}} przerwy między atakami"
+  },
+  "ladder": {
+    "name": "Drabina",
+    "description": "Pack przystawia drabinę do wrogiego muru do poziomu 3. Małe jednostki naziemne twojej strony wspinają się po niej. Nosić ją mogą tylko małe jednostki."
   }
 }

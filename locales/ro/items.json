@@ -47,5 +47,9 @@
     "range": "{{pct}} rază",
     "speed": "{{pct}} viteză",
     "interval": "{{pct}} interval de atac"
+  },
+  "ladder": {
+    "name": "Scară",
+    "description": "Pack-ul sprijină o scară de un zid inamic de până la nivelul 3. Unitățile terestre mici din tabăra ta se cațără peste ea. Doar unitățile mici o pot purta."
   }
 }

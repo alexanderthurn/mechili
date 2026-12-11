@@ -221,7 +221,15 @@
     "resetView": "Đặt lại chế độ xem camera",
     "orbit": "Quỹ đạo (hướng + độ nghiêng)",
     "pan": "Di chuyển camera",
-    "zoom": "Phóng to về phía con trỏ"
+    "zoom": "Phóng to về phía con trỏ",
+    "dpad": "Từ nút này sang nút khác: cửa hàng, phép thuật, trang chi tiết, menu. A để nhấn, B để thoát.",
+    "endDeploy": "Giữ: kết thúc triển khai",
+    "views": "Xoay góc nhìn một phần tư sang trái (chạm RB: sang phải)",
+    "prevPack": "Pack tiếp theo của bạn bên trái (trận đấu: chậm hơn)",
+    "nextPack": "Pack tiếp theo của bạn bên phải (trận đấu: nhanh hơn)",
+    "swapPads": "Đổi bàn di chuột (trái: con trỏ, phải: camera)",
+    "steamNote": "Steam Controller và Steam Deck: bàn di chuột phải di chuyển con trỏ, bên trái điều khiển camera (đổi ở trên). Có thể gán lại nút trong bố cục tay cầm của Steam cho Melodan.",
+    "steamLayout": "Bố cục tay cầm (Steam)"
   },
   "debugHelp": {
     "head": "Mã gian lận & gỡ lỗi",
@@ -238,7 +246,8 @@
     "cinema": "Cinema — ẩn HUD khi chụp ảnh màn hình. Nhấn Escape để khôi phục lại.",
     "material": "Gỡ lỗi vật liệu theo chu kỳ: đất sét → khung dây → pháp tuyến → tắt",
     "layers": "Bật/tắt các lớp hiển thị: mây, sương mù xa, sương mù cao, sương mù rừng, mưa, tuyết, sao",
-    "layersOn": "Bật lại tất cả các lớp hiển thị."
+    "layersOn": "Bật lại tất cả các lớp hiển thị.",
+    "secretUnits": "Đơn vị bí mật (xe tăng Teuton và lính súng trường) có thể mở khóa trong trận này, cả khi chơi nhiều người"
   },
   "gfx": {
     "fullscreen": "Toàn màn hình",
@@ -305,5 +314,24 @@
     "summer": "Hạ",
     "autumn": "Thu",
     "winter": "Đông"
+  },
+  "about": {
+    "tab": "Giới thiệu",
+    "studio": "Melodan được làm bởi Feuerware, một studio game nhỏ ở Bonn, Đức.",
+    "legal": "Pháp lý",
+    "imprint": "Thông tin nhà phát hành",
+    "privacy": "Quyền riêng tư",
+    "thanks": "Lời cảm ơn",
+    "openSource": "Melodan là {{github}} (GPL-3.0).",
+    "tools": "Phần lớn Melodan được phát triển bởi Claude của Anthropic. Mô hình 3D được làm bằng Tripo3D, giọng nói và âm thanh bằng ElevenLabs.",
+    "ai": "AI",
+    "openSourceTitle": "Mã nguồn mở",
+    "support": "Bạn thích Melodan? Hãy mua trên {{steam}} để ủng hộ việc phát triển."
+  },
+  "input": "Điều khiển",
+  "packPickup": "Di chuyển Pack",
+  "packPickupMode": {
+    "fast": "Nhanh (một cú nhấp)",
+    "classic": "Cổ điển (nhấp đúp)"
   }
 }

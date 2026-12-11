@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Napőrség",
     "description": "Immunis az átokra (a viharéra is) és a tornyok gyengítéseire."
+  },
+  "ladder": {
+    "name": "Létra",
+    "description": "Minden Pack egy létrát támaszt egy legfeljebb 3. szintű ellenséges falhoz. Az oldalad kis földi egységei átmásznak rajta."
+  },
+  "healingPrayer": {
+    "name": "Gyógyító ima",
+    "description": "Csatában 5 mp-enként 500 HP-t gyógyít minden szövetségesen 36 m-en belül."
+  },
+  "stormCall": {
+    "name": "Viharhívás",
+    "description": "Minden sortűz 5 ellenséget talál el 3 helyett."
+  },
+  "arcLeap": {
+    "name": "Ívugrás",
+    "description": "Minden villám átugrik a legközelebbi másik ellenségre 14 m-en belül, 60%-os sebzéssel."
+  },
+  "sappingBolt": {
+    "name": "Szívó villám",
+    "description": "A villámok csak 15% sebzést okoznak, de elveszik a célpont jelenlegi HP-jának 50%-át. Az épületek csak a 15%-ot kapják."
+  },
+  "frostArrows": {
+    "name": "Fagy",
+    "description": "A találatok 2,5 mp-re befagyasztják a célpontot (+30% elszenvedett sebzés), utána 3 mp-ig átfagyott és 40%-kal lassabb. A repülők csak átfagynak. 6 mp-re deret hagy ott a talajon."
+  },
+  "frostBolt": {
+    "name": "Fagyvillám",
+    "description": "A villámok befagyasztják, amit eltalálnak (2,5 mp, +30% elszenvedett sebzés; a repülők csak átfagynak), és 6 mp-re deret hagynak ott a talajon, barátnak és ellenségnek. Légi egységeket is eltalál."
+  },
+  "endlessCharge": {
+    "name": "Végtelen roham",
+    "description": "A lendület már nem áll meg a maximumnál: minél tovább vágtat, annál erősebb a következő csapása."
   }
 }

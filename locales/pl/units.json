@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Brama"
+  },
+  "wallArcher": {
+    "name": "Łucznik na murach"
+  },
+  "dragonWhelp": {
+    "name": "Smoczęta"
+  },
+  "dragon": {
+    "name": "Smok"
+  },
+  "siegeTower": {
+    "name": "Wieża oblężnicza"
+  },
+  "ram": {
+    "name": "Taran"
+  },
+  "boat": {
+    "name": "Łódź łuczników"
+  },
+  "tower": {
+    "name": "Wieża"
+  },
+  "monk": {
+    "name": "Mnich"
+  },
+  "knight": {
+    "name": "Rycerz"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

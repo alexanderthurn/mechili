@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Брама"
+  },
+  "wallArcher": {
+    "name": "Лучник на стіні"
+  },
+  "dragonWhelp": {
+    "name": "Дракончики"
+  },
+  "dragon": {
+    "name": "Дракон"
+  },
+  "siegeTower": {
+    "name": "Облогова вежа"
+  },
+  "ram": {
+    "name": "Таран"
+  },
+  "boat": {
+    "name": "Човен лучників"
+  },
+  "tower": {
+    "name": "Вежа"
+  },
+  "monk": {
+    "name": "Чернець"
+  },
+  "knight": {
+    "name": "Лицар"
+  },
+  "oliphant": {
+    "name": "Олифант"
   }
 }

@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Kapu"
+  },
+  "wallArcher": {
+    "name": "Falíjász"
+  },
+  "dragonWhelp": {
+    "name": "Sárkányfiókák"
+  },
+  "dragon": {
+    "name": "Sárkány"
+  },
+  "siegeTower": {
+    "name": "Ostromtorony"
+  },
+  "ram": {
+    "name": "Faltörő kos"
+  },
+  "boat": {
+    "name": "Íjászcsónak"
+  },
+  "tower": {
+    "name": "Torony"
+  },
+  "monk": {
+    "name": "Szerzetes"
+  },
+  "knight": {
+    "name": "Lovag"
+  },
+  "oliphant": {
+    "name": "Olifánt"
   }
 }

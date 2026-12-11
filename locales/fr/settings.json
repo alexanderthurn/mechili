@@ -221,7 +221,15 @@
     "resetView": "Réinitialiser la vue caméra",
     "orbit": "Orbite (cap + inclinaison)",
     "pan": "Déplacer la caméra",
-    "zoom": "Effectuez un zoom vers le curseur"
+    "zoom": "Effectuez un zoom vers le curseur",
+    "dpad": "D’un bouton à l’autre — boutique, sorts, page de détail, menus. A appuie, B quitte.",
+    "endDeploy": "Maintenir : terminer le déploiement",
+    "views": "Tourner la vue d’un quart vers la gauche (appui sur RB : droite)",
+    "prevPack": "Ton Pack suivant à gauche (combat : plus lent)",
+    "nextPack": "Ton Pack suivant à droite (combat : plus rapide)",
+    "swapPads": "Inverser les pavés tactiles (gauche : curseur, droite : caméra)",
+    "steamNote": "Steam Controller et Steam Deck : le pavé tactile droit déplace le curseur, le gauche saisit la caméra (inversable ci-dessus). Les boutons peuvent être réassignés dans la configuration de manette Steam de Melodan.",
+    "steamLayout": "Configuration de manette (Steam)"
   },
   "debugHelp": {
     "head": "Astuces et débogage",
@@ -238,7 +246,8 @@
     "cinema": "Cinéma — Masquer l'interface pour les captures d'écran. La touche Échap permet de la faire réapparaître.",
     "material": "Débogage des matériaux en cycle : argile → filaire → normales → désactivé",
     "layers": "Afficher/masquer les calques visuels : nuages, brouillard au loin, brume d'altitude, brouillard forestier, pluie, neige, étoiles",
-    "layersOn": "Réactivez tous les calques visuels"
+    "layersOn": "Réactivez tous les calques visuels",
+    "secretUnits": "Unités secrètes (char teutonique et fusilier) déblocables dans ce match, aussi en multijoueur"
   },
   "gfx": {
     "fullscreen": "Plein écran",
@@ -305,5 +314,24 @@
     "summer": "Été",
     "autumn": "Automne",
     "winter": "Hiver"
+  },
+  "about": {
+    "tab": "À propos",
+    "studio": "Melodan est développé par Feuerware, un petit studio de jeux de Bonn, en Allemagne.",
+    "legal": "Mentions légales",
+    "imprint": "Mentions légales",
+    "privacy": "Confidentialité",
+    "thanks": "Merci",
+    "openSource": "Melodan est {{github}} (GPL-3.0).",
+    "tools": "Une grande partie de Melodan a été développée par Claude d’Anthropic. Les modèles 3D ont été créés avec Tripo3D, les voix et les sons avec ElevenLabs.",
+    "ai": "IA",
+    "openSourceTitle": "Open source",
+    "support": "Tu aimes Melodan ? Achète-le sur {{steam}} pour soutenir son développement."
+  },
+  "input": "Entrée",
+  "packPickup": "Déplacer un Pack",
+  "packPickupMode": {
+    "fast": "Rapide (un clic)",
+    "classic": "Classique (double clic)"
   }
 }

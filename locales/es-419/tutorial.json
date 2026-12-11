@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Sube al máximo el bonus de HP",
   "tutorial3R2HpBody": "Ahora compra el bonus de HP del ejército hasta arriba ({{tier}}/{{max}}). Packs más duros sobreviven lo suficiente para que el daño extra cuente.",
   "tutorial3R2EndTitle": "Fin del despliegue",
-  "tutorial3R2EndBody": "Pulsa Fin del despliegue — el mismo Pack, mejorado dos veces, debería arrasar con el suyo.",
-  "tutorial4NudgeRunes": "Compra primero al menos {{need}} runas — tienes {{bought}}.",
-  "tutorial4R1RunesTitle": "Compra runas",
-  "tutorial4R1RunesBody": "Compra runas básicas en la fila brillante de la tienda — Tierra, Fuego, Agua y Viento. Consigue al menos {{need}} ({{bought}}/{{need}} hasta ahora).",
-  "tutorial4R1EquipTitle": "Encájalas en tus Packs",
-  "tutorial4R1EquipBody": "Arrastra una runa de tu bolsa a un Pack — o prepárala y haz clic en el Pack — para llenar sus dos ranuras de runa. Tierra da HP, Fuego ataque, Agua un poco de ambos, Viento alcance. Encajadas hasta ahora: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Comprar Alcance",
-  "tutorial4R2LongbowBody": "Compra el talento Alcance: amplía el alcance de cada Pack de Arqueros. Es la única compra de esta ronda."
+  "tutorial3R2EndBody": "Pulsa Fin del despliegue — el mismo Pack, mejorado dos veces, debería arrasar con el suyo."
 }

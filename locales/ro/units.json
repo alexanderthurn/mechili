@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "Poartă"
+  },
+  "wallArcher": {
+    "name": "Arcaș de zid"
+  },
+  "dragonWhelp": {
+    "name": "Pui de dragon"
+  },
+  "dragon": {
+    "name": "Dragon"
+  },
+  "siegeTower": {
+    "name": "Turn de asediu"
+  },
+  "ram": {
+    "name": "Berbec"
+  },
+  "boat": {
+    "name": "Barcă de arcași"
+  },
+  "tower": {
+    "name": "Turn"
+  },
+  "monk": {
+    "name": "Călugăr"
+  },
+  "knight": {
+    "name": "Cavaler"
+  },
+  "oliphant": {
+    "name": "Olifant"
   }
 }

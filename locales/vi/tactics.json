@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Đất Trồi",
     "description": "Dựng lên dọc theo một đường một gờ đất dốc chặn các phát bắn thấp cho đến hết trận."
+  },
+  "frostSpill": {
+    "name": "Vũng băng giá",
+    "description": "Đổ một viên nang băng giá: nó chạm đất trong vòng một giây sau khi trận bắt đầu. Ai bị giọt nước rơi trúng sẽ đóng băng, cả ta lẫn địch; đi qua sương giá sau đó thì an toàn. Nước bên dưới đóng băng: khi sương giá còn đó (15 giây), lửa không làm tan được lớp băng ấy, sau đó nó còn lại cho đến khi lửa làm tan."
   }
 }

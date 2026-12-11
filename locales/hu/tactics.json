@@ -62,5 +62,9 @@
   "earthRise": {
     "name": "Földfal",
     "description": "Egy vonal mentén meredek földgerincet emel, amely a meccs hátralévő részében blokkolja az alacsony lövéseket."
+  },
+  "frostSpill": {
+    "name": "Fagytócsa",
+    "description": "Önts ki egy fagykapszulát: a csata kezdete után egy másodpercen belül a földön van. Akit a cseppek eltalálnak, megfagy, barát és ellenség egyaránt; később átmenni a fagyon veszélytelen. Az alatta lévő víz befagy: amíg a fagy ott van (15 mp), a tűz nem olvaszthatja el azt a jeget, utána ott marad, amíg a tűz el nem olvasztja."
   }
 }

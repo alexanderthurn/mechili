@@ -221,7 +221,15 @@
     "resetView": "重設鏡頭視角",
     "orbit": "環繞（朝向 + 俯仰）",
     "pan": "平移視角",
-    "zoom": "朝光標位置縮放"
+    "zoom": "朝光標位置縮放",
+    "dpad": "在按鈕間切換：商店、法術、詳情頁、選單。A 確認，B 返回。",
+    "endDeploy": "長按：結束部署",
+    "views": "視角向左轉 90°（輕按 RB：向右）",
+    "prevPack": "左側下一個編隊（戰鬥中：減速）",
+    "nextPack": "右側下一個編隊（戰鬥中：加速）",
+    "swapPads": "交換觸控板（左：游標，右：鏡頭）",
+    "steamNote": "Steam 控制器與 Steam Deck：右觸控板移動游標，左觸控板控制鏡頭（可在上方交換）。按鍵可在 Steam 為 Melodan 設定的控制器配置中重新指派。",
+    "steamLayout": "控制器配置（Steam）"
   },
   "debugHelp": {
     "head": "秘技與調試",
@@ -238,7 +246,8 @@
     "cinema": "影院模式——隱藏 HUD 以便截圖。按 Escape 恢復。",
     "material": "循環切換材質調試：黏土 → 線框 → 法線 → 關閉",
     "layers": "開關視覺圖層：雲、遠景霧、低空薄霧、森林霧、雨、雪、星空",
-    "layersOn": "重新開啟所有視覺圖層"
+    "layersOn": "重新開啟所有視覺圖層",
+    "secretUnits": "秘密單位（條頓坦克與步槍兵）可在本局解鎖，多人模式同樣適用"
   },
   "gfx": {
     "fullscreen": "全屏",
@@ -305,5 +314,24 @@
     "summer": "夏",
     "autumn": "秋",
     "winter": "冬"
+  },
+  "about": {
+    "tab": "關於",
+    "studio": "Melodan 由 Feuerware 製作，這是一家來自德國波昂的小型遊戲工作室。",
+    "legal": "法律資訊",
+    "imprint": "版本說明",
+    "privacy": "隱私權",
+    "thanks": "致謝",
+    "openSource": "Melodan 是{{github}}（GPL-3.0）。",
+    "tools": "Melodan 的很大一部分由 Anthropic 的 Claude 開發。3D 模型使用 Tripo3D 製作，配音與音效使用 ElevenLabs 製作。",
+    "ai": "AI",
+    "openSourceTitle": "開放原始碼",
+    "support": "喜歡 Melodan 嗎？在 {{steam}} 購買以支持開發。"
+  },
+  "input": "輸入",
+  "packPickup": "移動編隊",
+  "packPickupMode": {
+    "fast": "快速（單擊）",
+    "classic": "經典（雙擊）"
   }
 }

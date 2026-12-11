@@ -88,5 +88,35 @@
   },
   "gate": {
     "name": "ประตู"
+  },
+  "wallArcher": {
+    "name": "นักธนูบนกำแพง"
+  },
+  "dragonWhelp": {
+    "name": "ลูกมังกร"
+  },
+  "dragon": {
+    "name": "มังกร"
+  },
+  "siegeTower": {
+    "name": "หอล้อมเมือง"
+  },
+  "ram": {
+    "name": "ไม้กระทุ้ง"
+  },
+  "boat": {
+    "name": "เรือนักธนู"
+  },
+  "tower": {
+    "name": "หอคอย"
+  },
+  "monk": {
+    "name": "พระ"
+  },
+  "knight": {
+    "name": "อัศวิน"
+  },
+  "oliphant": {
+    "name": "โอลิแฟนท์"
   }
 }

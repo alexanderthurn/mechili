@@ -147,5 +147,37 @@
   "sunward": {
     "name": "Guardia solar",
     "description": "Inmune al maleficio (incluida la tormenta) y a los debilitamientos de torre."
+  },
+  "ladder": {
+    "name": "Escalera",
+    "description": "Cada Pack coloca una escalera en un muro enemigo de hasta nivel 3. Las unidades terrestres pequeñas de tu bando trepan por ella."
+  },
+  "healingPrayer": {
+    "name": "Oración curativa",
+    "description": "Cada 5 s en batalla, cura 500 PV a todos los aliados en 36 m."
+  },
+  "stormCall": {
+    "name": "Llamada de tormenta",
+    "description": "Cada descarga alcanza a 5 enemigos en vez de 3."
+  },
+  "arcLeap": {
+    "name": "Arco saltarín",
+    "description": "Cada rayo salta al otro enemigo más cercano en 14 m, con un 60 % del daño."
+  },
+  "sappingBolt": {
+    "name": "Rayo consumidor",
+    "description": "Los rayos solo hacen un 15 % de daño, pero quitan el 50 % de los PV actuales del objetivo. Los edificios solo reciben el 15 %."
+  },
+  "frostArrows": {
+    "name": "Escarcha",
+    "description": "Los impactos congelan al objetivo durante 2,5 s (+30 % de daño recibido); después queda helado y un 40 % más lento durante 3 s. Los voladores solo quedan helados. Escarcha el suelo durante 6 s."
+  },
+  "frostBolt": {
+    "name": "Rayo de escarcha",
+    "description": "Los rayos congelan lo que alcanzan (2,5 s, +30 % de daño recibido; los voladores solo quedan helados) y escarchan el suelo durante 6 s, a amigos y enemigos. Alcanza a unidades aéreas."
+  },
+  "endlessCharge": {
+    "name": "Carga sin fin",
+    "description": "El impulso ya no se detiene al máximo: cuanto más galopa, más fuerte es su siguiente golpe."
   }
 }

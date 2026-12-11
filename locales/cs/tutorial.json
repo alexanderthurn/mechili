@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Vytáhni bonus HP na maximum",
   "tutorial3R2HpBody": "Teď kup bonus HP armády až nahoru ({{tier}}/{{max}}). Odolnější Packy přežijí dost dlouho, aby se ten útok navíc projevil.",
   "tutorial3R2EndTitle": "Ukončit nasazení",
-  "tutorial3R2EndBody": "Stiskni Ukončit nasazení — stejný Pack, dvakrát vylepšený, by měl projít skrz ten jejich.",
-  "tutorial4NudgeRunes": "Kup nejdřív aspoň {{need}} run — máš {{bought}}.",
-  "tutorial4R1RunesTitle": "Kup runy",
-  "tutorial4R1RunesBody": "Kup základní runy ze svítící řady v obchodě — Země, Oheň, Voda a Vítr. Sežeň jich aspoň {{need}} (zatím {{bought}}/{{need}}).",
-  "tutorial4R1EquipTitle": "Zasaď je do Packů",
-  "tutorial4R1EquipBody": "Přetáhni runu z vaku na Pack — nebo ji připrav a klikni na Pack — ať zaplníš jeho dvě runová místa. Země dává HP, Oheň útok, Voda trochu obojího, Vítr dostřel. Zatím zasazeno: {{applied}}.",
-  "tutorial4R2LongbowTitle": "Koupit Dostřel",
-  "tutorial4R2LongbowBody": "Kup talent Dostřel — prodlouží dostřel každého Packu Lučištníků. Je to jediný nákup tohoto kola."
+  "tutorial3R2EndBody": "Stiskni Ukončit nasazení — stejný Pack, dvakrát vylepšený, by měl projít skrz ten jejich."
 }

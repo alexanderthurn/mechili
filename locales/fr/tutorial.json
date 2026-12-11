@@ -259,12 +259,5 @@
   "tutorial3R2HpTitle": "Monte le bonus de HP au maximum",
   "tutorial3R2HpBody": "Achète maintenant le bonus de HP de l’armée jusqu’en haut ({{tier}}/{{max}}). Des Packs plus résistants survivent assez longtemps pour que les dégâts supplémentaires comptent.",
   "tutorial3R2EndTitle": "Fin du déploiement",
-  "tutorial3R2EndBody": "Appuie sur Fin du déploiement — le même Pack, deux fois amélioré, devrait traverser le leur.",
-  "tutorial4NudgeRunes": "Achète d’abord au moins {{need}} runes — tu en as {{bought}}.",
-  "tutorial4R1RunesTitle": "Achète des runes",
-  "tutorial4R1RunesBody": "Achète des runes de base dans la rangée lumineuse de la boutique — Terre, Feu, Eau et Vent. Prends-en au moins {{need}} ({{bought}}/{{need}} pour l’instant).",
-  "tutorial4R1EquipTitle": "Insère-les dans tes Packs",
-  "tutorial4R1EquipBody": "Fais glisser une rune de ta besace sur un Pack — ou prépare-la puis clique sur le Pack — pour remplir ses deux emplacements de rune. Terre ajoute des HP, Feu de l’attaque, Eau un peu des deux, Vent de la portée. Insérées jusqu’ici : {{applied}}.",
-  "tutorial4R2LongbowTitle": "Acheter Portée",
-  "tutorial4R2LongbowBody": "Achète le talent Portée — il allonge la portée de chaque Pack d’Archers. C’est le seul achat de cette manche."
+  "tutorial3R2EndBody": "Appuie sur Fin du déploiement — le même Pack, deux fois amélioré, devrait traverser le leur."
 }
