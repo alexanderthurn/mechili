@@ -1489,6 +1489,7 @@ ${chatFloatStyles(u, pc, ec)}
     z-index: 2;
 }
 .mechili-sidebar .inv-item .rune-lvl,
+.mechili-panel .rune-slot .rune-lvl,
 .mechili-panel .item-sq .rune-lvl {
     position: absolute;
     right: -7px;

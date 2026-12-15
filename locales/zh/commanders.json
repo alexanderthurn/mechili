@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "圣物守护者",
-    "description": "第 1 回合获得 3× 勇毅符文。",
+    "description": "你的锻炉打造的符文从 2 级开始。",
     "unitsLabel": "3× 锤兵 · 2× 矮人"
   },
   "meteor": {

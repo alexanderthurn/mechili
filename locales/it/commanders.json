@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "Custode delle reliquie",
-    "description": "Ottiene 3 rune Valore nel round 1.",
+    "description": "Le rune della tua forgia partono dal livello 2.",
     "unitsLabel": "3× Martellatori · 2× Nani"
   },
   "meteor": {

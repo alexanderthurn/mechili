@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "Gardien des reliques",
-    "description": "Obtient 3 runes de Vaillance au premier tour.",
+    "description": "Les runes de votre forge commencent au niveau 2.",
     "unitsLabel": "3× Marteleurs · 2× Nains"
   },
   "meteor": {

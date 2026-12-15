@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "Strażnik relikwii",
-    "description": "Otrzymuje 3× runę Dzielności w rundzie 1.",
+    "description": "Runy z twojej kuźni zaczynają na poziomie 2.",
     "unitsLabel": "3× Młotnicy · 2× Krasnoludy"
   },
   "meteor": {

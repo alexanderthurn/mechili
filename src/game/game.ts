@@ -141,6 +141,7 @@ import { ConversionFx } from './conversionFx';
 import { IceBlocks } from './iceBlocks';
 import { DragonFx } from './dragonFx';
 import { BuildingHazardFx } from './buildingHazardFx';
+import { updateFrostSun } from './frostSun';
 import { HammerFx, HAMMER_SWING_SEC } from './hammerFx';
 import { MeteorFx, GREAT_METEOR_FALL_SEC } from './meteorFx';
 import { StrongholdCollapseFx } from './strongholdCollapseFx';
@@ -10344,9 +10345,16 @@ export class Game {
         for (const team of ['player', 'enemy'] as const) {
             if (!this.hasRuneWorks(team)) continue;
             for (const seat of seatIdsOf(this.seats, team)) {
-                this.itemInventory[seat]!.push(...this.runeWorks.picks[seat]!.slice(0, this.runeWorks.slots[seat]!));
+                this.itemInventory[seat]!.push(...this.runeWorks.picks[seat]!.slice(0, this.runeWorks.slots[seat]!).map((id) => this.forgedRuneId(seat, id)));
             }
         }
+    }
+
+    /** what a slot set to this rune makes: the rune itself, or higher levels of it (a commander's forgeLevelBonus) */
+    private forgedRuneId(seat: SeatId, id: string): string {
+        let out = id;
+        for (let n = this.starterCardOfSeat(seat)?.effects?.forgeLevelBonus ?? 0; n > 0; n--) out = nextLevelId(out) ?? out;
+        return out;
     }
 
     /** union of forge spells unlocked by specialists on this side */
@@ -10376,7 +10384,7 @@ export class Game {
     private runesInTheMaking(unit: Unit): string[] {
         if (this.tutorial || unit.destroyed || unit.team === 'horde' || !hasAbility(unit.type, 'runeWorks')) return [];
         return this.seatsServedBy(unit, 'runeWorks').flatMap((seat) =>
-            (this.runeWorks.picks[seat] ?? []).slice(0, this.runeWorks.slots[seat] ?? 0),
+            (this.runeWorks.picks[seat] ?? []).slice(0, this.runeWorks.slots[seat] ?? 0).map((id) => this.forgedRuneId(seat, id)),
         );
     }
 
@@ -13215,6 +13223,7 @@ export class Game {
                 this.fireFx.syncProjectileTips(this.sim.projectiles, this.sim.alpha);
                 this.fireFx.update(gameDt, this.sim.hazards, this.sim.elapsed);
                 this.fireFx.updateBurningActors(gameDt, this.sim.actors, this.sim.elapsed);
+                updateFrostSun(this.sun.intensity);
                 const battleShields = livingShieldDisks(this.placement.allUnits());
                 this.buildingHazardFx.update(gameDt, this.sim.elapsed, this.dragonFx.getStreams(), this.sim.actors, battleShields);
                 this.hammerFx.update(this.sim.renderElapsed, battleShields);
@@ -13921,6 +13930,7 @@ export class Game {
             get itemInventory() { return game.itemInventory; },
             get forgeSlots() { return game.forgeSlots; },
             get runeWorks() { return game.runeWorks; },
+            forgedRuneId: (seat: SeatId, id: string) => game.forgedRuneId(seat, id),
             get fusingForge() { return game.fusingForge; },
             get forgeSpellOwned() { return game.forgeSpellOwned; },
             get buildingIntelSnapshot() { return game.buildingIntelSnapshot; },

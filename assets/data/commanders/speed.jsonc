@@ -8,7 +8,7 @@
     "unitsLabel": "3× Dwarves · 1× Ogre",
     "startingHp": 3870,
     "starterRunes": ["earth", "wind"],
-    "forgeSpells": ["oilSpill", "spawnCrows", "dragonAttack"],
+    "forgeSpells": ["frostSpill", "spawnCrows", "dragonAttack"],
     "effects": { "speedBonus": 3 },
     "description": "All units move +3 faster.",
     "voice": {

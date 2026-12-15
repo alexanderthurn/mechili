@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "Guardián de las reliquias",
-    "description": "Obtiene 3 runas de Valor en la ronda 1.",
+    "description": "Las runas de tu forja empiezan en el nivel 2.",
     "unitsLabel": "3× Martilleros · 2× Enanos"
   },
   "meteor": {

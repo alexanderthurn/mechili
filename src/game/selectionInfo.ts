@@ -79,6 +79,8 @@ export interface SelectionInfoHost {
     readonly itemInventory: readonly (readonly string[])[];
     readonly forgeSlots: Record<Team, (ForgeSlot | null)[]>;
     readonly runeWorks: RuneWorksState;
+    /** the rune a slot set to `id` really makes (its level by the seat's commander) */
+    forgedRuneId(seat: SeatId, id: string): string;
     /** the old forge (fusing runes) is on offer */
     readonly fusingForge: boolean;
     readonly forgeSpellOwned: readonly (readonly string[])[];
@@ -581,8 +583,9 @@ export class SelectionInfoBuilder {
             const costs = this.host.settings.runeWorks.slotCosts;
             const owned = this.host.runeWorks.slots[seat]!;
             const rune = (id: string) => {
-                const def = this.host.types.rune(id);
-                return { id, icon: def?.icon ?? '?', name: itemName(id, def?.name ?? id), desc: itemDescription(id, def?.description ?? '', def?.mods) };
+                const makes = this.host.forgedRuneId(seat, id);
+                const def = this.host.types.rune(makes);
+                return { id, makes, icon: def?.icon ?? '?', name: itemName(makes, def?.name ?? makes), desc: itemDescription(makes, def?.description ?? '', def?.mods) };
             };
             out.runeWorks = {
                 slots: this.host.runeWorks.picks[seat]!.slice(0, owned).map(rune),

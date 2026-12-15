@@ -18,6 +18,7 @@ import {
 import { hypot } from './detMath';
 import { FIRE_PATCH_TEX_GLSL, firePatchesGlsl, firePatchTexUniform, firePatchUltraUniform } from './firePatchGlsl';
 import { firePatchTexture } from './firePatchTexture';
+import { FROST_SUN_GLSL, frostSunUniform } from './frostSun';
 import { TerrainGrid } from './terrainGrid';
 import { DEFAULT_TERRAIN_SHAPE, ISLANDS, isSeaShape, type TerrainShape } from './terrainShapes';
 import { groundDetailCacheKey, groundMaterialProfile, PHOTO_BLEND, WEAR_BLEND, bindCloseTileUniforms, closeTileInjectGlsl, closeTileSampleGlsl, closeTileUniformDecls, closeTileVertexShader, closeTileWeightFallbackGlsl, HEX_MAP_FRAGMENT_GLSL, HEX_TILE_FNS, HEX_TILE_UNIFORM_DECL, hexNormalFragmentMapsGlsl, LAWN_SNOW_COLOR_GLSL, SLOPE_ROCK_NORMAL, SLOPE_ROCK_NORMAL_APPLY_GLSL, texRGB, GRASS_VARIANTS, GRASS_VARIANTS_MAP_FRAGMENT_GLSL, grassVariantsGlsl, SLOPE_GROUND_FNS, groundZonesGlsl, slopeGroundGlsl, SNOW_SLOPE_HOLD_GLSL, SOFT_BLOB_MASK_GLSL, textureBombGlsl, WINTER_BARE_GROUND_GLSL } from './groundQuality';
@@ -1337,10 +1338,12 @@ export class BattleMap {
         const before = material.onBeforeCompile;
         material.onBeforeCompile = (shader, renderer) => {
             before.call(material, shader, renderer);
+            shader.uniforms.uFrostSun = frostSunUniform;
             shader.fragmentShader = shader.fragmentShader
                 .replace(
                     'void main() {',
-                    `float frostH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+                    `uniform float uFrostSun;
+float frostH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float frostN(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -1356,7 +1359,8 @@ void main() {`,
 	float frostNoise = frostN(frostXZ * 0.45) * 0.65 + frostN(frostXZ * 1.3) * 0.35;
 	float frostMask = texture2D(alphaMap, vAlphaMapUv).g;
 	diffuseColor.a *= smoothstep(0.22, 0.5, frostMask + (frostNoise - 0.5) * 0.6);
-#endif`,
+#endif
+	diffuseColor.rgb *= ${FROST_SUN_GLSL};`,
                 );
         };
         material.customProgramCacheKey = () => 'ground-frost';

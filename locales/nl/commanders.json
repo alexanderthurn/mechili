@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "Relikwiehouder",
-    "description": "Krijgt 3× Moed-rune in ronde 1.",
+    "description": "Runen uit je smederij beginnen op niveau 2.",
     "unitsLabel": "3× Hamerslagers · 2× Dwergen"
   },
   "meteor": {

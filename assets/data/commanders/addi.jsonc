@@ -8,9 +8,9 @@
     "unitsLabel": "3× Hammerers · 2× Dwarves",
     "startingHp": 4000,
     "starterRunes": ["fire", "fire"],
-    "items": ["addi", "addi", "addi"],
     "forgeSpells": ["oilSpill", "acidSpill", "hammerOfGods"],
-    "description": "Gets 3× Valor rune in round 1.",
+    "effects": { "forgeLevelBonus": 1 },
+    "description": "Runes from your forge start at level 2.",
     "voice": {
         "externalIds": [
             {

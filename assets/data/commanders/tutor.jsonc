@@ -10,7 +10,7 @@
     "starterRunes": ["fire", "earth"],
     "tactics": ["tutor"],
     "tacticsRound": 1,
-    "forgeSpells": ["fireSpill", "storm", "meteorShower"],
+    "forgeSpells": ["frostSpill", "storm", "meteorShower"],
     "description": "Starts with one Field Lesson.",
     "voice": {
         "externalIds": [

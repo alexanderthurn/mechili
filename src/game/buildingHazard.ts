@@ -4,10 +4,11 @@
  *
  * This file holds the spots and the shader; buildingHazardFx.ts finds where a building is hit.
  * Hooked in by attachBuildingSnow, so every building material that takes snow takes this too
- * (a leaf module: imports only the ground fire's shader, itself one).
+ * (a leaf module: imports only other leaves).
  */
 import { Vector4, type MeshStandardMaterial } from 'three';
 import { FIRE_PATCH_TEX_GLSL, firePatchesGlsl, firePatchTexUniform, firePatchUltraUniform } from './firePatchGlsl';
+import { FROST_SUN_GLSL, frostSunUniform } from './frostSun';
 
 /** heat: a flame that sets nothing alight (no fire rune) — the fire's look, gone again in a moment */
 export type BuildingHazardKind = 'acid' | 'fire' | 'heat' | 'frost';
@@ -121,6 +122,7 @@ export function clearBuildingSplats(): void {
 
 const FRAGMENT_HEAD = `
 uniform float uFirePatchUltra;
+uniform float uFrostSun;
 ${FIRE_PATCH_TEX_GLSL}
 uniform int uBHCount;
 uniform float uBHTime;
@@ -196,6 +198,7 @@ ${firePatchesGlsl('bhAt', 'uBHTime', 'vBHPos')}
       float f = bhNoise(vBHPos * 3.1);
       float vein = 1.0 - smoothstep(0.0, 0.09, abs(bhNoise(vBHPos * 1.6 + 7.3) - 0.5));
       vec3 iceCol = mix(vec3(0.42, 0.66, 0.84), vec3(0.88, 0.95, 1.0), clamp(f * 0.8 + vein * 0.6, 0.0, 1.0));
+      iceCol *= ${FROST_SUN_GLSL};
       diffuseColor.rgb = mix(diffuseColor.rgb, iceCol, ice * 0.86);
       bhGlow += ice * vec3(0.02, 0.05, 0.08);
       bhIce = ice;
@@ -217,6 +220,7 @@ export function attachBuildingHazard(material: MeshStandardMaterial): void {
         shader.uniforms.uBHTime = uTime;
         shader.uniforms.uBHPos = uPos;
         shader.uniforms.uBHData = uData;
+        shader.uniforms.uFrostSun = frostSunUniform;
         shader.uniforms.uFirePatchTex = firePatchTexUniform;
         shader.uniforms.uFirePatchUltra = firePatchUltraUniform;
         shader.vertexShader =
@@ -243,7 +247,7 @@ vBHPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
                 .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bhGlow;');
     };
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + '|building-hazard-v2';
+        return (prevKey ? prevKey.call(this) : '') + '|building-hazard-v3';
     };
     material.needsUpdate = true;
 }

@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "聖遺物の番人",
-    "description": "ラウンド 1 に勇気ルーンを 3× 得る。",
+    "description": "鍛冶場で作るルーンはレベル 2 から始まる。",
     "unitsLabel": "3× ハンマー兵 · 2× ドワーフ"
   },
   "meteor": {

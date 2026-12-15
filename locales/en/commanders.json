@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "Relic Keeper",
-    "description": "Gets 3× Valor rune in round 1.",
+    "description": "Runes from your forge start at level 2.",
     "unitsLabel": "3× Hammerers · 2× Dwarves"
   },
   "meteor": {

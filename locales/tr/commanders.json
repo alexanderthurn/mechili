@@ -21,7 +21,7 @@
   },
   "addi": {
     "title": "Emanet Koruyucusu",
-    "description": "1. turda 3 adet Cesaret rünü kazanır.",
+    "description": "Demirhanendeki rünler 2. seviyeden başlar.",
     "unitsLabel": "3× Balyozcu · 2× Cüce"
   },
   "meteor": {

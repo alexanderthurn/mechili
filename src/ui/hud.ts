@@ -343,6 +343,8 @@ export interface SelectionInfo {
 }
 
 export interface RuneWorksRune {
+    /** what comes out: the same rune, its level raised by some commanders */
+    makes: string;
     id: string;
     icon: string;
     name: string;
@@ -4165,12 +4167,13 @@ export class Hud {
             const def = this.types.rune(id);
             return def ? `${itemDescription(id, def.description, def.mods)}\n` : '';
         };
-        const tiles: ActionTile[] = works.slots.map((rune, i) => ({
+        const tiles: (ActionTile & { runeId?: string })[] = works.slots.map((rune, i) => ({
             data: `data-runeslot="${i}" data-runenext="${escapeAttr(works.nextRune[rune.id] ?? rune.id)}"` +
                 ` data-runeprev="${escapeAttr(Object.keys(works.nextRune).find((id) => works.nextRune[id] === rune.id) ?? rune.id)}"`,
             icon: rune.icon,
+            runeId: rune.makes,
             title: t('hud:runeSlot', { n: i + 1, rune: rune.name, defaultValue: 'Slot {{n}}: {{rune}}' }),
-            desc: effect(rune.id) + t('hud:runeSlotDesc', {
+            desc: effect(rune.makes) + t('hud:runeSlotDesc', {
                 defaultValue: 'Makes this rune every round; it is in your bag at the next deployment, for free. Click for the next rune, right click for the one before.',
             }),
             state: works.editable ? 'buy' : 'locked',
@@ -4197,7 +4200,7 @@ export class Hud {
                         ` data-ticon="${escapeAttr(tile.icon)}" data-tcost="${tile.cost ?? ''}"` +
                         ` data-tstate="${tile.state}" data-tnote="${escapeAttr(tile.note ?? '')}">` +
                         (tile.icon
-                            ? `<span class="at-icon m-icon" style="${escapeAttr(iconCss(tile.icon))}"></span>`
+                            ? `<span class="at-icon m-icon" style="${escapeAttr(iconCss(tile.icon))}"></span>${this.runeLevelMark(tile.runeId).badge}`
                             : `<span class="rs-price">${tile.cost}</span>`) +
                         `</button>`,
                 )

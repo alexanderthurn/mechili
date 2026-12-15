@@ -176,6 +176,10 @@
           "type": "number",
           "description": "flat movement bonus for every moving non-structure unit, after runes — Speedy Widow 3"
         },
+        "forgeLevelBonus": {
+          "type": "number",
+          "description": "the runes this commander's forge makes come out this many levels higher — Relic Keeper 1"
+        },
         "unlockDiscount": {
           "type": "object",
           "properties": {

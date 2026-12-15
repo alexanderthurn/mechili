@@ -178,6 +178,8 @@ export interface CommanderEffects {
     unitEachRound?: string;
     /** flat movement bonus for every moving non-structure unit, after runes — Speedy Widow 3 */
     speedBonus?: number;
+    /** the runes this commander's forge makes come out this many levels higher — Relic Keeper 1 */
+    forgeLevelBonus?: number;
     /** shop unlocks costing at least `from` are `amount` cheaper — Countess Chonk 200 / 200 */
     unlockDiscount?: { from: number; amount: number };
     /** multiplier on first-time flank spawn duration — Flanky Shadow 0.5 */
