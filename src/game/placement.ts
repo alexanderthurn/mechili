@@ -471,6 +471,12 @@ export function pulseAuraRing(mesh: Mesh, timeMs: number): void {
 }
 
 /**
+ * Walls stay one line off the frontline and off the column beside a flank strip. Off for now
+ * (an experiment): a wall may stand anywhere in its side's own zone, never in the flank strips.
+ */
+const WALLS_KEEP_A_LINE: boolean = false;
+
+/**
  * Deployment-phase interaction: buying drops a pack at the first free spot
  * near the center of the player zone; the player selects packs (left click)
  * and moves the ones bought THIS round by clicking a destination. A left
@@ -683,7 +689,8 @@ export class PlacementController {
     private carryTurnFrom: { rotated: boolean; flipped: boolean } | null = null;
     /**
      * Several own units selected at once (the rubber band, Shift+click). Every
-     * member still movable: a formation that rides the cursor ({@link rectFormation});
+     * member still movable: a formation that rides the cursor ({@link rectFormation}) —
+     * with buildings in it only once clicked, where those take two clicks;
      * any member fixed (an older wall, a tower): a group for the group panel only.
      * A lone pack here still uses formation drop.
      */
@@ -1753,7 +1760,11 @@ export class PlacementController {
     }
 
     /** a left click selecting one of your packs picks it up at once (mouse and controller; not touch) */
-    selectPicksUp: (() => boolean) | null = null;
+    selectPicksUp: ((unit: Unit) => boolean) | null = null;
+    /** this one takes two clicks to pick up, even when a buy or a drop left it selected already */
+    pickUpNeedsTwoClicks: ((unit: Unit) => boolean) | null = null;
+    /** the selected one was clicked since it was bought or put down (the first of those two clicks) */
+    private clickedOnce: Unit | null = null;
 
     /** your own packs on the board (not walls, towers and other buildings) */
     ownPacks(): Unit[] {
@@ -1916,16 +1927,19 @@ export class PlacementController {
             return;
         }
         const allMovable = units.every((u) => this.isMovable(u));
-        if (units.length === 1 && !(formationOfOne && allMovable)) {
+        // buildings that take two clicks: this was the first, a click on one of them picks them all up
+        const waits = units.some((u) => !!this.pickUpNeedsTwoClicks?.(u));
+        if (units.length === 1 && !(formationOfOne && allMovable && !waits)) {
             this.selectedUnit = units[0]!;
             this.selectedGroup = [];
             this.rectFormation = false;
+            this.clickedOnce = units[0]!;
             if (previous !== units[0]) this.onSelect?.(units[0]!, previous);
             return;
         }
         this.selectedUnit = units[0]!;
         this.selectedGroup = [...units];
-        this.rectFormation = allMovable;
+        this.rectFormation = allMovable && !waits;
     }
 
     /** Shift+click: the unit joins the selection, or leaves it when already in */
@@ -2099,13 +2113,13 @@ export class PlacementController {
         return team === 'player' ? this.map.isPlayerCell(cell) : this.map.isEnemyCell(cell);
     }
 
-    /** zone check plus type rules — board extras may not sit on flank strips, walls not on the frontline or beside a flank */
+    /** zone check plus type rules — board extras (walls too) may not sit on flank strips; see WALLS_KEEP_A_LINE */
     private deployCellOk(team: BattleTeam, cell: Cell, type: UnitType, seat?: SeatId): boolean {
         if (team === 'horde') return false; // the horde never deploys — it spawns free at battle start
         if (!this.zoneCell(team, cell)) return false;
         if (type.extra && this.map.isFlankDeployCell(cell, team)) return false;
-        // walls keep a tile from the other side: off the frontline, and off the column beside a flank strip
-        if (type.wall && (this.map.isFrontlineCell(cell, team) || this.map.isFlankEdgeCell(cell))) return false;
+        // walls may keep a tile from the other side: off the frontline, and off the column beside a flank strip
+        if (WALLS_KEEP_A_LINE && type.wall && (this.map.isFrontlineCell(cell, team) || this.map.isFlankEdgeCell(cell))) return false;
         return this.laneOk(seat, cell);
     }
 
@@ -3631,6 +3645,15 @@ export class PlacementController {
                 this.carryingSelected &&
                 this.isMovable(this.selectedUnit));
         const clicked = this.pickUnitAt(x, y, { skipExtras: carrying });
+        // a selected group with buildings in it, waiting to be picked up (see setSelection);
+        // an archer posted on one of them stands for it
+        if (!carrying && clicked && this.selectedGroup.length > 0 && !this.itemDropValid?.(clicked)) {
+            const member = (clicked.hostUnitId !== null ? this.unitById(clicked.hostUnitId) : null) ?? clicked;
+            if (this.selectedGroup.includes(member) && this.selectedGroup.every((u) => this.isMovable(u))) {
+                this.rectFormation = true;
+                return;
+            }
+        }
         // selecting: any own pack, or an enemy pack visible in intel —
         // suppressed entirely while carrying / formation-dragging
         if (
@@ -3646,9 +3669,9 @@ export class PlacementController {
                 return;
             }
             if (clicked === this.selectedUnit && this.selectedGroup.length === 0) {
-                if (this.isMovable(clicked)) {
-                    this.carryingSelected = true; // second click picks it up
-                }
+                // the second click picks it up
+                const first = !!this.pickUpNeedsTwoClicks?.(clicked) && this.clickedOnce !== clicked;
+                if (this.isMovable(clicked) && !first) this.carryingSelected = true;
             } else {
                 this.restoreSelectedView();
                 this.selectedUnit = clicked;
@@ -3656,8 +3679,9 @@ export class PlacementController {
                 this.rectFormation = false;
                 // the first click picks the pack up as well (mouse, controller — touch has its Move
                 // button); a right click only selects
-                this.carryingSelected = !!this.selectPicksUp?.() && this.isMovable(clicked);
+                this.carryingSelected = !!this.selectPicksUp?.(clicked) && this.isMovable(clicked);
             }
+            this.clickedOnce = clicked;
             this.onSelect?.(clicked, previouslySelected);
             return;
         }
@@ -3692,6 +3716,7 @@ export class PlacementController {
             }
             if (done) {
                 this.carryingSelected = false; // placed — stay selected, details only
+                this.clickedOnce = null;
                 this.carryTurnFrom = null;
             }
         } else {

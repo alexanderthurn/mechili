@@ -52,7 +52,7 @@ export type CameraShake = (typeof CAMERA_SHAKE_LEVELS)[number];
 export const CAMERA_SMOOTHING_LEVELS = ['off', 'normal', 'strong'] as const;
 export type CameraSmoothingLevel = (typeof CAMERA_SMOOTHING_LEVELS)[number];
 
-export const PACK_PICKUPS = ['fast', 'classic'] as const;
+export const PACK_PICKUPS = ['mixed', 'fast', 'classic'] as const;
 export type PackPickup = (typeof PACK_PICKUPS)[number];
 
 export interface Prefs {
@@ -78,8 +78,11 @@ export interface Prefs {
     voicesEnabled: boolean;
     /** Steam Controller / Deck: the left trackpad moves the cursor, the right one the camera (default: the other way) */
     swapTrackpads: boolean;
-    /** moving a pack: 'fast' — one click selects and picks it up; 'classic' — click to select, click again to pick up */
+    /** moving a pack: 'fast' — one click selects and picks it up; 'classic' — click to select, click again to pick up;
+     *  'mixed' — units fast, buildings (walls, towers, …) classic */
     packPickup: PackPickup;
+    /** saved since 'mixed' exists: a stored 'fast' without it was only the old default (see prefs()) */
+    packPickupMixed: true;
     /** Language of the spoken lines, independent of the UI language (English until the dubs match its variety). */
     voiceLanguage: VoiceLanguage;
     /**
@@ -378,7 +381,8 @@ const DEFAULTS: Prefs = {
     uiVolume: 1,
     voicesEnabled: true,
     swapTrackpads: false,
-    packPickup: 'fast',
+    packPickup: 'mixed',
+    packPickupMixed: true,
     voiceLanguage: 'en',
     ...GRAPHICS_PRESETS.medium,
     controlScheme: 'auto',
@@ -839,6 +843,8 @@ export function prefs(): Prefs {
                 if (stored.muteChat !== undefined && stored.combatChat === undefined) {
                     candidate.combatChat = !stored.muteChat;
                 }
+                // 'fast' was the default, saved along with any other setting: on to the new default
+                if (stored.packPickup === 'fast' && !stored.packPickupMixed) delete candidate.packPickup;
                 // the one gate into `cached`: anything unusable leaves the
                 // default in place instead of being adopted
                 applySanitized(cached, candidate);

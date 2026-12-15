@@ -331,6 +331,7 @@
   "input": "Eingabe",
   "packPickup": "Einheit bewegen",
   "packPickupMode": {
+    "mixed": "Einheiten ein Klick, Gebäude Doppelklick",
     "fast": "Schnell (ein Klick)",
     "classic": "Klassisch (Doppelklick)"
   }

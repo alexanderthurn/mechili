@@ -331,6 +331,7 @@
   "input": "Input",
   "packPickup": "Move a pack",
   "packPickupMode": {
+    "mixed": "Units one click, buildings double click",
     "fast": "Fast (one click)",
     "classic": "Classic (double click)"
   }

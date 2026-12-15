@@ -91,7 +91,12 @@ export function openSettings(parent: HTMLElement): void {
         overlay.querySelector('.s-pickup-label')!.textContent = t('settings:packPickup', { defaultValue: 'Move a pack' });
         for (const opt of overlay.querySelectorAll<HTMLOptionElement>('.s-pickup option')) {
             opt.textContent = t(`settings:packPickupMode.${opt.value}`, {
-                defaultValue: opt.value === 'fast' ? 'Fast (one click)' : 'Classic (double click)',
+                defaultValue:
+                    opt.value === 'mixed'
+                        ? 'Units one click, buildings double click'
+                        : opt.value === 'fast'
+                          ? 'Fast (one click)'
+                          : 'Classic (double click)',
             });
         }
         overlay.querySelector('.s-chat-head')!.textContent = t('settings:chat');
