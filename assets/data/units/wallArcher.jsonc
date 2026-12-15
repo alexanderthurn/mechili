@@ -1,13 +1,13 @@
 // The wall archers: the small archers on the posts of walls, keep, Vanguard and the oliphant's
 // basket, bought one at a time there. Not in the shop. Half the old archer's damage, shorter
-// range. Same talents as the big archer, their own.
+// range. No talents, no runes: levels only.
 {
     "id": "wallArcher",
     "name": "Wall Archer",
-    "cost": 25, // a post's price
+    "cost": 20, // a post's price; a level costs half of it
     "unlockCost": 0,
     "buyable": false, // only on posts
-    "footprint": { "cols": 2, "rows": 2 },
+    "footprint": { "cols": 1, "rows": 1 }, // only the plate under him: he stands on a post, not on tiles
     "formation": { "cols": 1, "rows": 1 },
     "meshScale": 2.2,
     "walkAnimRate": 0.286, // walk playback at ground speed 1.0 — × the current speed (speed changes need no retune)
@@ -29,18 +29,7 @@
     "speed": 3.5,
     "turnRate": 6,
     "proceduralModel": "archer",
-    "talents": [
-        "barrel",
-        "ap",
-        "fireArrows",
-        "empArrows",
-        "frostArrows",
-        "powerDraw",
-        "skyhunt",
-        "veteranAim",
-        "doubleShot",
-    ],
-    "talentSlots": 4,
-    "itemSlots": 2,
+    "talentSlots": 0, // a post has no upgrades but its level
+    "itemSlots": 0, // no runes on a post
     // voice: the archer's (audio.ts UNIT_VOICE_ALIAS)
 }
