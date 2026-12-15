@@ -8,7 +8,7 @@
 
 import { itemDescription, itemName, t, tacticDescription, tacticName, techName, unitName } from '../i18n';
 import type { Phase, SelectionInfo } from '../ui/hud';
-import { buildingMaxLevel, buildingUpgradeFor, garrisonSeatManned, garrisonSeatSlots } from './actions';
+import { buildingMaxLevel, buildingUpgradeFor, garrisonSeatManned, garrisonSeatSlots, type RuneWorksState } from './actions';
 import type { TypeRegistry } from './content/typeRegistry';
 import { type ForgeSlot, forgeHintText, forgeIngredientIcons, forgeProductInfo, forgeRecipesCraftableFromBag, resolveForge } from './forgeRecipes';
 import { itemSlotLimit } from './items';
@@ -78,6 +78,9 @@ export interface SelectionInfoHost {
     readonly armedItem: string | null;
     readonly itemInventory: readonly (readonly string[])[];
     readonly forgeSlots: Record<Team, (ForgeSlot | null)[]>;
+    readonly runeWorks: RuneWorksState;
+    /** the old forge (fusing runes) is on offer */
+    readonly fusingForge: boolean;
     readonly forgeSpellOwned: readonly (readonly string[])[];
     /** the deploy-intel capture shown while the enemy's deployment is fogged */
     readonly buildingIntelSnapshot: BuildingIntelSnapshot | null;
@@ -560,14 +563,31 @@ export class SelectionInfoBuilder {
 
     private strongholdSelection(
         u: Unit,
-    ): Pick<SelectionInfo, 'sendSupply' | 'forge' | 'forgeSpells' | 'strongholdArchers'> {
+    ): Pick<SelectionInfo, 'runeWorks' | 'sendSupply' | 'forge' | 'forgeSpells' | 'strongholdArchers'> {
         const has = (a: BuildingAbilityId) => hasAbility(u.type, a);
-        if (!(['forge', 'forgeSpells', 'sendSupply'] as const).some(has) && !u.type.garrison) return {};
-        const out: Pick<SelectionInfo, 'sendSupply' | 'forge' | 'forgeSpells' | 'strongholdArchers'> = {};
+        if (!(['runeWorks', 'forge', 'forgeSpells', 'sendSupply'] as const).some(has) && !u.type.garrison) return {};
+        const out: Pick<SelectionInfo, 'runeWorks' | 'sendSupply' | 'forge' | 'forgeSpells' | 'strongholdArchers'> = {};
         const team: Team = u.team === 'horde' ? 'player' : u.team;
         const teamSeats = seatIdsOf(this.host.seats, team);
         const canBuy = u.team === 'player' && this.host.playerCanAct;
         const fogged = this.host.placement.isIntelFogged(u);
+
+        // the rune works: my own slots only — what a foe makes stays their secret
+        if (has('runeWorks') && u.team === 'player' && !this.host.tutorial) {
+            const seat = this.host.humanSeat;
+            const costs = this.host.settings.runeWorks.slotCosts;
+            const owned = this.host.runeWorks.slots[seat]!;
+            const rune = (id: string) => {
+                const def = this.host.types.rune(id);
+                return { id, icon: def?.icon ?? '?', name: itemName(id, def?.name ?? id), desc: itemDescription(id, def?.description ?? '', def?.mods) };
+            };
+            out.runeWorks = {
+                slots: this.host.runeWorks.picks[seat]!.slice(0, owned).map(rune),
+                nextRune: Object.fromEntries(this.host.types.baseRuneIds.map((id, i, all) => [id, all[(i + 1) % all.length]!])),
+                toBuy: costs.slice(owned).map((cost, i) => ({ cost, affordable: i === 0 && canBuy && this.host.economy.balance(seat) >= cost })),
+                editable: canBuy,
+            };
+        }
 
         // Ally supply gift — only when this side has two seats
         if (teamSeats.length >= 2 && has('sendSupply')) {
@@ -648,7 +668,7 @@ export class SelectionInfoBuilder {
               })
             : [];
 
-        if (!has('forge')) return out;
+        if (!has('forge') || !this.host.fusingForge) return out;
 
         const snapIds =
             fogged && this.host.buildingIntelSnapshot

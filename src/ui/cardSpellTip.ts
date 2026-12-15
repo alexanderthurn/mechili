@@ -8,6 +8,8 @@ import {
     commanderDescription,
     commanderTitle,
     commanderUnitsLabel,
+    itemDescription,
+    itemName,
     t,
 } from '../i18n';
 import { THEME } from '../theme';
@@ -148,6 +150,24 @@ export function startCardForgeSpellsHtml(c: StartCard): string {
         .join('')}</div>`;
 }
 
+/** The runes a commander brings, one icon each (with tip data attrs). */
+function startCardRunesHtml(c: StartCard): string {
+    if (!c.starterRunes?.length) return '';
+    return `<div class="c-runes">${c.starterRunes
+        .map((id) => {
+            const rune = BASE_TYPES.rune(id);
+            if (!rune) return '';
+            return (
+                `<span class="c-forge-spell-hit" data-spell-tip="1" ` +
+                `data-ttitle="${escapeAttr(itemName(id, rune.name))}" ` +
+                `data-tdesc="${escapeAttr(itemDescription(id, rune.description, rune.mods))}" ` +
+                `data-ticon="${escapeAttr(rune.icon)}">` +
+                `${iconHtml(rune.icon, 'c-rune-ico')}</span>`
+            );
+        })
+        .join('')}</div>`;
+}
+
 /** Commander / specialist card face (static data — safe for innerHTML). */
 export function startCardFaceHtml(c: StartCard): string {
     return (
@@ -155,6 +175,7 @@ export function startCardFaceHtml(c: StartCard): string {
         `<div class="c-title">${escapeHtml(commanderTitle(c.id, c.title))}</div>` +
         `<div class="c-units">${escapeHtml(commanderUnitsLabel(c.id, c.unitsLabel))}</div>` +
         `<div class="c-hp">♥ ${c.startingHp} ${escapeHtml(t('hud:hp'))}</div>` +
+        startCardRunesHtml(c) +
         `<div class="c-desc">${escapeHtml(commanderDescription(c.id, c.description))}</div>` +
         startCardForgeSpellsHtml(c)
     );

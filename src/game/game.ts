@@ -35,7 +35,7 @@ import { focusablesIn, GamepadCursor } from '../engine/gamepadCursor';
 import { openPadKeyboard } from '../engine/padKeyboard';
 import { GamepadHints } from '../ui/gamepadHints';
 import { disposeScene } from '../engine/disposeScene';
-import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type TacticIdSource } from './actions';
+import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type RuneWorksState, type TacticIdSource } from './actions';
 import {
     emptyForgeSlots,
     forgeSeatCanInsert,
@@ -145,7 +145,7 @@ import { MeteorFx, GREAT_METEOR_FALL_SEC } from './meteorFx';
 import { StrongholdCollapseFx } from './strongholdCollapseFx';
 import { TowerDebuffFx } from './towerDebuffFx';
 import { itemSlotLimit } from './items';
-import { parseElementalId, RUNE_MAX_LEVEL } from './runeMix';
+import { nextLevelId, parseElementalId, RUNE_MAX_LEVEL } from './runeMix';
 import { BASE_ANCHORS, BattleMap, CELL, fireLiveUniform, type GroundBenchFeature, groundHeightAt, mulberry32, registerOuterHeight, simGroundSupportAt, worldHeightAt } from './map';
 import { OilVisuals } from './oilVisuals';
 import { inputMode, noteGamepadActivity, onInputModeChange, touchFirstDevice } from './inputCapabilities';
@@ -354,6 +354,10 @@ import { getUnitInstanceRenderer } from './unitInstances';
 /** scratch for hoofprint foot positions */
 const _hoof = new Vector3();
 
+/** base runes in the shop: hidden for now, the Stronghold's rune works makes them (the buying itself is all still there) */
+const SHOP_SELLS_RUNES: boolean = false;
+/** the old forge, fusing runes put into it: hidden for now, "Forge" is the rune works (its code and actions are all still there) */
+const FUSING_FORGE: boolean = false;
 /** Siege: the attacker's extra buys per round, on top of the room's buy limit */
 const SIEGE_ATTACKER_EXTRA_BUYS = 1;
 /** Siege: the share of the defender's prebuilt walls' worth the attacker gets as start money */
@@ -944,6 +948,8 @@ export class Game {
     };
     /** per-SEAT permanent army-wide boost tiers (0 = none) */
     private readonly boostState: Record<'attack' | 'hp', number[]>;
+    /** the Stronghold's rune works, per seat */
+    private readonly runeWorks: RuneWorksState;
     /** per-SEAT round-only stat boosts (reset each deployment) */
     private readonly roundBoosts: { range: boolean[]; speed: boolean[] };
     /** Command Tower Credit (per seat): used this round (reset each deployment) */
@@ -2375,6 +2381,13 @@ export class Game {
         this.forgeSpellOwned = this.seats.map(() => []);
         this.movePackOwned = this.seats.map(() => false);
         this.boostState = { attack: this.seats.map(() => 0), hp: this.seats.map(() => 0) };
+        const slotCosts = this.settings.runeWorks.slotCosts;
+        const paidFrom = slotCosts.findIndex((c) => c > 0);
+        this.runeWorks = {
+            slots: this.seats.map(() => (paidFrom < 0 ? slotCosts.length : paidFrom)),
+            // a different element in each slot, until its owner picks
+            picks: this.seats.map(() => slotCosts.map((_, i) => this.types.baseRuneIds[i % this.types.baseRuneIds.length]!)),
+        };
         this.roundBoosts = { range: this.seats.map(() => false), speed: this.seats.map(() => false) };
         this.unlockedUnits = this.seats.map(() => []);
         this.secretUnits = this.seats.map(() => false);
@@ -2556,6 +2569,8 @@ export class Game {
                 boardExtraIds: this.humanBoardExtraIds(),
                 unlockable: this.rules.playerUnlockable,
                 editorShop: this.settings.scenario?.mode === 'author',
+                // (the rune lesson and the editor still need them)
+                shopRunes: SHOP_SELLS_RUNES || isTutorial(this.settings) || this.settings.scenario?.mode === 'author',
             },
         );
         // Shop hover windows list this player's own talent picks. Fixed for
@@ -2768,6 +2783,9 @@ export class Game {
             movePackOwned: this.movePackOwned,
             deployState: this.deployState,
             boostState: this.boostState,
+            runeWorks: this.runeWorks,
+            runeWorksSettings: settings.runeWorks,
+            hasRuneWorks: (team: Team) => this.hasRuneWorks(team),
             roundBoosts: this.roundBoosts,
             creditUsed: this.creditUsed,
             creditDebt: this.creditDebt,
@@ -2956,7 +2974,7 @@ export class Game {
         this.hud.onApplyArmedItem = () => {
             const unit = this.placement.selectedUnit;
             if (!unit || !this.armedItem) return;
-            if (hasAbility(unit.type, 'forge')) {
+            if (this.fusingForge && hasAbility(unit.type, 'forge')) {
                 if (this.forgeInsertItem(this.armedItem)) {
                     this.armedItem = null;
                     this.armedItemIndex = null;
@@ -3100,6 +3118,15 @@ export class Game {
             if (!unit || this.phase !== 'build' || unit.team !== 'player' || !unit.type.structure) return;
             if (this.tutorial?.blocksGarrisonAction('upgrade')) return;
             this.dispatchPlayer({ kind: 'upgradeTower', team: 'player', unitId: unit.id });
+        };
+        this.hud.onBuyRuneSlot = () => {
+            if (this.phase !== 'build' || !this.playerCanAct) return;
+            this.dispatchPlayer({ kind: 'buyRuneSlot', team: 'player' });
+        };
+        this.hud.onSetRuneSlot = (slot, itemId) => {
+            if (this.phase !== 'build' || !this.playerCanAct) return;
+            if (this.runeWorks.picks[this.humanSeat]![slot] === itemId) return; // as it was
+            this.dispatchPlayer({ kind: 'setRuneSlot', team: 'player', slot, itemId });
         };
         this.hud.onBuyBoost = (boost) => {
             const unit = this.placement.selectedUnit;
@@ -4911,7 +4938,9 @@ export class Game {
         this.techIntelSnapshot = this.techTree.snapshotOwned();
         this.buildingIntelSnapshot = this.captureBuildingIntelSnapshot();
         // burn AFTER intel capture so the enemy fog still shows last round's oven
+        this.levelKeptRunes();
         this.burnForges();
+        this.deliverRunes();
         this.tutorial?.onBuildPhase(this.round);
 
         // replay applies every action from the log — only run live AI when not rebuilding
@@ -5060,7 +5089,7 @@ export class Game {
         const bag = this.itemInventory[this.humanSeat]!;
         for (const id of this.types.runes.keys()) {
             const elemental = parseElementalId(id);
-            if (elemental && elemental.level !== RUNE_MAX_LEVEL) continue;
+            if (elemental && (elemental.level !== RUNE_MAX_LEVEL || elemental.elements.length > 1)) continue; // (mixes: hidden for now)
             const max = elemental ? CHEAT_BASE_RUNE_COPIES : CHEAT_ADVANCED_RUNE_COPIES;
             const have = bag.filter((x) => x === id).length;
             for (let i = have; i < max; i++) bag.push(id);
@@ -10103,10 +10132,15 @@ export class Game {
         return null;
     }
 
+    /** the old forge is on offer (the tutorials teach it) */
+    private get fusingForge(): boolean {
+        return FUSING_FORGE || this.tutorial !== null;
+    }
+
     /** armed rune → shared Stronghold forge (any seat on this side) */
     private canDropForgeOn(unit: Unit): boolean {
         if (!this.armedItem || !this.playerCanAct) return false;
-        if (!hasAbility(unit.type, 'forge') || unit.team !== 'player') return false;
+        if (!this.fusingForge || !hasAbility(unit.type, 'forge') || unit.team !== 'player') return false;
         if (!this.types.rune(this.armedItem)) return false;
         return forgeSeatCanInsert(this.forgeSlots.player, this.humanSeat, seatIdsOf(this.seats, 'player'));
     }
@@ -10222,6 +10256,37 @@ export class Game {
         }
     }
 
+    /** the side has a building with the rune works (not in the tutorials: their lessons deal the runes) */
+    private hasRuneWorks(team: Team): boolean {
+        return !this.tutorial && this.placement.allUnits().some((u) => u.team === team && hasAbility(u.type, 'runeWorks'));
+    }
+
+    /**
+     * Start of deploy: a rune still in the bag from last round is one level
+     * higher (the same elements; advanced runes have no levels). Before the new
+     * ones arrive. Never in the action log, so it runs while hydrating too.
+     */
+    private levelKeptRunes(): void {
+        if (this.round <= 1 || this.tutorial) return;
+        for (const bag of this.itemInventory) {
+            for (let i = 0; i < bag.length; i++) bag[i] = nextLevelId(bag[i]!) ?? bag[i]!;
+        }
+    }
+
+    /**
+     * Start of deploy: every slot's rune, as chosen last round, into its seat's
+     * bag. Never in the action log, so it runs while hydrating too.
+     */
+    private deliverRunes(): void {
+        if (this.round <= 1) return;
+        for (const team of ['player', 'enemy'] as const) {
+            if (!this.hasRuneWorks(team)) continue;
+            for (const seat of seatIdsOf(this.seats, team)) {
+                this.itemInventory[seat]!.push(...this.runeWorks.picks[seat]!.slice(0, this.runeWorks.slots[seat]!));
+            }
+        }
+    }
+
     /** union of forge spells unlocked by specialists on this side */
     private teamForgePool(team: Team): string[] {
         return unionForgeSpellPools(
@@ -10289,7 +10354,7 @@ export class Game {
     private forgeProductBadge(
         unit: Unit,
     ): { runes: string[]; spellIcon: string | null; productItemId?: string | null } | null {
-        if (!hasAbility(unit.type, 'forge')) return null;
+        if (!this.fusingForge || !hasAbility(unit.type, 'forge')) return null;
         // battle: chimney sparks only — spell badge is deploy intel / loading UI
         if (this.phase !== 'build') return null;
         const team: Team = unit.team === 'horde' ? 'player' : unit.team;
@@ -10785,6 +10850,7 @@ export class Game {
     private forgeSelectedForRunes(): boolean {
         const sel = this.placement.selectedUnit;
         return (
+            this.fusingForge &&
             !!sel &&
             this.placement.selectionGroup.length === 0 &&
             sel.team === 'player' &&
@@ -10802,6 +10868,7 @@ export class Game {
     private buyRuneIntoForge(itemId: string, showForge = false): boolean {
         if (!this.playerCanAct || this.phase !== 'build') return false;
         if (this.tutorial?.blocksBuyRune(itemId)) return false;
+        if (!this.fusingForge) return this.buyRune(itemId);
         const forge = this.placement.allUnits().find((u) => u.team === 'player' && !u.destroyed && hasAbility(u.type, 'forge'));
         if (!forge || !forgeSeatCanInsert(this.forgeSlots.player, this.humanSeat, seatIdsOf(this.seats, 'player'))) {
             audio.playPlayerAction('forgeInsert', false);
@@ -13292,7 +13359,7 @@ export class Game {
         }
         {
             const oven = this.forgeSlots.player ?? [];
-            const pool = this.teamForgePool('player');
+            const pool = this.fusingForge ? this.teamForgePool('player') : [];
             this.hud.setForgeRecipeContext(
                 pool,
                 oven.filter((s): s is ForgeSlot => !!s).map((s) => s.itemId),
@@ -13728,6 +13795,8 @@ export class Game {
             get armedItem() { return game.armedItem; },
             get itemInventory() { return game.itemInventory; },
             get forgeSlots() { return game.forgeSlots; },
+            get runeWorks() { return game.runeWorks; },
+            get fusingForge() { return game.fusingForge; },
             get forgeSpellOwned() { return game.forgeSpellOwned; },
             get buildingIntelSnapshot() { return game.buildingIntelSnapshot; },
             deployLeft: () => {

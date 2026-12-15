@@ -11,6 +11,7 @@ import { SKIP_CARD_REWARD } from './cards';
 import type { TypeRegistry } from './content/typeRegistry';
 import type { ForgeSlot } from './forgeRecipes';
 import type { PlacementController } from './placement';
+import { nextLevelId } from './runeMix';
 import { seatIdsOf, type SeatDef, type SeatId } from './seats';
 import type { BuildingIntelSnapshot } from './selectionInfo';
 import type { GameSettings } from './settings';
@@ -68,6 +69,8 @@ export class HudViews {
         name: string;
         armed: boolean;
         index: number;
+        /** kept in the bag, it is a level higher next round */
+        rises: boolean;
     }[] {
         if (!this.host.playerCanAct) return [];
         const bag = this.host.itemInventory[this.host.humanSeat]!;
@@ -81,6 +84,7 @@ export class HudViews {
                 // duplicates share an id: highlight exactly the clicked slot
                 armed: this.host.armedItem === id && this.host.armedItemIndex === index,
                 index,
+                rises: !this.host.tutorial && nextLevelId(id) !== null,
             };
         });
     }

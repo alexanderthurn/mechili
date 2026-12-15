@@ -213,6 +213,8 @@ export interface StartCard {
     effects?: CommanderEffects;
     /** pack items granted into the player's inventory */
     items?: string[];
+    /** the runes every commander brings, into the bag on the pick (the same one may be there twice or more); shown on the card */
+    starterRunes?: string[];
     /**
      * Tactic charges this commander is gifted — NOT at pick time: they arrive
      * at the start of a round, like the archer's free unit.

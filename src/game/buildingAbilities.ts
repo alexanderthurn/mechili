@@ -51,6 +51,20 @@ export function buildingAbilities(type: UnitType): BuildingAbility[] {
         });
     }
 
+    if (hasAbility(type, 'runeWorks')) {
+        const costs = s.runeWorks.slotCosts.filter((c) => c > 0).join(', ');
+        const slots = s.runeWorks.slotCosts.length;
+        out.push({
+            icon: 'item-earth',
+            name: buildingAbilityName('rune_works', 'Forge'),
+            description: buildingAbilityDescription(
+                'rune_works',
+                `Makes a base rune of your choice every round, for free. Up to ${slots} slots, one rune each; the first is yours from the start, the others cost ${costs}.`,
+                { slots, costs },
+            ),
+        });
+    }
+
     if (hasAbility(type, 'armyBoosts')) {
         const attackPct = Math.round(s.boosts.attackTiers[0]! * 100);
         const hpPct = Math.round(s.boosts.hpTiers[0]! * 100);

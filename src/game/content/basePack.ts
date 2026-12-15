@@ -308,7 +308,7 @@ export function loadPack(files: Record<string, string>, label: string): BasePack
                     errors.push(`${where}: names unit "${id}", which is not in the roster`);
                 }
             }
-            for (const id of card.items ?? []) {
+            for (const id of [...(card.items ?? []), ...('starterRunes' in card ? (card.starterRunes ?? []) : [])]) {
                 if (!(id in runeCatalog)) errors.push(`${where}: names rune "${id}", which does not exist`);
             }
             for (const id of 'shop' in card ? (card.shop ?? []) : []) {

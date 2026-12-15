@@ -270,6 +270,7 @@ export interface GameSettings {
     movePack: MovePackSettings;
     deploy: DeploySettings;
     boosts: BoostSettings;
+    runeWorks: RuneWorksSettings;
     /**
      * Seeds all match randomness (enemy AI decisions). A replay of the same
      * actions with the same seed reproduces the game exactly. Unset = the
@@ -426,6 +427,12 @@ export interface BoostSettings {
     attackTiers: number[];
     /** total hp bonus at each tier */
     hpTiers: number[];
+}
+
+/** the Stronghold's rune works: each slot a seat owns makes one base rune a round */
+export interface RuneWorksSettings {
+    /** price of slot 1, slot 2, ... (0 = everyone has it; also defines how many slots exist) */
+    slotCosts: number[];
 }
 
 /** how many unit-pack purchases a deployment phase allows */
@@ -908,6 +915,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
         attackTiers: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
         hpTiers: [0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2, 1.35],
     },
+    // the first slot is everyone's; the rest on the army boosts' ladder
+    runeWorks: { slotCosts: [0, 100, 300, 500] },
     leveling: {
         statBonusPerLevel: 1,
         xpThresholdFactor: 1,
@@ -981,6 +990,7 @@ export function normalizeGameSettings(settings: GameSettings): GameSettings {
         movePack: { ...DEFAULT_SETTINGS.movePack, ...settings.movePack },
         deploy: { ...DEFAULT_SETTINGS.deploy, ...settings.deploy },
         boosts: { ...DEFAULT_SETTINGS.boosts, ...settings.boosts },
+        runeWorks: { ...DEFAULT_SETTINGS.runeWorks, ...settings.runeWorks },
         leveling: { ...DEFAULT_SETTINGS.leveling, ...settings.leveling },
         roundCardPreset: resolveRoundCardPreset(legacy),
         hordePreset: resolveHordePreset(legacy),

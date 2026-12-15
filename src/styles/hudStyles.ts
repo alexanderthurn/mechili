@@ -1738,6 +1738,22 @@ ${chatFloatStyles(u, pc, ec)}
     flex: 0 0 auto;
 }
 .mechili-panel .forge-block { margin: 4px 0 10px; }
+.mechili-panel .rune-works .rune-row { display: flex; flex-wrap: wrap; gap: 8px; }
+/* round like the rune slots of a pack: the rune fills its slot, one still to buy is an empty hole with its price */
+.mechili-panel .action-tile.rune-slot { border-radius: 50%; flex: 0 0 auto; }
+.mechili-panel .action-tile.rune-slot.filled { border: none; background: none; box-shadow: none; }
+.mechili-panel .action-tile.rune-slot.filled .at-icon.m-icon { width: 100%; height: 100%; border-radius: 50%; }
+.mechili-panel .action-tile.rune-slot.filled:hover { filter: brightness(1.12); }
+.mechili-panel .action-tile.rune-slot.filled.locked { opacity: 1; cursor: default; }
+.mechili-panel .action-tile.rune-slot.filled:focus-visible { box-shadow: 0 0 0 3px rgba(90, 48, 16, 0.4); }
+.mechili-panel .action-tile.rune-slot.to-buy {
+    background: radial-gradient(circle at 50% 40%, #2a1d12 0%, #170f08 100%);
+    border: 1.5px solid #3a342e;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.mechili-panel .action-tile.rune-slot.to-buy.buy { border-color: ${u.brassLight}; }
+.mechili-panel .action-tile.rune-slot.to-buy.locked { opacity: 0.6; }
+.mechili-panel .rune-slot .rs-price { font-size: 12px; font-weight: bold; font-variant-numeric: tabular-nums; color: #f6ecd8; pointer-events: none; }
 .mechili-panel .forge-block.ready {
     padding: 8px 8px 6px;
     margin-left: -8px;
@@ -2069,6 +2085,8 @@ ${chatFloatStyles(u, pc, ec)}
     justify-content: center;
     margin-top: 8px;
 }
+.mechili-cards .c-runes { display: flex; justify-content: center; gap: 5px; margin: 2px 0; }
+.mechili-cards .c-rune-ico { width: 28px; height: 28px; }
 .mechili-cards .c-forge-spell-hit {
     display: inline-flex;
     cursor: help;

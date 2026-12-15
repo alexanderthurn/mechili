@@ -47,6 +47,7 @@ import { MOAT_COST } from './moat';
 import type { PlacementController } from './placement';
 import type {
     BoostSettings,
+    RuneWorksSettings,
     DeploySettings,
     Economy,
     LevelingSettings,
@@ -116,6 +117,12 @@ export interface MoveGroupAction {
     dc: number;
     dr: number;
 }
+/** the Stronghold's rune works, by seat: `picks` has an entry for every slot there is, owned or not */
+export interface RuneWorksState {
+    slots: number[];
+    picks: string[][];
+}
+
 /** one unit's turn, set outright, and the anchor it stands on with it */
 export interface UnitTurn {
     unitId: number;
@@ -289,6 +296,18 @@ export interface BuyRoundSpeedBoostAction {
 export interface BuyCreditAction {
     kind: 'buyCredit';
     team: Team;
+}
+/** Stronghold: the seat's next rune works slot, for the rest of the match */
+export interface BuyRuneSlotAction {
+    kind: 'buyRuneSlot';
+    team: Team;
+}
+/** Stronghold: which base rune one of the seat's slots makes (until changed) */
+export interface SetRuneSlotAction {
+    kind: 'setRuneSlot';
+    team: Team;
+    slot: number;
+    itemId: string;
 }
 /** Research Center: the next tier of a permanent army-wide stat boost */
 export interface BuyBoostAction {
@@ -465,6 +484,8 @@ type ActionVariant =
     | BuyRoundSpeedBoostAction
     | BuyCreditAction
     | BuyBoostAction
+    | BuyRuneSlotAction
+    | SetRuneSlotAction
     | SendSupplyAction
     | ChooseCardAction
     | ApplyItemAction
@@ -562,6 +583,8 @@ interface LogEntry extends LoggedAction {
     deployedRoundBefore?: number;
     /** applyItem / removeItem / forgeInsert: slot index on the pack or oven */
     itemSlot?: number;
+    /** setRuneSlot: what the slot made before */
+    runeBefore?: string;
     /** forgeFill: oven slots written (for undo) */
     forgeFillSlots?: { slot: number; itemId: string }[];
     /** removeItem: round the rune was originally applied (for undo re-attach) */
@@ -633,6 +656,11 @@ export interface ActionContext {
     };
     /** per-SEAT tier (0 = none) of each permanent army boost (own Command Tower) */
     boostState: Record<'attack' | 'hp', number[]>;
+    /** per-SEAT rune works: slots owned, and the base rune each slot makes */
+    runeWorks: RuneWorksState;
+    runeWorksSettings: RuneWorksSettings;
+    /** the side has a building with the rune works */
+    hasRuneWorks: (team: Team) => boolean;
     /** per-SEAT round-only stat boosts from the Research Center (reset each round) */
     roundBoosts: { range: boolean[]; speed: boolean[] };
     /** Command Tower Credit (per SEAT): used this round (reset each deployment) */
@@ -1503,6 +1531,26 @@ export class ActionDispatcher {
                 this.ctx.creditDebt[seat] = true;
                 return true;
             }
+            case 'buyRuneSlot': {
+                if (!this.ctx.hasRuneWorks(action.team)) return false;
+                const { slots } = this.ctx.runeWorks;
+                const cost = this.ctx.runeWorksSettings.slotCosts[slots[seat]!];
+                if (cost === undefined) return false; // all of them owned
+                if (!economy.spend(seat, cost)) return false;
+                entry.paid = cost;
+                slots[seat]!++;
+                return true;
+            }
+            case 'setRuneSlot': {
+                if (!this.ctx.hasRuneWorks(action.team)) return false;
+                if (!Number.isInteger(action.slot) || action.slot < 0 || action.slot >= this.ctx.runeWorks.slots[seat]!) return false;
+                if (!this.ctx.types.baseRuneIds.includes(action.itemId)) return false;
+                const picks = this.ctx.runeWorks.picks[seat]!;
+                if (picks[action.slot] === action.itemId) return false;
+                entry.runeBefore = picks[action.slot]!;
+                picks[action.slot] = action.itemId;
+                return true;
+            }
             case 'buyBoost': {
                 const state = this.ctx.boostState[action.boost];
                 const tier = state[seat]!;
@@ -1581,9 +1629,10 @@ export class ActionDispatcher {
                 // its own items into ITS OWN pool (items are per-seat, never
                 // shared — see actions.ts applyItem), primary or not, so a
                 // non-primary seat's tactic isn't silently dropped
-                if (card.items) {
-                    this.ctx.items[seat]!.push(...card.items);
-                    entry.grantedItems = [...card.items];
+                const runes = [...(card.items ?? []), ...(card.starterRunes ?? [])];
+                if (runes.length > 0) {
+                    this.ctx.items[seat]!.push(...runes);
+                    entry.grantedItems = runes;
                 }
                 // the starting army — free, placed ring-wise from THIS SEAT's lane
                 entry.units = [];
@@ -2199,6 +2248,13 @@ export class ActionDispatcher {
                 this.ctx.creditUsed[seat] = false;
                 this.ctx.creditDebt[seat] = false;
                 economy.spend(seat, e.paid!); // take the gain back
+                break;
+            case 'buyRuneSlot':
+                this.ctx.runeWorks.slots[seat]!--;
+                economy.credit(seat, e.paid!);
+                break;
+            case 'setRuneSlot':
+                this.ctx.runeWorks.picks[seat]![action.slot] = e.runeBefore!;
                 break;
             case 'buyBoost':
                 this.ctx.boostState[action.boost][seat]!--;

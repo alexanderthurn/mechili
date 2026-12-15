@@ -124,6 +124,12 @@ export function elementalLevel(id: string): number {
     return parseElementalId(id)?.level ?? 0;
 }
 
+/** The same elements one level up; null when it can't rise (top level, or no elemental rune). */
+export function nextLevelId(id: string): string | null {
+    const rune = parseElementalId(id);
+    return rune && rune.level < RUNE_MAX_LEVEL ? encodeElementalId(rune.elements, rune.level + 1) : null;
+}
+
 /**
  * Merge 2+ elemental oven runes:
  * 1. Same-mix inputs add levels first (cap {@link RUNE_MAX_LEVEL})

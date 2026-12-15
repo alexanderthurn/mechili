@@ -326,6 +326,21 @@ export interface SelectionInfo {
     /** gift supply to your ally (Stronghold only, team modes) */
     /** ally supply gift (Stronghold, duo+); shown whenever the building is selected */
     sendSupply?: { amount: number; affordable: boolean };
+    /** the Stronghold's rune works (my own): what each of my slots makes, and the ones still to buy, in order */
+    runeWorks?: {
+        slots: RuneWorksRune[];
+        /** by rune id: the one a click turns it to */
+        nextRune: Record<string, string>;
+        toBuy: { cost: number; affordable: boolean }[];
+        editable: boolean;
+    };
+}
+
+export interface RuneWorksRune {
+    id: string;
+    icon: string;
+    name: string;
+    desc: string;
 }
 
 /**
@@ -405,6 +420,8 @@ export class Hud {
     onBuyBoost: ((boost: 'attack' | 'hp') => void) | null = null;
     /** team modes only: gift supply to your ally, delivered at the start of next round */
     onSendSupply: ((amount: number) => void) | null = null;
+    onBuyRuneSlot: (() => void) | null = null;
+    onSetRuneSlot: ((slot: number, itemId: string) => void) | null = null;
     /** pick up a pack item for placement onto a unit (press / drag) */
     onArmItem: ((itemId: string, index: number) => void) | null = null;
     /** drop the armed inventory item onto the selected pack (panel empty slots) */
@@ -606,6 +623,7 @@ export class Hud {
     private readonly deploysEl: HTMLSpanElement;
     private readonly shopRuneRow: HTMLDivElement;
     private readonly shopRuneButtons: { el: HTMLButtonElement; itemId: string }[] = [];
+    private shopRunesSold = true;
     private shopRuneCost = 50;
     private shopRuneBalance = 0;
     private readonly inventoryEl: HTMLDivElement;
@@ -862,6 +880,8 @@ export class Hud {
              * horde units and buildings included — the editor has no other palette.
              */
             editorShop?: boolean;
+            /** false: the shop sells no base runes (their row stays hidden) */
+            shopRunes?: boolean;
             /** what the round unlock may add (match rules); null / omitted = any buyable unit */
             unlockable?: readonly string[] | null;
         },
@@ -1009,6 +1029,8 @@ export class Hud {
             this.shopRuneRow.appendChild(btn);
         }
         this.bindCardSpellTips(this.shopRuneRow);
+        this.shopRunesSold = opts.shopRunes !== false;
+        if (!this.shopRunesSold) this.shopRuneRow.style.display = 'none';
         shopHeader.append(this.deploysEl, this.shopRuneRow);
 
         const shopGrid = document.createElement('div');
@@ -1100,7 +1122,8 @@ export class Hud {
             // touch has no hover: first tap peeks at the info, second tap acts
             if (inputMode() === 'touch') {
                 const peek = (e.target as HTMLElement).closest<HTMLElement>(infoSel);
-                if (peek) {
+                // (a rune works slot turns on the first tap: nothing is spent)
+                if (peek && !peek.dataset.runeslot) {
                     if (peek.dataset.spellTip) {
                         this.hideActionInfo();
                         this.cardSpellTips.show(peek);
@@ -1172,6 +1195,10 @@ export class Hud {
             else if (button.dataset.speedboost) this.onBuyRoundSpeedBoost?.();
             else if (button.dataset.credit) this.onBuyCredit?.();
             else if (button.dataset.sendsupply) this.onSendSupply?.(100);
+            else if (button.dataset.buyruneslot) this.onBuyRuneSlot?.();
+            else if (button.dataset.runeslot) {
+                this.onSetRuneSlot?.(Number(button.dataset.runeslot), button.dataset.runenext ?? '');
+            }
             else if (button.dataset.boost) this.onBuyBoost?.(button.dataset.boost as 'attack' | 'hp');
             else if (button.dataset.tech) this.onBuyTech?.(button.dataset.tech);
         });
@@ -2134,7 +2161,7 @@ export class Hud {
 
     /** the left-edge strip of unequipped items (one square each); empty list hides it */
     setInventory(
-        items: readonly { id: string; icon: string; name: string; armed: boolean; index: number }[],
+        items: readonly { id: string; icon: string; name: string; armed: boolean; index: number; rises?: boolean }[],
         tactics: readonly {
             id: string;
             icon: string;
@@ -2173,7 +2200,7 @@ export class Hud {
                           defaultValue:
                               `Press and drag onto a pack (or click to pick up, then click a pack). ` +
                               `Free ${DISPLAY.item} slot required.`,
-                      });
+                      }) + (i.rises ? `\n${t('hud:invRuneRises', { defaultValue: 'Kept in the bag, it is one level higher next round.' })}` : '');
                       const tip =
                           def
                               ? ` data-spell-tip="1" data-rune-id="${escapeAttr(i.id)}" data-ttitle="${escapeAttr(itemName(i.id, def.name))}" ` +
@@ -2801,7 +2828,7 @@ export class Hud {
 
     /** Tutorial / stripped modes: hide the shop's base-rune row. */
     setShopRunesVisible(visible: boolean): void {
-        this.shopRuneRow.style.display = visible ? '' : 'none';
+        this.shopRuneRow.style.display = visible && this.shopRunesSold ? '' : 'none';
     }
 
     /**
@@ -3877,6 +3904,7 @@ export class Hud {
             levelActions +
             `</div>` +
             itemSquares +
+            this.renderRuneWorks(info.runeWorks) +
             forgeSquares +
             liveRow(t('hud:hp'), `${Math.max(0, Math.round(info.hp))} / ${Math.round(info.maxHp)}`, 'hp') +
             // A building that cannot shoot has no damage, reload, range or
@@ -3982,6 +4010,49 @@ export class Hud {
             })
             .join('');
         return `<div class="action-row tech-slots">${this.actionTilesHtml(more)}${cells}</div>`;
+    }
+
+    /** the rune works: a round slot each (a click turns it to the next rune), then the empty ones still to buy, with their price */
+    private renderRuneWorks(works: SelectionInfo['runeWorks']): string {
+        if (!works) return '';
+        const tiles: ActionTile[] = works.slots.map((rune, i) => ({
+            data: `data-runeslot="${i}" data-runenext="${escapeAttr(works.nextRune[rune.id] ?? rune.id)}"`,
+            icon: rune.icon,
+            title: t('hud:runeSlot', { n: i + 1, rune: rune.name, defaultValue: 'Slot {{n}}: {{rune}}' }),
+            desc: t('hud:runeSlotDesc', {
+                defaultValue: 'Makes this rune every round; it is in your bag at the next deployment, for free. Click for the next rune.',
+            }),
+            state: works.editable ? 'buy' : 'locked',
+        }));
+        works.toBuy.forEach((slot, i) =>
+            tiles.push({
+                data: 'data-buyruneslot="1"',
+                icon: '',
+                title: t('hud:runeSlotBuy', { n: works.slots.length + i + 1, defaultValue: 'Rune slot {{n}}' }),
+                desc: t('hud:runeSlotBuyDesc', { defaultValue: 'One more free rune every round, for the rest of the match.' }),
+                cost: slot.cost,
+                state: slot.affordable ? 'buy' : 'locked',
+                ...(i > 0 ? { note: t('hud:runeSlotOrder', { defaultValue: 'Buy the slot before it first.' }) } : {}),
+            }),
+        );
+        return (
+            `<div class="forge-block rune-works">` +
+            `<div class="forge-label">${escapeHtml(t('hud:forgeLabel'))}</div>` +
+            `<div class="rune-row">${tiles
+                .map(
+                    (tile) =>
+                        `<button class="action-tile rune-slot ${tile.icon ? 'filled' : 'to-buy'} ${tile.state}" ${tile.data}` +
+                        ` data-ttitle="${escapeAttr(tile.title)}" data-tdesc="${escapeAttr(tile.desc)}"` +
+                        ` data-ticon="${escapeAttr(tile.icon)}" data-tcost="${tile.cost ?? ''}"` +
+                        ` data-tstate="${tile.state}" data-tnote="${escapeAttr(tile.note ?? '')}">` +
+                        (tile.icon
+                            ? `<span class="at-icon m-icon" style="${escapeAttr(iconCss(tile.icon))}"></span>`
+                            : `<span class="rs-price">${tile.cost}</span>`) +
+                        `</button>`,
+                )
+                .join('')}</div>` +
+            `</div>`
+        );
     }
 
     /** one horizontal row of square action tiles (icons); hover shows details */

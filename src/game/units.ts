@@ -456,6 +456,7 @@ export type BuildingAbilityId =
     // spells that carry a `vanguardCost` (normally the Command Tower / Vanguard)
     | 'vanguardSpells'
     // the keep (normally the Stronghold)
+    | 'runeWorks'
     | 'forge'
     | 'forgeSpells'
     | 'sendSupply';

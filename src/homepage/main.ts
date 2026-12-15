@@ -483,10 +483,13 @@ function settingsGroupHtml(g: SettingGroup): string {
 </div>`;
 }
 
+/** mixed runes came from fusing in the old forge, hidden for now (game.ts FUSING_FORGE) */
+const SHOW_MIXED_RUNES: boolean = false;
+
 /** Base → mixed forge plates → advanced card specials. */
 const ALL_RUNES: HomepageRune[] = [
     ...BASE_TYPES.baseRuneIds.map((id) => homepageRuneFromDef(BASE_TYPES.rune(id)!, 'base')),
-    ...mixedElementMixes().map(homepageRuneFromMix),
+    ...(SHOW_MIXED_RUNES ? mixedElementMixes().map(homepageRuneFromMix) : []),
     ...BASE_TYPES.advancedRuneIds.map((id) => homepageRuneFromDef(BASE_TYPES.rune(id)!, 'advanced')),
 ];
 

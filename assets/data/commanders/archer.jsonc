@@ -7,6 +7,7 @@
     "units": ["dwarf", "dwarf", "dwarf", "archer", "archer"],
     "unitsLabel": "3× Dwarves · 2× Archers",
     "startingHp": 4000,
+    "starterRunes": ["earth", "earth", "earth"],
     "forgeSpells": ["fireSpill", "storm", "meteorShower"],
     "effects": { "giftUnit": { "typeId": "archer", "level": 3, "round": 2 } },
     "description": "A free level-3 Archer arrives in round 2.",

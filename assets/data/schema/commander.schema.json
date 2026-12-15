@@ -59,6 +59,13 @@
           },
           "description": "pack items granted into the player's inventory"
         },
+        "starterRunes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the runes every commander brings, into the bag on the pick (the same one may be there twice or more); shown on the card"
+        },
         "tactics": {
           "type": "array",
           "items": {

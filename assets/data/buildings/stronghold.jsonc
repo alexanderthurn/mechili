@@ -26,7 +26,7 @@
     "sandPadScale": 1.55,
     // lifeline matches only — see UnitType.onDestroyed
     "onDestroyed": { "collapseOwnArmy": true },
-    "abilities": ["forge", "forgeSpells", "sendSupply"],
+    "abilities": ["runeWorks", "forge", "forgeSpells", "sendSupply"],
     // a small archer (wallArcher) per post, pinned, gone with the keep; covering only outward.
     // 13 posts (models/stronghold.jsonc), in fill order: the first five as ever (the corners
     // 1, 2, 3, 4 and the front's middle 5), then the front between them (9, 7), the sides by

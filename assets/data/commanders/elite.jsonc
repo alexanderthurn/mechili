@@ -7,6 +7,7 @@
     "units": ["goblin", "goblin", "goblin", "ogre"],
     "unitsLabel": "3× Goblins · 1× Ogre",
     "startingHp": 3470,
+    "starterRunes": ["fire", "water", "wind"],
     "forgeSpells": ["fireSpill", "spawnCrows", "hammerOfGods"],
     "effects": { "recruitLevel": 2, "roundOneSupply": 100 },
     "description": "Recruiting at level 2. +100 supply in round 1.",
