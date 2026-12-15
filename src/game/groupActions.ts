@@ -15,9 +15,9 @@ import type { TowerSettings } from './settings';
 import type { SeatId } from './seats';
 import type { Unit, UnitType } from './units';
 
-export type GroupActionId = 'level' | 'gate' | 'archers' | 'walkway';
+export type GroupActionId = 'level' | 'gate' | 'archers' | 'walkway' | 'sellNew';
 /** the panel's order */
-export const GROUP_ACTION_IDS: readonly GroupActionId[] = ['level', 'walkway', 'archers', 'gate'];
+export const GROUP_ACTION_IDS: readonly GroupActionId[] = ['sellNew', 'level', 'walkway', 'archers', 'gate'];
 
 export interface GroupStep {
     id: GroupActionId;
@@ -25,7 +25,7 @@ export interface GroupStep {
     actions: Action[];
     /** pieces it acts on */
     count: number;
-    /** supply, all of it */
+    /** supply, all of it (negative: it comes back) */
     cost: number;
     /** buys of the round it takes (archers) */
     buys: number;
@@ -42,6 +42,8 @@ export interface GroupContext {
     levelCost(u: Unit): number;
     /** what one archer on this wall costs */
     postCost(type: UnitType): number;
+    /** what selling it pays, null when it wasn't bought this round */
+    newSaleValue(u: Unit): number | null;
     /** a posted archer is one of the round's buys (Posted units: Normal) */
     postTakesBuy: boolean;
 }
@@ -61,6 +63,14 @@ export function groupSteps(units: readonly Unit[], ctx: GroupContext): GroupStep
             buys: items.reduce((sum, i) => sum + (i.buys ?? 0), 0),
         });
     };
+
+    add(
+        'sellNew',
+        own.flatMap((u) => {
+            const value = ctx.newSaleValue(u);
+            return value === null ? [] : [{ action: { kind: 'sellUnit', team: 'player', unitId: u.id } as Action, cost: -value }];
+        }),
+    );
 
     // level up: the lowest first (the order only shows in the log — the whole step is paid or none)
     const level: { action: Action; cost: number }[] = [];

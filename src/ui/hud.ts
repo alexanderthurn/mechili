@@ -128,7 +128,7 @@ const RUNE_NEWS_MS = 2400;
 
 /** one step the group panel offers (see groupActions.ts): count pieces, the whole price */
 export interface GroupTileInfo {
-    id: 'level' | 'gate' | 'archers' | 'walkway';
+    id: 'level' | 'gate' | 'archers' | 'walkway' | 'sellNew';
     count: number;
     cost: number;
     /** all of it can be paid now (supply, and buys for archers) */
@@ -252,6 +252,8 @@ export interface SelectionInfo {
         affordable: boolean;
         all?: { count: number; cost: number; affordable: boolean };
     };
+    /** bought this round: it can go again, for this much back */
+    sellNew?: number;
     /** the units posted on this one (tower, Stronghold, wall, oliphant) that are ready to level: one level each */
     levelPosted?: { count: number; cost: number; affordable: boolean };
     /** buyable / inspectable tech slots (length = that unit's slot limit; empty = unused) */
@@ -390,6 +392,7 @@ export class Hud {
     onLevelAll: (() => void) | null = null;
     onLevelAllGlobal: (() => void) | null = null;
     onLevelPosted: (() => void) | null = null;
+    onSellNew: (() => void) | null = null;
     onRecruitLevel: (() => void) | null = null;
     onUpgradeTower: (() => void) | null = null;
     onBuildWallWalk: (() => void) | null = null;
@@ -642,6 +645,8 @@ export class Hud {
     private readonly touchLevelAllBtn: HTMLButtonElement;
     private readonly touchLevelPostedBtn: HTMLButtonElement;
     private readonly touchUpgradeBtn: HTMLButtonElement;
+    /** takes a piece bought this round off the board again */
+    private readonly touchSellNewBtn: HTMLButtonElement;
     private lastTouchActKey = '';
     /**
      * Selection key we already auto-opened (or the user dismissed) for the
@@ -1206,6 +1211,7 @@ export class Hud {
             // for their info frame, but do nothing on click
             if (button.classList.contains('locked') || button.classList.contains('owned')) return;
             if (button.dataset.levelall) this.onLevelAll?.();
+            else if (button.dataset.sellnew) this.onSellNew?.();
             else if (button.dataset.levelposted) this.onLevelPosted?.();
             else if (button.dataset.levelup) this.onBuyLevel?.();
             else if (button.dataset.recruit) this.onRecruitLevel?.();
@@ -1511,6 +1517,9 @@ export class Hud {
         this.touchLevelPostedBtn = document.createElement('button');
         this.touchLevelPostedBtn.className = 'ta-btn ta-levelall';
         this.touchLevelPostedBtn.addEventListener('click', () => this.onLevelPosted?.());
+        this.touchSellNewBtn = document.createElement('button');
+        this.touchSellNewBtn.className = 'ta-btn ta-sellnew';
+        this.touchSellNewBtn.addEventListener('click', () => this.onSellNew?.());
         this.touchUpgradeBtn = document.createElement('button');
         this.touchUpgradeBtn.className = 'ta-btn ta-upgrade';
         this.touchUpgradeBtn.addEventListener('click', () => this.onUpgradeTower?.());
@@ -1529,6 +1538,7 @@ export class Hud {
             this.touchLevelPostedBtn,
             this.touchMoveBtn,
             this.touchRotateBtn,
+            this.touchSellNewBtn,
         ]) {
             btn.style.display = 'none';
             this.phoneBar.append(btn);
@@ -1710,6 +1720,8 @@ export class Hud {
         levelUp?: { cost: number; affordable: boolean } | null;
         levelAll?: { count: number; cost: number; affordable: boolean } | null;
         levelPosted?: { count: number; cost: number; affordable: boolean } | null;
+        /** remove what was bought this round, for this much back */
+        sellNew?: number | null;
         /** base-building upgrade (compact bar; sheet hides the duplicate tile) */
         upgrade?: { cost: number; affordable: boolean } | null;
     }): void {
@@ -1721,7 +1733,7 @@ export class Hud {
         const levelAll = phone ? opts.levelAll : null;
         const levelPosted = phone ? opts.levelPosted : null;
         const upgrade = phone ? opts.upgrade : null;
-        const hasFieldActions = rotate || !!move || !!levelUp || !!levelAll || !!levelPosted || !!upgrade;
+        const hasFieldActions = rotate || !!move || !!levelUp || !!levelAll || !!levelPosted || !!upgrade || opts.sellNew != null;
         const key = `${phone}|${JSON.stringify(opts)}`;
         if (key !== this.lastTouchActKey) {
             this.lastTouchActKey = key;
@@ -1746,6 +1758,12 @@ export class Hud {
                     `${iconHtml('ability-level-type', 'pb-ico mask-ico')}` +
                     `<span class="pb-label">All ×${levelAll.count} ${moneyHtml(levelAll.cost)}</span>`;
                 this.touchLevelAllBtn.classList.toggle('disabled', !levelAll.affordable);
+            }
+            this.touchSellNewBtn.style.display = opts.sellNew != null ? 'flex' : 'none';
+            if (opts.sellNew != null) {
+                this.touchSellNewBtn.innerHTML =
+                    `${iconHtml('tactic-sell', 'pb-ico')}` +
+                    `<span class="pb-label">${escapeHtml(t('hud:sellNew', { defaultValue: 'Sell' }))} ${moneyHtml(`+${opts.sellNew}`)}</span>`;
             }
             this.touchLevelPostedBtn.style.display = levelPosted ? 'flex' : 'none';
             if (levelPosted) {
@@ -1805,6 +1823,13 @@ export class Hud {
                 ...(g.note ? { note: g.note } : {}),
             };
             switch (g.id) {
+                case 'sellNew':
+                    return {
+                        ...base,
+                        icon: 'tactic-sell',
+                        title: t('hud:groupSellNew', { n: g.count, defaultValue: 'Sell ({{n}})' }),
+                        desc: t('hud:sellNewDesc'),
+                    };
                 case 'level':
                     return {
                         ...base,
@@ -1843,8 +1868,9 @@ export class Hud {
             }
         });
         // level up sits top right, next to the name — where a single unit has it
-        const levelTiles = tiles.filter((tile) => tile.data === 'data-group="level"');
-        const otherTiles = tiles.filter((tile) => tile.data !== 'data-group="level"');
+        const inHead = (tile: ActionTile) => tile.data === 'data-group="level"' || tile.data === 'data-group="sellNew"';
+        const levelTiles = tiles.filter(inHead);
+        const otherTiles = tiles.filter((tile) => !inHead(tile));
         this.panel.innerHTML =
             `<div class="panel-head">` +
             `<div class="lvl-big"><span class="lvl-cap">${escapeHtml(t('hud:groupCap', { defaultValue: 'Sel' }))}</span><span class="lvl-num">${info.count}</span></div>` +
@@ -3563,6 +3589,19 @@ export class Hud {
         const levelTiles: ActionTile[] = [];
         const tiles: ActionTile[] = [];
         const levelOnBar = isCompactChrome();
+        if (!levelOnBar && info.sellNew !== undefined) {
+            levelTiles.push({
+                data: 'data-sellnew="1"',
+                icon: 'tactic-sell',
+                title: t('hud:sellNew', { defaultValue: 'Sell' }),
+                desc: t('hud:sellNewDesc', {
+                    defaultValue:
+                        'Bought this round: sell it for everything you paid, without using a sell charge. Its runes and its buy come back too. Key: Delete.',
+                }),
+                cost: -info.sellNew,
+                state: 'buy',
+            });
+        }
         // a unit's Level Up shows only when a level is actually available
         // (XP banked); the level itself is always shown big in the header
         if (!levelOnBar && info.levelUp?.ready) {
@@ -4149,7 +4188,7 @@ export class Hud {
         );
         return (
             `<div class="forge-block rune-works">` +
-            `<div class="forge-label">${escapeHtml(t('hud:forgeLabel'))}</div>` +
+            `<div class="forge-label">${escapeHtml(t('hud:runeWorksLabel', { defaultValue: 'Forge · Production' }))}</div>` +
             `<div class="rune-row">${tiles
                 .map(
                     (tile) =>
@@ -4187,7 +4226,7 @@ export class Hud {
                     const icoClass = t.art ? 'at-icon at-art' : levelIcon ? 'at-icon m-icon mask-ico' : 'at-icon m-icon';
                     const icoStyle = t.art ? `background-image:${cssUrl(t.art)}` : levelIcon ? iconMaskCss(t.icon) : iconCss(t.icon);
                     return (
-                        `<button class="action-tile ${t.state}${t.on ? ' on' : ''}" ${t.data}` +
+                        `<button class="action-tile ${t.state}${t.on ? ' on' : ''}${t.data.endsWith('sellNew"') || t.data.startsWith('data-sellnew') ? ' sell-new' : ''}" ${t.data}` +
                         ` data-ttitle="${escapeAttr(t.title)}" data-tdesc="${escapeAttr(t.desc)}"` +
                         ` data-ticon="${t.art ? '' : escapeAttr(t.icon)}" data-tcost="${t.cost ?? ''}"` +
                         ` data-tstate="${t.state}" data-tnote="${escapeAttr(t.note ?? '')}">` +

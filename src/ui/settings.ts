@@ -790,6 +790,7 @@ export function openControlsHelp(parent: HTMLElement): void {
                 row('+ · −', t('settings:controlsKeyboard.zoom')) +
                 row('Home', t('settings:controlsKeyboard.resetView')) +
                 row('R', t('settings:controlsKeyboard.rotate')) +
+                row('Delete · Backspace', t('settings:controlsKeyboard.sellNew', { defaultValue: 'Sell what you bought this round' })) +
                 row('Escape', t('settings:controlsKeyboard.pause')) +
                 row('Enter', t('settings:controlsKeyboard.chat')) +
                 row('F11 · Alt+Enter', t('settings:controlsKeyboard.fullscreen')),

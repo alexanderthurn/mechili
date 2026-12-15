@@ -96,6 +96,8 @@ export interface SelectionInfoHost {
     levelUpInfo(u: Unit, lv: { xp: number; xpNext: number }): SelectionInfo['levelUp'];
     /** my units posted on this one that are ready to level, one level each (none ready: undefined) */
     levelPostedInfo(host: Unit): SelectionInfo['levelPosted'];
+    /** what selling a piece bought this round pays back, null when it can't go */
+    newSaleValue(u: Unit): number | null;
     intelTechOwned(u: Unit): ReadonlySet<string>;
     intelBuildingSeat(u: Unit, seat?: SeatId): BuildingIntelSeat;
     ownerName(team: BattleTeam, seat?: SeatId): string;
@@ -217,6 +219,7 @@ export class SelectionInfoBuilder {
                     maxLevel: buildingMaxLevel(u, this.host.seats, this.host.settings.towers),
                 };
             })(),
+            sellNew: (ownInteractive ? this.host.newSaleValue(u) : null) ?? undefined,
             levelPosted: ownInteractive ? this.host.levelPostedInfo(u) : undefined,
             // no walkway tile: every wall comes with its walkway (autoWalk), a gate never has one
             moat: ownInteractive ? this.host.moatOffer(u) : undefined,

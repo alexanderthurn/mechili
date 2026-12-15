@@ -1361,6 +1361,12 @@ export class Game {
             return;
         }
 
+        // Delete (a Mac's is Backspace): what was bought this round goes off the board again
+        if ((e.code === 'Delete' || e.code === 'Backspace') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            if (!this.armedTactic && !e.repeat) this.sellNewSelected();
+            return;
+        }
+
         if (e.code !== 'Escape') return;
         if (this.introActive || this.outroActive) return;
         // looking over the battlefield after the match: back to the results
@@ -1747,7 +1753,8 @@ export class Game {
         const done = this.gamepad.focusFirst([
             '.mechili-panel .tech-slots .action-tile:not(.owned):not(.empty)',
             '.mechili-panel .action-row:not(.tech-slots) .action-tile:not(.owned)',
-            '.mechili-panel .level-actions .action-tile',
+            // (not onto Sell: the next A would take the pack off the board)
+            '.mechili-panel .level-actions .action-tile:not(.sell-new)',
         ]);
         if (done) this.padPanelFocusUntil = 0;
     }
@@ -3251,6 +3258,7 @@ export class Game {
             // every ready pack of the same kind, oldest first — one undo peels all
             this.buyLevelsFor(this.levelablePacksOf(unit.type));
         };
+        this.hud.onSellNew = () => this.sellNewSelected();
         this.hud.onLevelPosted = () => {
             const host = this.placement.selectedUnit;
             if (!host || this.phase !== 'build' || host.team !== 'player') return;
@@ -4371,7 +4379,7 @@ export class Game {
         this.baseBuildingUnits.clear();
         this.hpBars.clear();
         this.selectedActor = null;
-        this.takeBackScenarioGrants();
+        this.sellNewScenarioGrants();
         // what was placed with spells and tactics comes from the draft again
         this.spellStamps.length = 0;
         this.oilStamps.length = 0;
@@ -4516,7 +4524,7 @@ export class Game {
      * of them again (one copy each — what the match added on its own stays), so the new
      * draft's bags are not added on top.
      */
-    private takeBackScenarioGrants(): void {
+    private sellNewScenarioGrants(): void {
         const takeOut = (bag: string[], ids: readonly string[]) => {
             for (const id of ids) {
                 const at = bag.lastIndexOf(id);
@@ -11011,6 +11019,7 @@ export class Game {
             towers: this.settings.towers,
             allUnits: () => this.placement.allUnits(),
             packReady: (u) => this.canLevel(u),
+            newSaleValue: (u) => this.newSaleValue(u),
             levelCost: (u) => levelCost(u.type, this.settings.leveling),
             postCost: (type) => postPrice(this.types, type, this.settings.postedUnits),
             postTakesBuy: postedUnitsRules(this.settings.postedUnits).takesBuy,
@@ -11056,6 +11065,7 @@ export class Game {
      * paid. Walls that became gates stay selected as their gates.
      */
     private runGroupAction(id: GroupActionId): void {
+        if (id === 'sellNew') return this.sellNewSelected();
         const units = this.placement.selectionGroup;
         const step = this.groupStepsFor(units).find((s) => s.id === id);
         if (!step) return;
@@ -11078,6 +11088,41 @@ export class Game {
         }
         this.hud.refreshCosts();
         this.refreshShopHud();
+    }
+
+    /** what selling this piece, bought this round, pays back; null when it can't go (a lesson keeps what it taught to buy) */
+    private newSaleValue(unit: Unit): number | null {
+        if (this.phase !== 'build' || !this.playerCanAct || this.tutorial || this.editorMode === 'author') return null;
+        return this.dispatcher.newSaleValue(this.humanSeat, unit);
+    }
+
+    /** the touch bar's Sell: what the selection (one piece or a group) pays back */
+    private sellNewOffer(info: SelectionInfo | null): number | null {
+        const group = this.placement.selectionGroup;
+        if (group.length < 2) return info?.sellNew ?? null;
+        const values = group.map((u) => this.newSaleValue(u)).filter((v): v is number => v !== null);
+        return values.length > 0 ? values.reduce((a, b) => a + b, 0) : null;
+    }
+
+    /** Delete / the Sell tile: what is selected and was bought this round goes off the board again, all paid back */
+    private sellNewSelected(): void {
+        const group = this.placement.selectionGroup;
+        const picked = group.length > 0 ? [...group] : this.placement.selectedUnit ? [this.placement.selectedUnit] : [];
+        const gone = picked.filter((u) => this.newSaleValue(u) !== null);
+        if (gone.length === 0) return;
+        // one riding the cursor goes back to its spot first
+        this.placement.deselect();
+        const batch = gone.length > 1 ? { batch: this.dispatcher.length + 1 } : {};
+        for (const u of gone) this.dispatchPlayer({ kind: 'sellUnit', team: 'player', unitId: u.id, ...batch });
+        // what is left of the selection stays selected; after an archer, the building it stood on
+        const live = this.placement.allUnits();
+        const rest = picked.filter((u) => live.includes(u));
+        const host = picked.length === 1 ? live.find((u) => u.id === picked[0]!.hostUnitId) : undefined;
+        if (rest.length > 0) this.placement.setSelectionGroup(rest);
+        else if (host) this.placement.selectUnit(host);
+        this.hud.refreshCosts();
+        this.refreshShopHud();
+        this.syncTacticVisuals();
     }
 
     private undoLast(): void {
@@ -13882,6 +13927,7 @@ export class Game {
             levelScaleOf: (unit, kind, level, innateOnly) => this.levelScaleOf(unit, kind, level, innateOnly),
             levelUpInfo: (u, lv) => this.levelUpInfo(u, lv),
             levelPostedInfo: (host) => this.levelSumOf(this.levelablePostedOn(host)) ?? undefined,
+            newSaleValue: (u) => this.newSaleValue(u),
             intelTechOwned: (u) => this.intelTechOwned(u),
             intelBuildingSeat: (u, seat) => this.intelBuildingSeat(u, seat),
             ownerName: (team, seat) => this.ownerName(team, seat),
@@ -13984,6 +14030,7 @@ export class Game {
             levelUp: lvl?.ready ? { cost: lvl.cost, affordable: lvl.affordable } : null,
             levelAll: lvl?.ready && lvl.all ? lvl.all : null,
             levelPosted: (build && buildInfo?.levelPosted) || null,
+            sellNew: build && !this.armedTactic ? this.sellNewOffer(buildInfo) : null,
             // Compact bar owns Level / Upgrade; the Unit sheet hides those tiles there
             upgrade:
                 build && buildInfo?.towerUpgrade && !buildInfo.towerUpgrade.maxed

@@ -256,8 +256,13 @@ export interface BuyForgeSpellAction {
     /** must be one of THIS seat's commander's own forge spells */
     tacticId: string;
 }
-/** sells a pack for its refund — spends an ability charge (per-round) or a
- *  card-granted sell tactic (one-shot) */
+/**
+ * Sells a unit. Bought by the seat THIS round: free and any number, the whole
+ * price back (levels and upgrades on it too), its buy of the round free again,
+ * and units posted on it go the same way. Anything else (older, or granted):
+ * for its refund, spending an ability charge (per-round) or a card-granted
+ * sell tactic (one-shot). Runes go back to the bag either way.
+ */
 export interface SellUnitAction {
     kind: 'sellUnit';
     team: Team;
@@ -608,11 +613,23 @@ interface LogEntry extends LoggedAction {
     markBefore?: boolean;
     /** buyStrongholdArcher: the archer that was raised (for undo) */
     strongholdArcherUnit?: Unit;
-    /**
-     * sellUnit: the pack removed (items already returned to the bag —
-     * restored onto the pack on undo from {@link clearedPackItems})
-     */
-    clearedPackItems?: { unitId: number; items: string[]; itemRounds: number[] }[];
+    /** buy / buyStrongholdArcher / buyWallPost: what it bought was sold the same round (and paid back) */
+    soldAgain?: boolean;
+    /** sellUnit: what went, the thing itself first, then the units posted on it */
+    sold?: SoldUnit[];
+    /** sellUnit: tutor charges spent this round on what was bought this round, free again */
+    freedCharges?: LogEntry[];
+}
+
+/** one unit a sellUnit removed */
+interface SoldUnit {
+    unit: Unit;
+    /** the entry of the same round that bought it; null: older or granted, sold for a charge */
+    purchase: LogEntry | null;
+    refund: number;
+    /** its runes, back in the bag (restored onto it on undo) */
+    items: string[];
+    itemRounds: number[];
 }
 
 export interface ActionContext {
@@ -870,9 +887,54 @@ export class ActionDispatcher {
         const { round } = this.ctx.clock();
         let n = 0;
         for (const e of this.log) {
-            if (e.round === round && e.action.kind === 'buy' && e.action.typeId === type.id && this.actorSeat(e.action) === seat) n++;
+            if (e.round === round && !e.soldAgain && e.action.kind === 'buy' && e.action.typeId === type.id && this.actorSeat(e.action) === seat) n++;
         }
         return n;
+    }
+
+    /** the entry of the running round that bought `unit`; a gate: the one that bought its wall */
+    private purchaseOf(unit: Unit): LogEntry | null {
+        const { round } = this.ctx.clock();
+        let at = unit;
+        for (let i = this.log.length - 1; i >= 0; i--) {
+            const e = this.log[i]!;
+            if (e.round !== round) continue;
+            if (e.action.kind === 'makeGate' && e.unit === at) at = e.units![0]!;
+            else if (e.strongholdArcherUnit === at || (e.action.kind === 'buy' && e.unit === at)) return e;
+        }
+        return null;
+    }
+
+    /** `unit` and those posted on it as bought this round, each with its whole price; null when one wasn't */
+    private boughtParts(unit: Unit): SoldUnit[] | null {
+        const posted = this.ctx.placement.allUnits().filter((u) => u.hostUnitId === unit.id);
+        const parts: SoldUnit[] = [];
+        for (const u of [unit, ...posted.sort((a, b) => a.id - b.id)]) {
+            const purchase = this.purchaseOf(u);
+            if (!purchase) return null;
+            // (upgradePaid holds a recruit level's premium, levels, upgrades and the gate)
+            const price = purchase.action.kind === 'buy' ? this.ctx.economy.costOf(purchase.unit!.type) : purchase.paid!;
+            parts.push({ unit: u, purchase, refund: price + u.upgradePaid, items: [...u.items], itemRounds: [...u.itemAppliedRound] });
+        }
+        return parts;
+    }
+
+    /** the supply `seat` gets for selling `unit`, bought this round; null when it wasn't */
+    newSaleValue(seat: SeatId, unit: Unit): number | null {
+        if (unit.seat !== seat || unit.destroyed) return null;
+        return this.boughtParts(unit)?.reduce((sum, p) => sum + p.refund, 0) ?? null;
+    }
+
+    /** the round's buy (or extras budget) a purchase took: free again (`by` −1), or taken again (+1) */
+    private countPurchase(purchase: LogEntry, by: 1 | -1): void {
+        const deploy = this.ctx.deployState;
+        const seat = this.actorSeat(purchase.action);
+        const type = purchase.action.kind === 'buy' ? purchase.unit!.type : null;
+        if (type?.extra) {
+            deploy.extrasSpent[seat] = (deploy.extrasSpent[seat] ?? 0) + by * this.ctx.economy.costOf(type);
+        } else if (type || purchase.tookBuy !== false) {
+            deploy.used[seat] = (deploy.used[seat] ?? 0) + by;
+        }
     }
 
     /** how many more of `type` its own limit (UnitType.maxPerRound) lets the seat buy this round */
@@ -1434,45 +1496,50 @@ export class ActionDispatcher {
                 return true;
             }
             case 'sellUnit': {
-                // per-round ability charges first, then one-shot card tactics
-                const sell = this.ctx.sellState;
-                const abilityCharges = sell.owned[seat] ? this.ctx.sellSettings.maxPerRound : 0;
-                const useAbility = sell.used[seat]! < abilityCharges;
                 const unit = placement.unitById(action.unitId);
-                // own units only — same scoping as applyItem/movability. Buildings
-                // you bought (extras: Ward Stone, Fire Bolt, wall) sell like packs;
-                // the base buildings a side starts with never do
-                if (
-                    !unit ||
-                    unit.team !== action.team ||
-                    unit.seat !== seat ||
-                    (unit.type.structure && !unit.type.extra)
-                ) {
-                    return false;
+                if (!unit || unit.destroyed || unit.team !== action.team || unit.seat !== seat) return false;
+                let parts = this.boughtParts(unit);
+                if (parts) {
+                    // a tutor charge spent on it this round is free again
+                    const gone = parts;
+                    entry.freedCharges = this.log.filter(
+                        (e) => e.round === entry.round && e.usedTactic === TUTOR_ID && gone.some((p) => p.unit === e.unit),
+                    );
+                    for (const e of entry.freedCharges) e.usedTactic = undefined;
+                } else {
+                    // Buildings you bought (extras: Ward Stone, Fire Bolt, wall) sell like
+                    // packs; the base buildings a side starts with never do
+                    if (unit.type.structure && !unit.type.extra) return false;
+                    // a fixture is part of its building, not a pack you trade — and a
+                    // wall with archers posted on it stays (they would float)
+                    if (isFixture(unit) || placement.hasPosts(unit)) return false;
+                    // per-round ability charges first, then one-shot card tactics
+                    const sell = this.ctx.sellState;
+                    const abilityCharges = sell.owned[seat] ? this.ctx.sellSettings.maxPerRound : 0;
+                    if (sell.used[seat]! < abilityCharges) sell.used[seat]!++;
+                    else if (!this.consumeTacticCharge(entry, seat, SELL_UNIT_ID)) return false;
+                    // the price and every level / upgrade bought on top, at the same factor
+                    const refund = Math.round(
+                        (economy.costOf(unit.type) + unit.upgradePaid) * this.ctx.sellSettings.refundFactor,
+                    );
+                    parts = [{ unit, purchase: null, refund, items: [...unit.items], itemRounds: [...unit.itemAppliedRound] }];
                 }
-                // a fixture is part of its building, not a pack you trade — and a
-                // wall with archers posted on it stays (they would float)
-                if (isFixture(unit) || placement.hasPosts(unit)) return false;
-                if (useAbility) sell.used[seat]!++;
-                else if (!this.consumeTacticCharge(entry, seat, SELL_UNIT_ID)) {
-                    return false;
+                entry.sold = parts;
+                // the posted units first, then what carries them
+                for (const { unit: u, purchase, refund, items } of [...parts].reverse()) {
+                    const owner = purchase ? this.actorSeat(purchase.action) : seat;
+                    // Runes come back to the bag (fused or not) — selling the pack
+                    // does not destroy them.
+                    this.ctx.items[owner]!.push(...items);
+                    u.items.length = 0;
+                    u.itemAppliedRound.length = 0;
+                    placement.removeUnit(u);
+                    economy.credit(owner, refund);
+                    if (purchase) {
+                        this.countPurchase(purchase, -1);
+                        purchase.soldAgain = true;
+                    }
                 }
-                // the price and every level / upgrade bought on top, at the same factor
-                const refund = Math.round(
-                    (economy.costOf(unit.type) + unit.upgradePaid) * this.ctx.sellSettings.refundFactor,
-                );
-                // Runes come back to the bag (fused or not) — selling the pack
-                // does not destroy them.
-                const items = [...unit.items];
-                const itemRounds = [...unit.itemAppliedRound];
-                for (const itemId of items) this.ctx.items[seat]!.push(itemId);
-                unit.items.length = 0;
-                unit.itemAppliedRound.length = 0;
-                entry.clearedPackItems = [{ unitId: unit.id, items, itemRounds }];
-                entry.unit = unit;
-                entry.paid = refund;
-                placement.removeUnit(unit);
-                economy.credit(seat, refund);
                 return true;
             }
             case 'mobilizeUnit': {
@@ -2066,6 +2133,8 @@ export class ActionDispatcher {
         const { placement, economy, techTree } = this.ctx;
         const action = e.action;
         const seat = this.actorSeat(action);
+        // gone and paid back already (an ally's archer on a tower its owner sold again)
+        if (e.soldAgain) return;
         switch (action.kind) {
             case 'buy':
                 placement.discardUnit(e.unit!);
@@ -2202,26 +2271,28 @@ export class ActionDispatcher {
                 break;
             }
             case 'sellUnit': {
-                const unit = e.unit!;
-                const snap = e.clearedPackItems?.[0];
-                if (snap) {
-                    const bag = this.ctx.items[seat]!;
-                    for (let i = snap.items.length - 1; i >= 0; i--) {
-                        const id = snap.items[i]!;
+                for (const { unit, purchase, refund, items, itemRounds } of e.sold!) {
+                    const owner = purchase ? this.actorSeat(purchase.action) : seat;
+                    const bag = this.ctx.items[owner]!;
+                    for (const id of [...items].reverse()) {
                         const at = bag.lastIndexOf(id);
                         if (at >= 0) bag.splice(at, 1);
                     }
-                    unit.items.length = 0;
-                    unit.itemAppliedRound.length = 0;
-                    for (const id of snap.items) unit.items.push(id);
-                    for (const r of snap.itemRounds) unit.itemAppliedRound.push(r);
+                    unit.items.push(...items);
+                    unit.itemAppliedRound.push(...itemRounds);
+                    placement.restoreUnit(unit);
+                    economy.spend(owner, refund); // take the refund back
+                    if (purchase) {
+                        this.countPurchase(purchase, 1);
+                        purchase.soldAgain = undefined;
+                    } else if (e.usedTactic === undefined) {
+                        // a spent one-shot charge frees up when undoLast drops the log
+                        // entry (its use record IS the log entry) — only the per-round
+                        // ability counter needs rolling back by hand
+                        this.ctx.sellState.used[seat]!--;
+                    }
                 }
-                placement.restoreUnit(unit);
-                economy.spend(seat, e.paid!); // take the refund back
-                // a spent one-shot charge frees up when undoLast drops the log
-                // entry (its use record IS the log entry) — only the per-round
-                // ability counter needs rolling back by hand
-                if (e.usedTactic === undefined) this.ctx.sellState.used[seat]!--;
+                for (const c of e.freedCharges ?? []) c.usedTactic = TUTOR_ID;
                 break;
             }
             case 'buyForgeSpell': {
