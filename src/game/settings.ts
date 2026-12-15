@@ -915,8 +915,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
         attackTiers: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
         hpTiers: [0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2, 1.35],
     },
-    // the first slot is everyone's; the rest on the army boosts' ladder
-    runeWorks: { slotCosts: [0, 100, 300, 500] },
+    // the first slot is everyone's
+    runeWorks: { slotCosts: [0, 300, 600] },
     leveling: {
         statBonusPerLevel: 1,
         xpThresholdFactor: 1,
