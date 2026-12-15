@@ -24,6 +24,7 @@ import {
     type SkinnedMesh,
 } from 'three';
 import { computeCrowWingRate, type CrowWingRateInput } from './crowWingFlap';
+import { MAX_GAIT_RATIO } from './gait';
 import type { ModelAnimation } from './unitAnimated';
 
 /**
@@ -855,7 +856,7 @@ export function skinWalkRate(skin: InstancedSkinData, speed: number, scale: numb
  * Ground locomotion: walk as soon as the unit really travels — a slow shuffle in
  * a scrum included, or it glides in its idle pose — idle when it stands.
  * Playback follows the real speed: `speedRatio` is ground speed / UnitType.speed,
- * up to 2× like the mixer path, so feet keep pace with the ground.
+ * up to {@link MAX_GAIT_RATIO} like the mixer path, so feet keep pace with the ground.
  */
 export function driveGroundSkin(
     proxy: Object3D,
@@ -870,7 +871,7 @@ export function driveGroundSkin(
     const t = skinTime.value;
     const dt = Math.min(0.1, Math.max(0, t - s.lastDrive));
     s.lastDrive = t;
-    const raw = Math.min(2, input.speedRatio ?? input.moving);
+    const raw = Math.min(MAX_GAIT_RATIO, input.speedRatio ?? input.moving);
     s.speed += (raw - s.speed) * Math.min(1, (raw > s.speed ? 14 : 6) * dt);
     // a tower-debuffed unit crawls at 10% — it still walks (slowly), not glides in idle
     if (raw > 0.06) {
@@ -882,7 +883,7 @@ export function driveGroundSkin(
     }
     // legs follow the real speed all the way down (slows, debuffs); the floor only keeps a
     // near-stopped shuffle from freezing mid-stride
-    const ratio = Math.min(2, Math.max(0.05, s.speed)) * (input.rate ?? 1);
+    const ratio = Math.min(MAX_GAIT_RATIO, Math.max(0.05, s.speed)) * (input.rate ?? 1);
     // lifted into the air (Sky Lift) with a fly clip: run on air instead of walking
     const walkingOff = s.walking && s.speed > WALK_OFF_SPEED;
     if (s.walking) playInstancedSkinLoop(proxy, input.airborne && skin.clips.fly ? 'fly' : 'walk', ratio, skin, walkingOff);
@@ -891,9 +892,10 @@ export function driveGroundSkin(
 
 /**
  * Flyer locomotion from the same inputs the wing-flap shader used: grounded →
- * still idle pose, hovering → idle loop, moving → walk (flight) loop.
+ * still idle pose, hovering → idle loop, moving → walk (flight) loop. Faster than
+ * its own speed (`speedRatio` > 1) the wings beat faster too, by half as much.
  */
-export function driveFlyerSkin(proxy: Object3D, input: CrowWingRateInput, skin: InstancedSkinData): void {
+export function driveFlyerSkin(proxy: Object3D, input: CrowWingRateInput & { speedRatio?: number }, skin: InstancedSkinData): void {
     if (!proxy.userData.instancedSkin || input.dead) return;
     const s = stateOf(proxy);
     if (computeCrowWingRate(input) <= 0) {
@@ -903,7 +905,14 @@ export function driveFlyerSkin(proxy: Object3D, input: CrowWingRateInput, skin: 
     }
     const lift = Math.min(1, Math.max(input.flightLift, (input.altitude ?? 0) > 0 ? 1 : 0));
     s.walking = s.walking ? input.moving > 0.2 : input.moving > 0.4;
-    playInstancedSkinLoop(proxy, s.walking ? 'walk' : 'idle', Math.max(0.35, lift), skin);
+    // eased as on the ground: the sim steps, the wings shouldn't
+    const t = skinTime.value;
+    const dt = Math.min(0.1, Math.max(0, t - s.lastDrive));
+    s.lastDrive = t;
+    const raw = Math.min(MAX_GAIT_RATIO, input.speedRatio ?? input.moving);
+    s.speed += (raw - s.speed) * Math.min(1, 6 * dt);
+    const beat = s.walking ? 1 + Math.max(0, s.speed - 1) * 0.5 : 1;
+    playInstancedSkinLoop(proxy, s.walking ? 'walk' : 'idle', Math.max(0.35, lift) * beat, skin);
 }
 
 // ── instance attributes ───────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { MAX_GAIT_RATIO } from './gait';
 import {
     AnimationMixer,
     AnimationUtils,
@@ -810,7 +811,7 @@ export function updateAnimatedUnits(dt: number): void {
                 // Match foot cadence to actual ground speed (debuff / oil / etc.).
                 if (inst.nominalSpeed > 1e-6 && dt > 1e-8) {
                     const groundSpeed = moved / dt;
-                    const ratio = MathUtils.clamp(groundSpeed / inst.nominalSpeed, 0, 2);
+                    const ratio = MathUtils.clamp(groundSpeed / inst.nominalSpeed, 0, MAX_GAIT_RATIO);
                     // Faster speedRatio catch-up when accelerating from a standstill.
                     const catchUp = ratio > inst.speedRatio ? 14 : 8;
                     inst.speedRatio += (ratio - inst.speedRatio) * Math.min(1, catchUp * dt);

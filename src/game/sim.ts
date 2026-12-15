@@ -79,6 +79,7 @@ import {
 import { getUnitInstanceRenderer } from './unitInstances';
 import type { TypeRegistry } from './content/typeRegistry';
 import { computeCrowWingRate, crowWingDeathSplay, setCrowWingDeathSplay, setCrowWingRateOnProxy, setCrowWingRestOnProxy } from './crowWingFlap';
+import { MAX_GAIT_RATIO } from './gait';
 import { hasUnitDeathAnim, playUnitDeathAnim, playUnitFireAnim, unitDeathFallLocal } from './unitAnimated';
 import { attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHalfWidth, getUnitVisualHeight, groundConformOf, instancedSkinOf, usesWingFlapModel } from './unitModels';
 import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, iceInstancedSkin, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinTurret, skinWalkRate } from './instancedSkin';
@@ -4611,7 +4612,9 @@ export class BattleSim {
                 const last = a.gaitTime ?? timeSeconds;
                 const dt = Math.max(0, Math.min(0.1, timeSeconds - last));
                 a.gaitTime = timeSeconds;
-                a.gaitPhase = (a.gaitPhase ?? 0) + dt * 9 * cadence * moving;
+                // (quicker steps when it is faster than its own speed; the sway stays as wide)
+                const pace = moving > 0 ? Math.min(MAX_GAIT_RATIO, stepDist / nominal) : 0;
+                a.gaitPhase = (a.gaitPhase ?? 0) + dt * 9 * cadence * pace;
                 const gait = Math.sin((a.gaitPhase ?? 0) + a.index);
                 a.mesh.position.y =
                     groundY + Math.abs(gait) * 0.16 * lean * moving + recoil * 0.06;
@@ -4764,7 +4767,7 @@ export class BattleSim {
             if (a.unit.type.flying) {
                 driveFlyerSkin(
                     a.mesh,
-                    { dead, inDeployment: false, flightLift: a.unit.flightLift, altitude: a.altitude, moving },
+                    { dead, inDeployment: false, flightLift: a.unit.flightLift, altitude: a.altitude, moving, speedRatio: nominal > 1e-6 ? stepDist / nominal : 0 },
                     skin,
                 );
             } else {

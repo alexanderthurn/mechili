@@ -4,7 +4,7 @@
     "name": "Water",
     "tier": "base",
     "icon": "item-water",
-    "mods": { "speed": 1.2 },
+    "mods": { "speed": 1.1 },
     "cardCost": 0, // base runes are free on round cards
-    "description": "+20% speed.",
+    "description": "+10% speed.",
 }
