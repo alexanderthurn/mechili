@@ -11,7 +11,7 @@ import { SKIP_CARD_REWARD } from './cards';
 import type { TypeRegistry } from './content/typeRegistry';
 import type { ForgeSlot } from './forgeRecipes';
 import type { PlacementController } from './placement';
-import { nextLevelId } from './runeMix';
+import { fusedRuneId, nextLevelId } from './runeMix';
 import { seatIdsOf, type SeatDef, type SeatId } from './seats';
 import type { BuildingIntelSnapshot } from './selectionInfo';
 import type { GameSettings } from './settings';
@@ -71,6 +71,8 @@ export class HudViews {
         index: number;
         /** kept in the bag, it is this rune next round (one level higher); undefined: it stays as it is */
         risesTo?: string;
+        /** the rune in hand can be dropped on this one: they fuse (fusedRuneId) */
+        fuses?: boolean;
     }[] {
         if (!this.host.playerCanAct) return [];
         const bag = this.host.itemInventory[this.host.humanSeat]!;
@@ -84,6 +86,11 @@ export class HudViews {
                 // duplicates share an id: highlight exactly the clicked slot
                 armed: this.host.armedItem === id && this.host.armedItemIndex === index,
                 index,
+                fuses:
+                    !this.host.tutorial &&
+                    this.host.armedItem !== null &&
+                    this.host.armedItemIndex !== index &&
+                    fusedRuneId(this.host.armedItem, id) !== null,
                 risesTo: this.host.tutorial ? undefined : (nextLevelId(id) ?? undefined),
             };
         });

@@ -1511,6 +1511,12 @@ ${chatFloatStyles(u, pc, ec)}
     pointer-events: none;
     z-index: 3;
 }
+/* a finger on a rune drags it — the phone's sheet must not scroll instead (that would end the drag) */
+.mechili-sidebar.left .inv-item[data-item] { touch-action: none; }
+/* a rune in hand: those it can fuse with light up; while it is dragged the others step back */
+.mechili-sidebar.rune-dragging .inv-item[data-item]:not(.fuses) { opacity: 0.45; }
+html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0 0 12px ${u.brassLight}; }
+.mechili-sidebar .inv-item.fuses:hover { transform: scale(1.15); }
 /* a round's start: the kept runes flash and rise, then the new ones drop in
    (--news-at: how far along the show is, so a redraw doesn't start it over) */
 .mechili-sidebar .inv-item.rune-raised { overflow: visible; }

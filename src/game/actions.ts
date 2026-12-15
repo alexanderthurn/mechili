@@ -15,6 +15,7 @@ import {
     type HazardPour,
 } from './fire';
 import { itemSlotLimit } from './items';
+import { fusedRuneId } from './runeMix';
 import {
     FORGE_SLOTS_PER_PLAYER,
     forgeProductCost,
@@ -309,6 +310,13 @@ export interface SetRuneSlotAction {
     slot: number;
     itemId: string;
 }
+/** two runes of the same kind in the seat's bag become one, their levels added (see fusedRuneId) */
+export interface FuseRunesAction {
+    kind: 'fuseRunes';
+    team: Team;
+    itemId: string;
+    ontoId: string;
+}
 /** Research Center: the next tier of a permanent army-wide stat boost */
 export interface BuyBoostAction {
     kind: 'buyBoost';
@@ -486,6 +494,7 @@ type ActionVariant =
     | BuyBoostAction
     | BuyRuneSlotAction
     | SetRuneSlotAction
+    | FuseRunesAction
     | SendSupplyAction
     | ChooseCardAction
     | ApplyItemAction
@@ -1551,6 +1560,17 @@ export class ActionDispatcher {
                 picks[action.slot] = action.itemId;
                 return true;
             }
+            case 'fuseRunes': {
+                const fused = fusedRuneId(action.itemId, action.ontoId);
+                if (!fused || !this.ctx.types.rune(fused)) return false;
+                const bag = this.ctx.items[seat]!;
+                const onto = bag.indexOf(action.ontoId);
+                const from = bag.findIndex((id, i) => id === action.itemId && i !== onto);
+                if (onto < 0 || from < 0) return false;
+                bag[onto] = fused;
+                bag.splice(from, 1);
+                return true;
+            }
             case 'buyBoost': {
                 const state = this.ctx.boostState[action.boost];
                 const tier = state[seat]!;
@@ -2256,6 +2276,13 @@ export class ActionDispatcher {
             case 'setRuneSlot':
                 this.ctx.runeWorks.picks[seat]![action.slot] = e.runeBefore!;
                 break;
+            case 'fuseRunes': {
+                const bag = this.ctx.items[seat]!;
+                const i = bag.lastIndexOf(fusedRuneId(action.itemId, action.ontoId)!);
+                if (i >= 0) bag.splice(i, 1);
+                bag.push(action.ontoId, action.itemId);
+                break;
+            }
             case 'buyBoost':
                 this.ctx.boostState[action.boost][seat]!--;
                 economy.credit(seat, e.paid!);

@@ -131,6 +131,17 @@ export function nextLevelId(id: string): string | null {
 }
 
 /**
+ * Two runes of the same elements fused into one, their levels added. Null when they differ, have
+ * no level, or would pass {@link RUNE_MAX_LEVEL} (no level is ever lost).
+ */
+export function fusedRuneId(a: string, b: string): string | null {
+    const x = parseElementalId(a);
+    const y = parseElementalId(b);
+    if (!x || !y || x.elements.join('-') !== y.elements.join('-') || x.level + y.level > RUNE_MAX_LEVEL) return null;
+    return encodeElementalId(x.elements, x.level + y.level);
+}
+
+/**
  * Merge 2+ elemental oven runes:
  * 1. Same-mix inputs add levels first (cap {@link RUNE_MAX_LEVEL})
  * 2. Different mix groups → union of elements, level = min of those group totals

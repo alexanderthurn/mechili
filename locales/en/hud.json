@@ -175,6 +175,7 @@
   "runeSlotBuy": "Rune slot {{n}}",
   "runeSlotBuyDesc": "One more free rune every round, for the rest of the match.",
   "runeSlotOrder": "Buy the slot before it first.",
+  "invRuneFuse": "Drag it onto a rune of the same kind, or pick one and then the other, to fuse them: their levels add up.",
   "invRuneRises": "Kept in the bag, next round: {{next}}",
   "forgeLabel": "Forge",
   "forgeLabelFiring": "Forge · firing",

@@ -173,6 +173,7 @@
   "runeSlotBuy": "Runenplatz {{n}}",
   "runeSlotBuyDesc": "Jede Runde eine kostenlose Rune mehr, für den Rest des Spiels.",
   "runeSlotOrder": "Kaufe zuerst den Platz davor.",
+  "invRuneFuse": "Auf eine Rune der gleichen Sorte ziehen oder beide nacheinander anwählen, um sie zu verschmelzen: Die Stufen werden addiert.",
   "invRuneRises": "Bleibt sie im Beutel, nächste Runde: {{next}}",
   "forgeLabel": "Schmiede",
   "forgeLabelFiring": "Schmiede · feuert",

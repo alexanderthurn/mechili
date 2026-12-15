@@ -2169,6 +2169,7 @@ function playerActionCue(kind: string): string | null {
         case 'buyLevel':
         case 'buyLevelBatch':
         case 'applyItem':
+        case 'fuseRunes': // (the bag's own show sounds: Hud.announceRunes)
         case 'forfeitSide':
             return null;
         default:

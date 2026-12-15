@@ -33,7 +33,7 @@ import { ChatFloat, ChatLog } from './chatFloat';
 import { iconHtml, applyIcon, cssUrl, iconCss, iconMaskCss, moneyHtml, moneyIconHtml } from './iconAtlas';
 import { CardSpellTips, encodeTipRows, spellInfoFrameHtml, startCardFaceHtml } from './cardSpellTip';
 import { encodeStatRows, packTitle, unitStatRows } from './unitStats';
-import { registerHoverTipClearer } from './hoverTips';
+import { registerHoverTipClearer, clearAllHoverTips } from './hoverTips';
 import { roundCardFaceHtml } from './roundCardFace';
 import { speedKeyHint } from './speedKeys';
 import { hudStyles } from '../styles/hudStyles';
@@ -656,6 +656,8 @@ export class Hud {
         startX: number;
         startY: number;
         moved: boolean;
+        /** a rune (not a spell) */
+        rune: boolean;
     } | null = null;
     /** press-drag a this-deploy rune off a pack details slot */
     private unequipDrag: {
@@ -681,8 +683,14 @@ export class Hud {
         }
         this.onInventoryDragMove?.(e.clientX, e.clientY);
         // panel empty slots light up while hovering during a press-drag
-        const under = this.elementUnderDrag(e.clientX, e.clientY);
-        this.setPanelItemDropReady(!!under?.closest?.('.item-sq.empty'));
+        // (the tip of the rune picked up would cover its neighbours)
+        if (this.invDrag.moved) clearAllHoverTips();
+        const under = this.bagRuneAt(e.clientX, e.clientY) ?? this.elementUnderDrag(e.clientX, e.clientY);
+        this.setPanelItemDropReady(!!under?.closest?.('.item-sq.empty, .inv-item.fuses'));
+        // the runes it can fuse with light up while it is dragged
+        this.inventoryEl.classList.toggle('rune-dragging', this.invDrag.moved);
+        // phone: the bag's sheet makes way once the rune leaves it
+        if (this.phoneTab === 'tactics' && !this.clientOverPlayerInventory(e.clientX, e.clientY)) this.setPhoneTab(null);
     };
 
     private readonly onInvDragEnd = (e: PointerEvent) => {
@@ -691,8 +699,16 @@ export class Hud {
         const drag = this.invDrag;
         this.clearInvDragListeners();
         this.invDrag = null;
-        const target = this.elementUnderDrag(e.clientX, e.clientY);
+        const target = this.bagRuneAt(e.clientX, e.clientY) ?? this.elementUnderDrag(e.clientX, e.clientY);
         this.setPanelItemDropReady(false);
+        this.inventoryEl.classList.remove('rune-dragging');
+        // the system took the touch away (a call, a gesture): the rune goes back, dropped nowhere
+        if (e.type === 'pointercancel' && drag.rune) {
+            this.onCancelInventoryArm?.();
+            return;
+        }
+        // a tap picked it up: the board is next
+        if (!drag.moved && this.phoneTab === 'tactics') this.setPhoneTab(null);
         this.onInventoryDragEnd?.({
             clientX: e.clientX,
             clientY: e.clientY,
@@ -737,6 +753,17 @@ export class Hud {
         if (drag.kind === 'forge') this.onRemoveForge?.(drag.slot, drag.itemId);
         else this.onRemoveItem?.(drag.unitId, drag.itemId, drag.slot);
     };
+
+    /** the rune of my bag at this point (a few pixels of slack), whatever floats above it */
+    private bagRuneAt(clientX: number, clientY: number): HTMLElement | null {
+        const slack = 5;
+        for (const el of this.inventoryEl.querySelectorAll<HTMLElement>('.inv-item[data-item]')) {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0) continue;
+            if (clientX >= r.left - slack && clientX <= r.right + slack && clientY >= r.top - slack && clientY <= r.bottom + slack) return el;
+        }
+        return null;
+    }
 
     /** hit-test under the cursor, ignoring the floating rune/spell ghost */
     private elementUnderDrag(clientX: number, clientY: number): Element | null {
@@ -819,7 +846,7 @@ export class Hud {
         }
     };
 
-    private beginInvDrag(_btn: HTMLElement, e: PointerEvent): void {
+    private beginInvDrag(btn: HTMLElement, e: PointerEvent): void {
         this.clearUnequipDragListeners();
         this.unequipDrag = null;
         this.clearUnequipGhost();
@@ -829,6 +856,7 @@ export class Hud {
             startX: e.clientX,
             startY: e.clientY,
             moved: false,
+            rune: btn.dataset.item !== undefined,
         };
         // window capture — survives inventory strip re-render when the item arms
         window.addEventListener('pointermove', this.onInvDragMove, true);
@@ -1274,7 +1302,7 @@ export class Hud {
                 e.preventDefault();
                 this.beginInvDrag(itemBtn, e);
                 this.onArmItem?.(itemBtn.dataset.item, Number(itemBtn.dataset.index ?? -1));
-                this.setPhoneTab(null);
+                // (the phone's sheet stays until the drag leaves it: the rune may go onto another one)
                 return;
             }
             // placed / cancel badge: left-click clears (same as right-click)
@@ -1344,7 +1372,14 @@ export class Hud {
         this.attachLongPress(this.panel, '.item-sq[data-spell-tip]', (tile) =>
             this.showRuneHoverTip(tile),
         );
-        this.attachLongPress(this.inventoryEl, '.inv-item', (btn) => {
+        this.attachLongPress(this.inventoryEl, '.inv-item', (pressed) => {
+            if (this.invDrag?.moved) return; // being dragged, not asked about
+            // picking a rune up redraws the strip: its tile as it stands now
+            const { item, index } = pressed.dataset;
+            const btn =
+                !pressed.isConnected && item
+                    ? (this.inventoryEl.querySelector<HTMLElement>(`.inv-item[data-item="${item}"][data-index="${index}"]`) ?? pressed)
+                    : pressed;
             const routeId = btn.dataset.routeId;
             if (routeId && btn.dataset.tactic) {
                 this.onResetPlacedTactic?.(btn.dataset.tactic, Number(routeId));
@@ -2165,14 +2200,14 @@ export class Hud {
     /**
      * A round began: my runes at these places in the bag rose a level, and those from `newFrom`
      * on (of `total`) just arrived. Shown once, as soon as the bag is in sight (a card pick may
-     * cover it, on a phone it sits in a closed tab).
+     * cover it, on a phone it sits in a closed tab). Also after two were fused: "+" the levels it got.
      */
-    announceRunes(raised: readonly number[], newFrom: number, total: number): void {
-        this.runeNews = raised.length > 0 || total > newFrom ? { raised: new Set(raised), newFrom, total, startedAt: null } : null;
+    announceRunes(raised: readonly number[], newFrom: number, total: number, plus = 1): void {
+        this.runeNews = raised.length > 0 || total > newFrom ? { raised: new Set(raised), newFrom, total, plus, startedAt: null } : null;
         this.lastInventoryKey = '';
     }
 
-    private runeNews: { raised: ReadonlySet<number>; newFrom: number; total: number; startedAt: number | null } | null = null;
+    private runeNews: { raised: ReadonlySet<number>; newFrom: number; total: number; plus: number; startedAt: number | null } | null = null;
 
     /** starts and ends the {@link announceRunes} show; true while it plays */
     private stepRuneNews(count: number): boolean {
@@ -2199,7 +2234,7 @@ export class Hud {
 
     /** the left-edge strip of unequipped items (one square each); empty list hides it */
     setInventory(
-        items: readonly { id: string; icon: string; name: string; armed: boolean; index: number; risesTo?: string }[],
+        items: readonly { id: string; icon: string; name: string; armed: boolean; index: number; risesTo?: string; fuses?: boolean }[],
         tactics: readonly {
             id: string;
             icon: string;
@@ -2245,7 +2280,7 @@ export class Hud {
                           defaultValue:
                               `Press and drag onto a pack (or click to pick up, then click a pack). ` +
                               `Free ${DISPLAY.item} slot required.`,
-                      }) + (next ? `\n${t('hud:invRuneRises', { next: itemDescription(next.id, next.description, next.mods), defaultValue: 'Kept in the bag, next round: {{next}}' })}` : '');
+                      }) + (next ? `\n${t('hud:invRuneFuse', { defaultValue: 'Drag it onto a rune of the same kind to fuse them: their levels add up.' })}\n${t('hud:invRuneRises', { next: itemDescription(next.id, next.description, next.mods), defaultValue: 'Kept in the bag, next round: {{next}}' })}` : '');
                       const tip =
                           def
                               ? ` data-spell-tip="1" data-rune-id="${escapeAttr(i.id)}" data-ttitle="${escapeAttr(itemName(i.id, def.name))}" ` +
@@ -2254,11 +2289,11 @@ export class Hud {
                               : ` title="${escapeAttr(`${itemName(i.id, i.name)}\n${extra}`)}"`;
                       const lvl = this.runeLevelMark(i.id);
                       return (
-                          `<button class="inv-item${i.armed ? ' armed' : ''}${lvl.badge ? ' rune-leveled' : ''}${raised ? ' rune-raised' : ''}${arrived ? ' rune-new' : ''}" ` +
+                          `<button class="inv-item${i.armed ? ' armed' : ''}${lvl.badge ? ' rune-leveled' : ''}${raised ? ' rune-raised' : ''}${i.fuses ? ' fuses' : ''}${arrived ? ' rune-new' : ''}" ` +
                           (lvl.borderStyle || news ? `style="${newsStyle}${lvl.borderStyle}" ` : '') +
                           `data-item="${i.id}" data-index="${i.index}"${tip}>` +
                           `${iconHtml(i.icon)}${lvl.badge}` +
-                          (raised ? `<span class="rune-plus" aria-hidden="true">+1</span>` : '') +
+                          (raised ? `<span class="rune-plus" aria-hidden="true">+${news!.plus}</span>` : '') +
                           `</button>`
                       );
                   })

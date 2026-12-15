@@ -145,7 +145,7 @@ import { MeteorFx, GREAT_METEOR_FALL_SEC } from './meteorFx';
 import { StrongholdCollapseFx } from './strongholdCollapseFx';
 import { TowerDebuffFx } from './towerDebuffFx';
 import { itemSlotLimit } from './items';
-import { nextLevelId, parseElementalId, RUNE_MAX_LEVEL } from './runeMix';
+import { fusedRuneId, nextLevelId, parseElementalId, RUNE_MAX_LEVEL } from './runeMix';
 import { BASE_ANCHORS, BattleMap, CELL, fireLiveUniform, type GroundBenchFeature, groundHeightAt, mulberry32, registerOuterHeight, simGroundSupportAt, worldHeightAt } from './map';
 import { OilVisuals } from './oilVisuals';
 import { inputMode, noteGamepadActivity, onInputModeChange, touchFirstDevice } from './inputCapabilities';
@@ -1006,6 +1006,8 @@ export class Game {
     private armedItem: string | null = null;
     /** which inventory slot is armed — duplicates share an id, the highlight must not */
     private armedItemIndex: number | null = null;
+    /** the running press is on the rune already in hand */
+    private armedItemPressed = false;
     /** the tactic currently being placed on the map */
     private armedTactic: string | null = null;
     private armedTacticIndex: number | null = null;
@@ -2948,10 +2950,15 @@ export class Game {
         };
         this.hud.onArmItem = (itemId, index) => {
             if (!this.playerCanAct || this.armedTactic) return;
-            // press the armed slot again to disarm; another slot re-arms there
-            if (this.armedItem === itemId && this.armedItemIndex === index) {
+            // press the armed slot again to disarm (once released: it may be dragged off instead);
+            // one of the same kind fuses with it; any other slot re-arms there
+            this.armedItemPressed = this.armedItem === itemId && this.armedItemIndex === index;
+            if (this.armedItemPressed) return;
+            if (this.armedItem && !this.tutorial && fusedRuneId(this.armedItem, itemId)) {
+                const held = this.armedItem;
                 this.armedItem = null;
                 this.armedItemIndex = null;
+                this.fuseRunes(held, itemId);
             } else {
                 audio.playUi('ui_click');
                 this.armedItem = itemId;
@@ -3011,8 +3018,19 @@ export class Game {
                 }
                 return;
             }
-            // press-drag release: drop on details panel or 3D pack
+            // press-drag release: drop on another rune, the details panel or a 3D pack
             if (moved) {
+                // back over the bag: fuse with the rune there, or put it down — never through to the board behind
+                const onRune = target?.closest?.<HTMLElement>('.mechili-sidebar.left .inv-item[data-item]');
+                if (onRune || this.hud.clientOverPlayerInventory(clientX, clientY)) {
+                    const from = this.armedItemIndex;
+                    const itemId = this.armedItem;
+                    this.armedItem = null;
+                    this.armedItemIndex = null;
+                    const onto = Number(onRune?.dataset.index ?? -1);
+                    if (onRune && onto >= 0 && onto !== from) this.fuseRunes(itemId, onRune.dataset.item!);
+                    return;
+                }
                 const overDetails =
                     target?.closest?.('.item-sq.empty') || target?.closest?.('.mechili-panel');
                 if (overDetails) {
@@ -3038,7 +3056,11 @@ export class Game {
                 this.armedItemIndex = null;
                 return;
             }
-            // short click: stay armed for the existing click-to-place flow
+            // short click: stay armed for the existing click-to-place flow — or put it down again
+            if (this.armedItemPressed) {
+                this.armedItem = null;
+                this.armedItemIndex = null;
+            }
         };
         this.hud.onArmTactic = (tacticId, index) => {
             if (!this.playerCanAct) return;
@@ -10172,6 +10194,16 @@ export class Game {
         const local = this.placement.clientToLocal(clientX, clientY);
         this.placement.setPointerFromClient(clientX, clientY);
         this.handleTacticGroundClick(local.x, local.y);
+    }
+
+    /** drops one rune of my bag on another: the same kind becomes one, levels added */
+    private fuseRunes(itemId: string, ontoId: string): void {
+        const fused = fusedRuneId(itemId, ontoId);
+        if (!fused || !this.playerCanAct || this.tutorial) return;
+        const bag = this.itemInventory[this.humanSeat]!;
+        if (!this.dispatchPlayer({ kind: 'fuseRunes', team: 'player', itemId, ontoId })) return;
+        // the one it landed on (its place shifts when the other lay before it: any equal one looks the same)
+        this.hud.announceRunes([bag.indexOf(fused)], bag.length, bag.length, parseElementalId(itemId)!.level);
     }
 
     /** equips an inventory item onto a pack (dispatch + feedback burst) */
