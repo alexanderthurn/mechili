@@ -4097,11 +4097,16 @@ export class Hud {
     /** the rune works: a round slot each (a click turns it to the next rune), then the empty ones still to buy, with their price */
     private renderRuneWorks(works: SelectionInfo['runeWorks']): string {
         if (!works) return '';
+        // what the rune does (+X % …), before how the slot works
+        const effect = (id: string) => {
+            const def = this.types.rune(id);
+            return def ? `${itemDescription(id, def.description, def.mods)}\n` : '';
+        };
         const tiles: ActionTile[] = works.slots.map((rune, i) => ({
             data: `data-runeslot="${i}" data-runenext="${escapeAttr(works.nextRune[rune.id] ?? rune.id)}"`,
             icon: rune.icon,
             title: t('hud:runeSlot', { n: i + 1, rune: rune.name, defaultValue: 'Slot {{n}}: {{rune}}' }),
-            desc: t('hud:runeSlotDesc', {
+            desc: effect(rune.id) + t('hud:runeSlotDesc', {
                 defaultValue: 'Makes this rune every round; it is in your bag at the next deployment, for free. Click for the next rune.',
             }),
             state: works.editable ? 'buy' : 'locked',

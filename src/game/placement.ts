@@ -2660,6 +2660,13 @@ export class PlacementController {
         return colorForUnit(unit.team, unit.team === 'horde' ? false : isSecondarySeat(this.roster, unit.seat)).hex;
     }
 
+    /** how much wider a building stands than at level 1, at the level this player knows of */
+    private plateGrowth(unit: Unit): number {
+        if (!unit.type.structure) return 1;
+        const level = this.isFogged(unit) ? (this.intelOf(unit)?.level ?? 1) : unit.level;
+        return unit.visualMeshScale(level) / unit.visualMeshScale(1);
+    }
+
     private placeFootprintPlate(
         mesh: Mesh,
         material: MeshBasicMaterial,
@@ -2681,10 +2688,16 @@ export class PlacementController {
         const edge = framed ? 1 : animated ? 0.96 + 0.04 * pulse : 0.94;
         // tessellated per tile on the same lattice as the ground mesh, then
         // draped over the relief — so it hugs the terrain and units occlude it
-        const fpKey = `${fp.cols}x${fp.rows}`;
+        // a levelled building outgrows its tiles and would stand on its whole plate: that grows along
+        const grown = owner ? this.plateGrowth(owner) : 1;
+        const fpKey = `${fp.cols}x${fp.rows}x${grown}`;
         if (mesh.userData.fpKey !== fpKey) {
             mesh.geometry.dispose();
-            const geo = new PlaneGeometry(fp.cols * CELL, fp.rows * CELL, fp.cols * 2, fp.rows * 2);
+            // whole tiles more on each side (they stay on the lattice), cut to size below
+            const more = 2 * Math.ceil((Math.max(fp.cols, fp.rows) * (grown - 1)) / 2);
+            const cols = fp.cols + more;
+            const rows = fp.rows + more;
+            const geo = new PlaneGeometry(cols * CELL, rows * CELL, cols * 2, rows * 2);
             geo.rotateX(-Math.PI / 2);
             mesh.geometry = geo;
             mesh.userData.fpKey = fpKey;
@@ -2703,8 +2716,9 @@ export class PlacementController {
         // offset on the material keeps it on top. Only the rim moves inward for the inset — the
         // old uniform scale slid every vertex off the lattice, and on a slope the plate's
         // triangles cut through the ground's, flickering in a fine 2x2 pattern.
-        const halfX = (fp.cols * CELL) / 2;
-        const halfZ = (fp.rows * CELL) / 2;
+        const halfX = (fp.cols * CELL * grown) / 2;
+        const halfZ = (fp.rows * CELL * grown) / 2;
+        const uv = mesh.geometry.attributes.uv!;
         // the grass lies down under the plates, so they read (see takeGroundPlates)
         if (!onBuilding) this.groundPlates.push({ x: center.x, z: center.z, halfX, halfZ });
         const insetX = halfX * (1 - edge);
@@ -2714,13 +2728,16 @@ export class PlacementController {
                 pos.setY(i, 0); // stone pad, not relief
                 continue;
             }
-            const gx = lattice[i * 2]!;
-            const gz = lattice[i * 2 + 1]!;
+            // (a grown plate's outer tiles: what lies past its edge folds onto it)
+            const gx = Math.max(-halfX, Math.min(halfX, lattice[i * 2]!));
+            const gz = Math.max(-halfZ, Math.min(halfZ, lattice[i * 2 + 1]!));
+            if (grown !== 1) uv.setXY(i, gx / (2 * halfX) + 0.5, 0.5 - gz / (2 * halfZ));
             const lx = Math.abs(gx) >= halfX - 1e-3 ? gx - Math.sign(gx) * insetX : gx;
             const lz = Math.abs(gz) >= halfZ - 1e-3 ? gz - Math.sign(gz) * insetZ : gz;
             pos.setXYZ(i, lx, this.map.heightAt(center.x + lx, center.z + lz) - anchorY, lz);
         }
         pos.needsUpdate = true;
+        if (grown !== 1) uv.needsUpdate = true;
         // a hair over the pad so the battlement floor doesn't z-fight it away; the archer still covers it
         mesh.position.set(center.x, (onBuilding ? 0.12 : y + 0.04) + anchorY, center.z);
         mesh.scale.set(1, 1, 1);
@@ -2729,7 +2746,7 @@ export class PlacementController {
         if (framed) {
             material.opacity = framed.opacity;
             framed.time.value = timeSeconds;
-            framed.size.value.set(fp.cols * CELL * edge, fp.rows * CELL * edge);
+            framed.size.value.set(2 * halfX * edge, 2 * halfZ * edge);
             if (!framed.fixedRim) framed.rim.value.setHex(this.ownerHex(owner ?? null));
             // the wave says "you can move this": not under enemies, the horde or locked packs
             // (no owner: a new pack riding the cursor, the editor's plate)
