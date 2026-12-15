@@ -1033,6 +1033,11 @@ export class PlacementController {
             const cell = { col: col!, row: row! };
             if (this.zoneCell(team, cell)) out.push(cell);
         }
+        for (const key of this.extraCellKeys(isTower, null, [...moving])) {
+            const [col, row] = key.split(':').map(Number);
+            const cell = { col: col!, row: row! };
+            if (this.zoneCell(team, cell)) out.push(cell);
+        }
         return out;
     }
 
@@ -2030,6 +2035,8 @@ export class PlacementController {
         if (!group.every((u): u is Unit => !!u)) return false;
         const packs = new Set<string>();
         const wallKeys = new Set<string>();
+        /** (these may share their tiles with walls) */
+        const towers = new Set<string>();
         const walls: WallTiles[] = [];
         for (const [i, turn] of turns.entries()) {
             const u = group[i]!;
@@ -2039,15 +2046,16 @@ export class PlacementController {
                 if (!this.wallOverlapOk(u.type, cells, u, group, walls)) return false;
                 walls.push(wallTiles(cells));
                 for (const c of cells) wallKeys.add(cellKey(c));
-            } else if (!u.type.extra) {
+            } else if (!u.type.extra || isTower(u.type)) {
                 // (the group left itself out above: no two packs of it on one tile)
                 for (const c of cells) {
                     if (packs.has(cellKey(c))) return false;
                     packs.add(cellKey(c));
+                    if (isTower(u.type)) towers.add(cellKey(c));
                 }
             }
         }
-        return ![...packs].some((key) => wallKeys.has(key));
+        return ![...packs].some((key) => wallKeys.has(key) && !towers.has(key));
     }
 
     /** Turns several units at once, each onto its anchor — all or none (dispatcher-only). */
@@ -2663,8 +2671,7 @@ export class PlacementController {
     /** how much wider a building stands than at level 1, at the level this player knows of */
     private plateGrowth(unit: Unit): number {
         if (!unit.type.structure) return 1;
-        const level = this.isFogged(unit) ? (this.intelOf(unit)?.level ?? 1) : unit.level;
-        return unit.visualMeshScale(level) / unit.visualMeshScale(1);
+        return unit.visualMeshScale(this.shownLevel(unit)) / unit.visualMeshScale(1);
     }
 
     private placeFootprintPlate(
@@ -2958,8 +2965,18 @@ export class PlacementController {
         return unit.pinnedY ?? unit.seatYAt(world.x, world.z);
     }
 
+    /** the level this player knows of (an enemy's hidden upgrade stays hidden) */
+    private shownLevel(unit: Unit): number {
+        return this.isFogged(unit) ? (this.intelOf(unit)?.level ?? 1) : unit.level;
+    }
+
+    /** the model's height as it stands there: buildings grow with their level */
+    private shownMeshTop(unit: Unit): number {
+        return getUnitVisualHeight(unit.shownModelId) * unit.visualHeightScale(this.shownLevel(unit));
+    }
+
     private statusStripY(unit: Unit, world: Vector3): number {
-        const meshTop = getUnitVisualHeight(unit.shownModelId) * unit.type.meshScale;
+        const meshTop = this.shownMeshTop(unit);
         // sprite is centered; lift by half its size so the disc sits above the mesh
         return (
             this.feetY(unit, world) +
@@ -3184,7 +3201,7 @@ export class PlacementController {
                 }
                 const bob = Math.sin(timeSeconds * 3 + seed) * 0.2;
                 const hasStrip = this.statusStripCount(unit) > 0;
-                const meshTop = getUnitVisualHeight(unit.shownModelId) * unit.type.meshScale;
+                const meshTop = this.shownMeshTop(unit);
                 const top = hasStrip
                     ? this.statusStripY(unit, world) + 2.4
                     : this.feetY(unit, world) + meshTop + 0.8;
@@ -3887,8 +3904,9 @@ export class PlacementController {
      * Whether `type` may stand on `cell`, given what already stands there
      * (`self` and any of `group` moving along don't count):
      * - a wall needs ground no pack stands on, but may cross buildings and walls
-     * - other extras (Ward Stone, Fire Bolt) overlap anything
-     * - a pack needs a free tile that no wall runs over
+     * - the tower needs a free tile, but may stand on walls
+     * - other extras (Ward Stone, Fire Bolt) overlap anything but a tower
+     * - a pack needs a free tile that no wall runs over and no tower stands on
      * Zones are the caller's (deployCellOk).
      */
     private cellFree(type: UnitType, cell: Cell, self: Unit | null, group: readonly Unit[] = []): boolean {
@@ -3901,9 +3919,10 @@ export class PlacementController {
         const holder = this.occupied.get(key);
         const mine = holder === undefined || holder === self || group.includes(holder);
         if (type.wall) return mine || !!holder!.type.structure;
-        if (type.extra) return true;
-        if (!mine) return false;
-        return type.structure || !this.wallCellKeys(self, group).has(key);
+        if (isTower(type)) return mine && !this.extraCellKeys((t) => !t.wall, self, group).has(key);
+        if (!type.extra && !mine) return false;
+        if (this.extraCellKeys(isTower, self, group).has(key)) return false;
+        return !!type.extra || !!type.structure || !this.extraCellKeys((t) => !!t.wall, self, group).has(key);
     }
 
     /**
@@ -4014,11 +4033,11 @@ export class PlacementController {
         this.moatPreview = { key, group };
     }
 
-    /** the tiles my-or-their walls cover (not `self` / `group`, which are moving) */
-    private wallCellKeys(self: Unit | null, group: readonly Unit[]): Set<string> {
+    /** the tiles these board extras cover, my own or theirs (not `self` / `group`, which are moving) */
+    private extraCellKeys(which: (type: UnitType) => boolean, self: Unit | null, group: readonly Unit[]): Set<string> {
         const keys = new Set<string>();
         for (const u of this.units) {
-            if (!u.type.wall || u.destroyed || u === self || group.includes(u)) continue;
+            if (!u.type.extra || !which(u.type) || u.destroyed || u === self || group.includes(u)) continue;
             for (const c of this.coveredCells(this.footprintOf(u.type, u.rotated), u.cell) ?? []) keys.add(cellKey(c));
         }
         return keys;
@@ -4686,6 +4705,11 @@ const SIDES = [
     { col: 0, row: -1 },
     { col: 0, row: 1 },
 ] as const;
+
+/** the bought tower: an extra that takes its ground like a building (walls may run into it) */
+function isTower(type: UnitType): boolean {
+    return !!type.extra && !!type.garrison;
+}
 
 /** whether two walls share a tile or touch side by side */
 function wallsMeet(a: WallTiles, b: WallTiles): boolean {
