@@ -1511,6 +1511,41 @@ ${chatFloatStyles(u, pc, ec)}
     pointer-events: none;
     z-index: 3;
 }
+/* a round's start: the kept runes flash and rise, then the new ones drop in
+   (--news-at: how far along the show is, so a redraw doesn't start it over) */
+.mechili-sidebar .inv-item.rune-raised { overflow: visible; }
+.mechili-sidebar .inv-item.rune-raised { animation: rune-raised 1.3s ease-out var(--news-at, 0ms) both; }
+.mechili-sidebar .inv-item.rune-raised .rune-lvl { animation: rune-lvl-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) calc(var(--news-at, 0ms) + 250ms) both; }
+.mechili-sidebar .inv-item.rune-new { animation: rune-new 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) calc(var(--news-at, 0ms) + 1100ms) both; }
+.mechili-sidebar .inv-item .rune-plus {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    font-size: 17px;
+    font-weight: 900;
+    color: #ffe08a;
+    text-shadow: 0 1px 3px #000, 0 0 6px #000;
+    pointer-events: none;
+    z-index: 4;
+    animation: rune-plus 1.5s ease-out calc(var(--news-at, 0ms) + 250ms) both;
+}
+@keyframes rune-raised {
+    0%, 100% { filter: none; }
+    25% { filter: brightness(1.7) drop-shadow(0 0 9px ${u.brassLight}); }
+}
+@keyframes rune-lvl-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes rune-new { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes rune-plus {
+    0% { opacity: 0; transform: translate(-50%, 4px); }
+    20%, 65% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -26px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mechili-sidebar .inv-item.rune-raised,
+    .mechili-sidebar .inv-item.rune-raised .rune-lvl,
+    .mechili-sidebar .inv-item.rune-new { animation: none; }
+    .mechili-sidebar .inv-item .rune-plus { animation: none; top: -12px; transform: translateX(-50%); }
+}
 .mechili-sidebar .inv-item .inv-cd.wait {
     color: ${u.brassLight};
 }
@@ -2085,8 +2120,12 @@ ${chatFloatStyles(u, pc, ec)}
     justify-content: center;
     margin-top: 8px;
 }
-.mechili-cards .c-runes { display: flex; justify-content: center; gap: 5px; margin: 2px 0; }
-.mechili-cards .c-rune-ico { width: 28px; height: 28px; }
+/* always at the card's bottom edge, however long the text above */
+.mechili-cards .c-spells-runes { margin-top: auto; }
+.mechili-cards .c-spells-runes:empty { display: none; }
+/* a commander's spells and, below, its runes: the runes sit in the gaps between the spells (3 over 2).
+   Circles of 40 with 8 between: rows 42 apart leave the same 8 on the slant */
+.mechili-cards .c-spells-runes .c-forge-spells + .c-forge-spells { margin-top: 2px; }
 .mechili-cards .c-forge-spell-hit {
     display: inline-flex;
     cursor: help;

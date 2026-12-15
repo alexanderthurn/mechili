@@ -173,7 +173,7 @@
   "runeSlotBuy": "Runenplatz {{n}}",
   "runeSlotBuyDesc": "Jede Runde eine kostenlose Rune mehr, für den Rest des Spiels.",
   "runeSlotOrder": "Kaufe zuerst den Platz davor.",
-  "invRuneRises": "Bleibt sie im Beutel, ist sie nächste Runde eine Stufe höher.",
+  "invRuneRises": "Bleibt sie im Beutel, nächste Runde: {{next}}",
   "forgeLabel": "Schmiede",
   "forgeLabelFiring": "Schmiede · feuert",
   "forgeLabelReady": "Schmiede · bereit",

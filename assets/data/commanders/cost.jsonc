@@ -7,7 +7,7 @@
     "units": ["dwarf", "dwarf", "dwarf", "crowRider"],
     "unitsLabel": "3× Dwarves · 1× Crow Riders",
     "startingHp": 3470,
-    "starterRunes": ["earth", "wind", "wind"],
+    "starterRunes": ["wind", "wind"],
     "forgeSpells": ["oilSpill", "poisonCloud", "dragonAttack"],
     "effects": { "unitStatsBonus": -0.12, "incomePerRound": 100 },
     "description": "All units −12% attack and HP, but +100 supply every round.",

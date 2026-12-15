@@ -4938,9 +4938,12 @@ export class Game {
         this.techIntelSnapshot = this.techTree.snapshotOwned();
         this.buildingIntelSnapshot = this.captureBuildingIntelSnapshot();
         // burn AFTER intel capture so the enemy fog still shows last round's oven
-        this.levelKeptRunes();
+        const raised = this.levelKeptRunes();
+        const kept = this.itemInventory[this.humanSeat]!.length;
         this.burnForges();
         this.deliverRunes();
+        // (a resume or a replay rebuilding itself has nothing to show)
+        if (!this.hydrating && !this.watching) this.hud.announceRunes(raised, kept, this.itemInventory[this.humanSeat]!.length);
         this.tutorial?.onBuildPhase(this.round);
 
         // replay applies every action from the log — only run live AI when not rebuilding
@@ -10265,12 +10268,20 @@ export class Game {
      * Start of deploy: a rune still in the bag from last round is one level
      * higher (the same elements; advanced runes have no levels). Before the new
      * ones arrive. Never in the action log, so it runs while hydrating too.
+     * Returns the places in my own bag that rose.
      */
-    private levelKeptRunes(): void {
-        if (this.round <= 1 || this.tutorial) return;
-        for (const bag of this.itemInventory) {
-            for (let i = 0; i < bag.length; i++) bag[i] = nextLevelId(bag[i]!) ?? bag[i]!;
-        }
+    private levelKeptRunes(): number[] {
+        const mine: number[] = [];
+        if (this.round <= 1 || this.tutorial) return mine;
+        this.itemInventory.forEach((bag, seat) => {
+            for (let i = 0; i < bag.length; i++) {
+                const next = nextLevelId(bag[i]!);
+                if (!next) continue;
+                bag[i] = next;
+                if (seat === this.humanSeat) mine.push(i);
+            }
+        });
+        return mine;
     }
 
     /**
@@ -10297,6 +10308,28 @@ export class Game {
     }
 
     /**
+     * The seats a building works for: a side's shared Stronghold / Tent serves every seat of the
+     * side that has no such building of its own (team modes: one per side, the first seat's).
+     */
+    private seatsServedBy(unit: Unit, ability: 'forgeSpells' | 'runeWorks'): SeatId[] {
+        if (unit.team === 'horde') return [unit.seat];
+        const units = this.placement.allUnits();
+        return seatIdsOf(this.seats, unit.team).filter(
+            (seat) =>
+                seat === unit.seat ||
+                !units.some((o) => o.seat === seat && o.team === unit.team && !o.destroyed && hasAbility(o.type, ability)),
+        );
+    }
+
+    /** the runes in the making at this Stronghold, delivered at the next deployment (see {@link deliverRunes}) */
+    private runesInTheMaking(unit: Unit): string[] {
+        if (this.tutorial || unit.destroyed || unit.team === 'horde' || !hasAbility(unit.type, 'runeWorks')) return [];
+        return this.seatsServedBy(unit, 'runeWorks').flatMap((seat) =>
+            (this.runeWorks.picks[seat] ?? []).slice(0, this.runeWorks.slots[seat] ?? 0),
+        );
+    }
+
+    /**
      * The commander spells charging at this Stronghold (bought this round, usable
      * next), as icons — only what the viewer may know: the other side's purchase
      * stays hidden through the deployment it was made in, like any purchase.
@@ -10304,19 +10337,7 @@ export class Game {
     private spellForgingIcons(unit: Unit): string[] {
         if (!hasAbility(unit.type, 'forgeSpells') || unit.destroyed) return [];
         if (this.phase === 'build' && this.placement.isIntelFogged(unit)) return [];
-        // a side's shared Stronghold / Tent forges for every seat of the side that
-        // has no spell building of its own (team modes: one per side, the first seat's)
-        const units = this.placement.allUnits();
-        const seats =
-            unit.team === 'horde'
-                ? [unit.seat]
-                : seatIdsOf(this.seats, unit.team).filter(
-                      (seat) =>
-                          seat === unit.seat ||
-                          !units.some(
-                              (o) => o.seat === seat && o.team === unit.team && !o.destroyed && hasAbility(o.type, 'forgeSpells'),
-                          ),
-                  );
+        const seats = this.seatsServedBy(unit, 'forgeSpells');
         const icons: string[] = [];
         for (const tactic of this.types.tactics) {
             let n = 0;
@@ -10327,9 +10348,9 @@ export class Game {
     }
 
     /**
-     * World strip over the Stronghold: the commander spells charging there (in the
-     * battle too, that is when the other side first sees them), then the oven's
-     * predicted bake product (deploy only; battle = sparks).
+     * World strip over the Stronghold: the runes in the making and the commander spells
+     * charging there (in the battle too, that is when the other side first sees them), then
+     * the oven's predicted bake product (deploy only; battle = sparks).
      */
     private forgeWorldBadges(
         unit: Unit,
@@ -10341,9 +10362,12 @@ export class Game {
     } | null {
         const charging = this.spellForgingIcons(unit);
         const product = this.forgeProductBadge(unit);
-        if (charging.length === 0) return product;
+        // (the other side's choice stays hidden through the deployment, like its spells)
+        const hidden = this.phase === 'build' && this.placement.isIntelFogged(unit);
+        const runes = (hidden ? [] : this.runesInTheMaking(unit)).flatMap((id) => this.types.rune(id)?.icon ?? []);
+        if (charging.length === 0 && runes.length === 0) return product;
         return {
-            runes: [],
+            runes,
             spellIcon: null,
             spellIcons: product?.spellIcon ? [...charging, product.spellIcon] : charging,
             productItemId: product?.productItemId ?? null,
@@ -10414,8 +10438,8 @@ export class Game {
     }
 
     /**
-     * Chimney sparks while an oven holds runes (denser when a recipe will bake).
-     * Respects intel fog so enemy oven state isn't leaked.
+     * Chimney sparks while a Stronghold makes runes, or its oven holds a recipe that will bake.
+     * Respects intel fog so enemy oven state isn't leaked (that it makes runes at all is no secret).
      */
     private updateForgeFx(dt: number): void {
         const targets: { unit: Unit; mode: ReturnType<typeof forgeGlowMode> }[] = [];
@@ -10435,7 +10459,7 @@ export class Game {
             const willBake = !!resolveForge(this.types, oven, this.teamForgePool(team)).product;
             targets.push({
                 unit,
-                mode: forgeGlowMode(willBake),
+                mode: forgeGlowMode(willBake || this.runesInTheMaking(unit).length > 0),
             });
         }
         this.forgeFx.update(dt, this.time, targets, this.scene);

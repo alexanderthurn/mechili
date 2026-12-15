@@ -7,7 +7,7 @@
     "units": ["goblin", "goblin", "goblin", "archer", "archer"],
     "unitsLabel": "3× Goblins · 2× Archers",
     "startingHp": 4000,
-    "starterRunes": ["fire", "earth", "earth"],
+    "starterRunes": ["fire", "earth"],
     "tactics": ["tutor"],
     "tacticsRound": 1,
     "forgeSpells": ["fireSpill", "storm", "meteorShower"],

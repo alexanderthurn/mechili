@@ -7,7 +7,7 @@
     "units": ["dwarf", "dwarf", "dwarf", "hammerer", "hammerer"],
     "unitsLabel": "3× Dwarves · 2× Hammerers",
     "startingHp": 3870,
-    "starterRunes": ["fire", "fire", "earth"],
+    "starterRunes": ["fire", "earth"],
     "forgeSpells": ["spawnDwarves", "poisonCloud", "meteorShower"],
     "effects": { "flankSpawnMult": 0.5 },
     "description": "First-time flank spawns take half the time.",

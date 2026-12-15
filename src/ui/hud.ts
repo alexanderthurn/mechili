@@ -122,6 +122,9 @@ interface ActionTile {
     on?: boolean;
 }
 
+/** how long the bag shows its raised and new runes at a round's start (hudStyles' rune-raised / rune-new) */
+const RUNE_NEWS_MS = 2400;
+
 /** one step the group panel offers (see groupActions.ts): count pieces, the whole price */
 export interface GroupTileInfo {
     id: 'level' | 'gate' | 'archers' | 'walkway';
@@ -2159,9 +2162,44 @@ export class Hud {
         this.phoneUndoEl.style.display = visible ? '' : 'none';
     }
 
+    /**
+     * A round began: my runes at these places in the bag rose a level, and those from `newFrom`
+     * on (of `total`) just arrived. Shown once, as soon as the bag is in sight (a card pick may
+     * cover it, on a phone it sits in a closed tab).
+     */
+    announceRunes(raised: readonly number[], newFrom: number, total: number): void {
+        this.runeNews = raised.length > 0 || total > newFrom ? { raised: new Set(raised), newFrom, total, startedAt: null } : null;
+        this.lastInventoryKey = '';
+    }
+
+    private runeNews: { raised: ReadonlySet<number>; newFrom: number; total: number; startedAt: number | null } | null = null;
+
+    /** starts and ends the {@link announceRunes} show; true while it plays */
+    private stepRuneNews(count: number): boolean {
+        const news = this.runeNews;
+        if (!news || count === 0) return false;
+        const now = performance.now();
+        // one of them was used, or it is over: the plain bag again
+        if (count < news.total || (news.startedAt !== null && now - news.startedAt > RUNE_NEWS_MS)) {
+            this.runeNews = null;
+            this.lastInventoryKey = '';
+            return false;
+        }
+        if (news.startedAt === null) {
+            // (not there yet: the bag was empty until now — it shows with this very draw)
+            const hidden = this.inventoryEl.style.display !== 'none' && this.inventoryEl.getClientRects().length === 0;
+            if (this.cardOverlay !== null || this.inventoryCollapsed || hidden) return false;
+            if (getComputedStyle(this.inventoryEl).visibility === 'hidden') return false;
+            news.startedAt = now;
+            this.lastInventoryKey = '';
+            if (news.raised.size > 0) audio.playUi('levelup');
+        }
+        return true;
+    }
+
     /** the left-edge strip of unequipped items (one square each); empty list hides it */
     setInventory(
-        items: readonly { id: string; icon: string; name: string; armed: boolean; index: number; rises?: boolean }[],
+        items: readonly { id: string; icon: string; name: string; armed: boolean; index: number; risesTo?: string }[],
         tactics: readonly {
             id: string;
             icon: string;
@@ -2180,9 +2218,13 @@ export class Hud {
             index: number;
         }[] = [],
     ): void {
+        const showNews = this.stepRuneNews(items.length);
         const key = JSON.stringify({ items, tactics });
         if (key === this.lastInventoryKey) return;
         this.lastInventoryKey = key;
+        const news = showNews ? this.runeNews : null;
+        // (a redraw half way through goes on where it was)
+        const newsStyle = news ? `--news-at:${Math.round(news.startedAt! - performance.now())}ms;` : '';
         this.lastBagItemIds = items.map((i) => i.id);
         this.refreshForgeRecipesHover();
         const visible = items.length > 0 || tactics.length > 0;
@@ -2195,12 +2237,15 @@ export class Hud {
               items
                   .map((i) => {
                       const def = this.types.rune(i.id);
+                      const next = i.risesTo ? this.types.rune(i.risesTo) : null;
+                      const raised = !!news?.raised.has(i.index);
+                      const arrived = !!news && i.index >= news.newFrom;
                       const extra = t('hud:invItemUse', {
                           item: DISPLAY.item,
                           defaultValue:
                               `Press and drag onto a pack (or click to pick up, then click a pack). ` +
                               `Free ${DISPLAY.item} slot required.`,
-                      }) + (i.rises ? `\n${t('hud:invRuneRises', { defaultValue: 'Kept in the bag, it is one level higher next round.' })}` : '');
+                      }) + (next ? `\n${t('hud:invRuneRises', { next: itemDescription(next.id, next.description, next.mods), defaultValue: 'Kept in the bag, next round: {{next}}' })}` : '');
                       const tip =
                           def
                               ? ` data-spell-tip="1" data-rune-id="${escapeAttr(i.id)}" data-ttitle="${escapeAttr(itemName(i.id, def.name))}" ` +
@@ -2209,10 +2254,12 @@ export class Hud {
                               : ` title="${escapeAttr(`${itemName(i.id, i.name)}\n${extra}`)}"`;
                       const lvl = this.runeLevelMark(i.id);
                       return (
-                          `<button class="inv-item${i.armed ? ' armed' : ''}${lvl.badge ? ' rune-leveled' : ''}" ` +
-                          (lvl.borderStyle ? `style="${lvl.borderStyle}" ` : '') +
+                          `<button class="inv-item${i.armed ? ' armed' : ''}${lvl.badge ? ' rune-leveled' : ''}${raised ? ' rune-raised' : ''}${arrived ? ' rune-new' : ''}" ` +
+                          (lvl.borderStyle || news ? `style="${newsStyle}${lvl.borderStyle}" ` : '') +
                           `data-item="${i.id}" data-index="${i.index}"${tip}>` +
-                          `${iconHtml(i.icon)}${lvl.badge}</button>`
+                          `${iconHtml(i.icon)}${lvl.badge}` +
+                          (raised ? `<span class="rune-plus" aria-hidden="true">+1</span>` : '') +
+                          `</button>`
                       );
                   })
                   .join('')

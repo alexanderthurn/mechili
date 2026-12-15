@@ -150,10 +150,10 @@ export function startCardForgeSpellsHtml(c: StartCard): string {
         .join('')}</div>`;
 }
 
-/** The runes a commander brings, one icon each (with tip data attrs). */
+/** The runes a commander brings, a row like the spells' (with tip data attrs). */
 function startCardRunesHtml(c: StartCard): string {
     if (!c.starterRunes?.length) return '';
-    return `<div class="c-runes">${c.starterRunes
+    return `<div class="c-forge-spells">${c.starterRunes
         .map((id) => {
             const rune = BASE_TYPES.rune(id);
             if (!rune) return '';
@@ -162,7 +162,7 @@ function startCardRunesHtml(c: StartCard): string {
                 `data-ttitle="${escapeAttr(itemName(id, rune.name))}" ` +
                 `data-tdesc="${escapeAttr(itemDescription(id, rune.description, rune.mods))}" ` +
                 `data-ticon="${escapeAttr(rune.icon)}">` +
-                `${iconHtml(rune.icon, 'c-rune-ico')}</span>`
+                `${iconHtml(rune.icon, 'c-forge-spell-ico')}</span>`
             );
         })
         .join('')}</div>`;
@@ -175,9 +175,8 @@ export function startCardFaceHtml(c: StartCard): string {
         `<div class="c-title">${escapeHtml(commanderTitle(c.id, c.title))}</div>` +
         `<div class="c-units">${escapeHtml(commanderUnitsLabel(c.id, c.unitsLabel))}</div>` +
         `<div class="c-hp">♥ ${c.startingHp} ${escapeHtml(t('hud:hp'))}</div>` +
-        startCardRunesHtml(c) +
         `<div class="c-desc">${escapeHtml(commanderDescription(c.id, c.description))}</div>` +
-        startCardForgeSpellsHtml(c)
+        `<div class="c-spells-runes">${startCardForgeSpellsHtml(c)}${startCardRunesHtml(c)}</div>`
     );
 }
 

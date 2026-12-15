@@ -175,7 +175,7 @@
   "runeSlotBuy": "Rune slot {{n}}",
   "runeSlotBuyDesc": "One more free rune every round, for the rest of the match.",
   "runeSlotOrder": "Buy the slot before it first.",
-  "invRuneRises": "Kept in the bag, it is one level higher next round.",
+  "invRuneRises": "Kept in the bag, next round: {{next}}",
   "forgeLabel": "Forge",
   "forgeLabelFiring": "Forge · firing",
   "forgeLabelReady": "Forge · ready",

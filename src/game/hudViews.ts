@@ -69,8 +69,8 @@ export class HudViews {
         name: string;
         armed: boolean;
         index: number;
-        /** kept in the bag, it is a level higher next round */
-        rises: boolean;
+        /** kept in the bag, it is this rune next round (one level higher); undefined: it stays as it is */
+        risesTo?: string;
     }[] {
         if (!this.host.playerCanAct) return [];
         const bag = this.host.itemInventory[this.host.humanSeat]!;
@@ -84,7 +84,7 @@ export class HudViews {
                 // duplicates share an id: highlight exactly the clicked slot
                 armed: this.host.armedItem === id && this.host.armedItemIndex === index,
                 index,
-                rises: !this.host.tutorial && nextLevelId(id) !== null,
+                risesTo: this.host.tutorial ? undefined : (nextLevelId(id) ?? undefined),
             };
         });
     }

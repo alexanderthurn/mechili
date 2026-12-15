@@ -2823,7 +2823,7 @@ export class PlacementController {
                 placeItemSlotStrip(unit, world, dropStrip);
                 continue;
             }
-            // forge product badge is deploy-only (battle shows chimney sparks instead)
+            // runes in the making and charging spells also show in battle, the oven's product only while deploying
             const forge = this.forgeStatusVisible ? this.forgeStatusIcons?.(unit) : null;
             if (forge) {
                 const productId = forge.productItemId ?? null;
