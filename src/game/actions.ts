@@ -116,6 +116,19 @@ export interface MoveGroupAction {
     dc: number;
     dr: number;
 }
+/** one unit's turn, set outright, and the anchor it stands on with it */
+export interface UnitTurn {
+    unitId: number;
+    anchor: Cell;
+    rotated: boolean;
+    flipped: boolean;
+}
+/** several packs turned at once, each on its own spot (all or none) */
+export interface RotateGroupAction {
+    kind: 'rotateGroup';
+    team: Team;
+    turns: UnitTurn[];
+}
 export interface RotateAction {
     kind: 'rotate';
     team: Team;
@@ -425,6 +438,7 @@ type ActionVariant =
     | BuyRuneAction
     | MoveAction
     | MoveGroupAction
+    | RotateGroupAction
     | RotateAction
     | BuyTechAction
     | BuyLevelAction
@@ -527,6 +541,8 @@ interface LogEntry extends LoggedAction {
     from?: Cell;
     /** rotate: the turn it had before (a wall's four turns don't undo by turning again) */
     turnFrom?: { rotated: boolean; flipped: boolean };
+    /** rotateGroup: where each stood, and its turn */
+    turnsFrom?: UnitTurn[];
     /** buyLevel: banked XP before the purchase */
     xpBefore?: number;
     /** buyLevelBatch: per-unit paid + xp snapshot (successful levels only) */
@@ -812,6 +828,22 @@ export class ActionDispatcher {
         );
     }
 
+    /** how many of `type` the seat bought this round (from the log: undo and replay need no state) */
+    boughtThisRound(seat: SeatId, type: UnitType): number {
+        const { round } = this.ctx.clock();
+        let n = 0;
+        for (const e of this.log) {
+            if (e.round === round && e.action.kind === 'buy' && e.action.typeId === type.id && this.actorSeat(e.action) === seat) n++;
+        }
+        return n;
+    }
+
+    /** how many more of `type` its own limit (UnitType.maxPerRound) lets the seat buy this round */
+    buysLeft(seat: SeatId, type: UnitType): number {
+        if (type.maxPerRound === undefined || this.ctx.editorSandbox === true) return Infinity;
+        return Math.max(0, type.maxPerRound - this.boughtThisRound(seat, type));
+    }
+
     /** true when `seat` has revertible actions in `round` (drives the undo button) */
     canUndo(round: number, seat: SeatId): boolean {
         return this.log.some(
@@ -1014,6 +1046,7 @@ export class ActionDispatcher {
                 ) {
                     return false;
                 }
+                if (this.buysLeft(seat, type) <= 0) return false;
                 if (
                     !sandbox &&
                     type.extra &&
@@ -1070,6 +1103,13 @@ export class ActionDispatcher {
                 );
                 if (!valid) return false;
                 return placement.moveUnits(units as Unit[], action.dc, action.dr);
+            }
+            case 'rotateGroup': {
+                const units = action.turns.map((turn) => placement.unitById(turn.unitId));
+                if (units.length === 0 || new Set(units).size !== units.length) return false;
+                if (!units.every((u) => !!u && u.team === action.team && u.seat === seat && placement.canReposition(u))) return false;
+                entry.turnsFrom = units.map((u) => ({ unitId: u!.id, anchor: { ...u!.cell }, rotated: u!.rotated, flipped: u!.flipped }));
+                return placement.turnUnits(action.turns);
             }
             case 'rotate': {
                 const unit = placement.unitById(action.unitId);
@@ -1988,6 +2028,9 @@ export class ActionDispatcher {
                     -action.dc,
                     -action.dr,
                 );
+                break;
+            case 'rotateGroup':
+                placement.turnUnits(e.turnsFrom!);
                 break;
             case 'rotate':
                 placement.rotateUnit(placement.unitById(action.unitId)!, e.from, e.turnFrom);

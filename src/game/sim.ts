@@ -2302,11 +2302,13 @@ export class BattleSim {
         // Keep closing through the windup (and while still shy of contact) so
         // a lunging smash reads as a slide instead of a hard stop. Opt-in per
         // unit: `meleePress` omitted (1) means plant at contact and swing.
-        const press = a.unit.type.meleePress ?? 1;
+        const pressOn = !!a.unit.type.trample?.pressOn && this.canTrample(a, target);
+        const press = pressOn ? 0 : a.unit.type.meleePress ?? 1;
         const sliding =
-            press < 1 &&
-            (a.meleePendingDamage > 0 ||
-                tDist > reach * Math.min(1, press + MELEE_PRESS_BAND));
+            pressOn ||
+            (press < 1 &&
+                (a.meleePendingDamage > 0 ||
+                    tDist > reach * Math.min(1, press + MELEE_PRESS_BAND)));
         if (sliding) {
             this.steerToward(
                 a,
@@ -5753,12 +5755,18 @@ export class BattleSim {
         return cap;
     }
 
-    /** {@link UnitType.trample}: at speed, and `t` is small enough to ride down */
-    private ridesDown(a: Actor, t: Actor, stats: ResolvedStats, dt: number): boolean {
+    /** {@link UnitType.trample}: `t` is small enough for it to ride down */
+    private canTrample(a: Actor, t: Actor): boolean {
         const tr = a.unit.type.trample;
         if (!tr || a.altitude > 0 || a.ride) return false;
         const tt = t.unit.type;
-        if (t.altitude > 0 || t.ride || tt.structure || tt.flying || tt.collisionRadius > tr.maxRadius || t.unit.hostUnitId != null) return false;
+        return !(t.altitude > 0 || t.ride || tt.structure || tt.flying || tt.collisionRadius > tr.maxRadius || t.unit.hostUnitId != null);
+    }
+
+    /** {@link canTrample}, and at speed */
+    private ridesDown(a: Actor, t: Actor, stats: ResolvedStats, dt: number): boolean {
+        const tr = a.unit.type.trample;
+        if (!tr || !this.canTrample(a, t)) return false;
         return hypot(a.mvX, a.mvZ) / Math.max(dt, 1e-6) >= (tr.minSpeedFrac ?? 0.6) * stats.speed;
     }
 
@@ -5908,6 +5916,8 @@ export class BattleSim {
             if (b === a || !b.alive || (b.altitude > 0) !== (a.altitude > 0)) continue;
             if ((a.crawlY !== undefined || b.crawlY !== undefined) && Math.abs(a.footY - b.footY) > CRAWL_REACH_Y) continue;
             if (a.unit.type.freeFlight || b.unit.type.freeFlight) continue; // ghost pierce
+            // a trampler that presses on makes no room for what it rides down
+            if (a.unit.type.trample?.pressOn && actorTeam(b) !== actorTeam(a) && this.canTrample(a, b)) continue;
             const sx = a.x - b.x;
             const sz = a.z - b.z;
             const sd = hypot(sx, sz);

@@ -266,6 +266,10 @@
           "type": "boolean",
           "description": "When `false`, players and the AI cannot buy or unlock this type from the shop. Omit or `true` = eligible (still subject to unlock / extras). Horde-only units set this false; a type may be both shop and horde."
         },
+        "maxPerRound": {
+          "type": "number",
+          "description": "How many of it a seat may buy each round, on top of every other limit. Omit = no own limit."
+        },
         "secret": {
           "type": "boolean",
           "description": "When `true`, a special unit: a normal shop unit, except that the unlock dialog leaves it out, the AI never unlocks or buys it, and Shift+U skips it — until the player presses the cheat Shift+P (single player and multiplayer) (SECRET_UNITS_CHEAT). Then it is unlockable like any other unit for the rest of the match."
@@ -1009,6 +1013,9 @@
             "recover": {
               "type": "number"
             },
+            "pressOn": {
+              "type": "boolean"
+            },
             "reach": {
               "type": "number"
             },
@@ -1023,7 +1030,7 @@
             "maxRadius"
           ],
           "additionalProperties": false,
-          "description": "Rides small enemies down (the knight's horse, the oliphant's feet): while it moves at `minSpeedFrac` of its speed or more, ground enemies no bigger than `maxRadius` (collisionRadius) in the strip before its chest die under it, flattened — own units and anything bigger are left alone. Each one costs it `slowPerVictim` of its speed, won back over `recover` seconds, so it ploughs a few deep into a crowd and then stalls and fights. The strip, in world units from its centre: out to `reach` ahead, `depth` back from there, `halfWidth` each side (defaults from its collisionRadius)."
+          "description": "Rides small enemies down (the knight's horse, the oliphant's feet): while it moves at `minSpeedFrac` of its speed or more, ground enemies no bigger than `maxRadius` (collisionRadius) in the strip before its chest die under it, flattened — own units and anything bigger are left alone. Each one costs it `slowPerVictim` of its speed, won back over `recover` seconds, so it ploughs a few deep into a crowd and then stalls and fights. The strip, in world units from its centre: out to `reach` ahead, `depth` back from there, `halfWidth` each side (defaults from its collisionRadius). With `pressOn` it never stops to fight the small ones: brought to a halt, it walks on into them while it strikes, and is back at speed."
         },
         "splashScar": {
           "type": "boolean",

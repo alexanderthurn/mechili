@@ -95,6 +95,8 @@ export interface WallMeet {
     corner?: number;
     /** the walkway stops this far inward from the tile's centre, against the tower there */
     walkStop?: number;
+    /** which way along the wall is out at this end (default: away from its middle) */
+    out?: 1 | -1;
     /** its front thins to level 1's there (WALL_THICK): a tower that can't get wider stands there */
     thin?: boolean;
 }
@@ -296,7 +298,7 @@ export function drapeWall(
                 // a joined end: the sections stop at the shared tile's centre, so the two
                 // walls butt together there instead of overlapping (no flicker, no open end)
                 for (const m of meets) {
-                    const out = alongZ ? Math.sign(m.z - originZ) : Math.sign(m.x - originX);
+                    const out = m.out ?? (alongZ ? Math.sign(m.z - originZ) : Math.sign(m.x - originX));
                     const past = alongZ ? (_v.z - m.z) * out : (_v.x - m.x) * out;
                     // a walkway at a corner: on to the other's edge (its last planks a little
                     // wider), or only up to it
@@ -373,8 +375,14 @@ export function drapeWall(
                 const merlon = ly!.merlons?.[mi];
                 const own = merlon && n >= merlon.from;
                 let size = WALL_ROUGH.towerIn;
+                /** its merlon stands beyond where the wall is cut off (a preview still being drawn): flat, unseen */
+                let gone = false;
                 if (own) {
                     _c.set(merlon.x, 0, merlon.z).applyMatrix4(_m);
+                    for (const m of meets) if (m.out && (alongZ ? _c.z - m.z : _c.x - m.x) * m.out > 0) gone = true;
+                }
+                if (own && gone) dy -= Math.max(0, (by - anchor) * scaleY);
+                else if (own) {
                     const rnd = (use: number) => placeRandom(_c.x, _c.z, use);
                     const up = Math.max(0, (by - anchor) * scaleY);
                     const high =
@@ -396,7 +404,7 @@ export function drapeWall(
                     clamped = true;
                 }
                 // the top of a merlon or tower: each point (the same for all faces meeting there) its own way in
-                if (y > rough.from && (own || !section)) {
+                if (y > rough.from && !gone && (own || !section)) {
                     const h = latticeHash(
                         Math.round(_c.x * 4) * 4099 + Math.round((base[i]! / rough.H) * 300),
                         Math.round((y / rough.H) * 300),

@@ -152,6 +152,8 @@
   "speedTitle": "Kampfgeschwindigkeit – Klicken: schneller, Rechtsklick: langsamer",
   "speedTitleKeys": "Kampfgeschwindigkeit – Klicken: schneller, Rechtsklick: langsamer; {{keys}}",
   "speedTitleKeysPause": "Kampfgeschwindigkeit – Klick: schneller, Rechtsklick: langsamer; {{keys}} (1 = {{pause}})",
+  "levelPosted": "Besatzung aufwerten ({{n}})",
+  "levelPostedDesc": "Eine Stufe für jede Einheit hier oben, die genug EP dafür hat.",
   "levelUpAll": "Alle Stufen aufwerten",
   "allyReadyTitle": "Dein Verbündeter ist bereit – er wartet auf dich.",
   "enemyAbilities": "Fähigkeiten des Gegners",

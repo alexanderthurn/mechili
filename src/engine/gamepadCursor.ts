@@ -69,6 +69,8 @@ export class GamepadCursor {
     /** set to false to ignore stick/button input (match intro) */
     enabled = true;
     onCancel: (() => void) | null = null;
+    /** B while A is held: drops what the hold is doing (a line of walls); true when there was something */
+    onCancelHold: (() => boolean) | null = null;
     onRotate: (() => void) | null = null;
     onMenu: (() => void) | null = null;
     /** real stick/button activity (drives the live input-mode switch) */
@@ -329,10 +331,11 @@ export class GamepadCursor {
             else this.pressDown(rect); // A: hold for drag-select
         } else if (!aDown && this.prev[0]) this.releasePointer(rect);
         if (edge(1)) {
+            const dropped = this.pointerDown && (this.onCancelHold?.() ?? false);
             if (this.pointerDown) this.releasePointer(rect);
             // B leaves the focus first; with none, it cancels
             if (this.focused) this.setFocus(null);
-            else this.onCancel?.();
+            else if (!dropped) this.onCancel?.();
         }
         // Y held: end the deployment, once per hold (its glyph fills up meanwhile)
         if (pressed[3] === true) {

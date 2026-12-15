@@ -90,6 +90,8 @@ const BODY_LOOK_BONES = [
     'Hips',
     'mixamorigHips',
 ] as const;
+/** a torso bone further off the middle than this share of the model's length is not its middle */
+const BODY_LOOK_MAX_OFF = 0.2;
 
 /**
  * World-space look-at for unit framing. Skinned mechs → torso bone (ogre club
@@ -98,6 +100,15 @@ const BODY_LOOK_BONES = [
  * would apply twice and float the camera off tents/towers).
  */
 function unitBodyLookAt(root: Object3D, box: Box3, out: Vector3): void {
+    torsoLookAt(root, box, out);
+    // a four-legged body's hips are at its rump (the oliphant): orbit its middle instead
+    const reach = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * BODY_LOOK_MAX_OFF;
+    const dx = out.x - (box.min.x + box.max.x) / 2;
+    const dz = out.z - (box.min.z + box.max.z) / 2;
+    if (Math.hypot(dx, dz) > reach) box.getCenter(out);
+}
+
+function torsoLookAt(root: Object3D, box: Box3, out: Vector3): void {
     let skinned = false;
     root.traverse((o) => {
         if ((o as SkinnedMesh).isSkinnedMesh) skinned = true;

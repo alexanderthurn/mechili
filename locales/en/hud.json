@@ -154,6 +154,8 @@
   "speedTitle": "Battle speed — click: faster, right click: slower",
   "speedTitleKeys": "Battle speed — click: faster, right click: slower; {{keys}}",
   "speedTitleKeysPause": "Battle speed — click: faster, right click: slower; {{keys}} (1 = {{pause}})",
+  "levelPosted": "Level units on top ({{n}})",
+  "levelPostedDesc": "One level for every unit posted up here that has the XP for it.",
   "levelUpAll": "Level up all",
   "allyReadyTitle": "Your ally is ready — waiting on you",
   "enemyAbilities": "Enemy abilities",

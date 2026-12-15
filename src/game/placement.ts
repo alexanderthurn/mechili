@@ -21,7 +21,7 @@ import {
 import { carriedLadderSize, showCarriedLadder } from './crossingMesh';
 import type { CameraRig } from '../engine/cameraRig';
 import { THEME } from '../theme';
-import type { Action } from './actions';
+import type { Action, UnitTurn } from './actions';
 import { getUnitVisualHeight } from './unitModels';
 import { inMoat, moatRects, moatSite, type MoatSite } from './moat';
 import { inWater } from './water';
@@ -36,7 +36,7 @@ import { hasAbility, isFixture, nextWallTurn, STRONGHOLD_ARCHER_FOV_HALF, Unit, 
 import { classicSeats, isSecondarySeat, primarySeatOf, seatLane, type SeatDef, type SeatId } from './seats';
 import { effectiveTargets, effectiveFlying } from './tech';
 import { forEachPickSphere, rayMeshT, raySphereT } from './pick';
-import { drawIcon } from '../ui/iconAtlas';
+import { drawIcon, moneyHtml } from '../ui/iconAtlas';
 import { colorForUnit, levelTintCss } from './colors';
 import { elementalLevel } from './runeMix';
 
@@ -44,6 +44,20 @@ import { elementalLevel } from './runeMix';
 const HORDE_ID_BASE = 1_000_000;
 import { getUnitInstanceRenderer } from './unitInstances';
 import { snapWallAnchor, openWallEnds, wallEnds, WallSnapMarkers, WALL_PLACEMENT, type PlacedWall } from './wallSnap';
+import {
+    extendWallLine,
+    flippedFor,
+    sameTile,
+    sideOfWall,
+    stepToward,
+    WALL_DRAW,
+    wallLinePieces,
+    wallLineSide,
+    wallYaw,
+    type TilePoint,
+    type WallLinePiece,
+} from './wallDraw';
+import { poseWallTip, WALL_SKETCH, WallArrows } from './wallTip';
 import type { TypeRegistry } from './content/typeRegistry';
 
 /** frozen enemy intel captured at deployment-phase start */
@@ -520,6 +534,12 @@ export class PlacementController {
     dispatch: ((action: Action) => boolean) | null = null;
     /** whether the player could buy another of this extra right now (a placed wall keeps the next on the cursor) */
     canBuyAnother: ((type: UnitType) => boolean) | null = null;
+    /** how many more of this extra the player could buy right now (a drawn line of walls builds no more) */
+    buyableCount: ((type: UnitType) => number) | null = null;
+    /** an extra's own limit a round: bought so far, and the most (null: none) */
+    roundLimit: ((type: UnitType) => { used: number; max: number } | null) | null = null;
+    /** several actions from one gesture, undone together; returns how many went through */
+    dispatchBatch: ((actions: readonly Action[]) => number) | null = null;
     /** set by the game: which packs can buy their next level right now */
     levelReady: ((unit: Unit) => boolean) | null = null;
     /** set by the game: whether a pack should keep a stale upgrade arrow in the intel snapshot */
@@ -634,9 +654,20 @@ export class PlacementController {
     private pendingType: UnitType | null = null;
     /** the bought extra riding the cursor is turned 90° (R / middle click / gamepad) */
     private pendingRotated = false;
-    /** a wall on the cursor turned the other way round (see Unit.flipped) */
-    private pendingFlipped = false;
     private pendingUnit: Unit | null = null;
+    /** the tile a wall in hand was pressed on: dragging from here draws a line (see wallDraw) */
+    private wallPress: Cell | null = null;
+    /** the line of walls being drawn (null: none) */
+    private wallLine: WallLine | null = null;
+    /** R turned the fronts away from where they would look on their own: kept for the next lines */
+    private wallTurned = false;
+    /** the walls of the line built last: R still turns them, until the next one is begun */
+    private lastWallLine: { anchor: Cell; rotated: boolean }[] = [];
+    private readonly wallArrows: WallArrows;
+    /** the previews of the drawn walls, kept while a wall is in hand */
+    private readonly wallLineGhosts: Unit[] = [];
+    /** count and price of the drawn line, beside the pointer */
+    private readonly wallLineEl: HTMLDivElement;
     /**
      * First click on a movable pack only SELECTS it (info, range). A second
      * click on it (or middle-click rotate) picks it up so it rides the cursor.
@@ -740,6 +771,7 @@ export class PlacementController {
         // attack / min-range / aura rings for the selected pack (any owner)
         this.rangeMesh = createRangeRing(scene);
         this.wallMarkers = new WallSnapMarkers(scene, this.map);
+        this.wallArrows = new WallArrows(scene);
         this.fovMesh = createFovWedge(scene);
         // inner dead-zone ring (min range)
         this.minRangeMesh = createRangeRing(scene);
@@ -766,6 +798,10 @@ export class PlacementController {
         this.rectEl = document.createElement('div');
         this.rectEl.style.cssText = `position:absolute; display:none; pointer-events:none; z-index:10; border:1.5px solid ${THEME.ui.hover}; background:rgba(255, 208, 64, 0.08);`;
         (surface.parentElement ?? document.body).appendChild(this.rectEl);
+        this.wallLineEl = document.createElement('div');
+        this.wallLineEl.style.cssText =
+            'position:absolute; display:none; pointer-events:none; z-index:10; padding:3px 9px; border-radius:6px; background:rgba(20, 16, 10, 0.82); font-weight:700; font-size:15px; white-space:nowrap;';
+        (surface.parentElement ?? document.body).appendChild(this.wallLineEl);
 
         const listen = (
             type: string,
@@ -783,6 +819,12 @@ export class PlacementController {
                 return;
             }
             this.pointer = this.toLocal(e);
+            // a wall in hand: the drag draws a line of them (a right click meanwhile drops the line)
+            if (this.wallLine && this.downAt && e.pointerType === 'mouse' && (e.buttons & 2) !== 0) this.cancelWallLine();
+            if (this.wallPress && this.downAt && !this.wallLine && this.enabled && !this.inputLocked) {
+                const slop = e.pointerType === 'touch' ? 12 : 6;
+                if (Math.hypot(this.pointer.x - this.downAt.x, this.pointer.y - this.downAt.y) > slop) this.startWallLine(this.wallPress, false);
+            }
             // touch: one-finger drags pan the camera — no rubber-band select
             if (e.pointerType === 'touch' || this.externalInput) return;
             if (!this.downAt || !this.enabled || this.pendingType || this.inputLocked) return;
@@ -795,6 +837,7 @@ export class PlacementController {
                 this.activeTouches.add(e.pointerId);
                 if (this.activeTouches.size > 1) {
                     this.multiTouch = true; // second finger: camera, not aiming
+                    if (!this.wallLine?.latched) this.cancelWallLine();
                     return;
                 }
             }
@@ -802,6 +845,10 @@ export class PlacementController {
             // touch has no hover: without this, a carried ghost would sit at
             // the LAST drag position (e.g. where the previous pack was dropped)
             this.pointer = this.downAt;
+            this.wallPress =
+                this.pendingType?.wall && this.enabled && !this.inputLocked && !this.externalInput
+                    ? this.cellAt(this.downAt.x, this.downAt.y)
+                    : null;
             try {
                 if (!this.inputLocked) surface.setPointerCapture(e.pointerId);
             } catch {
@@ -810,6 +857,7 @@ export class PlacementController {
         }) as EventListener);
         listen('pointercancel', ((e: PointerEvent) => {
             this.releaseTouch(e);
+            if (!this.wallLine?.latched) this.cancelWallLine();
             this.downAt = null;
             this.hideRect();
         }) as EventListener);
@@ -843,7 +891,12 @@ export class PlacementController {
                 return;
             }
             this.pointer = up;
+            this.wallPress = null;
             if (!this.enabled || !down) return;
+            if (this.wallLine) {
+                this.finishWallLine();
+                return;
+            }
             if (wasRect) {
                 this.finishRectSelect(down, up, e.shiftKey);
                 return;
@@ -878,6 +931,8 @@ export class PlacementController {
         for (const dispose of this.disposers) dispose();
         this.disposers.length = 0;
         this.rectEl.remove();
+        this.wallLineEl.remove();
+        this.wallArrows.dispose();
     }
 
     get unitCount(): number {
@@ -1155,6 +1210,7 @@ export class PlacementController {
 
     deselect(): void {
         this.cancelPlacing();
+        this.lastWallLine = [];
         this.restoreSelectedView();
         this.selectedUnit = null;
         this.selectedGroup = [];
@@ -1176,7 +1232,6 @@ export class PlacementController {
         this.deselect();
         this.pendingType = type;
         this.pendingRotated = false;
-        this.pendingFlipped = false;
         this.pendingUnit = new Unit(type, { col: 0, row: 0 }, 'player', new Vector3(0, -9999, 0));
         // the ghost previews the facing rule (matters for far-side owners)
         this.pendingUnit.faceClosestOf(this.opponentMechPositions('player', this.pendingUnit));
@@ -1188,8 +1243,400 @@ export class PlacementController {
             getUnitInstanceRenderer()?.unregisterUnit(this.pendingUnit);
             this.scene.remove(this.pendingUnit.view);
         }
+        this.cancelWallLine();
+        this.wallLineEl.style.display = 'none';
+        for (const ghost of this.wallLineGhosts) {
+            getUnitInstanceRenderer()?.unregisterUnit(ghost);
+            this.scene.remove(ghost.view);
+        }
+        this.wallLineGhosts.length = 0;
         this.pendingType = null;
         this.pendingUnit = null;
+    }
+
+    // --- drawing a line of walls (wallDraw.ts) ---
+
+    /** where a line pressed on `press` starts: the end of one of my walls right beside it, else there */
+    private wallStart(press: Cell): { cell: Cell; joined: boolean } {
+        let cell = press;
+        let best = Infinity;
+        for (const w of this.joinableWalls(null)) {
+            for (const end of wallEnds(w.anchor, w.fp)) {
+                const reach = Math.max(Math.abs(end.col - press.col), Math.abs(end.row - press.row));
+                const d = Math.hypot(end.col - press.col, end.row - press.row);
+                if (reach > WALL_DRAW.joinReach || d >= best) continue;
+                best = d;
+                cell = end;
+            }
+        }
+        return { cell, joined: best < Infinity };
+    }
+
+    /** `latched`: begun with a click — it follows the pointer without the button, the next click builds it */
+    private startWallLine(press: Cell, latched: boolean): void {
+        const start = this.wallStart(press);
+        this.lastWallLine = [];
+        this.wallLine = {
+            nodes: [{ ...start.cell }],
+            joined: start.joined,
+            // on from a wall of mine the fronts follow that one, else as last turned (R)
+            turned: !start.joined && this.wallTurned,
+            latched,
+            key: '',
+            pieces: [],
+            side: 1,
+            shown: { full: 0, len: 0, tip: '', posed: '', at: performance.now() },
+        };
+    }
+
+    /** drops the line being drawn, nothing is built; the wall stays in hand. False when none was */
+    cancelWallLine(): boolean {
+        this.wallPress = null;
+        if (!this.wallLine) return false;
+        // the button still held does nothing more
+        this.downAt = null;
+        this.endWallLine();
+        return true;
+    }
+
+    private endWallLine(): void {
+        this.wallLine = null;
+        this.wallLineEl.style.display = 'none';
+        this.wallArrows.hide();
+        for (const ghost of this.wallLineGhosts) ghost.view.visible = false;
+    }
+
+    /** the button is let go: the drawn walls are bought, as one step for Undo */
+    private finishWallLine(): void {
+        const type = this.pendingType;
+        this.updateWallLine();
+        const pieces = this.wallLine?.pieces.filter((p) => p.state === 'ok') ?? [];
+        this.endWallLine();
+        if (!type || pieces.length === 0) return;
+        this.dispatchBatch?.(
+            pieces.map((p) => ({
+                kind: 'buy' as const,
+                team: 'player' as const,
+                typeId: type.id,
+                anchor: p.anchor,
+                rotated: p.rotated,
+                ...(p.flipped ? { flipped: true } : {}),
+            })),
+        );
+        this.lastWallLine = pieces.map((p) => ({ anchor: p.anchor, rotated: p.rotated }));
+        // the wall stays in hand while another is affordable
+        if (this.pendingType === type && !this.canBuyAnother?.(type)) this.cancelPlacing();
+    }
+
+    /** R with a wall in hand: the fronts to the other side — of the line being drawn, else of the one just built and the next */
+    private turnWallLine(): void {
+        if (this.wallLine) {
+            this.wallLine.turned = !this.wallLine.turned;
+            if (!this.wallLine.joined) this.wallTurned = this.wallLine.turned;
+            return;
+        }
+        this.wallTurned = !this.wallTurned;
+        const turns = this.lastWallLine.flatMap((p) => {
+            const u = this.standingWall(p.anchor, p.rotated);
+            if (!u || !this.isMovable(u)) return [];
+            return [{ kind: 'rotate' as const, team: 'player' as const, unitId: u.id, anchor: u.cell, turn: { rotated: u.rotated, flipped: !u.flipped } }];
+        });
+        if (turns.length > 0) this.dispatchBatch?.(turns);
+    }
+
+    /** my side's wall standing exactly there */
+    private standingWall(anchor: Cell, rotated: boolean): Unit | null {
+        return (
+            this.units.find(
+                (u) => u.type.wall && u.team === 'player' && !u.destroyed && u.rotated === rotated && u.cell.col === anchor.col && u.cell.row === anchor.row,
+            ) ?? null
+        );
+    }
+
+    /** the previews of the drawn walls that would be built — the wall joins treat them as standing */
+    wallLinePreviews(): readonly Unit[] {
+        if (!this.wallLine) return [];
+        return this.wallLineGhosts.filter((g) => g.view.visible);
+    }
+
+    /** the pointer on the ground in tiles (whole numbers are tile centres), kept on the board */
+    private pointerTile(): TilePoint | null {
+        if (!this.pointer) return null;
+        const rect = this.surface.getBoundingClientRect();
+        const g = screenToTerrain(this.rig, this.pointer.x, this.pointer.y, rect.width, rect.height);
+        if (!g) return null;
+        const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+        return {
+            col: clamp((g.x + this.map.halfW) / CELL - 0.5, this.map.cols - 1),
+            row: clamp((this.map.halfH - g.z) / CELL - 0.5, this.map.rows - 1),
+        };
+    }
+
+    /** the line on to the pointer, and what of it can be built */
+    private updateWallLine(): void {
+        const line = this.wallLine;
+        const type = this.pendingType;
+        if (!line || !type) return;
+        const at = this.pointerTile();
+        const step = Math.max(type.footprint.cols, type.footprint.rows) - 1;
+        if (at && extendWallLine(line.nodes, at, step)) this.onWallSnap?.();
+        const budget = this.buyableCount?.(type) ?? Infinity;
+        const key = `${line.nodes.map(cellKey).join()}|${line.turned}|${budget}|${this.units.length}`;
+        if (key === line.key) return;
+        line.key = key;
+
+        const drawn = wallLinePieces(line.nodes);
+        const centres = drawn.map((p) => this.wallCentre(type, p));
+        line.side = this.wallLineSideFor(line, drawn, centres);
+
+        // checked one after the other, as they are bought
+        const standing: WallTiles[] = [];
+        line.pieces = drawn.map((p, i) => {
+            const center = centres[i]!;
+            const spot = { anchor: p.anchor, rotated: p.rotated, flipped: flippedFor(p, line.side, center.z), center };
+            // drawn along a wall of mine: that one stays, the line just runs on
+            if (this.standingWall(p.anchor, p.rotated)) return { ...spot, state: 'there' as const };
+            const cells = this.coveredCells(this.footprintOf(type, p.rotated), p.anchor);
+            const fits =
+                cells !== null &&
+                standing.length < budget &&
+                cells.every((c) => this.deployCellOk('player', c, type, this.localSeat) && this.cellFree(type, c, null)) &&
+                this.wallOverlapOk(type, cells, null, [], standing);
+            if (!fits) return { ...spot, state: 'blocked' as const };
+            standing.push(wallTiles(cells));
+            return { ...spot, state: 'ok' as const };
+        });
+    }
+
+    private wallCentre(type: UnitType, p: { anchor: Cell; rotated: boolean }): Vector3 {
+        const fp = this.footprintOf(type, p.rotated);
+        return this.map.areaCenter(p.anchor, fp.cols, fp.rows);
+    }
+
+    /** which side the fronts look to: on from the wall it starts at, else away from the Stronghold; R turns it */
+    private wallLineSideFor(
+        line: { nodes: readonly Cell[]; turned: boolean },
+        drawn: readonly WallLinePiece[],
+        centres: readonly Vector3[],
+    ): 1 | -1 {
+        const start = cellKey(line.nodes[0]!);
+        const turned = (side: 1 | -1): 1 | -1 => (line.turned ? (side === 1 ? -1 : 1) : side);
+        for (const u of this.units) {
+            if (!u.type.wall || u.team !== 'player' || u.destroyed) continue;
+            const ends = wallEnds(u.cell, this.footprintOf(u.type, u.rotated));
+            const i = ends.findIndex((c) => cellKey(c) === start);
+            if (i < 0) continue;
+            const from = ends[1 - i]!;
+            const dir = { col: Math.sign(ends[i]!.col - from.col), row: Math.sign(ends[i]!.row - from.row) };
+            return turned(sideOfWall(dir, u.rotated, u.flipped, u.world.z));
+        }
+        const keep = this.units.find((u) => u.team === 'player' && u.baseAnchored && u.type.id === 'stronghold' && !u.destroyed);
+        const base = keep?.world ?? { x: 0, z: ((centres[0]?.z ?? 0) >= 0 ? 0.5 : -0.5) * this.map.halfH };
+        const closed = line.nodes.length > 2 && cellKey(line.nodes[line.nodes.length - 1]!) === start;
+        return turned(wallLineSide(drawn, centres, base, closed, CELL));
+    }
+
+    /** the first `full` pieces of the line as whole walls */
+    private poseWallLineGhosts(type: UnitType, pieces: readonly WallLineSpot[], full: number): void {
+        let n = 0;
+        for (const p of pieces.slice(0, full)) {
+            if (p.state !== 'ok') continue;
+            let ghost = this.wallLineGhosts[n];
+            if (!ghost) {
+                ghost = new Unit(type, p.anchor, 'player', p.center.clone(), p.rotated);
+                ghost.seat = this.localSeat;
+                ghost.id = -1 - n; // its own, for the wall joins
+                this.scene.add(ghost.view);
+                this.wallLineGhosts.push(ghost);
+            }
+            ghost.moveTo(p.anchor, p.center);
+            ghost.setWallTurn(p.rotated, p.flipped);
+            ghost.view.visible = true;
+            n++;
+        }
+        for (let i = n; i < this.wallLineGhosts.length; i++) this.wallLineGhosts[i]!.view.visible = false;
+    }
+
+    /** this frame's walls, plates, arrows and price tag of the drawn line */
+    private showWallLine(type: UnitType, timeSeconds: number): void {
+        this.updateWallLine();
+        const line = this.wallLine!;
+        this.growWallLine(type, line, timeSeconds);
+        let n = 0;
+        for (const p of line.pieces) {
+            if (p.state === 'there') continue;
+            const plate = this.groupPlate(n++);
+            const material = plate.material as MeshBasicMaterial;
+            setPlateStrength(material, PLATE_SELECTED);
+            this.placeFootprintPlate(
+                plate,
+                material,
+                p.center,
+                this.footprintOf(type, p.rotated),
+                p.state === 'ok' ? VALID_COLOR : INVALID_COLOR,
+                timeSeconds,
+                true,
+                0.035,
+            );
+        }
+        const built = line.pieces.filter((p) => p.state === 'ok').length;
+        this.showWallTag(type, built, built === n);
+    }
+
+    /** beside the pointer: the round's walls with the drawn ones (`3 / 5`), and what these cost */
+    private showWallTag(type: UnitType, drawn: number, allFit: boolean): void {
+        const el = this.wallLineEl;
+        if (!this.pointer) {
+            el.style.display = 'none';
+            return;
+        }
+        const limit = this.roundLimit?.(type) ?? null;
+        const count = limit ? `${limit.used + drawn} / ${limit.max}` : drawn > 0 ? `${drawn} ×` : '';
+        const html = count + (drawn > 0 ? ` &nbsp;${moneyHtml(drawn * this.economy.costOf(type))}` : '');
+        if (!html) {
+            el.style.display = 'none';
+            return;
+        }
+        if (el.dataset.html !== html) {
+            el.dataset.html = html;
+            el.innerHTML = html;
+        }
+        // gold: the round's last wall is among them
+        el.style.color = !allFit ? '#ff9a8a' : limit && limit.used + drawn >= limit.max ? '#ffd04a' : '#f2ead8';
+        el.style.left = `${this.pointer.x + 20}px`;
+        el.style.top = `${this.pointer.y - 34}px`;
+        el.style.display = 'block';
+    }
+
+    /**
+     * The shown wall grows after the pointer, tile by tile out of its first
+     * tower: the pieces it has passed stand whole, the one it is in is cut to
+     * length (the wall in hand, see wallTip) — also the stretch on to the
+     * pointer that is no whole piece yet, see-through on a faint plate as long
+     * as the piece would be.
+     */
+    private growWallLine(type: UnitType, line: WallLine, timeSeconds: number): void {
+        const { nodes, pieces, shown } = line;
+        const step = Math.max(type.footprint.cols, type.footprint.rows) - 1;
+        const now = performance.now();
+        const dt = Math.min(0.1, (now - shown.at) / 1000);
+        shown.at = now;
+
+        // what it should show: so many whole pieces, and so much of the next
+        const last = nodes[nodes.length - 1]!;
+        const before = nodes[nodes.length - 2];
+        const closed = nodes.length > 2 && sameTile(last, nodes[0]!);
+        const at = this.pointerTile();
+        const ahead = at ? stepToward(last, at, step) : { cell: last, off: 0 };
+        const reach = ahead.off < 0.3 ? 0 : Math.min(step, ahead.off);
+        const back = !!before && reach > 0 && sameTile(ahead.cell, before);
+        // (walking back, the last piece stands whole until it is taken off: till then it is built)
+        const wantFull = pieces.length;
+        const wantLen = back || closed ? 0 : reach;
+
+        let move = dt * WALL_DRAW.growSpeed * (1 + Math.abs(wantFull - shown.full));
+        if (shown.full > wantFull) {
+            shown.full = wantFull;
+            shown.len = step;
+        }
+        while (shown.full < wantFull) {
+            // (nothing grows where nothing is built)
+            const left = pieces[shown.full]!.state === 'ok' ? step - shown.len : 0;
+            if (move < left) {
+                shown.len += move;
+                move = 0;
+                break;
+            }
+            move -= left;
+            shown.full++;
+            shown.len = 0;
+        }
+        const from = nodes[shown.full]!;
+        const to = nodes[shown.full + 1] ?? ahead.cell;
+        const tip = `${cellKey(from)}>${cellKey(to)}`;
+        if (shown.full === wantFull) {
+            // turned another way: out of the tower again
+            if (shown.tip !== tip && shown.full === pieces.length && shown.len < step) shown.len = 0;
+            const d = wantLen - shown.len;
+            shown.len += Math.sign(d) * Math.min(Math.abs(d), move);
+        }
+        shown.tip = tip;
+
+        const posed = `${line.key}|${shown.full}`;
+        if (posed !== shown.posed) {
+            shown.posed = posed;
+            this.poseWallLineGhosts(type, pieces, shown.full);
+        }
+
+        this.wallArrows.begin();
+        for (const p of pieces.slice(0, shown.full)) {
+            if (p.state === 'ok') this.wallArrows.add(p.center.x, p.center.z, wallYaw(p.rotated, p.flipped, p.center.z), timeSeconds);
+        }
+        const unit = this.pendingUnit!;
+        const drawn = wallLinePieces([from, sameTile(to, from) ? { col: from.col + step, row: from.row } : to])[0]!;
+        const center = this.wallCentre(type, drawn);
+        const side = pieces.length > 0 ? line.side : this.wallLineSideFor(line, [drawn], [center]);
+        const flipped = flippedFor(drawn, side, center.z);
+        const known = pieces[shown.full];
+        // the stretch of a piece that can't be built, or where a wall stands already, shows nothing
+        const open = known ? known.state === 'ok' : !this.standingWall(drawn.anchor, drawn.rotated);
+        const length = open ? shown.len : 0;
+        const behind = pieces[shown.full - 1];
+        const startTower = behind ? behind.state === 'blocked' : !line.joined;
+        poseWallTip(unit, this.map, { anchor: drawn.anchor, rotated: drawn.rotated, flipped, from, length, startTower, sketched: !known });
+        if (known && length > 1) {
+            const k = length / step / 2;
+            const a = this.map.areaCenter(from, 1, 1);
+            const b = this.map.areaCenter(to, 1, 1);
+            this.wallArrows.add(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, wallYaw(drawn.rotated, flipped, center.z), timeSeconds);
+        }
+        this.wallArrows.end();
+        // no whole piece yet: where it would lie, faint — red where it can't be built
+        if (known || length < 0.5) return;
+        const cells = this.coveredCells(this.footprintOf(type, drawn.rotated), drawn.anchor);
+        const built = pieces.filter((p) => p.state === 'ok');
+        const fits =
+            cells !== null &&
+            built.length < (this.buyableCount?.(type) ?? Infinity) &&
+            cells.every((c) => this.deployCellOk('player', c, type, this.localSeat) && this.cellFree(type, c, null)) &&
+            this.wallOverlapOk(
+                type,
+                cells,
+                null,
+                [],
+                built.map((p) => wallTiles(this.coveredCells(this.footprintOf(type, p.rotated), p.anchor) ?? [])),
+            );
+        // (the plates are made in order: the next after the pieces')
+        const plate = this.groupPlate(pieces.filter((p) => p.state !== 'there').length);
+        const material = plate.material as MeshBasicMaterial;
+        setPlateStrength(material, PLATE_IDLE);
+        this.placeFootprintPlate(plate, material, center, this.footprintOf(type, drawn.rotated), fits ? WALL_SKETCH.color : INVALID_COLOR, timeSeconds, false, 0.035);
+    }
+
+    /** a wall in hand, no line begun: one tower on the tile under the pointer — or the ring round the end it would join */
+    private showWallStart(type: UnitType, cell: Cell, timeSeconds: number): void {
+        const start = this.wallStart(cell);
+        const ok = this.deployCellOk('player', start.cell, type, this.localSeat) && this.cellFree(type, start.cell, null);
+        poseWallTip(this.pendingUnit!, this.map, {
+            anchor: start.cell,
+            rotated: false,
+            flipped: false,
+            from: start.cell,
+            length: 0,
+            startTower: !start.joined,
+            sketched: true,
+        });
+        this.showWallTag(type, 0, true);
+        if (start.joined) this.wallMarkers.show([start.cell], start.cell, [], timeSeconds);
+        this.placeFootprintPlate(
+            this.hoverMesh,
+            this.hoverMaterial,
+            this.map.areaCenter(start.cell, 1, 1),
+            { cols: 1, rows: 1 },
+            ok ? VALID_COLOR : INVALID_COLOR,
+            timeSeconds,
+            true,
+        );
     }
 
     /** carried / selected packs ride above the grid; everything else sits on world */
@@ -1506,17 +1953,23 @@ export class PlacementController {
         if (this.pendingType && this.pendingUnit) {
             if (!this.enabled) return;
             if (this.pendingType.wall) {
-                const next = nextWallTurn(this.pendingRotated, this.pendingFlipped);
-                this.pendingRotated = next.rotated;
-                this.pendingFlipped = next.flipped;
-            } else {
-                this.pendingRotated = !this.pendingRotated;
+                this.turnWallLine();
+                return;
             }
-            this.pendingUnit.setWallTurn(this.pendingRotated, this.pendingFlipped);
+            this.pendingRotated = !this.pendingRotated;
+            this.pendingUnit.setRotated(this.pendingRotated);
             return;
         }
-        if (this.formationActive) return; // formations don't rotate
+        if (this.selectedGroup.length > 0) {
+            this.rotateGroup();
+            return;
+        }
         const unit = this.selectedUnit;
+        // the line just built, and no supply left for another wall in hand
+        if (!unit && this.enabled && this.lastWallLine.length > 0) {
+            this.turnWallLine();
+            return;
+        }
         if (!unit || unit.team === 'horde' || !this.enabled || !this.isMovable(unit)) return;
         // it rides the cursor turned — committed only when dropped (see carryTurnFrom)
         if (!this.carryingSelected) this.carryingSelected = true;
@@ -1524,6 +1977,82 @@ export class PlacementController {
         const next = unit.type.wall ? nextWallTurn(unit.rotated, unit.flipped) : { rotated: !unit.rotated, flipped: unit.flipped };
         unit.setWallTurn(next.rotated, next.flipped);
         unit.faceClosestOf(this.opponentMechPositions(unit.team, unit));
+    }
+
+    /** true when {@link rotateSelected} would turn a multi-selection: something in it can still move */
+    get groupRotatable(): boolean {
+        return this.enabled && this.selectedGroup.some((u) => this.isMovable(u));
+    }
+
+    /**
+     * A multi-selection: every member that can still move turns on its own
+     * spot, about its own middle — at once, carried or not. All or none; when a
+     * quarter turn doesn't fit, the next one that does (walls joined at a
+     * corner turn their fronts round).
+     */
+    private rotateGroup(): void {
+        if (!this.enabled) return;
+        const units = this.selectedGroup.filter((u) => this.isMovable(u));
+        for (let quarters = 1; quarters <= 3; quarters++) {
+            const turns = units.map((u): UnitTurn => {
+                let turn = { rotated: u.rotated, flipped: u.flipped };
+                for (let i = 0; i < quarters; i++) turn = u.type.wall ? nextWallTurn(turn.rotated, turn.flipped) : { rotated: !turn.rotated, flipped: turn.flipped };
+                const fp = this.footprintOf(u.type, u.rotated);
+                const middle = { col: u.cell.col + Math.floor((fp.cols - 1) / 2), row: u.cell.row + Math.floor((fp.rows - 1) / 2) };
+                return { unitId: u.id, anchor: this.centeredAnchor(u.type, turn.rotated, middle), ...turn };
+            });
+            // (packs have two turns only: after two quarters nothing has changed)
+            const changes = turns.some((turn, i) => turn.rotated !== units[i]!.rotated || turn.flipped !== units[i]!.flipped);
+            if (!changes || (quarters < 3 && !this.turnsFit(turns))) continue;
+            // (the last one goes out either way: refused, it sounds so)
+            this.dispatch?.({ kind: 'rotateGroup', team: 'player', turns });
+            return;
+        }
+    }
+
+    /** whether these units can all stand so together */
+    private turnsFit(turns: readonly UnitTurn[]): boolean {
+        const group = turns.map((turn) => this.unitById(turn.unitId));
+        if (!group.every((u): u is Unit => !!u)) return false;
+        const packs = new Set<string>();
+        const wallKeys = new Set<string>();
+        const walls: WallTiles[] = [];
+        for (const [i, turn] of turns.entries()) {
+            const u = group[i]!;
+            const cells = this.coveredCells(this.footprintOf(u.type, turn.rotated), turn.anchor);
+            if (!cells || !cells.every((c) => this.deployCellOk(u.team, c, u.type, u.seat) && this.cellFree(u.type, c, u, group))) return false;
+            if (u.type.wall) {
+                if (!this.wallOverlapOk(u.type, cells, u, group, walls)) return false;
+                walls.push(wallTiles(cells));
+                for (const c of cells) wallKeys.add(cellKey(c));
+            } else if (!u.type.extra) {
+                // (the group left itself out above: no two packs of it on one tile)
+                for (const c of cells) {
+                    if (packs.has(cellKey(c))) return false;
+                    packs.add(cellKey(c));
+                }
+            }
+        }
+        return ![...packs].some((key) => wallKeys.has(key));
+    }
+
+    /** Turns several units at once, each onto its anchor — all or none (dispatcher-only). */
+    turnUnits(turns: readonly UnitTurn[]): boolean {
+        if (!this.turnsFit(turns)) return false;
+        const units = turns.map((turn) => this.unitById(turn.unitId)!);
+        for (const u of units) this.release(u);
+        turns.forEach((turn, i) => {
+            const u = units[i]!;
+            const fp = this.footprintOf(u.type, turn.rotated);
+            u.setWallTurn(turn.rotated, turn.flipped);
+            u.moveTo(turn.anchor, this.map.areaCenter(turn.anchor, fp.cols, fp.rows));
+            if (!u.type.extra) for (const c of this.coveredCells(fp, turn.anchor)!) this.occupied.set(cellKey(c), u);
+        });
+        for (const u of units) {
+            u.faceClosestOf(this.opponentMechPositions(u.team, u));
+            this.stampSandUnder(u);
+        }
+        return true;
     }
 
     /** Rotates a pack, in place or onto `anchor` (dispatcher-only). */
@@ -3054,6 +3583,11 @@ export class PlacementController {
             }
         }
         // click-placing an extra: buy it right here (stays pending if invalid)
+        if (this.pendingType?.wall) {
+            // the line begins here (a click on it again builds it: pointerup)
+            this.startWallLine(cell, true);
+            return;
+        }
         if (this.pendingType) {
             const anchor = this.landingAnchor(this.pendingType, this.pendingRotated, cell, null).anchor;
             const done = this.dispatch?.({
@@ -3062,11 +3596,8 @@ export class PlacementController {
                 typeId: this.pendingType.id,
                 anchor,
                 rotated: this.pendingRotated,
-                ...(this.pendingFlipped ? { flipped: true } : {}),
             });
             if (!done) return;
-            // walls: the next one rides the cursor at once (same turn), while it's affordable
-            if (this.pendingType.wall && this.canBuyAnother?.(this.pendingType)) return;
             this.cancelPlacing();
             return;
         }
@@ -3316,10 +3847,11 @@ export class PlacementController {
      * (either side's; `self` / `group` are moving and don't count) — see
      * {@link wallFits}. The walls it overlaps or touches are held to the same
      * rules with it standing there: one that was fine may not turn wrong.
+     * `planned`: walls counted as standing already (the rest of a drawn line).
      */
-    private wallOverlapOk(type: UnitType, cells: readonly Cell[], self: Unit | null, group: readonly Unit[] = []): boolean {
+    private wallOverlapOk(type: UnitType, cells: readonly Cell[], self: Unit | null, group: readonly Unit[] = [], planned: readonly WallTiles[] = []): boolean {
         if (!type.wall || cells.length === 0) return true;
-        const others: WallTiles[] = [];
+        const others: WallTiles[] = [...planned];
         for (const u of this.units) {
             if (!u.type.wall || u.destroyed || u === self || group.includes(u)) continue;
             others.push(wallTiles(this.coveredCells(this.footprintOf(u.type, u.rotated), u.cell) ?? []));
@@ -3637,30 +4169,31 @@ export class PlacementController {
         if (this.pendingType && this.pendingUnit && this.enabled) {
             this.showGroupPlates([], null, false, timeSeconds);
             this.targetPreview.clear();
+            if (this.wallLine) {
+                this.showWallLine(this.pendingType, timeSeconds);
+                return;
+            }
             const cell = this.pointer ? this.cellAt(this.pointer.x, this.pointer.y) : null;
             if (!cell) {
                 this.pendingUnit.view.position.set(0, -9999, 0);
+                this.wallLineEl.style.display = 'none';
                 return;
             }
             const type = this.pendingType;
+            if (type.wall) {
+                this.showWallStart(type, cell, timeSeconds);
+                return;
+            }
             const rotated = this.pendingRotated;
             const fp = this.footprintOf(type, rotated);
             const landing = this.landingAnchor(type, rotated, cell, null);
             const anchor = landing.anchor;
-            if (type.wall) this.showWallMarkers(type, rotated, landing, null, timeSeconds);
             const cells = this.coveredCells(fp, anchor);
             const valid =
                 cells !== null &&
                 cells.every((c) => this.deployCellOk('player', c, type, this.localSeat) && this.cellFree(type, c, null)) &&
                 this.wallOverlapOk(type, cells, null);
             const center = this.map.areaCenter(anchor, fp.cols, fp.rows);
-            // a wall's facing is keyed to the board half it stands on (Unit.setRotated):
-            // the ghost must stand where the wall will, or on the far half (the
-            // second player's side) it previews the wall half a turn round
-            if (type.wall && (this.pendingUnit.world.z >= 0) !== (center.z >= 0)) {
-                this.pendingUnit.world.set(center.x, 0, center.z);
-                this.pendingUnit.setWallTurn(this.pendingRotated, this.pendingFlipped);
-            }
             this.pendingUnit.view.position.set(center.x, 0, center.z);
             this.pendingUnit.seatMembers(center.x, center.z);
             this.placeFootprintPlate(
@@ -3973,6 +4506,26 @@ export class PlacementController {
         return out;
     }
 
+    /** the i-th marker plate (made when first needed, in order) */
+    private groupPlate(i: number): Mesh {
+        let plate = this.groupPlates[i];
+        if (!plate) {
+            const material = new MeshBasicMaterial({
+                transparent: true,
+                side: DoubleSide,
+                depthWrite: false,
+                ...GROUND_DECAL_OFFSET,
+            });
+            // the same frame as a single selection
+            attachSelectPlateShader(material, { opacity: PLATE_SELECTED });
+            plate = new Mesh(this.plateGeometry.clone(), material);
+            plate.renderOrder = 10;
+            this.scene.add(plate);
+            this.groupPlates.push(plate);
+        }
+        return plate;
+    }
+
     /**
      * One plate per group member. Without a delta the packs sit at their
      * committed spots under yellow plates; with a delta (cursor on the map)
@@ -3989,21 +4542,7 @@ export class PlacementController {
     ): void {
         for (let i = 0; i < units.length; i++) {
             const unit = units[i]!;
-            let plate = this.groupPlates[i];
-            if (!plate) {
-                const material = new MeshBasicMaterial({
-                    transparent: true,
-                    side: DoubleSide,
-                    depthWrite: false,
-                    ...GROUND_DECAL_OFFSET,
-                });
-                // the same frame as a single selection
-                attachSelectPlateShader(material, { opacity: PLATE_SELECTED });
-                plate = new Mesh(this.plateGeometry.clone(), material);
-                plate.renderOrder = 10;
-                this.scene.add(plate);
-                this.groupPlates.push(plate);
-            }
+            const plate = this.groupPlate(i);
             setPlateStrength(plate.material as MeshBasicMaterial, strength);
             const fp = this.footprintOf(unit.type, unit.rotated);
             const anchor = delta
@@ -4038,6 +4577,33 @@ export class PlacementController {
         }
         for (let i = units.length; i < this.groupPlates.length; i++) this.groupPlates[i]!.visible = false;
     }
+}
+
+/** a line of walls being drawn (see wallDraw) */
+interface WallLine {
+    /** its tower tiles, the first one where it was begun */
+    nodes: Cell[];
+    /** begun on the end of a wall of mine */
+    joined: boolean;
+    /** its fronts to the other side than they would look on their own */
+    turned: boolean;
+    /** begun with a click: no button is held */
+    latched: boolean;
+    /** what `pieces` were worked out for */
+    key: string;
+    pieces: WallLineSpot[];
+    side: 1 | -1;
+    /** how far the preview has grown: whole pieces, tiles of the next, and where that one lies */
+    shown: { full: number; len: number; tip: string; posed: string; at: number };
+}
+
+/** one wall of a line being drawn: to be built, not possible there (or not affordable), or standing already */
+interface WallLineSpot {
+    anchor: Cell;
+    rotated: boolean;
+    flipped: boolean;
+    center: Vector3;
+    state: 'ok' | 'blocked' | 'there';
 }
 
 /** a wall's tiles, in order along it (its two end tiles first and last) */

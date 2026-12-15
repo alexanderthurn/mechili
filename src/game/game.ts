@@ -1363,6 +1363,8 @@ export class Game {
             this.toggleUiHidden();
             return;
         }
+        // a line of walls being drawn: dropped first
+        if (this.placement.cancelWallLine()) return;
         this.togglePauseMenu();
     };
 
@@ -2325,8 +2327,9 @@ export class Game {
         void [PAD_VIEW_AGAIN_MS, this.padViewAt, this.padCameraView];
         this.gamepad.onTextField = (el) => openPadKeyboard(el);
         this.padHints = new GamepadHints(surface.parentElement ?? document.body);
+        this.gamepad.onCancelHold = () => this.placement.cancelWallLine();
         this.gamepad.onCancel = () => {
-            if (this.cancelTacticPlacement()) return;
+            if (this.cancelTacticPlacement() || this.placement.cancelWallLine()) return;
             // on a pack: select it without picking it up (the left click picks it up)
             if (this.phase === 'build' && !this.watching && this.placement.selectOnlyAtPointer()) return;
             this.placement.deselect();
@@ -2432,7 +2435,23 @@ export class Game {
         this.placement.localSeat = this.humanSeat;
         this.placement.dispatch = (action) => this.dispatchPlayer(action);
         this.placement.canBuyAnother = (type) => this.canStartExtra(type);
-        // a carried wall snapping onto an open end of another
+        this.placement.buyableCount = (type) => {
+            if (!this.canStartExtra(type)) return 0;
+            const left = this.settings.deploy.extrasBudgetPerRound - this.deployState.extrasSpent[this.humanSeat]!;
+            const cost = this.economy.costOf(type);
+            const paid = cost > 0 ? Math.floor(Math.min(left, this.economy.balance(this.humanSeat)) / cost) : Infinity;
+            return Math.min(paid, this.dispatcher.buysLeft(this.humanSeat, type));
+        };
+        this.placement.roundLimit = (type) => {
+            const left = this.dispatcher.buysLeft(this.humanSeat, type);
+            return type.maxPerRound === undefined || left === Infinity ? null : { used: type.maxPerRound - left, max: type.maxPerRound };
+        };
+        this.placement.dispatchBatch = (actions) => {
+            // unique among the log's entries: a batch still in it started at a shorter log
+            const batch = this.dispatcher.length + 1;
+            return actions.filter((action) => this.dispatchPlayer({ ...action, batch })).length;
+        };
+        // a carried wall snapping onto an open end of another; a drawn line growing or shrinking
         this.placement.onWallSnap = () => audio.playUi('ui_click');
         // gold pulse under packs whose next level is buyable right now.
         // canLevel gates on playerCanAct, which is unconditionally false
@@ -2522,7 +2541,7 @@ export class Game {
         this.placement.itemArmed = () => this.armedItem !== null;
         this.placement.auraRangeOf = (unit) => this.overlays.auraRadiusOf(unit);
         this.controls.onRightClick = () => {
-            if (this.cancelTacticPlacement()) return;
+            if (this.cancelTacticPlacement() || this.placement.cancelWallLine()) return;
             this.placement.deselect();
             this.selectedActor = null;
             this.armedItem = null;
@@ -3176,6 +3195,11 @@ export class Game {
             if (!unit || this.phase !== 'build' || unit.team !== 'player') return;
             // every ready pack of the same kind, oldest first — one undo peels all
             this.buyLevelsFor(this.levelablePacksOf(unit.type));
+        };
+        this.hud.onLevelPosted = () => {
+            const host = this.placement.selectedUnit;
+            if (!host || this.phase !== 'build' || host.team !== 'player') return;
+            this.buyLevelsFor(this.levelablePostedOn(host));
         };
         this.hud.onLevelAllGlobal = () => {
             if (!this.playerCanAct) return;
@@ -5530,7 +5554,7 @@ export class Game {
     /**
      * Stone Walls `seat` may still place this round: none where its side
      * doesn't get them (The Year's attacker), else what's left of its board
-     * extras budget. (The place for a per-seat wall maximum, once there is one.)
+     * extras budget and of the walls a round (UnitType.maxPerRound).
      */
     private wallsLeftFor(seat: SeatId): number {
         const wall = this.types.byId('wall');
@@ -5538,7 +5562,7 @@ export class Game {
         if (!wall || (team !== 'player' && team !== 'enemy')) return 0;
         if (!yearBoardExtraAllowed(isSiege(this.settings) ? this.yearAttackerTeam() : null, team, wall.id, wallsModeOption(this.settings.walls))) return 0;
         const left = this.settings.deploy.extrasBudgetPerRound - (this.deployState.extrasSpent[seat] ?? 0);
-        return Math.max(0, Math.floor(left / Math.max(1, this.economy.costOf(wall))));
+        return Math.max(0, Math.min(this.dispatcher.buysLeft(seat, wall), Math.floor(left / Math.max(1, this.economy.costOf(wall)))));
     }
 
     /** what every AI seat on this machine read at its last build (debug overlay) */
@@ -10469,7 +10493,16 @@ export class Game {
 
     /** the bottom-right shortcut: total cost/count for all ready packs */
     private globalLevelUpInfo(): { count: number; cost: number; affordable: boolean } | null {
-        const packs = this.allLevelablePacks();
+        return this.levelSumOf(this.allLevelablePacks());
+    }
+
+    /** my ready-to-level units posted on this one (tower, Stronghold, wall, oliphant) */
+    private levelablePostedOn(host: Unit): Unit[] {
+        return this.allLevelablePacks().filter((u) => u.hostUnitId === host.id);
+    }
+
+    /** one level for each of these packs: how many, the price together */
+    private levelSumOf(packs: readonly Unit[]): { count: number; cost: number; affordable: boolean } | null {
         if (packs.length === 0) return null;
         const cost = packs.reduce(
             (sum, u) => sum + levelCost(u.type, this.settings.leveling),
@@ -10663,6 +10696,7 @@ export class Game {
         if (!this.playerCanAct || !this.humanMayBuyExtra(type)) return false;
         if (this.economy.balance(this.humanSeat) < this.effectiveCost(type)) return false;
         const left = this.settings.deploy.extrasBudgetPerRound - this.deployState.extrasSpent[this.humanSeat]!;
+        if (this.dispatcher.buysLeft(this.humanSeat, type) <= 0) return false; // its own limit a round
         return this.economy.costOf(type) <= left; // extras budget exhausted otherwise
     }
 
@@ -13154,7 +13188,11 @@ export class Game {
         // End Deployment has locked this seat in.
         this.placement.repositioningEnabled = this.playerCanAct;
         this.placement.update(this.time, gameDt);
-        this.wallJoins.update(this.placement.allUnits(), (u) => this.placement.seenPose(u));
+        // (the walls being drawn join like standing ones)
+        const drawn = this.placement.wallLinePreviews();
+        this.wallJoins.update(drawn.length > 0 ? [...this.placement.allUnits(), ...drawn] : this.placement.allUnits(), (u) =>
+            this.placement.seenPose(u),
+        );
         this.gateDoors.update(this.placement.allUnits(), this.phase === 'battle' ? (this.sim?.actors ?? null) : null, gameDt);
         this.updateLandings();
         this.birds.update(gameDt);
@@ -13228,6 +13266,7 @@ export class Game {
             }
         }
         this.hud.setUndoVisible(this.canUndo());
+        this.hud.setSoldOut(this.types.roster.filter((type) => type.extra && this.dispatcher.buysLeft(this.humanSeat, type) <= 0).map((type) => type.id));
         this.hud.setDeploys(
             this.deployState.used[this.humanSeat]!,
             this.deployState.limit[this.humanSeat]! + this.deployState.extra[this.humanSeat]!,
@@ -13701,6 +13740,7 @@ export class Game {
             levelInfo: (u) => this.levelInfo(u),
             levelScaleOf: (unit, kind, level, innateOnly) => this.levelScaleOf(unit, kind, level, innateOnly),
             levelUpInfo: (u, lv) => this.levelUpInfo(u, lv),
+            levelPostedInfo: (host) => this.levelSumOf(this.levelablePostedOn(host)) ?? undefined,
             intelTechOwned: (u) => this.intelTechOwned(u),
             intelBuildingSeat: (u, seat) => this.intelBuildingSeat(u, seat),
             ownerName: (team, seat) => this.ownerName(team, seat),
@@ -13799,9 +13839,10 @@ export class Game {
             // …and a bought extra (a wall) still on the finger turns before it lands
             rotate:
                 (repositionable && this.placement.pointerCarries) ||
-                (build && this.placement.pendingRotatable && !this.armedTactic),
+                (build && (this.placement.pendingRotatable || this.placement.groupRotatable) && !this.armedTactic),
             levelUp: lvl?.ready ? { cost: lvl.cost, affordable: lvl.affordable } : null,
             levelAll: lvl?.ready && lvl.all ? lvl.all : null,
+            levelPosted: (build && buildInfo?.levelPosted) || null,
             // Compact bar owns Level / Upgrade; the Unit sheet hides those tiles there
             upgrade:
                 build && buildInfo?.towerUpgrade && !buildInfo.towerUpgrade.maxed

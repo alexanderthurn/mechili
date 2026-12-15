@@ -2157,6 +2157,7 @@ function playerActionCue(kind: string): string | null {
             return 'tactic_rally';
         case 'move':
         case 'moveGroup':
+        case 'rotateGroup':
         case 'rotate':
         case 'endDeployment':
         case 'removeSpell':

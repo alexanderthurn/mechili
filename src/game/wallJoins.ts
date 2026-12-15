@@ -398,7 +398,7 @@ function cornerWiden(wall: Unit): number {
 }
 
 /** where a tower stands in the world: its shape's middle (a built one's own position is the wall's, see wallBuild) */
-function standsAt(tower: Object3D, out: Vector3): void {
+export function standsAt(tower: Object3D, out: Vector3): void {
     const mesh = tower as Mesh;
     if (!mesh.isMesh) {
         tower.getWorldPosition(out);

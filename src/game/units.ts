@@ -27,7 +27,7 @@ import { LEVEL_TINT_COLORS, applyLevelTintColor } from './colors';
 import { CELL, worldHeightAt, type Cell } from './map';
 import { getWallBatches } from './wallBatch';
 import { GATE_LEAVES, withGateShut } from './gateBuild';
-import { drapeWall } from './wallDrape';
+import { drapeWall, type WallMeet } from './wallDrape';
 import { setWallWalkLevel, setWallWalkMeshes, walkTopScale } from './wallWalk';
 
 /** where two joined walls meet: the wall's height scale there, and its walkway's top (see walkTopScale) */
@@ -737,6 +737,8 @@ export interface UnitType {
      * Horde-only units set this false; a type may be both shop and horde.
      */
     buyable?: boolean;
+    /** How many of it a seat may buy each round, on top of every other limit. Omit = no own limit. */
+    maxPerRound?: number;
     /**
      * When `true`, a special unit: a normal shop unit, except that the unlock
      * dialog leaves it out, the AI never unlocks or buys it, and Shift+U skips
@@ -1215,12 +1217,15 @@ export interface UnitType {
      * over `recover` seconds, so it ploughs a few deep into a crowd and then stalls and fights.
      * The strip, in world units from its centre: out to `reach` ahead, `depth` back from there,
      * `halfWidth` each side (defaults from its collisionRadius).
+     * With `pressOn` it never stops to fight the small ones: brought to a halt, it walks on into
+     * them while it strikes, and is back at speed.
      */
     trample?: {
         maxRadius: number;
         minSpeedFrac?: number;
         slowPerVictim?: number;
         recover?: number;
+        pressOn?: boolean;
         reach?: number;
         depth?: number;
         halfWidth?: number;
@@ -2094,6 +2099,8 @@ export class Unit {
      * near that end, so walls of different levels grow together. Set by WallJoins.
      */
     private wallEndHeights: [WallMeetHeight | null, WallMeetHeight | null] = [null, null];
+    /** a preview still being drawn: shown shorter by `by` world units at that end (wallTip.ts) */
+    wallCut: { end: 0 | 1; by: number } | null = null;
     /** experiment: this wall has the walkway behind it (bought; see wallWalk.ts) */
     wallWalk = false;
     /** this Stronghold has its moat (moat.ts): the round it was dug in; null = none */
@@ -2293,7 +2300,13 @@ export class Unit {
         const half = ((this.type.footprint.cols - 1) / 2) * CELL;
         const own = this.visualHeightScale();
         const ownWalk = walkTopScale(this.wallLevelScale());
-        const ends = [0, 1].flatMap((i) => {
+        const ends = [0, 1].flatMap((i): WallMeet[] => {
+            if (this.wallCut) {
+                // (the walkway stops at the towers)
+                const out = (i === 0 ? -1 : 1) * (this.rotated ? -1 : 1);
+                const at = out * (half - (this.wallCut.end === i ? this.wallCut.by : 0));
+                return [{ x: originX + (this.rotated ? 0 : at), z: originZ + (this.rotated ? at : 0), k: 1, kWalk: 1, walkStop: 0.95, out: out as 1 | -1 }];
+            }
             const h = this.wallEndHeights[i];
             if (h == null || own <= 0) return [];
             const sign = i === 0 ? -1 : 1;

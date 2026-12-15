@@ -248,6 +248,8 @@ export interface SelectionInfo {
         affordable: boolean;
         all?: { count: number; cost: number; affordable: boolean };
     };
+    /** the units posted on this one (tower, Stronghold, wall, oliphant) that are ready to level: one level each */
+    levelPosted?: { count: number; cost: number; affordable: boolean };
     /** buyable / inspectable tech slots (length = that unit's slot limit; empty = unused) */
     techs?: (
         | { empty: true }
@@ -368,6 +370,7 @@ export class Hud {
     onBuyLevel: (() => void) | null = null;
     onLevelAll: (() => void) | null = null;
     onLevelAllGlobal: (() => void) | null = null;
+    onLevelPosted: (() => void) | null = null;
     onRecruitLevel: (() => void) | null = null;
     onUpgradeTower: (() => void) | null = null;
     onBuildWallWalk: (() => void) | null = null;
@@ -615,6 +618,7 @@ export class Hud {
     private readonly touchMoveBtn: HTMLButtonElement;
     private readonly touchLevelBtn: HTMLButtonElement;
     private readonly touchLevelAllBtn: HTMLButtonElement;
+    private readonly touchLevelPostedBtn: HTMLButtonElement;
     private readonly touchUpgradeBtn: HTMLButtonElement;
     private lastTouchActKey = '';
     /**
@@ -760,6 +764,8 @@ export class Hud {
     private enemyInventoryCollapsed = false;
     private deploysLeft = Infinity;
     private extrasBudgetLeft = Infinity;
+    /** extras bought up to their own limit this round (UnitType.maxPerRound) */
+    private soldOut: readonly string[] = [];
     /** null = every buyable board extra; else whitelist of type ids */
     private boardExtraIdSet: Set<string> | null = null;
     private readonly unlockable: readonly string[] | null;
@@ -1145,6 +1151,7 @@ export class Hud {
             // for their info frame, but do nothing on click
             if (button.classList.contains('locked') || button.classList.contains('owned')) return;
             if (button.dataset.levelall) this.onLevelAll?.();
+            else if (button.dataset.levelposted) this.onLevelPosted?.();
             else if (button.dataset.levelup) this.onBuyLevel?.();
             else if (button.dataset.recruit) this.onRecruitLevel?.();
             else if (button.dataset.towerupgrade) this.onUpgradeTower?.();
@@ -1428,6 +1435,9 @@ export class Hud {
         this.touchLevelAllBtn = document.createElement('button');
         this.touchLevelAllBtn.className = 'ta-btn ta-levelall';
         this.touchLevelAllBtn.addEventListener('click', () => this.onLevelAll?.());
+        this.touchLevelPostedBtn = document.createElement('button');
+        this.touchLevelPostedBtn.className = 'ta-btn ta-levelall';
+        this.touchLevelPostedBtn.addEventListener('click', () => this.onLevelPosted?.());
         this.touchUpgradeBtn = document.createElement('button');
         this.touchUpgradeBtn.className = 'ta-btn ta-upgrade';
         this.touchUpgradeBtn.addEventListener('click', () => this.onUpgradeTower?.());
@@ -1443,6 +1453,7 @@ export class Hud {
             this.touchLevelBtn,
             this.touchLevelAllBtn,
             this.touchUpgradeBtn,
+            this.touchLevelPostedBtn,
             this.touchMoveBtn,
             this.touchRotateBtn,
         ]) {
@@ -1625,6 +1636,7 @@ export class Hud {
         carrying?: boolean;
         levelUp?: { cost: number; affordable: boolean } | null;
         levelAll?: { count: number; cost: number; affordable: boolean } | null;
+        levelPosted?: { count: number; cost: number; affordable: boolean } | null;
         /** base-building upgrade (compact bar; sheet hides the duplicate tile) */
         upgrade?: { cost: number; affordable: boolean } | null;
     }): void {
@@ -1634,8 +1646,9 @@ export class Hud {
         const phone = PHONE_MQ?.matches ?? false;
         const levelUp = phone ? opts.levelUp : null;
         const levelAll = phone ? opts.levelAll : null;
+        const levelPosted = phone ? opts.levelPosted : null;
         const upgrade = phone ? opts.upgrade : null;
-        const hasFieldActions = rotate || !!move || !!levelUp || !!levelAll || !!upgrade;
+        const hasFieldActions = rotate || !!move || !!levelUp || !!levelAll || !!levelPosted || !!upgrade;
         const key = `${phone}|${JSON.stringify(opts)}`;
         if (key !== this.lastTouchActKey) {
             this.lastTouchActKey = key;
@@ -1660,6 +1673,13 @@ export class Hud {
                     `${iconHtml('ability-level-type', 'pb-ico mask-ico')}` +
                     `<span class="pb-label">All ×${levelAll.count} ${moneyHtml(levelAll.cost)}</span>`;
                 this.touchLevelAllBtn.classList.toggle('disabled', !levelAll.affordable);
+            }
+            this.touchLevelPostedBtn.style.display = levelPosted ? 'flex' : 'none';
+            if (levelPosted) {
+                this.touchLevelPostedBtn.innerHTML =
+                    `${iconHtml('ability-level-posted', 'pb-ico mask-ico')}` +
+                    `<span class="pb-label">×${levelPosted.count} ${moneyHtml(levelPosted.cost)}</span>`;
+                this.touchLevelPostedBtn.classList.toggle('disabled', !levelPosted.affordable);
             }
             this.touchUpgradeBtn.style.display = upgrade ? 'flex' : 'none';
             if (upgrade) {
@@ -2689,6 +2709,11 @@ export class Hud {
         this.deploysEl.title = t('hud:deploysTitleExtras', { n: extrasBudgetLeft });
     }
 
+    /** extras at their own limit this round: their tiles grey out */
+    setSoldOut(ids: readonly string[]): void {
+        this.soldOut = ids;
+    }
+
     /** Campaign / The Year: which board-extra shop tiles stay available. */
     setBoardExtraIds(ids: readonly string[] | null): void {
         this.boardExtraIdSet = ids === null ? null : new Set(ids);
@@ -3457,6 +3482,20 @@ export class Hud {
                 state: tu.maxed ? 'owned' : tu.affordable ? 'buy' : 'locked',
             });
         }
+        // the units on top of it, next to its own level
+        if (!levelOnBar && info.levelPosted) {
+            const lp = info.levelPosted;
+            levelTiles.push({
+                data: 'data-levelposted="1"',
+                icon: 'ability-level-posted',
+                title: t('hud:levelPosted', { n: lp.count, defaultValue: 'Level units on top ({{n}})' }),
+                desc: t('hud:levelPostedDesc', {
+                    defaultValue: 'One level for every unit posted up here that has the XP for it.',
+                }),
+                cost: lp.cost,
+                state: lp.affordable ? 'buy' : 'locked',
+            });
+        }
         if (info.wallWalk) {
             const ww = info.wallWalk;
             tiles.push({
@@ -3697,10 +3736,11 @@ export class Hud {
                 state: spell.owned ? 'owned' : spell.affordable ? 'buy' : 'locked',
             });
         }
-        // unit techs render in their own slotted row (see techSlotsHtml below)
-        const actions = this.renderActionTiles(tiles);
+        // a unit's talents and its other buys (the oliphant's basket archers) share one row
+        const tileRow = info.techs?.length
+            ? this.renderTechSlots(info.techs, tiles)
+            : this.renderActionTiles(tiles);
         const levelActions = this.renderActionTiles(levelTiles, 'level-actions');
-        const techSlots = this.renderTechSlots(info.techs);
         // packs show that type's item slots (empty = dark circle); structures hide them
         const itemSlotCount = info.itemSlotCount ?? 0;
         const itemSquares =
@@ -3857,8 +3897,7 @@ export class Hud {
             (!combatless
                 ? `<div class="row"><span class="v">${escapeHtml(info.strengths ? `${info.hits}, ${info.strengths}` : info.hits)}</span></div>`
                 : '') +
-            techSlots +
-            actions +
+            tileRow +
             `<div class="action-info" style="display:none"></div>` +
             // its record so far, one compact line along the bottom: icon + number, named on hover
             (info.record
@@ -3892,9 +3931,10 @@ export class Hud {
      * progress ring toward the next spawn.
      */
     private renderTechSlots(
-        techs: SelectionInfo['techs'],
+        techs: NonNullable<SelectionInfo['techs']>,
+        /** other buys, left of the talents in the same row */
+        more: readonly ActionTile[],
     ): string {
-        if (!techs?.length) return '';
         const cells = techs
             .map((slot, i) => {
                 if (slot.empty) {
@@ -3941,14 +3981,17 @@ export class Hud {
                 );
             })
             .join('');
-        return `<div class="action-row tech-slots">${cells}</div>`;
+        return `<div class="action-row tech-slots">${this.actionTilesHtml(more)}${cells}</div>`;
     }
 
     /** one horizontal row of square action tiles (icons); hover shows details */
     private renderActionTiles(tiles: ActionTile[], containerClass = 'action-row'): string {
         if (tiles.length === 0) return '';
+        return `<div class="${containerClass}">${this.actionTilesHtml(tiles)}</div>`;
+    }
+
+    private actionTilesHtml(tiles: readonly ActionTile[]): string {
         return (
-            `<div class="${containerClass}">` +
             tiles
                 .map((t) => {
                     const badge =
@@ -3968,8 +4011,7 @@ export class Hud {
                         `<span class="${icoClass}" style="${escapeAttr(icoStyle)}"></span>${badge}</button>`
                     );
                 })
-                .join('') +
-            `</div>`
+                .join('')
         );
     }
 
@@ -5374,7 +5416,7 @@ export class Hud {
         for (const { el, type } of this.buttons) {
             const cost = this.costOf(type);
             const blocked = type.extra
-                ? !this.extraTypeAllowed(type) || cost > this.extrasBudgetLeft
+                ? !this.extraTypeAllowed(type) || cost > this.extrasBudgetLeft || this.soldOut.includes(type.id)
                 : this.deploysLeft <= 0;
             const locked = !type.extra && !this.shopUnlocked.includes(type.id);
             el.classList.toggle('unaffordable', cost > amount || blocked || locked);
