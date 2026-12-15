@@ -4,7 +4,7 @@
     "icon": "tactic-acid",
     "kind": "placement",
     "targeting": "two-point",
-    "cooldownRounds": 1,
+    "cooldownRounds": 2,
     "radius": 16, // 4 cells
     "strongholdCost": 200,
     // pours left→right shortly after battle start (same drip timing as oil)

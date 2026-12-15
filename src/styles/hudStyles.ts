@@ -1511,6 +1511,37 @@ ${chatFloatStyles(u, pc, ec)}
     pointer-events: none;
     z-index: 3;
 }
+/* spells in the bags: the hexagons of the Stronghold's spell row; selling, moving & co. stay square */
+html .mechili-sidebar .inv-item.tactic.spell {
+    --rim: ${u.brassLight};
+    width: 48px; height: 54px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+html .mechili-sidebar.right.compact .inv-item.tactic.spell { width: 24px; height: 27px; }
+.mechili-sidebar .inv-item.spell::before,
+.mechili-sidebar .inv-item.spell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    background: var(--rim);
+    pointer-events: none;
+}
+.mechili-sidebar .inv-item.spell::after {
+    inset: 2px;
+    background: radial-gradient(circle at 50% 35%, #4b3767 0%, #2a1d3f 60%, #1a1228 100%);
+}
+.mechili-sidebar .inv-item.spell .m-icon { position: relative; z-index: 1; }
+html .mechili-sidebar .inv-item.tactic.spell:not(.readonly):hover { filter: brightness(1.15); }
+html .mechili-sidebar .inv-item.tactic.spell:focus-visible { --rim: #fff2cf; }
+html .mechili-sidebar .inv-item.tactic.spell.cooling { --rim: #4a4038; }
+html .mechili-sidebar .inv-item.tactic.spell.placed { --rim: #7da13c; }
+html .mechili-sidebar .inv-item.tactic.spell.armed { --rim: #fff2cf; filter: drop-shadow(0 0 7px ${u.brassLight}); }
+.mechili-sidebar .inv-item.spell .inv-cd { z-index: 2; }
+.mechili-sidebar .inv-item.spell .inv-cd.cancel { bottom: -3px; border-radius: 6px; }
 /* a finger on a rune drags it — the phone's sheet must not scroll instead (that would end the drag) */
 .mechili-sidebar.left .inv-item[data-item] { touch-action: none; }
 /* a rune in hand: those it can fuse with light up; while it is dragged the others step back */

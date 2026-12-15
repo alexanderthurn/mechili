@@ -4,7 +4,7 @@
     "icon": "tactic-rockslide",
     "kind": "placement",
     "targeting": "two-point",
-    "cooldownRounds": 2,
+    "cooldownRounds": 3,
     "radius": 6, // the drawn line's width on the aim preview (the ridge itself is 5.2 to each side)
     "maxSpan": 64, // a long line, longer than the other capsules
     // no safe zone needed: the ridge leaves buildings alone by itself, and it blocks nobody from walking

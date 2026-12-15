@@ -109,6 +109,9 @@ const SPENDS: ReadonlySet<Action['kind']> = new Set<Action['kind']>([
     'roundCard',
 ]);
 
+/** the AI buys and casts spells from this round on (a rally route is none: any round) */
+const SPELLS_FROM_ROUND = 5;
+
 export class AiOpponent implements Opponent, ThinkingAi {
     constructor(
         private readonly team: Team,
@@ -562,7 +565,7 @@ export class AiOpponent implements Opponent, ThinkingAi {
         // 4) what the bag holds (cards) onto packs
         this.applyItems(rng);
         // 5) spells: the Stronghold's forge spells, then the strip
-        this.buyForgeSpells();
+        this.buyForgeSpell();
         this.placeTactics(rng);
         // 6) what's left: army boosts where worth more than another pack, range / speed
         this.buyArmyBoosts();
@@ -1213,7 +1216,11 @@ export class AiOpponent implements Opponent, ThinkingAi {
         const MAX_TACTICS = 2;
         // own-unit tactics have no ground target for the placer to aim at
         const pool = [...new Set(tactics[this.seat])].filter(
-            (id) => id !== SELL_UNIT_ID && id !== MOVE_UNIT_ID && id !== TUTOR_ID,
+            (id) =>
+                id !== SELL_UNIT_ID &&
+                id !== MOVE_UNIT_ID &&
+                id !== TUTOR_ID &&
+                (id === RALLY_ROUTE_ID || this.round >= SPELLS_FROM_ROUND),
         );
         for (let i = pool.length - 1; i > 0; i--) {
             const j = Math.floor(rng() * (i + 1));
@@ -1306,19 +1313,16 @@ export class AiOpponent implements Opponent, ThinkingAi {
         }
     }
 
-    /** every forge spell of its commander's pool it can pay for */
-    private buyForgeSpells(): void {
+    /** one forge spell a round: the first of its commander's pool it lacks and can pay for */
+    private buyForgeSpell(): void {
+        if (this.round < SPELLS_FROM_ROUND) return;
         const { dispatch, economy, forgeSpellOwned, forgeSpellsOf } = this.ctx;
         const owned = forgeSpellOwned[this.seat]!;
-        let bought = true;
-        while (bought) {
-            bought = false;
-            for (const tacticId of forgeSpellsOf(this.seat) ?? []) {
-                if (owned.includes(tacticId)) continue;
-                const cost = this.ctx.types.tactic(tacticId)?.strongholdCost;
-                if (cost === undefined || economy.balance(this.seat) < cost) continue;
-                if (dispatch({ kind: 'buyForgeSpell', team: this.team, seat: this.seat, tacticId })) bought = true;
-            }
+        for (const tacticId of forgeSpellsOf(this.seat) ?? []) {
+            if (owned.includes(tacticId)) continue;
+            const cost = this.ctx.types.tactic(tacticId)?.strongholdCost;
+            if (cost === undefined || economy.balance(this.seat) < cost) continue;
+            if (dispatch({ kind: 'buyForgeSpell', team: this.team, seat: this.seat, tacticId })) return;
         }
     }
 }

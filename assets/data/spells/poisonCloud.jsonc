@@ -4,7 +4,7 @@
     "icon": "tactic-poison",
     "kind": "placement",
     "targeting": "point",
-    "cooldownRounds": 2,
+    "cooldownRounds": 3,
     // same footprint as Meteor Shower — sparse acid rain fills it gradually
     "radius": 42, // 10.5 cells
     "strongholdCost": 300,

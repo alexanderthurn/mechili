@@ -4,7 +4,7 @@
     "icon": "tactic-dragon",
     "kind": "placement",
     "targeting": "two-point",
-    "cooldownRounds": 3,
+    "cooldownRounds": 4,
     "radius": 20, // 5 cells
     "maxSpan": 96, // 24 cells
     "strongholdCost": 300,

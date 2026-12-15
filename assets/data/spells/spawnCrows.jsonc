@@ -4,7 +4,7 @@
     "icon": "tactic-summon-crows",
     "kind": "placement",
     "targeting": "point",
-    "cooldownRounds": 1,
+    "cooldownRounds": 2,
     "radius": 16, // 4 cells
     "respectsSafeZone": true,
     "strongholdCost": 200,

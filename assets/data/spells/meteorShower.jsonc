@@ -4,7 +4,7 @@
     "icon": "tactic-shower",
     "kind": "placement",
     "targeting": "point",
-    "cooldownRounds": 2,
+    "cooldownRounds": 3,
     "radius": 63, // 15.75 cells
     "strongholdCost": 300,
     "spell": {

@@ -220,6 +220,17 @@ function roundsLabel(n: number): string {
     return t('hud:round', { count: n, defaultValue: `${n} round${n === 1 ? '' : 's'}` });
 }
 
+/** "Cooldown 3 rounds" — rounds until it can be cast again, as the in-game badge counts them */
+function cooldownLabel(tactic: TacticDef): string {
+    const n = roundsLabel(tactic.cooldownRounds + 1);
+    return t('hud:tacticCooldown', { n, defaultValue: `Cooldown ${n}` });
+}
+
+/** a tooltip's text with the cooldown on its own last line (nothing for what is back every round) */
+export function withCooldown(text: string, tactic: TacticDef | null | undefined): string {
+    return tactic && tactic.cooldownRounds > 0 ? `${text}\n${cooldownLabel(tactic)}` : text;
+}
+
 /**
  * Numeric / rule stats derived from the tactic payload (single source of truth).
  * Flavor `description` should stay number-free; UIs render these lines instead.
@@ -232,12 +243,7 @@ export function formatTacticStats(tactic: TacticDef): string[] {
     // the in-game badge, which reads cooldownRounds + 1 for exactly this reason).
     // Printing the raw field left every 0 blank and made a once-per-round spell
     // look like it had no limit at all.
-    lines.push(
-        t('hud:tacticCooldown', {
-            n: roundsLabel(tactic.cooldownRounds + 1),
-            defaultValue: `Cooldown ${roundsLabel(tactic.cooldownRounds + 1)}`,
-        }),
-    );
+    lines.push(cooldownLabel(tactic));
 
     if (tactic.radius != null && (tactic.spell || tactic.acidCapsule || tactic.fireCapsule || tactic.frostCapsule || tactic.oilRadius)) {
         lines.push(

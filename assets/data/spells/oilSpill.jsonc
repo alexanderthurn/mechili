@@ -4,7 +4,7 @@
     "icon": "tactic-oil",
     "kind": "placement",
     "targeting": "two-point",
-    "cooldownRounds": 1,
+    "cooldownRounds": 2,
     "radius": 16, // 4 cells
     "strongholdCost": 100,
     "oilRadius": 16, // 4 cells

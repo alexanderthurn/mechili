@@ -4,7 +4,7 @@
     "icon": "tactic-hammer",
     "kind": "placement",
     "targeting": "point-yaw",
-    "cooldownRounds": 2,
+    "cooldownRounds": 3,
     // aim clamp approx — the damage zone is the hammer footprint
     "radius": 18, // 4.5 cells
     "strongholdCost": 300,

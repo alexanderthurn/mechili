@@ -4,7 +4,7 @@
     "icon": "tactic-meteor",
     "kind": "placement",
     "targeting": "point",
-    "cooldownRounds": 2,
+    "cooldownRounds": 3,
     "radius": 12, // 3 cells
     "strongholdCost": 200,
     "spell": {

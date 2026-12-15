@@ -4,7 +4,7 @@
     "icon": "tactic-frost",
     "kind": "placement",
     "targeting": "two-point",
-    "cooldownRounds": 1,
+    "cooldownRounds": 2,
     "radius": 16, // 4 cells
     "strongholdCost": 100,
     // pours left→right within about a second of battle start (faster than oil / fire); the frost

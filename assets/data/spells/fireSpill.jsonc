@@ -4,7 +4,7 @@
     "icon": "tactic-fire",
     "kind": "placement",
     "targeting": "two-point",
-    "cooldownRounds": 1,
+    "cooldownRounds": 2,
     "radius": 16, // 4 cells
     "strongholdCost": 100,
     "fireCapsule": { "burnSeconds": 21, "intensity": 21 },

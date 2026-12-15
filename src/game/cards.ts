@@ -13,6 +13,7 @@
  * ({@link StartCard.forgeSpells}); teammates share the union of those lists.
  */
 
+import { withCooldown } from './tactics';
 import { DISPLAY } from './displayNames';
 import { t, tacticDescription, tacticName } from '../i18n';
 import type { TypeRegistry } from './content/typeRegistry';
@@ -286,7 +287,7 @@ export function startCardForgeIcons(
             out.push({
                 icon: def.icon,
                 name: tacticName(id, def.name),
-                desc: tacticDescription(id, def.description),
+                desc: withCooldown(tacticDescription(id, def.description), def),
                 // what this commander's own Stronghold charges for it
                 cost: def.strongholdCost,
                 ingredientIcons: forgeIngredientIcons(types, id),

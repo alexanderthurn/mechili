@@ -33,6 +33,7 @@ import { ChatFloat, ChatLog } from './chatFloat';
 import { iconHtml, applyIcon, cssUrl, iconCss, iconMaskCss, moneyHtml, moneyIconHtml } from './iconAtlas';
 import { CardSpellTips, encodeTipRows, spellInfoFrameHtml, startCardFaceHtml } from './cardSpellTip';
 import { encodeStatRows, packTitle, unitStatRows } from './unitStats';
+import { RALLY_ROUTE_ID, withCooldown } from '../game/tactics';
 import { registerHoverTipClearer, clearAllHoverTips } from './hoverTips';
 import { roundCardFaceHtml } from './roundCardFace';
 import { speedKeyHint } from './speedKeys';
@@ -2239,6 +2240,11 @@ export class Hud {
         return true;
     }
 
+    /** a real spell, drawn as a hexagon (as in the Stronghold) — not selling, moving, tutoring or the rally route */
+    private isSpell(tacticId: string): boolean {
+        return tacticId !== RALLY_ROUTE_ID && this.types.tactic(tacticId)?.kind === 'placement';
+    }
+
     /** the left-edge strip of unequipped items (one square each); empty list hides it */
     setInventory(
         items: readonly { id: string; icon: string; name: string; armed: boolean; index: number; risesTo?: string; fuses?: boolean }[],
@@ -2318,7 +2324,7 @@ export class Hud {
                       const cancel = tac.badge === 'cancel' && tac.routeId !== undefined;
                       const waitRounds = typeof tac.badge === 'number' ? tac.badge : null;
                       const cls =
-                          `inv-item tactic` +
+                          `inv-item tactic${this.isSpell(tac.id) ? ' spell' : ''}` +
                           (tac.placed ? ' placed' : '') +
                           (tac.armed ? ' armed' : '') +
                           (cancel ? ' cancelable' : '') +
@@ -2331,7 +2337,7 @@ export class Hud {
                       const tip =
                           def
                               ? ` data-spell-tip="1" data-ttitle="${escapeAttr(tacticName(tac.id, def.name))}" ` +
-                                `data-tdesc="${escapeAttr(tac.hint ?? `${tacticDescription(tac.id, def.description)}\n${usage}`)}" ` +
+                                `data-tdesc="${escapeAttr(tac.hint ?? withCooldown(`${tacticDescription(tac.id, def.description)}\n${usage}`, def))}" ` +
                                 `data-ticon="${escapeAttr(tac.icon)}"` +
                                 (def.strongholdCost === undefined
                                     ? ''
@@ -2695,7 +2701,7 @@ export class Hud {
                       const waitRounds = typeof tac.badge === 'number' ? tac.badge : null;
                       const tip = def
                           ? ` data-spell-tip="1" data-ttitle="${escapeAttr(tacticName(tac.id, def.name))}" ` +
-                            `data-tdesc="${escapeAttr(tac.hint ?? tacticDescription(tac.id, def.description))}" ` +
+                            `data-tdesc="${escapeAttr(tac.hint ?? withCooldown(tacticDescription(tac.id, def.description), def))}" ` +
                             `data-ticon="${escapeAttr(def.icon)}"` +
                             (def.strongholdCost === undefined
                                 ? ''
@@ -2706,7 +2712,7 @@ export class Hud {
                               ? `<span class="inv-cd wait">${waitRounds}</span>`
                               : '';
                       return (
-                          `<span class="inv-item readonly tactic${waitRounds !== null ? ' cooling' : ''}"${tip}>` +
+                          `<span class="inv-item readonly tactic${this.isSpell(tac.id) ? ' spell' : ''}${waitRounds !== null ? ' cooling' : ''}"${tip}>` +
                           `${iconHtml(tac.icon)}${badge}</span>`
                       );
                   })
@@ -3849,7 +3855,10 @@ export class Hud {
                 data: `data-forgespell="${escapeHtml(spell.tacticId)}"`,
                 icon: spell.icon,
                 title: spell.name,
-                desc: `${spell.desc} ${t('hud:forgeChargeSuffix', { tactics: DISPLAY.tactics })}`,
+                desc: withCooldown(
+                    `${spell.desc} ${t('hud:forgeChargeSuffix', { tactics: DISPLAY.tactics })}`,
+                    this.types.tactic(spell.tacticId),
+                ),
                 cost: spell.cost,
                 state: spell.owned ? 'owned' : spell.affordable ? 'buy' : 'locked',
             });

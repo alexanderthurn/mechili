@@ -4,7 +4,7 @@
     "icon": "tactic-storm",
     "kind": "placement",
     "targeting": "point",
-    "cooldownRounds": 2,
+    "cooldownRounds": 3,
     "radius": 44.1, // 11.025 cells
     "strongholdCost": 200,
     "spell": {
