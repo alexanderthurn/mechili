@@ -1,4 +1,5 @@
 import { Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { attachBuildingHazard } from './buildingHazard';
 
 /** Shared 0..1 cover for building roof snow (lags ground on the way up, clears fast). */
 const buildingSnowUniform = { value: 0 };
@@ -68,6 +69,8 @@ export function attachBuildingSnow(material: MeshStandardMaterial): void {
     if (attached.has(material)) return;
     attached.add(material);
     material.userData.wantsBuildingSnow = true;
+    // first, so acid, soot and ice lie on top of the snow
+    attachBuildingHazard(material);
 
     // the built walls' stone: only on the faces marked as tops (wallBuild), not on slanted sides
     const tops = !!material.userData.wallStone;

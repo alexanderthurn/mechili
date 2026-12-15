@@ -133,6 +133,15 @@ type JetTier = {
 export type JetLanding = { x: number; z: number; leanX: number; leanZ: number; dragon: boolean };
 /** this frame's landings that throw up a ground flame, and the share of tongues that do */
 const landings: JetLanding[] = [];
+/** a unit's stream pouring this frame, once it has reached its landing spot: mouth, spot, how wide it splashes */
+export type BreathStream = {
+    /** heat: it sets nothing on fire */
+    kind: 'acid' | 'fire' | 'heat' | 'frost';
+    mx: number; my: number; mz: number;
+    lx: number; ly: number; lz: number;
+    spread: number;
+};
+const streams: BreathStream[] = [];
 const LANDING_SHARE_DRAGON = 0.22;
 const LANDING_SHARE_UNIT = 0.15;
 const LANDING_LEAN = 0.7;
@@ -277,6 +286,11 @@ export class DragonFx {
         return landings;
     }
 
+    /** the units' streams pouring this frame (for what they leave on buildings) */
+    getStreams(): readonly BreathStream[] {
+        return streams;
+    }
+
     schedule(cues: readonly DragonCue[]): void {
         this.clear();
         for (const cue of cues) this.spawn(cue);
@@ -291,6 +305,7 @@ export class DragonFx {
         }
         this.active.length = 0;
         this.breathSamples.length = 0;
+        streams.length = 0;
         landings.length = 0;
         for (const tube of this.unitTubes) tube.visible = false;
         this.jets.clear();
@@ -587,6 +602,7 @@ export class DragonFx {
         light: JetLightSpot | null,
     ): JetLightSpot | null {
         let used = 0;
+        streams.length = 0;
         this.jetSoundPoints.length = 0;
         const seen = new Set<number>();
         const budget = tier?.budget ?? UNIT_FLAME_TONGUES;
@@ -647,6 +663,16 @@ export class DragonFx {
                     const due = Math.floor(jet.emit);
                     for (let k = 0; k < due; k++) emitJetTongue(jet, _mouth, _hit, sx, sz, landR, splashR, (dt * (k + 0.5)) / due);
                     jet.emit -= due;
+                    if (renderElapsed - a.flameStart >= flight) {
+                        streams.push({
+                            // the Bull's own flame leaves no fire either; with its ground-fire
+                            // talent the burning ground marks the buildings (groundFire)
+                            kind: a.unit.type.breath ? jet.element : 'heat',
+                            mx: _mouth.x, my: _mouth.y, mz: _mouth.z,
+                            lx: _hit.x, ly: _hit.y, lz: _hit.z,
+                            spread: splashR,
+                        });
+                    }
                     // sparks thrown along the jet
                     jet.sparkEmit += dt * (tier?.sparks ?? 0);
                     while (jet.sparkEmit >= 1) {

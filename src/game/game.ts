@@ -140,6 +140,7 @@ import { CloudFx, type CloudCue } from './cloudFx';
 import { ConversionFx } from './conversionFx';
 import { IceBlocks } from './iceBlocks';
 import { DragonFx } from './dragonFx';
+import { BuildingHazardFx } from './buildingHazardFx';
 import { HammerFx, HAMMER_SWING_SEC } from './hammerFx';
 import { MeteorFx, GREAT_METEOR_FALL_SEC } from './meteorFx';
 import { StrongholdCollapseFx } from './strongholdCollapseFx';
@@ -626,6 +627,8 @@ export class Game {
     private readonly meteorFx: MeteorFx;
     private readonly cloudFx: CloudFx;
     private readonly dragonFx: DragonFx;
+    /** acid, fire and frost on buildings, where they were hit */
+    private readonly buildingHazardFx: BuildingHazardFx;
     private readonly conversionFx: ConversionFx;
     private readonly oilDripFx: OilDripFx;
     private readonly oilVisuals: OilVisuals;
@@ -2207,6 +2210,7 @@ export class Game {
         this.meteorFx = new MeteorFx(this.scene);
         this.cloudFx = new CloudFx(this.scene);
         this.dragonFx = new DragonFx(this.scene);
+        this.buildingHazardFx = new BuildingHazardFx(this.particles, this.fireFx);
         this.conversionFx = new ConversionFx(this.scene);
         this.iceBlocks = new IceBlocks(this.scene);
         // a thawing block bursts into ice splinters and a puff of frost
@@ -4097,6 +4101,7 @@ export class Game {
         this.meteorFx.dispose();
         this.cloudFx.dispose();
         this.dragonFx.dispose();
+        this.buildingHazardFx.clear();
         // quitting from the pause menu must not leave the menu's SFX frozen
         audio.setTimeScale(1);
         this.conversionFx.dispose();
@@ -12101,6 +12106,7 @@ export class Game {
         this.meteorFx.clear();
         this.cloudFx.clear();
         this.dragonFx.clear();
+        this.buildingHazardFx.clear();
         this.conversionFx.clear();
         this.iceBlocks.clear();
         this.oilDripFx.clear();
@@ -13134,6 +13140,7 @@ export class Game {
                 // this frame's craters / flattening, without a frame of lag
                 this.syncTerrainMeshes();
                 const sceneryShields = livingShieldDisks(this.placement.allUnits());
+                this.buildingHazardFx.spawnFromEvents(battleEvents, this.sim.actors, sceneryShields);
                 for (const ev of battleEvents) {
                     if (ev.kind === 'spellMeteor') {
                         this.meteorFx.spawnShardImpact(ev.x, ev.z, ev.at);
@@ -13209,6 +13216,7 @@ export class Game {
                 this.fireFx.update(gameDt, this.sim.hazards, this.sim.elapsed);
                 this.fireFx.updateBurningActors(gameDt, this.sim.actors, this.sim.elapsed);
                 const battleShields = livingShieldDisks(this.placement.allUnits());
+                this.buildingHazardFx.update(gameDt, this.sim.elapsed, this.dragonFx.getStreams(), this.sim.actors, battleShields);
                 this.hammerFx.update(this.sim.renderElapsed, battleShields);
                 this.meteorFx.update(this.sim.renderElapsed, battleShields);
                 this.cloudFx.update(this.sim.renderElapsed);

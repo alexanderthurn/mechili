@@ -206,7 +206,7 @@ export class GroundFlames {
         this.mesh.visible = true;
     }
 
-    private add(x: number, z: number, height: number, delay: number, lifeScale = 1, leanX = 0, leanZ = 0): void {
+    private add(x: number, z: number, height: number, delay: number, lifeScale = 1, leanX = 0, leanZ = 0, y = groundSupportAt(x, z)): void {
         const tier = this.tier;
         if (!tier) return;
         const i = this.next;
@@ -215,7 +215,7 @@ export class GroundFlames {
         // taller flames burn a little longer
         const life = (LIFE_MIN + LIFE_VAR * Math.random()) * (0.85 + 0.08 * height) * lifeScale;
         const h = height * tier.size;
-        this.flame.setXYZW(i, x, groundSupportAt(x, z) - 0.05, z, born);
+        this.flame.setXYZW(i, x, y - 0.05, z, born);
         this.shape.setXYZW(i, life, h * (0.58 + 0.22 * Math.random()) + 0.45, h, Math.random());
         this.lean.setXY(i, leanX, leanZ);
         this.lean.needsUpdate = true;
@@ -251,6 +251,12 @@ export class GroundFlames {
     splash(x: number, z: number, leanX: number, leanZ: number, big: boolean): void {
         const height = (HEIGHT_MIN + HEIGHT_VAR * Math.random() * 0.7) * (big ? 1.25 : 0.9);
         this.add(x, z, height, 0, SPLASH_LIFE, leanX, leanZ);
+    }
+
+    /** a flame on a burning building, its foot at this height, leaning out from the wall */
+    wall(x: number, y: number, z: number, nx: number, nz: number, heat: number): void {
+        const r = Math.random();
+        this.add(x, z, (HEIGHT_MIN + HEIGHT_VAR * r * r * r) * (0.5 + 0.4 * heat), 0, 0.7, nx * 0.25, nz * 0.25, y);
     }
 
     update(dt: number, field: HazardField | null, now: number): void {

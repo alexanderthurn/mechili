@@ -858,6 +858,8 @@ export type SimEvent =
           x: number;
           z: number;
           at: number;
+          /** the disc it stamps */
+          radius: number;
           /** visual-only: smaller/straighter drops (acid rain) */
           dripScale?: number;
           dripLean?: number;

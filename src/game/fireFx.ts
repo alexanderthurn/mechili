@@ -248,6 +248,11 @@ export class FireFx {
         }
     }
 
+    /** a flame licking up a burning building's wall or roof (high / ultra, like the ground's); (nx, nz) = the way out from it */
+    wallFlame(x: number, y: number, z: number, nx: number, nz: number, heat: number): void {
+        this.groundFlames.wall(x, y, z, nx, nz, heat);
+    }
+
     /** drop continuous fire VFX (call when the battle ends — flames are battle-only) */
     clear(): void {
         this.flashes.length = 0;

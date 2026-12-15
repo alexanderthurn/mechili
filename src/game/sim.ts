@@ -3651,6 +3651,7 @@ export class BattleSim {
                         x: d.x,
                         z: d.z,
                         at: d.landAt,
+                        radius: d.radius,
                         dripScale: d.dripScale,
                         dripLean: d.dripLean,
                     });
