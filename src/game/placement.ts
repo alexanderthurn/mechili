@@ -1693,8 +1693,8 @@ export class PlacementController {
         // don't even store its spot, and the Stronghold carries its posted archers
         // (a bought one of the same type moves like any other)
         if (unit.baseAnchored) return false;
-        // a wall carrying posted archers stays put (they stand on it, off the grid)
-        if (this.hasPosts(unit)) return false;
+        // (its posted archers are no hindrance: the game re-seats them where it goes —
+        // reseatStrongholdArchers, reseatWallPosts, reseatRiders)
         if (this.editorSandbox) return true;
         if (unit.deployedRound === this.currentRound) return true;
         return this.unitHasFreeRedeploy(unit);
@@ -2482,9 +2482,31 @@ export class PlacementController {
         // markers so a carried pack's cursor ride is not overwritten
         this.applyIntelFog();
         this.updateMarkers(timeSeconds);
+        this.carryPostsAlong();
         this.updateLevelArrows(timeSeconds);
         this.updateTutorialPlaceTargets(timeSeconds);
         this.updateTutorialWorldMarkers(timeSeconds);
+    }
+
+    /**
+     * The posted units of a picked-up tower, wall or carrier ride the cursor with it. Views only:
+     * their real spot follows the host's once the move is done.
+     */
+    private carryPostsAlong(): void {
+        if (!this.enabled) return;
+        for (const u of this.units) {
+            if (u.hostUnitId === null || this.isFogged(u)) continue;
+            const host = this.unitById(u.hostUnitId);
+            if (!host) continue;
+            const at = host.view.position;
+            const dx = at.x - host.world.x;
+            const dz = at.z - host.world.z;
+            // they stand at a fixed height, so the hills are added here: those under the host's
+            // middle, on a wall (it follows the ground along its length) those under the post
+            const from = host.type.wall ? u.world : host.world;
+            const rise = dx === 0 && dz === 0 ? 0 : host.seatYAt(from.x + dx, from.z + dz) - host.seatYAt(from.x, from.z);
+            u.view.position.set(u.world.x + dx, u.world.y + at.y - host.world.y + rise, u.world.z + dz);
+        }
     }
 
     /**

@@ -301,6 +301,7 @@ import { forEachPickSphere, rayMeshT, raySphereT } from './pick';
 import {
     hasAbility,
     mountSeatAt,
+    wallPostWorld,
     strongholdArcherSlotWorld,
     formationHeadcount,
     isPlayerBuyable,
@@ -11188,6 +11189,13 @@ export class Game {
         this.placement.revealAll();
         // before the sim reads their altitude and field of fire
         this.reseatStrongholdArchers();
+        this.reseatWallPosts();
+        // Riders wait on their carrier's middle while everyone is turned below: their seats hang on
+        // its facing, which a peer still behind the fog may have had differently until now.
+        for (const u of this.placement.allUnits()) {
+            const host = u.hostUnitId === null ? null : this.placement.unitById(u.hostUnitId);
+            if (host?.type.mount) u.world.set(host.world.x, 0, host.world.z);
+        }
         // Re-seat every mobile pack's facing now that the board is whole. The
         // sim seeds actor facing from mesh.rotation.y, and until this point
         // that came from whatever faceClosestOf last computed during
@@ -13173,7 +13181,10 @@ export class Game {
         this.updateForgeFx(gameDt);
         this.reseatStrongholdArchers();
         // riders follow their carrier's spot and facing while it is deployed (the sim carries them in battle)
-        if (this.phase !== 'battle') this.reseatRiders();
+        if (this.phase !== 'battle') {
+            this.reseatWallPosts();
+            this.reseatRiders();
+        }
         this.updateStrongholdFlags();
         this.updateHordeMarkers();
 
@@ -14140,6 +14151,20 @@ export class Game {
             u.view.position.copy(u.world);
             u.pinnedY = spot.y;
             u.fovYaw = garrisonFovYaw(keep, spot);
+            u.seatMembers();
+        }
+    }
+
+    /** Every archer posted on a wall onto its walkway, as the wall now lies and is turned (log-derived, like the above). */
+    private reseatWallPosts(): void {
+        for (const u of this.placement.allUnits()) {
+            if (u.hostUnitId === null || u.strongholdArcherSlot === null) continue;
+            const wall = this.placement.unitById(u.hostUnitId);
+            const spot = wall?.type.wall ? wallPostWorld(wall, u.strongholdArcherSlot) : null;
+            if (!spot || (u.world.x === spot.x && u.world.z === spot.z && u.pinnedY === spot.y)) continue;
+            u.world.set(spot.x, 0, spot.z);
+            u.view.position.copy(u.world);
+            u.pinnedY = spot.y;
             u.seatMembers();
         }
     }
