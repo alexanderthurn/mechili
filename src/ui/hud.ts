@@ -1233,6 +1233,13 @@ export class Hud {
             else if (button.dataset.boost) this.onBuyBoost?.(button.dataset.boost as 'attack' | 'hp');
             else if (button.dataset.tech) this.onBuyTech?.(button.dataset.tech);
         });
+        // right click on a forge slot: back to the rune before (a left click goes to the next)
+        this.panel.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (inputMode() === 'touch') return; // a long press asks for the tip
+            const slot = (e.target as HTMLElement).closest<HTMLElement>('[data-runeslot]');
+            if (slot) this.onSetRuneSlot?.(Number(slot.dataset.runeslot), slot.dataset.runeprev ?? '');
+        });
         // hovering a tile or equipped item pops the big info frame (mouse only —
         // touch would open it mid-tap and turn the first tap into a blind buy)
         this.panel.addEventListener('pointerover', (e) => {
@@ -3835,8 +3842,10 @@ export class Hud {
                 state: full ? 'owned' : g.affordable ? 'buy' : 'locked',
             });
         }
+        // the building's spells have their own labelled row of hexagons under the forge
+        const spellTiles: ActionTile[] = [];
         for (const spell of info.forgeSpells ?? []) {
-            tiles.push({
+            spellTiles.push({
                 data: `data-forgespell="${escapeHtml(spell.tacticId)}"`,
                 icon: spell.icon,
                 title: spell.name,
@@ -3845,6 +3854,11 @@ export class Hud {
                 state: spell.owned ? 'owned' : spell.affordable ? 'buy' : 'locked',
             });
         }
+        const spellBlock =
+            spellTiles.length === 0
+                ? ''
+                : `<div class="forge-block"><div class="forge-label">${escapeHtml(DISPLAY.tactics)}</div>` +
+                  `${this.renderActionTiles(spellTiles, 'spell-row')}</div>`;
         // a unit's talents and its other buys (the oliphant's basket archers) share one row
         const tileRow = info.techs?.length
             ? this.renderTechSlots(info.techs, tiles)
@@ -3988,6 +4002,7 @@ export class Hud {
             itemSquares +
             this.renderRuneWorks(info.runeWorks) +
             forgeSquares +
+            spellBlock +
             liveRow(t('hud:hp'), `${Math.max(0, Math.round(info.hp))} / ${Math.round(info.maxHp)}`, 'hp') +
             // A building that cannot shoot has no damage, reload, range or
             // speed worth four rows of zeroes — what its owner actually needs
@@ -4103,11 +4118,12 @@ export class Hud {
             return def ? `${itemDescription(id, def.description, def.mods)}\n` : '';
         };
         const tiles: ActionTile[] = works.slots.map((rune, i) => ({
-            data: `data-runeslot="${i}" data-runenext="${escapeAttr(works.nextRune[rune.id] ?? rune.id)}"`,
+            data: `data-runeslot="${i}" data-runenext="${escapeAttr(works.nextRune[rune.id] ?? rune.id)}"` +
+                ` data-runeprev="${escapeAttr(Object.keys(works.nextRune).find((id) => works.nextRune[id] === rune.id) ?? rune.id)}"`,
             icon: rune.icon,
             title: t('hud:runeSlot', { n: i + 1, rune: rune.name, defaultValue: 'Slot {{n}}: {{rune}}' }),
             desc: effect(rune.id) + t('hud:runeSlotDesc', {
-                defaultValue: 'Makes this rune every round; it is in your bag at the next deployment, for free. Click for the next rune.',
+                defaultValue: 'Makes this rune every round; it is in your bag at the next deployment, for free. Click for the next rune, right click for the one before.',
             }),
             state: works.editable ? 'buy' : 'locked',
         }));
@@ -5604,6 +5620,10 @@ export class Hud {
     }
 
     private mount(el: HTMLElement): void {
+        // the browser's own menu has no place over the HUD (text fields keep it: copy, paste)
+        el.addEventListener('contextmenu', (e) => {
+            if (!(e.target as HTMLElement).closest('input, textarea')) e.preventDefault();
+        });
         // don't let HUD interactions fall through to camera/placement handlers
         for (const type of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) {
             el.addEventListener(type, (e) => e.stopPropagation());

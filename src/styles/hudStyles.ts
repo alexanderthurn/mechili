@@ -1795,6 +1795,44 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
 .mechili-panel .action-tile.rune-slot.to-buy.buy { border-color: ${u.brassLight}; }
 .mechili-panel .action-tile.rune-slot.to-buy.locked { opacity: 0.6; }
 .mechili-panel .rune-slot .rs-price { font-size: 12px; font-weight: bold; font-variant-numeric: tabular-nums; color: #f6ecd8; pointer-events: none; }
+/* spells: hexagons (runes are round, purchases square) — a rim hexagon with the plate on top, the price on its lower tip */
+.mechili-panel .spell-row { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 5px; }
+.mechili-panel .spell-row .action-tile {
+    --rim: #4a4038;
+    width: 50px; height: 56px;
+    padding: 0;
+    flex: 0 0 auto;
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+.mechili-panel .spell-row .action-tile::before,
+.mechili-panel .spell-row .action-tile::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    background: var(--rim);
+    pointer-events: none;
+}
+.mechili-panel .spell-row .action-tile::after {
+    inset: 2px;
+    background: radial-gradient(circle at 50% 35%, #4b3767 0%, #2a1d3f 60%, #1a1228 100%);
+}
+.mechili-panel .spell-row .action-tile.buy { --rim: ${u.brassLight}; }
+.mechili-panel .spell-row .action-tile.owned { --rim: #7da13c; }
+.mechili-panel .spell-row .action-tile.buy:hover { filter: brightness(1.15); }
+.mechili-panel .spell-row .action-tile:focus-visible { --rim: #fff2cf; box-shadow: none; }
+.mechili-panel .spell-row .at-icon.m-icon { width: 32px; height: 32px; position: relative; z-index: 1; }
+.mechili-panel .spell-row .at-cost {
+    left: 50%; right: auto; bottom: -5px;
+    transform: translateX(-50%);
+    min-width: 24px;
+    padding: 1px 5px;
+    border-radius: 7px;
+    z-index: 2;
+}
+.mechili-panel .spell-row .at-badge { top: 0; right: 0; z-index: 2; }
 .mechili-panel .forge-block.ready {
     padding: 8px 8px 6px;
     margin-left: -8px;
