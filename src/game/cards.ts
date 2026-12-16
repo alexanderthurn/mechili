@@ -254,9 +254,11 @@ export const TUTORIAL_5_START_CARD_ID = 'tutorial5';
 /** hidden commander a scenario without commanders picks for every seat */
 export const NO_COMMANDER_CARD_ID = 'none';
 
-/** starter packs + the commander's signature unit (tutorial commanders have neither) */
+/** every unit the commander ever gives — starter packs, its gifts of later rounds — plus its signature unit, all from the start (tutorial commanders have none) */
 export function starterUnlockedUnits(card: StartCard, types: TypeRegistry): ShopUnitId[] {
     const ids = new Set<ShopUnitId>(card.units);
     if (card.unlock !== undefined) ids.add(card.unlock);
+    if (card.effects?.giftUnit) ids.add(card.effects.giftUnit.typeId);
+    if (card.effects?.unitEachRound) ids.add(card.effects.unitEachRound);
     return types.shopFor(card).filter((id) => ids.has(id));
 }
