@@ -109,7 +109,6 @@ import {
     SPECIALITY_TACTIC_ROUND,
     unlockCostFor,
     NO_COMMANDER_CARD_ID,
-    roundOfferTitle,
     type RoundCard,
     type SpecialityId,
     type StartCard,
@@ -9442,7 +9441,7 @@ export class Game {
     private offerRoundCards(): void {
         this.roundCardTaken.fill(false);
 
-        const myOffer = this.drawRoundOffer(this.humanSeat);
+        const myOffer = this.drawRoundOffer();
         if (this.hydrating || this.watching || this.practiceRound !== null) {
             // no UI, no opponent hook — hydrating: the recorded actions
             // carry the picks and this is re-shown once rebuilt (see
@@ -9452,27 +9451,26 @@ export class Game {
             return;
         }
         this.triggerExtraRoundCards();
-        this.opponent.onRoundCards(this.drawRoundOffer(primarySeatOf(this.seats, 'enemy')));
+        this.opponent.onRoundCards(this.drawRoundOffer());
         this.awaitingCards = true;
         this.phaseRemaining = this.cardSeconds();
         this.showRoundOffer(myOffer);
     }
 
-    /** a seat's cards this round: the same however often, and by whomever, they are drawn */
-    private drawRoundOffer(seat: SeatId): RoundCard[] {
+    /** this round's cards: exactly the same for every seat, and however often they are drawn */
+    private drawRoundOffer(): RoundCard[] {
         return roundCardAlgorithmById(this.settings.roundCardPreset).drawOffer(this.round, {
             types: this.types,
-            rng: mulberry32(seedFrom(this.seed, `round-cards-${seat}-${this.round}`)),
-            commander: this.starterCardOfSeat(seat),
-            ownedSpells: this.tacticInventory[seat]!,
+            prices: this.settings,
+            rng: mulberry32(seedFrom(this.seed, `round-cards-${this.round}`)),
         });
     }
 
-    /** every AI-controlled seat beyond the classic opponent also gets its own
+    /** every AI-controlled seat beyond the classic opponent also gets the
      *  round-card offer and picks for itself — mirrors triggerExtraStarters */
     private triggerExtraRoundCards(): void {
         for (const e of this.extraAis) {
-            e.ai.onRoundCards(this.drawRoundOffer(e.seat));
+            e.ai.onRoundCards(this.drawRoundOffer());
         }
     }
 
@@ -9488,10 +9486,10 @@ export class Game {
             skipReward(this.round),
             (cardId) => {
                 this.dispatchPlayer({ kind: 'roundCard', team: 'player', cardId });
+                this.refreshShopHud(); // a unit from a card is unlocked
                 this.awaitingCards = false;
                 this.phaseRemaining = this.deploySeconds();
             },
-            roundOfferTitle(offer),
             {
                 ownedItemIds: this.ownedRunesForCardPreview(),
                 forgePool: this.teamForgePool('player'),

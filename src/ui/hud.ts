@@ -5257,7 +5257,6 @@ export class Hud {
         cards: readonly RoundCard[],
         skipReward: number,
         onPick: (cardId: string | null) => void,
-        title = t('hud:chooseCard'),
         opts?: {
             ownedItemIds?: readonly string[];
             forgePool?: ForgeSpellPool;
@@ -5273,7 +5272,7 @@ export class Hud {
         const overlay = document.createElement('div');
         overlay.className = 'mechili-cards';
         overlay.innerHTML =
-            `<div class="cards-title">${escapeHtml(title)}</div>` +
+            `<div class="cards-title">${escapeHtml(t('hud:chooseCard'))}</div>` +
             `<div class="cards-row">` +
             cards
                 .map((c) => {

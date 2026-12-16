@@ -83,11 +83,7 @@
         },
         "cardCost": {
           "type": "number",
-          "description": "supply price as a between-round card (default 50)"
-        },
-        "giftValue": {
-          "type": "number",
-          "description": "advanced runes: what one is worth among the round gifts, in supply (an elemental rune: 50 a level)"
+          "description": "supply price as a between-round card (default 50); an elemental rune's there is the shop's rune price per level"
         },
         "offered": {
           "type": "boolean",

@@ -1893,7 +1893,14 @@ export class ActionDispatcher {
                     this.ctx.roundCardTaken[seat] = true;
                     return true;
                 }
-                const card = giftCard(action.cardId, entry.round, this.ctx.types) ?? this.ctx.types.roundCard(action.cardId);
+                const prices = {
+                    leveling: this.ctx.leveling,
+                    sell: this.ctx.sellSettings,
+                    rallyRoute: this.ctx.rallyRouteSettings,
+                    movePack: this.ctx.movePackSettings,
+                    deploy: this.ctx.deploySettings,
+                };
+                const card = giftCard(action.cardId, entry.round, this.ctx.types, prices) ?? this.ctx.types.roundCard(action.cardId);
                 if (!card) return false;
                 if (!economy.spend(seat, card.cost)) return false;
                 entry.paid = card.cost;
@@ -1910,6 +1917,10 @@ export class ActionDispatcher {
                         unit.refreshLevelBadge();
                     }
                     entry.units.push(unit); // movable: deployedRound = this round
+                }
+                // a unit from a card is unlocked in the shop from here on (its one unlock a round stays free)
+                for (const typeId of card.units ?? []) {
+                    if (!this.ctx.unlockedUnits[seat]!.includes(typeId)) this.ctx.unlockedUnits[seat]!.push(typeId);
                 }
                 if (card.items) {
                     this.ctx.items[seat]!.push(...card.items);

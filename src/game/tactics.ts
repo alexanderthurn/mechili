@@ -193,6 +193,8 @@ export interface TacticDef {
      * at the Vanguard.
      */
     vanguardCost?: number;
+    /** Price on a between-round card, for one sold nowhere else (Field Lesson). */
+    cardCost?: number;
     /** How its ground markers look (deploy stamp, battle charge, running zone). */
     marker?: TacticMarker;
     /** oil spill only */

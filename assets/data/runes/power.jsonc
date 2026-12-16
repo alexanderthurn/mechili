@@ -5,7 +5,6 @@
     "tier": "advanced",
     "icon": "item-power",
     "mods": { "damage": 1.75 },
-    "cardCost": 50,
-    "giftValue": 200,
+    "cardCost": 200,
     "description": "+75% attack.",
 }

@@ -6,16 +6,18 @@
 
 import { t } from '../i18n';
 import type { RoundCard } from './cards';
-import { drawGiftOffer, type GiftOfferContext } from './roundGifts';
+import { drawGiftOffer, giftTheme, type GiftOfferContext } from './roundGifts';
 
 export abstract class RoundCardAlgorithm {
     abstract readonly id: string;
     /** Full select-option text (name + what the player gets). */
     abstract describe(): string;
     abstract shouldOffer(round: number): boolean;
+    /** how many offers there have been by `round`, this one included */
+    protected abstract offerNumber(round: number): number;
 
     drawOffer(round: number, ctx: GiftOfferContext): RoundCard[] {
-        return this.shouldOffer(round) ? drawGiftOffer(round, ctx) : [];
+        return this.shouldOffer(round) ? drawGiftOffer(round, giftTheme(this.offerNumber(round)), ctx) : [];
     }
 }
 
@@ -27,6 +29,9 @@ class OffRoundCards extends RoundCardAlgorithm {
     }
     shouldOffer(): boolean {
         return false;
+    }
+    protected offerNumber(): number {
+        return 0;
     }
 }
 
@@ -41,6 +46,9 @@ class GiftsEveryRound extends RoundCardAlgorithm {
     shouldOffer(round: number): boolean {
         return round >= 2;
     }
+    protected offerNumber(round: number): number {
+        return round - 1;
+    }
 }
 
 /** The same presents, on even rounds only. */
@@ -53,6 +61,9 @@ class GiftsEveryOtherRound extends RoundCardAlgorithm {
     }
     shouldOffer(round: number): boolean {
         return round >= 2 && round % 2 === 0;
+    }
+    protected offerNumber(round: number): number {
+        return round / 2;
     }
 }
 

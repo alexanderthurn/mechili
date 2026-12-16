@@ -14,8 +14,7 @@
  */
 
 import { withCooldown } from './tactics';
-import { DISPLAY } from './displayNames';
-import { t, tacticDescription, tacticName } from '../i18n';
+import { tacticDescription, tacticName } from '../i18n';
 import type { TypeRegistry } from './content/typeRegistry';
 import { forgeIngredientIcons } from './forgeRecipes';
 
@@ -94,26 +93,6 @@ export function roundCardKind(c: RoundCard): 'rune' | 'unit' | 'spell' | 'other'
     return 'other';
 }
 
-/**
- * Title for the between-round picker. When every offered card is the same
- * kind: "Choose your rune" / "Choose your unit pack" / "Choose your spell"; mixed
- * offers stay generic.
- */
-export function roundOfferTitle(cards: readonly RoundCard[]): string {
-    if (cards.length === 0) return t('hud:chooseCard');
-    const kinds = new Set(cards.map(roundCardKind));
-    if (kinds.size !== 1) return t('hud:chooseCard');
-    switch ([...kinds][0]) {
-        case 'rune':
-            return `Choose your ${DISPLAY.item.toLowerCase()}`;
-        case 'unit':
-            return 'Choose your unit pack';
-        case 'spell':
-            return `Choose your ${DISPLAY.tactic.toLowerCase()}`;
-        default:
-            return t('hud:chooseCard');
-    }
-}
 /** atlas icon for a round-card face (rune / tactic / Flanky) */
 export function roundCardIcon(c: RoundCard, types: TypeRegistry): string | null {
     const itemId = c.items?.[0];

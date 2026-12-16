@@ -3,34 +3,38 @@
  *
  * A round has a gift ({@link roundGift}, supply). Every card has a value — what
  * it would cost to buy — and the player pays only what the value is above the
- * round's gift. So one card of every offer is free (the runes), and a price is only
+ * round's gift. At least one card of every offer is free, and a price is only
  * there to even out cards of different worth.
+ *
+ * An offer is of one kind: units, then runes, then spells, in turn ({@link giftTheme}).
  *
  * Cards are made from the match's own units, runes and spells, not from a list:
  * the id says what is in one (`u:ogre:2:3` two Ogres at level 3,
  * `r:wrath+fire:4`, `s:storm+oilSpill`), so every client and every replay reads
  * the same card — and the same price — from the id and the round alone.
  */
-import type { RoundCard, StartCard } from './cards';
+import type { RoundCard } from './cards';
 import type { TypeRegistry } from './content/typeRegistry';
+import type { GameSettings } from './settings';
+import { MOVE_UNIT_ID, RALLY_ROUTE_ID, SELL_UNIT_ID } from './tactics';
+import { levelBasisOf, type UnitType } from './units';
 import { encodeElementalId, parseElementalId, RUNE_ELEMENTS, RUNE_MAX_LEVEL } from './runeMix';
 
 /** the gift grows by this much supply each round: round 2 = 100, round 10 = 500 */
 const GIFT_PER_ROUND = 50;
-/** an elemental rune's value per level */
-const RUNE_LEVEL_VALUE = 50;
-/** an advanced rune without a `giftValue` of its own */
-const ADVANCED_RUNE_VALUE = 100;
-/** a level on a unit is worth this share of its price (as a bought level costs) */
-const UNIT_LEVEL_VALUE = 0.5;
 /** packs on one card: no more than this, nor more than this much supply at level 1 */
 const MAX_PACKS = 3;
 const MAX_PACKS_COST = 800;
-/** how far above the gift a card may be: the dearer units and the spells (the runes are always free) */
+/** how far above the gift a card may be: the dearer units and the spells */
 const DEAR_UNITS_ABOVE = 300;
 const SPELLS_ABOVE = 200;
+/** the one stronger card of an offer of runes only */
+const RUNES_ABOVE = 100;
 /** useless without enemy walls or water: never a present */
 const NOT_A_GIFT: ReadonlySet<string> = new Set(['ram', 'siegeTower', 'boat']);
+
+/** the match's prices a card's value is made of */
+export type GiftPrices = Pick<GameSettings, 'leveling' | 'sell' | 'rallyRoute' | 'movePack' | 'deploy'>;
 
 /** supply a round's present is worth */
 export function roundGift(round: number): number {
@@ -47,19 +51,30 @@ function maxUnitLevel(round: number): number {
     return round >= 9 ? 4 : round >= 5 ? 3 : 2;
 }
 
-function unitsValue(cost: number, count: number, level: number): number {
-    return Math.round(cost * count * (1 + (level - 1) * UNIT_LEVEL_VALUE));
+/** packs at the shop's price, their levels at what a level costs */
+function unitsValue(type: UnitType, count: number, level: number, prices: GiftPrices): number {
+    return count * (type.cost + (level - 1) * Math.round(levelBasisOf(type) * prices.leveling.levelCostFactor));
 }
 
-function runeValue(types: TypeRegistry, id: string): number | null {
+/** an elemental rune: the shop's rune price per level; an advanced one: its own price */
+function runeValue(types: TypeRegistry, id: string, prices: GiftPrices): number | null {
     const elemental = parseElementalId(id);
-    if (elemental) return elemental.elements.length * elemental.level * RUNE_LEVEL_VALUE;
-    const rune = types.rune(id);
-    return rune ? (rune.giftValue ?? ADVANCED_RUNE_VALUE) : null;
+    if (elemental) return elemental.elements.length * elemental.level * prices.deploy.baseRuneCost;
+    return types.roundCardsInPool('runes').find((c) => c.id === id)?.cost ?? null;
+}
+
+/** a spell's price, wherever it is sold; null = sold nowhere, never on a card */
+function spellValue(types: TypeRegistry, id: string, prices: GiftPrices): number | null {
+    const spell = types.tactic(id);
+    if (!spell) return null;
+    if (id === SELL_UNIT_ID) return prices.sell.abilityCost;
+    if (id === RALLY_ROUTE_ID) return prices.rallyRoute.abilityCost;
+    if (id === MOVE_UNIT_ID) return prices.movePack.abilityCost;
+    return spell.strongholdCost ?? spell.cardCost ?? null;
 }
 
 /** the gift card `id` as it is priced in `round`; null for anything that is none */
-export function giftCard(id: string, round: number, types: TypeRegistry): RoundCard | null {
+export function giftCard(id: string, round: number, types: TypeRegistry, prices: GiftPrices): RoundCard | null {
     const kind = id.slice(0, 2);
     const body = id.slice(2);
     const card = (value: number, rest: Partial<RoundCard> & Pick<RoundCard, 'pool'>): RoundCard => ({
@@ -77,7 +92,7 @@ export function giftCard(id: string, round: number, types: TypeRegistry): RoundC
         const level = Number(levelText);
         if (!type || type.structure || !Number.isInteger(count) || !Number.isInteger(level)) return null;
         if (count < 1 || count > MAX_PACKS || level < 1 || level > maxUnitLevel(round)) return null;
-        return card(unitsValue(type.cost, count, level), {
+        return card(unitsValue(type, count, level, prices), {
             pool: 'units',
             units: new Array<string>(count).fill(typeId),
             unitLevel: level,
@@ -87,7 +102,7 @@ export function giftCard(id: string, round: number, types: TypeRegistry): RoundC
     if (kind === 'r:') {
         let value = 0;
         for (const part of parts) {
-            const v = types.rune(part) ? runeValue(types, part) : null;
+            const v = types.rune(part) ? runeValue(types, part, prices) : null;
             if (v === null) return null;
             value += v;
         }
@@ -96,28 +111,26 @@ export function giftCard(id: string, round: number, types: TypeRegistry): RoundC
     if (kind === 's:') {
         let value = 0;
         for (const part of parts) {
-            const cost = types.tactic(part)?.strongholdCost;
-            if (cost === undefined) return null;
-            value += cost;
+            const v = spellValue(types, part, prices);
+            if (v === null) return null;
+            value += v;
         }
         return card(value, { pool: 'spells', tactics: parts });
     }
     return null;
 }
 
+/** nothing of a seat's own (commander, spells it has): every seat is offered exactly the same cards */
 export interface GiftOfferContext {
     types: TypeRegistry;
+    prices: GiftPrices;
     rng: () => number;
-    /** the seat's commander: its own shop, if it has one, is what units come from */
-    commander: StartCard | null;
-    /** spells the seat has — not offered again */
-    ownedSpells: readonly string[];
 }
 
-/** units of the seat's shop, one type drawn first (so many variants don't make a unit likelier) */
+/** units of the normal shop, one type drawn first (so many variants don't make a unit likelier) */
 function drawUnits(round: number, from: number, to: number, skip: ReadonlySet<string>, ctx: GiftOfferContext): string | null {
     const byType: string[][] = [];
-    for (const typeId of ctx.types.shopFor(ctx.commander)) {
+    for (const typeId of ctx.types.shopFor(null)) {
         const type = ctx.types.byId(typeId);
         if (!type || type.secret || type.cost <= 0 || skip.has(typeId) || NOT_A_GIFT.has(typeId)) continue;
         const packs = Math.max(1, Math.min(MAX_PACKS, Math.floor(MAX_PACKS_COST / type.cost)));
@@ -126,7 +139,7 @@ function drawUnits(round: number, from: number, to: number, skip: ReadonlySet<st
         const fewer = new Set<number>();
         for (let count = 1; count <= packs; count++) {
             for (let level = 1; level <= maxUnitLevel(round); level++) {
-                const value = unitsValue(type.cost, count, level);
+                const value = unitsValue(type, count, level, ctx.prices);
                 if (value < from || value > to || (count === MAX_PACKS && fewer.has(value))) continue;
                 if (count < MAX_PACKS) fewer.add(value);
                 ids.push(`u:${typeId}:${count}:${level}`);
@@ -137,10 +150,11 @@ function drawUnits(round: number, from: number, to: number, skip: ReadonlySet<st
     return byType.length > 0 ? pick(pick(byType, ctx.rng), ctx.rng) : null;
 }
 
-/** for exactly the gift, so one card of every offer is free: one strong rune, two of different elements, or an advanced one (filled up with a base rune) */
+/** worth exactly `gift`, or just under it where no runes add up to it: one strong rune, two of different elements, or an advanced one (filled up with a base rune) */
 function drawRunes(gift: number, ctx: GiftOfferContext): string {
-    const { types, rng } = ctx;
-    const levels = Math.max(1, Math.floor(gift / RUNE_LEVEL_VALUE));
+    const { types, rng, prices } = ctx;
+    const perLevel = prices.deploy.baseRuneCost;
+    const levels = Math.max(1, Math.floor(gift / perLevel));
     const base = (level: number, not?: string) =>
         encodeElementalId([pick(RUNE_ELEMENTS.filter((e) => e !== not), rng)], level)!;
     const pair = () => {
@@ -154,25 +168,23 @@ function drawRunes(gift: number, ctx: GiftOfferContext): string {
         const ids = types
             .roundCardsInPool('runes')
             .map((c) => c.id)
-            .filter((id) => runeValue(types, id)! <= gift);
+            .filter((id) => runeValue(types, id, prices)! <= gift);
         if (ids.length === 0) return single();
         const id = pick(ids, rng);
-        const left = Math.floor((gift - runeValue(types, id)!) / RUNE_LEVEL_VALUE);
+        const left = Math.floor((gift - runeValue(types, id, prices)!) / perLevel);
         return left > 0 ? `r:${id}+${base(Math.min(RUNE_MAX_LEVEL, left))}` : `r:${id}`;
     };
     return pick([single, pair, advanced], rng)();
 }
 
-/** as few spells as reach the gift: one at first, two from round 7, three from round 13 */
-function drawSpells(gift: number, ctx: GiftOfferContext): string | null {
-    const pool = ctx.types.tactics
-        .filter((s) => s.strongholdCost !== undefined && !ctx.ownedSpells.includes(s.id))
-        .map((s) => ({ id: s.id, value: s.strongholdCost! }));
+/** a set of as few spells (three at most) as are worth `from` to `to`, out of those `ok` lets through */
+function drawSpells(from: number, to: number, ctx: GiftOfferContext, ok: (ids: readonly string[]) => boolean = () => true): string | null {
+    const pool = spellPool(ctx);
     for (let count = 1; count <= 3; count++) {
         const sets: string[][] = [];
         const walk = (start: number, ids: string[], value: number): void => {
             if (ids.length === count) {
-                if (value >= gift && value <= gift + SPELLS_ABOVE) sets.push(ids);
+                if (value >= from && value <= to && ok(ids)) sets.push(ids);
                 return;
             }
             for (let i = start; i < pool.length; i++) walk(i + 1, [...ids, pool[i]!.id], value + pool[i]!.value);
@@ -180,27 +192,85 @@ function drawSpells(gift: number, ctx: GiftOfferContext): string | null {
         walk(0, [], 0);
         if (sets.length > 0) return `s:${pick(sets, ctx.rng).join('+')}`;
     }
-    // nothing reaches the gift any more: the best three that are left
-    const best = [...pool].sort((a, b) => b.value - a.value).slice(0, 3);
-    return best.length > 0 ? `s:${best.map((s) => s.id).join('+')}` : null;
+    return null;
 }
 
-/** a round's offer: units for the gift, dearer units, runes, spells */
-export function drawGiftOffer(round: number, ctx: GiftOfferContext): RoundCard[] {
+/** spells a card may hold (one a seat already has is one more charge of it) */
+function spellPool(ctx: GiftOfferContext): { id: string; value: number }[] {
+    return ctx.types.tactics.flatMap((s) => {
+        const value = spellValue(ctx.types, s.id, ctx.prices);
+        return value === null ? [] : [{ id: s.id, value }];
+    });
+}
+
+/** what an offer is made of */
+export type GiftTheme = 'units' | 'runes' | 'spells';
+const THEMES: readonly GiftTheme[] = ['units', 'runes', 'spells'];
+
+/** the theme of a match's `n`th offer (from 1): the same for every seat, so nobody gets runes while the other gets units */
+export function giftTheme(n: number): GiftTheme {
+    return THEMES[(n - 1) % THEMES.length]!;
+}
+
+/** a round's offer of four */
+export function drawGiftOffer(round: number, theme: GiftTheme, ctx: GiftOfferContext): RoundCard[] {
     const gift = roundGift(round);
+    const ids =
+        theme === 'units' ? unitOffer(round, gift, ctx)
+        : theme === 'runes' ? runeOffer(gift, ctx)
+        : spellOffer(gift, ctx);
+    return ids.map((id) => giftCard(id, round, ctx.types, ctx.prices)).filter((c): c is RoundCard => c !== null);
+}
+
+const unitTypeOf = (id: string) => id.split(':')[1]!;
+
+/** four different units: one free, one about the gift, two dearer */
+function unitOffer(round: number, gift: number, ctx: GiftOfferContext): string[] {
     const ids: string[] = [];
-    const typeOf = (id: string) => id.split(':')[1]!;
-    // late on no unit may reach the gift any more: the strongest there are
-    const cheap = drawUnits(round, gift, gift, new Set(), ctx) ?? drawUnits(round, gift, gift + 100, new Set(), ctx) ?? drawUnits(round, 800, gift, new Set(), ctx);
-    if (cheap) ids.push(cheap);
-    const taken = new Set(ids.map(typeOf));
-    const dear =
-        drawUnits(round, gift + 50, Math.min(gift * 2, gift + DEAR_UNITS_ABOVE), taken, ctx) ?? drawUnits(round, 800, gift, taken, ctx);
-    if (dear) ids.push(dear);
-    ids.push(drawRunes(gift, ctx));
-    const spells = drawSpells(gift, ctx);
-    if (spells) ids.push(spells);
-    return ids.map((id) => giftCard(id, round, ctx.types)).filter((c): c is RoundCard => c !== null);
+    const dearTo = Math.min(gift * 2, gift + DEAR_UNITS_ABOVE);
+    for (const [from, to] of [[gift - 50, gift], [gift, gift + 100], [gift + 50, dearTo], [gift + 50, dearTo]] as const) {
+        const taken = new Set(ids.map(unitTypeOf));
+        // no type left for that: a strong one for free, or whatever there is
+        const id = drawUnits(round, from, to, taken, ctx) ?? drawUnits(round, gift / 2, gift, taken, ctx) ?? drawUnits(round, 0, dearTo, taken, ctx);
+        if (id) ids.push(id);
+    }
+    return ids;
+}
+
+/** four different rune cards: three for the gift, one stronger */
+function runeOffer(gift: number, ctx: GiftOfferContext): string[] {
+    const ids = new Set<string>();
+    for (const worth of [gift, gift, gift, gift + RUNES_ABOVE]) {
+        const before = ids.size;
+        for (let tries = 0; tries < 30 && ids.size === before; tries++) ids.add(drawRunes(worth, ctx));
+    }
+    return [...ids];
+}
+
+/** four different spell cards: one free, two of them with a basic spell (selling, moving, …), no spell on two cards while others are left */
+function spellOffer(gift: number, ctx: GiftOfferContext): string[] {
+    const ids: string[] = [];
+    const isBasic = (id: string) => ctx.types.tactic(id)?.strongholdCost === undefined;
+    const used = new Set<string>();
+    const slots = [
+        { from: gift - 50, to: gift, basic: true },
+        { from: gift, to: gift + SPELLS_ABOVE, basic: false },
+        { from: gift, to: gift + SPELLS_ABOVE, basic: true },
+        { from: gift, to: gift + SPELLS_ABOVE, basic: false },
+    ];
+    for (const { from, to, basic } of slots) {
+        const isNew = (set: readonly string[]) => !ids.includes(`s:${set.join('+')}`);
+        const fresh = (set: readonly string[]) => set.every((id) => !used.has(id));
+        const id =
+            drawSpells(from, to, ctx, (set) => fresh(set) && set.some(isBasic) === basic) ??
+            drawSpells(from, to, ctx, (set) => isNew(set) && set.some(isBasic) === basic) ??
+            drawSpells(from, to, ctx, isNew) ??
+            drawSpells(0, to, ctx, isNew);
+        if (!id) continue;
+        ids.push(id);
+        for (const part of id.slice(2).split('+')) used.add(part);
+    }
+    return ids;
 }
 
 function pick<T>(list: readonly T[], rng: () => number): T {

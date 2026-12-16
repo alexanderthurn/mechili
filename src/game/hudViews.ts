@@ -502,7 +502,7 @@ export class HudViews {
                     body: `+${skipReward(p.round)}`,
                 };
             }
-            const card = giftCard(p.cardId, p.round, this.host.types) ?? this.host.types.roundCard(p.cardId);
+            const card = giftCard(p.cardId, p.round, this.host.types, this.host.settings) ?? this.host.types.roundCard(p.cardId);
             const text = card ? roundCardText(card, this.host.types) : null;
             return {
                 round: p.round,

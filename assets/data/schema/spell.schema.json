@@ -261,6 +261,10 @@
           "type": "number",
           "description": "Price to buy one charge at the Vanguard (Command Tower) instead: every commander may buy it there, once per match, without having it on their own forge list. Absent = not sold at the Vanguard."
         },
+        "cardCost": {
+          "type": "number",
+          "description": "Price on a between-round card, for one sold nowhere else (Field Lesson)."
+        },
         "marker": {
           "$ref": "#/definitions/TacticMarker",
           "description": "How its ground markers look (deploy stamp, battle charge, running zone)."
