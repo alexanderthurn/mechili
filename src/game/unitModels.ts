@@ -23,7 +23,7 @@ import { detCos, detSin } from './detMath';
 import { applyTextureBudget, modelTextureBudget } from './textureBudget';
 import { touchFirstDevice } from './inputCapabilities';
 import { attachBuildingSnow, attachBuildingSnowToObject } from './buildingSnow';
-import { BREAKABLE_MODELS, markBreakable, THIN_MODELS } from './buildingDamage';
+import { BREAKABLE_MODELS, damageDepthMaterial, markBreakable, THIN_MODELS } from './buildingDamage';
 import { markCrowWingFlapMaterial, type WingFlapData } from './crowWingFlap';
 import type { BattleTeam, UnitType } from './units';
 import type { ModelAnimation } from './unitAnimated';
@@ -535,6 +535,7 @@ function uniquifyMaterials(root: Object3D): void {
             return c;
         });
         mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0]!;
+        if (cloned.some((c) => c.userData.breakable)) mesh.customDepthMaterial = damageDepthMaterial();
     });
 }
 

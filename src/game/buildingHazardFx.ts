@@ -9,7 +9,7 @@ import { BATCHED_LAYER } from './batchedLayer';
 import { buildingColorsOf } from './buildingColors';
 import { addBuildingSplat, clearBuildingSplats, updateBuildingSplats, type BuildingHazardKind } from './buildingHazard';
 import type { BreathStream } from './dragonFx';
-import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, holesFallen, holeSlots, MAX_R, THIN_MODELS, updateBuildingHoles } from './buildingDamage';
+import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, holesFallen, holeSlots, MAX_R, meltMerlons, THIN_MODELS, updateBuildingHoles } from './buildingDamage';
 import type { Particles, StoneChipRenderer } from './effects';
 import { insideAnyShield, type ShieldDisk } from './fire';
 import type { FireFx } from './fireFx';
@@ -46,9 +46,14 @@ interface Target {
     fallen: boolean;
 }
 
-/** holes: a held flame melts this much per hit (every STREAM_EVERY), burning ground this much at once */
-const MELT_STREAM = 0.75;
+/** holes: a held flame melts this much per hit (every STREAM_EVERY), one with a fire rune more; burning ground this much at once */
+const MELT_HEAT = 1.1;
+const MELT_FIRE = 1.3;
 const MELT_GROUND = 1.3;
+/** a flame on the wall this close under the fighting floor licks up over its edge */
+const EDGE = 2.5;
+/** the merlons archers stand behind lose no more than a bite to a blow */
+const MERLON_R = 1.1;
 /** a nearly destroyed building breaks this much more than a whole one */
 const HOLE_WEAK = 0.7;
 /** the biggest blast near a wall reaches it from at most this share of its radius away */
@@ -137,7 +142,8 @@ export class BuildingHazardFx {
             for (const h of holes) {
                 if (!h.melt || h.fallen || h.heat < 0.4 || Math.random() > 0.3 * h.heat) continue;
                 const a = (Math.random() * 2 - 1) * h.r * 0.5;
-                this.particles.burst(h.x - h.nz * a, h.y - h.r * 0.5, h.z + h.nx * a, { count: 1, color: 0xff8a30, speed: 0.8, life: 0.7, up: 0, spread: 0.6 });
+                if (h.top) this.particles.burst(h.x + a, h.y + 0.5, h.z + (Math.random() * 2 - 1) * h.r * 0.5, { count: 1, color: 0xff8a30, speed: 1.2, life: 0.7, up: 1, spread: 0.8 });
+                else this.particles.burst(h.x - h.nz * a, h.y - h.r * 0.5, h.z + h.nx * a, { count: 1, color: 0xff8a30, speed: 0.8, life: 0.7, up: 0, spread: 0.6 });
             }
         }
         for (const s of splats) {
@@ -202,11 +208,17 @@ export class BuildingHazardFx {
         const out = Math.hypot(_hit.x - (b.min.x + b.max.x) / 2, _hit.z - (b.min.z + b.max.z) / 2);
         const above = _hit.y > t.floorY + 0.2;
         const merlon = above && out > t.ring * 0.95 && _hit.y < t.floorY + (b.max.y - b.min.y) * 0.15;
+        if (melt && Number.isFinite(t.floorY) && out > t.ring * 0.8 && _hit.y > t.floorY - EDGE * Math.max(0.6, t.maxR / MAX_R) && (merlon || !above)) {
+            // the flame licks over the edge: the merlons there melt down
+            const cx = (b.min.x + b.max.x) / 2;
+            const cz = (b.min.z + b.max.z) / 2;
+            return meltMerlons(t.actor.index, _hit.x, t.floorY, _hit.z, { cx, cz, from: t.ring * 0.95 }, r, Math.max(0.6, t.maxR / MAX_R));
+        }
         // where someone may stand: the floor, not the tower's roof
         const flat = Number.isFinite(t.floorY) && _near.y > 0.6 && _hit.y < t.floorY + 1.5;
         return addBuildingHole(
             t.actor.index, melt, _hit.x, _hit.y, _hit.z, _near.x, _near.y, _near.z,
-            merlon ? Math.min(r, 1.1) : r, heat, this.hitWood, flat, above ? Infinity : t.floorY - 0.2, t.maxR,
+            merlon ? Math.min(r, MERLON_R) : r, heat, this.hitWood, flat, above ? Infinity : t.floorY - 0.2, merlon ? Math.min(t.maxR, MERLON_R) : t.maxR,
         );
     }
 
@@ -272,7 +284,7 @@ export class BuildingHazardFx {
         if (!p) return false;
         addBuildingSplat(kind, p.x, p.y, p.z, _near.x, _near.y, _near.z, radius);
         if (this.hitTarget?.breakable && holeSlots() > 0 && (kind === 'fire' || kind === 'heat')) {
-            this.hole(this.hitTarget, true, only ? MELT_GROUND : MELT_STREAM, 1);
+            this.hole(this.hitTarget, true, only ? MELT_GROUND : kind === 'fire' ? MELT_FIRE : MELT_HEAT, 1);
         }
         if (kind === 'acid' || kind === 'frost') {
             this.particles.burst(p.x + _near.x * 0.3, p.y + _near.y * 0.3, p.z + _near.z * 0.3, {

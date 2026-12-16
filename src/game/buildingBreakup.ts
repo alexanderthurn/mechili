@@ -483,6 +483,7 @@ function makeWreck(
     wreck.scale.copy(src.scale);
     wreck.castShadow = src.castShadow;
     wreck.receiveShadow = src.receiveShadow;
+    if (src.customDepthMaterial) wreck.customDepthMaterial = src.customDepthMaterial;
     wreck.frustumCulled = false;
     wreck.raycast = () => {};
     src.updateWorldMatrix(true, false);

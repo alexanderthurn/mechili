@@ -8,11 +8,12 @@
  * where the hole is deeper than that, the dark inside. Wood (doors, roofs, beams; told by its colour)
  * is thin and splinters, stone is thick: a small hit leaves a bowl in it. The mesh's own corners in a
  * hole are pressed in, so the outline loses its chunk too.
+ * Merlons melt another way ({@link meltMerlons}): they sag to about half their height.
  * Hooked in by attachBuildingSnow for materials marked `breakable` (BREAKABLE_MODELS).
  * How much of it is shown is the player's `buildingDamage` setting: no holes, no shader cost.
  * (a leaf module: imports only three and the prefs)
  */
-import { Vector3, Vector4, type Material, type MeshStandardMaterial } from 'three';
+import { MeshDepthMaterial, Vector3, Vector4, type Material, type MeshStandardMaterial } from 'three';
 import { onPrefsChange, prefs, type BuildingDamageQuality } from './prefs';
 
 /** the buildings that take holes and fall apart (model ids; walls and gates only fall apart, see buildingBreakup.ts) */
@@ -29,6 +30,14 @@ export function holeSlots(): number {
 }
 /** the largest one, world units */
 export const MAX_R = 4.2;
+/** a flame sways: what it melts within this far of a melted hole (× its building's largest / MAX_R) goes into that one */
+const MELT_GATHER = 3.6;
+/** melted merlons, and melted holes in walls and floors, take at most this share of the room each: the rest is for blows */
+const MELT_SHARE = 0.22;
+/** …and one building at most this much of that: the others melt too */
+const MELT_OWN = 0.67;
+/** no room for another: what melts within this many times MELT_GATHER goes into the nearest there is */
+const MELT_FAR = 2.2;
 /** cracks and soot reach this far past a hole's rim (× its radius) */
 const REACH = 1.7;
 /** a melted rim glows on this long after the last flame, then cools down (s) */
@@ -54,6 +63,8 @@ export interface BuildingHole {
     nz: number;
     /** on a floor: shallow, and the mesh stays as it is (someone may stand there) */
     flat: boolean;
+    /** melted merlons: the building's middle, and how far out from it they begin */
+    top?: { cx: number; cz: number; from: number };
     /** its building lies in rubble: it may go when room is needed */
     fallen: boolean;
     /** how far the centre stands off the wall's face */
@@ -76,10 +87,24 @@ const uMax = { value: new Vector3() };
 const vec4s = () => ({ value: Array.from({ length: MAX_HOLES }, () => new Vector4()) });
 /** centre, radius */
 const uPos = vec4s();
-/** the way out, 1 = the mesh gives way */
+/** the way out, 1 = the mesh gives way; 2 = merlons melt: the building's middle (x, z) and how far out they begin */
 const uDir = vec4s();
 /** melted, heat, in wood, how far the centre stands off the wall's face */
 const uData = vec4s();
+
+/** whether a flame may open another hole in this building (`top`: in its merlons) */
+function meltRoom(owner: number, top: boolean): boolean {
+    const slots = holeSlots();
+    const most = Math.floor(slots * MELT_SHARE);
+    let all = 0;
+    let own = 0;
+    for (const h of holes) {
+        if (!h.melt || h.fallen || !!h.top !== top) continue;
+        all++;
+        if (h.owner === owner) own++;
+    }
+    return holes.length < slots && all < most && own < Math.max(1, Math.round(most * MELT_OWN));
+}
 
 /**
  * A hole of radius `r` struck or melted into the surface at (x, y, z), (nx, ny, nz) = the way out.
@@ -93,16 +118,26 @@ export function addBuildingHole(
     let near: BuildingHole | null = null;
     let nearD = Infinity;
     for (const h of holes) {
-        if (h.owner !== owner || h.nx * nx + h.ny * ny + h.nz * nz < 0.3) continue;
+        if (h.top || h.owner !== owner || h.nx * nx + h.ny * ny + h.nz * nz < 0.3) continue;
         const d = Math.hypot(h.x - x, h.y - y, h.z - z);
         if (d < Math.max(h.target, r) * 0.95 && d < nearD) {
             near = h;
             nearD = d;
         }
     }
+    if (!near && melt) {
+        nearD = ((MELT_GATHER * maxR) / MAX_R) * (meltRoom(owner, false) ? 1 : MELT_FAR);
+        for (const h of holes) {
+            if (h.top || h.owner !== owner || !h.melt || h.flat !== flat || h.nx * nx + h.ny * ny + h.nz * nz < 0.3) continue;
+            const d = Math.hypot(h.x - x, h.y - y, h.z - z);
+            if (d >= nearD) continue;
+            near = h;
+            nearD = d;
+        }
+    }
     if (near) {
         const before = near.target;
-        near.target = Math.min(maxR, Math.cbrt(before ** 3 + r ** 3 * 0.6));
+        near.target = Math.max(before, Math.min(maxR, Math.cbrt(before ** 3 + r ** 3 * 0.6)));
         if (near.y < maxY) near.y = Math.min(near.y, maxY - near.target * 0.9);
         near.heat = Math.max(near.heat, heat);
         near.cooling = 0;
@@ -111,10 +146,11 @@ export function addBuildingHole(
     }
     const slots = holeSlots();
     if (slots === 0) return false;
+    if (melt && !meltRoom(owner, false)) return false;
     if (holes.length >= slots) {
         // full: only one that lies wholly inside a bigger one, or on a heap of rubble, may go — no hole ever closes before one's eyes
         let inner = holes.findIndex((h) =>
-            holes.some((g) => g !== h && g.flat === h.flat && g.r > h.target && Math.hypot(g.x - h.x, g.y - h.y, g.z - h.z) + h.target < g.r * 0.9),
+            !h.top && holes.some((g) => g !== h && !g.top && g.flat === h.flat && g.r > h.target && Math.hypot(g.x - h.x, g.y - h.y, g.z - h.z) + h.target < g.r * 0.9),
         );
         if (inner < 0) inner = holes.findIndex((h) => h.fallen);
         if (inner < 0) return false;
@@ -130,6 +166,44 @@ export function addBuildingHole(
     return true;
 }
 
+/** merlons are at most this high over their floor */
+const MERLON_HIGH = 3.4;
+/** …so much of their height stays (± a little from place to place): the archers still have their cover */
+const MERLON_LEFT = 0.48;
+/** …and they melt within this far of where the flame holds, at first and at most */
+const TOP_START = 2.2;
+const TOP_MAX = 4.6;
+
+/**
+ * Merlons and parapets round a building's fighting floor melt down at (x, z): `floorY` their foot,
+ * `top` where they stand. `by` = how much this hit adds, `size` × the Stronghold's.
+ */
+export function meltMerlons(owner: number, x: number, floorY: number, z: number, top: NonNullable<BuildingHole['top']>, by: number, size: number): boolean {
+    const slots = holeSlots();
+    if (slots === 0) return false;
+    const max = TOP_MAX * size;
+    let near: BuildingHole | null = null;
+    const room = meltRoom(owner, true);
+    let nearD = MELT_GATHER * size * (room ? 1 : MELT_FAR);
+    for (const h of holes) {
+        if (!h.top || h.owner !== owner) continue;
+        const d = Math.hypot(h.x - x, h.z - z);
+        if (d >= nearD) continue;
+        near = h;
+        nearD = d;
+    }
+    if (near) {
+        near.target = Math.min(max, Math.cbrt(near.target ** 3 + 3 * by ** 3));
+        near.heat = 1;
+        near.cooling = 0;
+        return true;
+    }
+    if (!room) return false;
+    const r = TOP_START * size;
+    holes.push({ melt: true, wood: false, owner, x, y: floorY, z, nx: 0, ny: 1, nz: 0, flat: true, top, fallen: false, off: 0, r: r * 0.3, target: r, heat: 1, cooling: 0 });
+    return true;
+}
+
 /** Grow, cool and hand them to the shader (game time: stands still in a pause). */
 export function updateBuildingHoles(dt: number): readonly BuildingHole[] {
     clock += dt;
@@ -142,11 +216,12 @@ export function updateBuildingHoles(dt: number): readonly BuildingHole[] {
         h.cooling += dt;
         if (h.cooling > HEAT_HOLD) h.heat = Math.max(0, h.heat - dt / HEAT_FADE);
         uPos.value[i]!.set(h.x, h.y, h.z, h.r);
-        uDir.value[i]!.set(h.nx, h.ny, h.nz, h.flat ? 0 : 1);
+        if (h.top) uDir.value[i]!.set(h.top.cx, h.top.cz, h.top.from, 2);
+        else uDir.value[i]!.set(h.nx, h.ny, h.nz, h.flat ? 0 : 1);
         uData.value[i]!.set(h.melt ? 1 : 0, h.heat, h.wood ? 1 : 0, h.off);
         const reach = h.r * REACH * 1.3;
         lo.set(Math.min(lo.x, h.x - reach), Math.min(lo.y, h.y - reach), Math.min(lo.z, h.z - reach));
-        hi.set(Math.max(hi.x, h.x + reach), Math.max(hi.y, h.y + reach), Math.max(hi.z, h.z + reach));
+        hi.set(Math.max(hi.x, h.x + reach), Math.max(hi.y, h.y + (h.top ? MERLON_HIGH + 0.5 : reach)), Math.max(hi.z, h.z + reach));
     }
     uCount.value = holes.length;
     return holes;
@@ -196,21 +271,39 @@ const vertex = (slots: number) => `
   if (uBDCount > 0) {
     vec3 bdAt = vBDAt;
     vec3 bdPush = vec3(0.0);
+    float bdSum = 0.0;
     for (int i = 0; i < ${slots}; i++) {
       if (i >= uBDCount) break;
       vec4 p = uBDPos[i];
       vec4 n = uBDDir[i];
       vec3 d = bdAt - p.xyz;
-      float q = dot(d, d) / (p.w * p.w);
-      if (n.w < 0.5 || q >= 1.0) continue;
-      float h = dot(d, n.xyz);
-      // in toward the bowl's floor, most of the way; what melts sags as well
-      float bowl = -sqrt(max(0.0, p.w * p.w - dot(d, d) + h * h));
-      vec3 push = -n.xyz * max(0.0, h - bowl) * 0.55;
-      push.y -= p.w * 0.22 * (1.0 - q) * uBDData[i].x;
-      // holes side by side: the stronger one, not both on top of each other
-      if (dot(push, push) > dot(bdPush, bdPush)) bdPush = push;
+      vec3 push;
+      if (n.w > 1.5) {
+        // a merlon: down to a stump, here a little more, there less (long waves: it sinks as one)
+        float g = length(d.xz) / p.w;
+        if (g >= 1.0 || d.y <= 0.0) continue;
+        float left = ${MERLON_LEFT.toFixed(2)} + 0.09 * sin(bdAt.x * 0.9 + bdAt.z * 0.5) + 0.07 * sin(bdAt.z * 1.1 - bdAt.x * 0.4);
+        float on = (1.0 - smoothstep(0.45, 1.0, g)) * smoothstep(n.z - 0.6, n.z + 0.2, length(bdAt.xz - n.xy));
+        on *= 1.0 - smoothstep(${MERLON_HIGH.toFixed(1)}, ${(MERLON_HIGH * 1.4).toFixed(1)}, d.y);
+        push = vec3(0.0, -d.y * (1.0 - left) * on, 0.0);
+      } else {
+        float q = dot(d, d) / (p.w * p.w);
+        if (n.w < 0.5 || q >= 1.0) continue;
+        float h = dot(d, n.xyz);
+        // in toward the bowl's floor, most of the way; what melts sags as well
+        float bowl = -sqrt(max(0.0, p.w * p.w - dot(d, d) + h * h));
+        push = -n.xyz * max(0.0, h - bowl) * 0.55;
+        push.y -= p.w * 0.22 * (1.0 - q) * uBDData[i].x;
+        // what stands out of the wall too eases into it at the rim, no jump from one corner to the next
+        push *= 1.0 - smoothstep(0.75, 1.0, q) * step(0.0, h);
+      }
+      // holes side by side: nearly only the strongest, but passing over into each other without a jump
+      float w = dot(push, push);
+      w *= w;
+      bdPush += push * w;
+      bdSum += w;
     }
+    bdPush /= max(bdSum, 1e-12);
     transformed += transpose(mat3(modelMatrix)) * bdPush / dot(modelMatrix[0].xyz, modelMatrix[0].xyz);
   }
 `;
@@ -293,6 +386,7 @@ const fragmentColor = (slots: number) => `
   vec3 bdNormal = vec3(0.0, 1.0, 0.0);
   vec3 bdGlow = vec3(0.0);
   float bdHollowIn = 0.0;
+  float bdRun = 0.0;
   if (uBDCount > 0 && all(greaterThan(vBDAt, uBDMin)) && all(lessThan(vBDAt, uBDMax))) {
     vec3 bdRay = normalize(vBHPos - cameraPosition);
     // is it wood here? its brown against the grey stone (and the green moss)
@@ -306,11 +400,24 @@ const fragmentColor = (slots: number) => `
     float bdHollow = 0.0;
     float bdDeep = 0.0, bdSize = 1.0, bdRing = 0.0, bdSoot = 0.0, bdRim = 0.0, bdHeat = 0.0, bdPlank = 0.0;
     vec3 bdFloor = vBHPos;
+    float bdTop = 0.0, bdTopHeat = 0.0;
     for (int i = 0; i < ${slots}; i++) {
       if (i >= uBDCount) break;
       vec4 p = uBDPos[i];
       vec3 d = vBDAt - p.xyz;
       vec4 s = uBDData[i];
+      if (uBDDir[i].w > 1.5) {
+        // melted merlons: what is left of them is slag
+        float g = length(d.xz) / (p.w * bdRag);
+        // (runs out down the wall, and inward over the floor)
+        float zone = smoothstep(-1.4, 0.3, d.y) * (1.0 - smoothstep(${MERLON_HIGH.toFixed(1)}, ${(MERLON_HIGH * 1.4).toFixed(1)}, d.y));
+        zone *= smoothstep(uBDDir[i].z - 1.2, uBDDir[i].z + 0.4, length(vBDAt.xz - uBDDir[i].xy));
+        float on = (1.0 - smoothstep(0.55, 1.0, g)) * zone;
+        bdTop = max(bdTop, on);
+        bdTopHeat = max(bdTopHeat, on * s.y);
+        bdSoot = max(bdSoot, (1.0 - smoothstep(0.8, 1.4, g)) * zone * 0.7);
+        continue;
+      }
       float wood = max(bdWood, s.z);
       float r = p.w * mix(bdRag, bdSplit, bdWood);
       float dd = dot(d, d);
@@ -344,6 +451,7 @@ const fragmentColor = (slots: number) => `
     if (bdIn > 0.0) {
       for (int i = 0; i < ${slots}; i++) {
         if (i >= uBDCount) break;
+        if (uBDDir[i].w > 1.5) continue;
         vec4 p = uBDPos[i];
         vec3 e = bdFloor - p.xyz;
         float r = p.w * bdRag;
@@ -391,10 +499,46 @@ const fragmentColor = (slots: number) => `
       float lava = smoothstep(0.75 - 0.5 * bdHeat, 1.0 - 0.3 * bdHeat, vein + 0.25 * bdHeat);
       bdGlow += mix(vec3(0.9, 0.1, 0.01), vec3(2.4, 0.95, 0.2), lava) * lava * bdHeat * (1.0 - bdHollow);
     }
+    if (bdTop > 0.0 && bdIn < 0.5) {
+      // scorched and run: the stones still show through the crust
+      float fine = bhNoise(vBHPos * 5.0);
+      float crust = smoothstep(0.35, 0.65, bhNoise(vBHPos * 1.7 + 4.1) * 0.7 + fine * 0.3);
+      vec3 slag = mix(vec3(0.03, 0.026, 0.024), vec3(0.085, 0.075, 0.068), fine);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * 0.55, slag, 0.35 + 0.5 * crust), bdTop);
+      float lava = smoothstep(0.8 - 0.55 * bdTopHeat, 1.0 - 0.3 * bdTopHeat, bhNoise(vec3(vBHPos.x * 1.8, vBHPos.y * 1.2 + uBDTime * 0.25, vBHPos.z * 1.8)) + 0.25 * bdTopHeat);
+      bdGlow += mix(vec3(0.9, 0.1, 0.01), vec3(2.4, 0.95, 0.2), lava) * lava * bdTopHeat;
+      bdRun = bdTop * (0.4 + 0.6 * crust);
+    }
     bdHollowIn = bdHollow;
     bdGlow += vec3(1.9, 0.5, 0.06) * bdRim * bdRim * (0.75 + 0.25 * sin(uBDTime * 5.0 + vBHPos.x * 2.0 + vBHPos.y));
   }
 ${FRAGMENT_BACK.replace('BD_COLD', 'bdGlow = vec3(0.0);')}`;
+
+function setUniforms(shader: { uniforms: Record<string, unknown> }): void {
+    shader.uniforms.uBDCount = uCount;
+    shader.uniforms.uBDTime = uTime;
+    shader.uniforms.uBDMin = uMin;
+    shader.uniforms.uBDMax = uMax;
+    shader.uniforms.uBDPos = uPos;
+    shader.uniforms.uBDDir = uDir;
+    shader.uniforms.uBDData = uData;
+}
+
+let depth: MeshDepthMaterial | null = null;
+/** For a breakable building's `customDepthMaterial`: it casts its shadow as it is now, dents and all — else what gave way lies in its own old shadow. */
+export function damageDepthMaterial(): MeshDepthMaterial {
+    if (!depth) {
+        depth = new MeshDepthMaterial();
+        depth.onBeforeCompile = (shader) => {
+            const slots = holeSlots();
+            if (slots === 0) return;
+            setUniforms(shader);
+            shader.vertexShader = vertexHead(slots) + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex(slots)}`);
+        };
+        depth.customProgramCacheKey = () => `building-damage-depth-v1:${holeSlots()}`;
+    }
+    return depth;
+}
 
 const attached = new WeakSet<MeshStandardMaterial>();
 /** a wall's pieces take none (the standing walls don't either) */
@@ -407,6 +551,7 @@ onPrefsChange(() => {
     if (slots === shownSlots) return;
     shownSlots = slots;
     if (holes.length > slots) clearBuildingHoles();
+    if (depth) depth.needsUpdate = true;
     for (let i = hooked.length - 1; i >= 0; i--) {
         const m = hooked[i]!.deref();
         if (m) m.needsUpdate = true;
@@ -438,13 +583,7 @@ export function attachBuildingDamage(material: MeshStandardMaterial): void {
                     .replace('#include <clearcoat_normal_fragment_begin>', `${WRECK_NORMAL}\n#include <clearcoat_normal_fragment_begin>`);
             return;
         }
-        shader.uniforms.uBDCount = uCount;
-        shader.uniforms.uBDTime = uTime;
-        shader.uniforms.uBDMin = uMin;
-        shader.uniforms.uBDMax = uMax;
-        shader.uniforms.uBDPos = uPos;
-        shader.uniforms.uBDDir = uDir;
-        shader.uniforms.uBDData = uData;
+        setUniforms(shader);
         shader.vertexShader = vertexHead(slots) + WRECK_VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex(slots)}\n${WRECK_VERTEX}`);
         shader.fragmentShader =
             fragmentHead(slots) +
@@ -453,17 +592,17 @@ export function attachBuildingDamage(material: MeshStandardMaterial): void {
                 .replace('#include <color_fragment>', `#include <color_fragment>\n${fragmentColor(slots)}`)
                 .replace(
                     '#include <roughnessmap_fragment>',
-                    '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(1.0, 0.45, bdMelt * (1.0 - bdHollowIn)), bdIn);',
+                    '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(1.0, 0.45, bdMelt * (1.0 - bdHollowIn)), bdIn);\nroughnessFactor = mix(roughnessFactor, 0.6, bdRun);',
                 )
                 .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - bdIn;')
                 .replace(
                     '#include <normal_fragment_maps>',
-                    `#include <normal_fragment_maps>\nif (bdIn > 0.0) normal = normalize((viewMatrix * vec4(bdNormal, 0.0)).xyz);\n${WRECK_NORMAL}`,
+                    `#include <normal_fragment_maps>\nif (bdIn > 0.0) normal = normalize((viewMatrix * vec4(bdNormal, 0.0)).xyz);\nelse if (bdRun > 0.0) normal = normalize(mix(normal, nonPerturbedNormal, bdRun * 0.6));\n${WRECK_NORMAL}`,
                 )
                 .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bdGlow;');
     };
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + `|building-damage-v7:${slotsOf(material)}`;
+        return (prevKey ? prevKey.call(this) : '') + `|building-damage-v10:${slotsOf(material)}`;
     };
     material.needsUpdate = true;
 }
