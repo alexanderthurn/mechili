@@ -281,6 +281,8 @@
     "stuckMedium": "متوسط (512)",
     "stuckLow": "منخفض (32)",
     "stuckHint": "سهام باقية في التراب / اللحم",
+    "buildingDamage": "أضرار المباني",
+    "buildingDamageHint": "الثقوب والانهيار",
     "resolution": "الدقة",
     "resNative": "أصلية (100%)",
     "uiSize": "حجم الواجهة",

@@ -281,6 +281,8 @@
     "stuckMedium": "Trung bình (512)",
     "stuckLow": "Thấp (32)",
     "stuckHint": "mũi tên găm vào đất/thịt",
+    "buildingDamage": "Hư hại công trình",
+    "buildingDamageHint": "lỗ thủng & sụp đổ",
     "resolution": "Nghị quyết",
     "resNative": "Gốc (100%)",
     "uiSize": "Kích thước giao diện người dùng",

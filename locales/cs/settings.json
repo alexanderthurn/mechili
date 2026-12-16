@@ -281,6 +281,8 @@
     "stuckMedium": "Střední (512)",
     "stuckLow": "Nízké (32)",
     "stuckHint": "šípy zanechané v hlíně / těle",
+    "buildingDamage": "Poškození budov",
+    "buildingDamageHint": "díry a zřícení",
     "resolution": "Rezoluce",
     "resNative": "Nativní (100 %)",
     "uiSize": "Velikost uživatelského rozhraní",

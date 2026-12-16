@@ -281,6 +281,8 @@
     "stuckMedium": "Közepes (512)",
     "stuckLow": "Alacsony (32)",
     "stuckHint": "porban / húsban hagyott nyilak",
+    "buildingDamage": "Épületkárok",
+    "buildingDamageHint": "lyukak és összeomlás",
     "resolution": "Felbontás",
     "resNative": "Natív (100%)",
     "uiSize": "Felhasználói felület mérete",

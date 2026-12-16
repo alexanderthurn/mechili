@@ -281,6 +281,8 @@
     "stuckMedium": "Keskikokoinen (512)",
     "stuckLow": "Matala (32)",
     "stuckHint": "mutaan / lihaan jääneet nuolet",
+    "buildingDamage": "Rakennusten vauriot",
+    "buildingDamageHint": "reiät ja sortuminen",
     "resolution": "Resoluutio",
     "resNative": "Alkuperäinen (100 %)",
     "uiSize": "Käyttöliittymän koko",

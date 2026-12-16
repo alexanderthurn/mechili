@@ -9,17 +9,26 @@
  * is thin and splinters, stone is thick: a small hit leaves a bowl in it. The mesh's own corners in a
  * hole are pressed in, so the outline loses its chunk too.
  * Hooked in by attachBuildingSnow for materials marked `breakable` (BREAKABLE_MODELS).
- * (a leaf module: imports only three)
+ * How much of it is shown is the player's `buildingDamage` setting: no holes, no shader cost.
+ * (a leaf module: imports only three and the prefs)
  */
 import { Vector3, Vector4, type Material, type MeshStandardMaterial } from 'three';
+import { onPrefsChange, prefs, type BuildingDamageQuality } from './prefs';
 
-/** a first trial: only the Stronghold takes holes */
-export const BREAKABLE_MODELS: ReadonlySet<string> = new Set(['stronghold']);
+/** the buildings that take holes and fall apart (model ids; walls and gates are drawn in batches and don't) */
+export const BREAKABLE_MODELS: ReadonlySet<string> = new Set(['stronghold', 'command-tower', 'research-center', 'tent', 'tower']);
+/** …of these, all canvas and poles: every hole goes through */
+export const THIN_MODELS: ReadonlySet<string> = new Set(['tent']);
 
 /** how many holes the shader draws at once, all buildings together */
-const MAX_HOLES = 28;
+const HOLES: Record<BuildingDamageQuality, number> = { off: 0, low: 0, high: 28, ultra: 44 };
+const MAX_HOLES = HOLES.ultra;
+/** 0: buildings take no holes */
+export function holeSlots(): number {
+    return HOLES[prefs().buildingDamage];
+}
 /** the largest one, world units */
-const MAX_R = 4.2;
+export const MAX_R = 4.2;
 /** cracks and soot reach this far past a hole's rim (× its radius) */
 const REACH = 1.7;
 /** a melted rim glows on this long after the last flame, then cools down (s) */
@@ -45,6 +54,8 @@ export interface BuildingHole {
     nz: number;
     /** on a floor: shallow, and the mesh stays as it is (someone may stand there) */
     flat: boolean;
+    /** its building lies in rubble: it may go when room is needed */
+    fallen: boolean;
     /** how far the centre stands off the wall's face */
     off: number;
     /** now, and what it is growing to */
@@ -72,12 +83,12 @@ const uData = vec4s();
 
 /**
  * A hole of radius `r` struck or melted into the surface at (x, y, z), (nx, ny, nz) = the way out.
- * On top of one already there it grows that one. `flat`: on a floor. `maxY`: its rim stays below this height.
+ * On top of one already there it grows that one. `flat`: on a floor. `maxY`: its rim stays below this height, `maxR`: it grows no larger.
  * Returns true for a new or clearly larger hole.
  */
 export function addBuildingHole(
     owner: number, melt: boolean, x: number, y: number, z: number, nx: number, ny: number, nz: number,
-    r: number, heat: number, wood: boolean, flat: boolean, maxY = Infinity,
+    r: number, heat: number, wood: boolean, flat: boolean, maxY = Infinity, maxR = MAX_R,
 ): boolean {
     let near: BuildingHole | null = null;
     let nearD = Infinity;
@@ -91,18 +102,21 @@ export function addBuildingHole(
     }
     if (near) {
         const before = near.target;
-        near.target = Math.min(MAX_R, Math.cbrt(before ** 3 + r ** 3 * 0.6));
+        near.target = Math.min(maxR, Math.cbrt(before ** 3 + r ** 3 * 0.6));
         if (near.y < maxY) near.y = Math.min(near.y, maxY - near.target * 0.9);
         near.heat = Math.max(near.heat, heat);
         near.cooling = 0;
         near.melt ||= melt && r > before * 0.5;
         return near.target > before + 0.15;
     }
-    if (holes.length >= MAX_HOLES) {
-        // full: only one that lies wholly inside a bigger one may go — no hole ever closes before one's eyes
-        const inner = holes.findIndex((h) =>
+    const slots = holeSlots();
+    if (slots === 0) return false;
+    if (holes.length >= slots) {
+        // full: only one that lies wholly inside a bigger one, or on a heap of rubble, may go — no hole ever closes before one's eyes
+        let inner = holes.findIndex((h) =>
             holes.some((g) => g !== h && g.flat === h.flat && g.r > h.target && Math.hypot(g.x - h.x, g.y - h.y, g.z - h.z) + h.target < g.r * 0.9),
         );
+        if (inner < 0) inner = holes.findIndex((h) => h.fallen);
         if (inner < 0) return false;
         holes.splice(inner, 1);
     }
@@ -111,7 +125,7 @@ export function addBuildingHole(
     const cy = y + ny * off;
     holes.push({
         melt, wood, owner, x: x + nx * off, y: !flat && y < maxY ? Math.min(cy, maxY - r * 0.9) : cy, z: z + nz * off,
-        nx, ny, nz, flat, off, r: melt ? r * 0.5 : r * 0.85, target: Math.min(MAX_R, r), heat, cooling: 0,
+        nx, ny, nz, flat, fallen: false, off, r: melt ? r * 0.5 : r * 0.85, target: Math.min(maxR, r), heat, cooling: 0,
     });
     return true;
 }
@@ -151,6 +165,11 @@ export function damageSide(x: number, z: number, reach: number): { x: number; z:
     return d > 0.5 ? { x: sx / d, z: sz / d } : null;
 }
 
+/** the building came down: its holes stay on the pieces until others need the room */
+export function holesFallen(owner: number): void {
+    for (const h of holes) if (h.owner === owner) h.fallen = true;
+}
+
 export function clearBuildingHoles(): void {
     holes.length = 0;
     uCount.value = 0;
@@ -158,26 +177,26 @@ export function clearBuildingHoles(): void {
 }
 
 /** Mark a model's materials: kept by Material.clone(), read when the snow hook goes on. */
-export function markBreakable(material: Material): void {
-    material.userData.breakable = true;
+export function markBreakable(material: Material, thin: boolean): void {
+    material.userData.breakable = thin ? 'thin' : 'stone';
 }
 
-const VERTEX_HEAD = `
+const vertexHead = (slots: number) => `
 varying vec3 vBDAt;
 uniform int uBDCount;
-uniform vec4 uBDPos[${MAX_HOLES}];
-uniform vec4 uBDDir[${MAX_HOLES}];
-uniform vec4 uBDData[${MAX_HOLES}];
+uniform vec4 uBDPos[${slots}];
+uniform vec4 uBDDir[${slots}];
+uniform vec4 uBDData[${slots}];
 `;
 
 // (breakable buildings are meshes of their own, scaled evenly — never instanced)
-const VERTEX = `
+const vertex = (slots: number) => `
   // where it is on the whole building: that decides what lies in a hole, wherever the mesh gives way to
   vBDAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
   if (uBDCount > 0) {
     vec3 bdAt = vBDAt;
     vec3 bdPush = vec3(0.0);
-    for (int i = 0; i < ${MAX_HOLES}; i++) {
+    for (int i = 0; i < ${slots}; i++) {
       if (i >= uBDCount) break;
       vec4 p = uBDPos[i];
       vec4 n = uBDDir[i];
@@ -196,19 +215,74 @@ const VERTEX = `
   }
 `;
 
-const FRAGMENT_HEAD = `
+/** brown against the grey stone (and the green moss): wood */
+const WOOD_FN = `
 varying vec3 vBDAt;
+float bdWoodOf(vec3 c) {
+  return smoothstep(0.42, 0.6, (c.r - c.b) / (c.r + 0.002)) * step(c.g, c.r * 0.85);
+}
+`;
+
+// the pieces of a razed building (BD_WRECK, buildingBreakup.ts): where they broke and on their inner
+// side raw masonry in blocks, planks and canvas in their own colour
+const WRECK_VERTEX_HEAD = `
+#ifdef BD_WRECK
+attribute float bdRaw;
+varying float vBDRaw;
+#endif
+`;
+const WRECK_VERTEX = `
+#ifdef BD_WRECK
+  vBDRaw = bdRaw;
+#endif
+`;
+const WRECK_FRAGMENT_HEAD = `
+#ifdef BD_WRECK
+varying float vBDRaw;
+#endif
+`;
+const FRAGMENT_BACK = `
+#ifdef BD_WRECK
+  bool bdBroken = vBDRaw > 0.5 || !gl_FrontFacing;
+  vec3 bdTilt = vec3(0.0);
+  if (bdBroken) {
+    vec3 bdBend = vec3(bhNoise(vBDAt * 2.1), bhNoise(vBDAt * 2.1 + 11.3), bhNoise(vBDAt * 2.1 + 23.9)) - 0.5;
+    vec3 bdCell = vBDAt * vec3(1.1, 1.7, 1.1) + bdBend * 0.7;
+    vec3 bdBlock = floor(bdCell);
+    vec3 bdGap = abs(fract(bdCell) - 0.5);
+    vec3 bdRawColor = vec3(0.23, 0.225, 0.215) * (0.6 + 0.5 * bhHash(bdBlock + 5.0) + 0.5 * (bhNoise(vBDAt * 5.0) - 0.5));
+    bdRawColor *= 1.0 - 0.55 * smoothstep(0.4, 0.49, max(bdGap.x, max(bdGap.y, bdGap.z)));
+    float bdRawWood = 0.0;
+#ifdef USE_MAP
+    vec3 bdOwn = texture2D(map, vMapUv).rgb;
+    bdRawWood = bdWoodOf(bdOwn);
+    bdRawColor = mix(bdRawColor, bdOwn * (0.4 + 0.5 * bhNoise(vBDAt * vec3(7.0, 1.2, 7.0))), bdRawWood);
+#endif
+    bdTilt = ((vec3(bhHash(bdBlock), bhHash(bdBlock + 17.0), bhHash(bdBlock + 31.0)) - 0.5) + bdBend) * mix(0.8, 0.2, bdRawWood);
+    diffuseColor.rgb = bdRawColor;
+    BD_COLD
+  }
+#endif
+`;
+// (the model's normal map means nothing there)
+const WRECK_NORMAL = `
+#ifdef BD_WRECK
+  if (bdBroken) normal = normalize(nonPerturbedNormal + (viewMatrix * vec4(bdTilt, 0.0)).xyz);
+#endif
+`;
+
+const fragmentHead = (slots: number) => `${WOOD_FN}
 uniform int uBDCount;
 uniform float uBDTime;
 uniform vec3 uBDMin;
 uniform vec3 uBDMax;
-uniform vec4 uBDPos[${MAX_HOLES}];
-uniform vec4 uBDDir[${MAX_HOLES}];
-uniform vec4 uBDData[${MAX_HOLES}];
+uniform vec4 uBDPos[${slots}];
+uniform vec4 uBDDir[${slots}];
+uniform vec4 uBDData[${slots}];
 `;
 
 // uses buildingHazard's vBHPos and bhNoise
-const FRAGMENT_COLOR = `
+const fragmentColor = (slots: number) => `
   float bdIn = 0.0;
   float bdMelt = 0.0;
   vec3 bdNormal = vec3(0.0, 1.0, 0.0);
@@ -219,8 +293,7 @@ const FRAGMENT_COLOR = `
     // is it wood here? its brown against the grey stone (and the green moss)
     float bdWood = 0.0;
 #ifdef USE_MAP
-    vec3 bdBase = texture2D(map, vMapUv, 1.0).rgb;
-    bdWood = smoothstep(0.42, 0.6, (bdBase.r - bdBase.b) / (bdBase.r + 0.002)) * step(bdBase.g, bdBase.r * 0.85);
+    bdWood = bdWoodOf(texture2D(map, vMapUv, 1.0).rgb);
 #endif
     // a ragged rim; in wood long splinters along the planks
     float bdRag = 1.0 + (bhNoise(vBDAt * 1.3) * 0.6 + bhNoise(vBDAt * 3.3) * 0.4 - 0.5) * 0.55;
@@ -228,7 +301,7 @@ const FRAGMENT_COLOR = `
     float bdHollow = 0.0;
     float bdDeep = 0.0, bdSize = 1.0, bdRing = 0.0, bdSoot = 0.0, bdRim = 0.0, bdHeat = 0.0, bdPlank = 0.0;
     vec3 bdFloor = vBHPos;
-    for (int i = 0; i < ${MAX_HOLES}; i++) {
+    for (int i = 0; i < ${slots}; i++) {
       if (i >= uBDCount) break;
       vec4 p = uBDPos[i];
       vec3 d = vBDAt - p.xyz;
@@ -264,7 +337,7 @@ const FRAGMENT_COLOR = `
     }
     // the ray may come out of one hole into the next: no wall between them
     if (bdIn > 0.0) {
-      for (int i = 0; i < ${MAX_HOLES}; i++) {
+      for (int i = 0; i < ${slots}; i++) {
         if (i >= uBDCount) break;
         vec4 p = uBDPos[i];
         vec3 e = bdFloor - p.xyz;
@@ -316,25 +389,47 @@ const FRAGMENT_COLOR = `
     bdHollowIn = bdHollow;
     bdGlow += vec3(1.9, 0.5, 0.06) * bdRim * bdRim * (0.75 + 0.25 * sin(uBDTime * 5.0 + vBHPos.x * 2.0 + vBHPos.y));
   }
-#ifdef DOUBLE_SIDED
-  // a fallen piece from behind: raw dark masonry (the model is a shell)
-  if (!gl_FrontFacing) {
-    diffuseColor.rgb = vec3(0.11, 0.107, 0.1) * (0.5 + bhNoise(vBDAt * 1.7) * 0.6 + bhNoise(vBDAt * 5.3) * 0.4);
-    bdGlow = vec3(0.0);
-  }
-#endif
-`;
+${FRAGMENT_BACK.replace('BD_COLD', 'bdGlow = vec3(0.0);')}`;
 
 const attached = new WeakSet<MeshStandardMaterial>();
+/** the same ones, to build their shaders anew when the setting changes */
+const hooked: WeakRef<MeshStandardMaterial>[] = [];
+let shownSlots = -1;
+onPrefsChange(() => {
+    const slots = holeSlots();
+    if (slots === shownSlots) return;
+    shownSlots = slots;
+    if (holes.length > slots) clearBuildingHoles();
+    for (let i = hooked.length - 1; i >= 0; i--) {
+        const m = hooked[i]!.deref();
+        if (m) m.needsUpdate = true;
+        else hooked.splice(i, 1);
+    }
+});
 
 /** After attachBuildingHazard (its world position and noise are used here). */
 export function attachBuildingDamage(material: MeshStandardMaterial): void {
     if (attached.has(material)) return;
     attached.add(material);
+    hooked.push(new WeakRef(material));
     const prevCompile = material.onBeforeCompile;
     const prevKey = material.customProgramCacheKey;
     material.onBeforeCompile = (shader, renderer) => {
         prevCompile?.call(material, shader, renderer);
+        const slots = holeSlots();
+        if (slots === 0) {
+            // no holes: only the pieces' broken sides
+            shader.vertexShader =
+                'varying vec3 vBDAt;\n' + WRECK_VERTEX_HEAD +
+                shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvBDAt = (modelMatrix * vec4(transformed, 1.0)).xyz;\n${WRECK_VERTEX}`);
+            shader.fragmentShader =
+                WOOD_FN +
+                WRECK_FRAGMENT_HEAD +
+                shader.fragmentShader
+                    .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_BACK.replace('BD_COLD', '')}`)
+                    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${WRECK_NORMAL}`);
+            return;
+        }
         shader.uniforms.uBDCount = uCount;
         shader.uniforms.uBDTime = uTime;
         shader.uniforms.uBDMin = uMin;
@@ -342,11 +437,12 @@ export function attachBuildingDamage(material: MeshStandardMaterial): void {
         shader.uniforms.uBDPos = uPos;
         shader.uniforms.uBDDir = uDir;
         shader.uniforms.uBDData = uData;
-        shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX}`);
+        shader.vertexShader = vertexHead(slots) + WRECK_VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex(slots)}\n${WRECK_VERTEX}`);
         shader.fragmentShader =
-            FRAGMENT_HEAD +
+            fragmentHead(slots) +
+            WRECK_FRAGMENT_HEAD +
             shader.fragmentShader
-                .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_COLOR}`)
+                .replace('#include <color_fragment>', `#include <color_fragment>\n${fragmentColor(slots)}`)
                 .replace(
                     '#include <roughnessmap_fragment>',
                     '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(1.0, 0.45, bdMelt * (1.0 - bdHollowIn)), bdIn);',
@@ -354,12 +450,12 @@ export function attachBuildingDamage(material: MeshStandardMaterial): void {
                 .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - bdIn;')
                 .replace(
                     '#include <normal_fragment_maps>',
-                    '#include <normal_fragment_maps>\nif (bdIn > 0.0) normal = normalize((viewMatrix * vec4(bdNormal, 0.0)).xyz);',
+                    `#include <normal_fragment_maps>\nif (bdIn > 0.0) normal = normalize((viewMatrix * vec4(bdNormal, 0.0)).xyz);\n${WRECK_NORMAL}`,
                 )
                 .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bdGlow;');
     };
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + '|building-damage-v4';
+        return (prevKey ? prevKey.call(this) : '') + `|building-damage-v6:${holeSlots()}`;
     };
     material.needsUpdate = true;
 }

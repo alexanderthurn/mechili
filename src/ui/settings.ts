@@ -149,6 +149,8 @@ export function openSettings(parent: HTMLElement): void {
         setLabel('.s-blood-hint', 'settings:gfx.bloodHint');
         setLabel('.s-stuck-label', 'settings:gfx.stuckBolts');
         setLabel('.s-stuck-hint', 'settings:gfx.stuckHint');
+        setLabel('.s-bdamage-label', 'settings:gfx.buildingDamage');
+        setLabel('.s-bdamage-hint', 'settings:gfx.buildingDamageHint');
         setLabel('.s-dpr-label', 'settings:gfx.resolution');
         setLabel('.s-shadows-label', 'settings:gfx.shadows');
         setLabel('.s-shadows-hint', 'settings:gfx.shadowsHint');
@@ -205,6 +207,12 @@ export function openSettings(parent: HTMLElement): void {
             high: 'settings:gfx.stuckHigh',
             medium: 'settings:gfx.stuckMedium',
             low: 'settings:gfx.stuckLow',
+            off: 'settings:gfx.presetOff',
+        });
+        fillOpts('.s-bdamage', {
+            ultra: 'settings:gfx.presetUltra',
+            high: 'settings:gfx.presetHigh',
+            low: 'settings:gfx.presetLow',
             off: 'settings:gfx.presetOff',
         });
         fillOpts('.s-dpr', {
@@ -346,6 +354,12 @@ export function openSettings(parent: HTMLElement): void {
         `<option value="low"></option>` +
         `<option value="off"></option>` +
         `</select> <span class="s-hint s-stuck-hint"></span></label>` +
+        `<label class="s-row"><span class="s-bdamage-label"></span> <select class="s-bdamage">` +
+        `<option value="ultra"></option>` +
+        `<option value="high"></option>` +
+        `<option value="low"></option>` +
+        `<option value="off"></option>` +
+        `</select> <span class="s-hint s-bdamage-hint"></span></label>` +
         `<label class="s-row"><span class="s-dpr-label"></span> <select class="s-dpr">` +
         `<option value="1"></option>` +
         `<option value="0.75">75%</option>` +
@@ -450,6 +464,7 @@ export function openSettings(parent: HTMLElement): void {
     const fire = overlay.querySelector<HTMLSelectElement>('.s-fire')!;
     const blood = overlay.querySelector<HTMLSelectElement>('.s-blood')!;
     const stuck = overlay.querySelector<HTMLSelectElement>('.s-stuck')!;
+    const bdamage = overlay.querySelector<HTMLSelectElement>('.s-bdamage')!;
     const dpr = overlay.querySelector<HTMLSelectElement>('.s-dpr')!;
     const dprHint = overlay.querySelector<HTMLElement>('.s-dpr-hint')!;
     const uiScaleSel = overlay.querySelector<HTMLSelectElement>('.s-uiscale');
@@ -492,6 +507,7 @@ export function openSettings(parent: HTMLElement): void {
         fire.value = p.fireVfx;
         blood.value = p.bloodFx;
         stuck.value = p.stuckProjectiles;
+        bdamage.value = p.buildingDamage;
         dpr.value = String(p.renderScale);
         if (uiScaleSel) uiScaleSel.value = String(p.uiScale);
         updateDprHint();
@@ -643,6 +659,10 @@ export function openSettings(parent: HTMLElement): void {
     });
     stuck.addEventListener('change', () => {
         updatePrefs({ stuckProjectiles: stuck.value as Prefs['stuckProjectiles'] });
+        syncFromPrefs();
+    });
+    bdamage.addEventListener('change', () => {
+        updatePrefs({ buildingDamage: bdamage.value as Prefs['buildingDamage'] });
         syncFromPrefs();
     });
     dpr.addEventListener('change', () => {

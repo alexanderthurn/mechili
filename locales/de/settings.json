@@ -280,6 +280,8 @@
     "stuckMedium": "Mittel (512)",
     "stuckLow": "Niedrig (32)",
     "stuckHint": "Pfeile, die im Dreck / Fleisch zurückblieben",
+    "buildingDamage": "Gebäudeschäden",
+    "buildingDamageHint": "Löcher & Einsturz",
     "resolution": "Auflösung",
     "resNative": "Nativ (100%)",
     "uiSize": "UI-Größe",

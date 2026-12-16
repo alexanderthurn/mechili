@@ -23,7 +23,7 @@ import { detCos, detSin } from './detMath';
 import { applyTextureBudget, modelTextureBudget } from './textureBudget';
 import { touchFirstDevice } from './inputCapabilities';
 import { attachBuildingSnow, attachBuildingSnowToObject } from './buildingSnow';
-import { BREAKABLE_MODELS, markBreakable } from './buildingDamage';
+import { BREAKABLE_MODELS, markBreakable, THIN_MODELS } from './buildingDamage';
 import { markCrowWingFlapMaterial, type WingFlapData } from './crowWingFlap';
 import type { BattleTeam, UnitType } from './units';
 import type { ModelAnimation } from './unitAnimated';
@@ -900,7 +900,7 @@ async function loadUnitModelsNow(
             if (BREAKABLE_MODELS.has(id)) {
                 clone.traverse((o) => {
                     const m = (o as Mesh).material;
-                    if (m) for (const mat of Array.isArray(m) ? m : [m]) markBreakable(mat);
+                    if (m) for (const mat of Array.isArray(m) ? m : [m]) markBreakable(mat, THIN_MODELS.has(id));
                 });
             }
             const root = normalize(

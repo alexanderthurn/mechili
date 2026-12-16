@@ -281,6 +281,8 @@
     "stuckMedium": "중간 (512)",
     "stuckLow": "낮음 (32)",
     "stuckHint": "흙 / 살에 남은 화살",
+    "buildingDamage": "건물 손상",
+    "buildingDamageHint": "구멍과 붕괴",
     "resolution": "해상도",
     "resNative": "네이티브 (100%)",
     "uiSize": "UI 크기",

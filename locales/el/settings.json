@@ -281,6 +281,8 @@
     "stuckMedium": "Μεσαίο (512)",
     "stuckLow": "Χαμηλό (32)",
     "stuckHint": "βέλη που μένουν σε χώμα / σάρκα",
+    "buildingDamage": "Ζημιές κτιρίων",
+    "buildingDamageHint": "τρύπες και κατάρρευση",
     "resolution": "Ανάλυση",
     "resNative": "Εγγενής (100%)",
     "uiSize": "Μέγεθος UI",

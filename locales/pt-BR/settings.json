@@ -281,6 +281,8 @@
     "stuckMedium": "Médio (512)",
     "stuckLow": "Baixo (32)",
     "stuckHint": "flechas deixadas na terra/carne",
+    "buildingDamage": "Danos nas construções",
+    "buildingDamageHint": "buracos e desabamento",
     "resolution": "Resolução",
     "resNative": "Nativo (100%)",
     "uiSize": "Tamanho da interface do usuário",

@@ -281,6 +281,8 @@
     "stuckMedium": "Sedang (512)",
     "stuckLow": "Rendah (32)",
     "stuckHint": "Anak panah tertancap di tanah/daging.",
+    "buildingDamage": "Kerusakan bangunan",
+    "buildingDamageHint": "lubang & keruntuhan",
     "resolution": "Resolusi",
     "resNative": "Asli (100%)",
     "uiSize": "Ukuran UI",

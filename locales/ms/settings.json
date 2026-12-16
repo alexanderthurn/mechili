@@ -281,6 +281,8 @@
     "stuckMedium": "Sederhana (512)",
     "stuckLow": "Rendah (32)",
     "stuckHint": "anak panah yang tertinggal di dalam tanah / daging",
+    "buildingDamage": "Kerosakan bangunan",
+    "buildingDamageHint": "lubang & runtuhan",
     "resolution": "Resolusi",
     "resNative": "Asli (100%)",
     "uiSize": "Saiz UI",

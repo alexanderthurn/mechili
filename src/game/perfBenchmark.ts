@@ -158,6 +158,7 @@ const BASELINE: Partial<Prefs> = {
     fireVfx: 'off',
     bloodFx: 'off',
     stuckProjectiles: 'off',
+    buildingDamage: 'off',
     renderScale: 1,
     shadows: 'off',
     renderDeadUnits: false,

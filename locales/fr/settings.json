@@ -281,6 +281,8 @@
     "stuckMedium": "Moyen (512)",
     "stuckLow": "Faible (32)",
     "stuckHint": "flèches laissées dans la terre / la chair",
+    "buildingDamage": "Dégâts des bâtiments",
+    "buildingDamageHint": "trous et effondrement",
     "resolution": "Résolution",
     "resNative": "Natif (100%)",
     "uiSize": "taille de l'interface utilisateur",

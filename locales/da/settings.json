@@ -281,6 +281,8 @@
     "stuckMedium": "Medium (512)",
     "stuckLow": "Lav (32)",
     "stuckHint": "pile efterladt i snavs/kød",
+    "buildingDamage": "Bygningsskader",
+    "buildingDamageHint": "huller og sammenstyrtning",
     "resolution": "Opløsning",
     "resNative": "Native (100%)",
     "uiSize": "Brugergrænsefladestørrelse",

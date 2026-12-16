@@ -281,6 +281,8 @@
     "stuckMedium": "Средне (512)",
     "stuckLow": "Низко (32)",
     "stuckHint": "стрелы в земле / плоти",
+    "buildingDamage": "Разрушение зданий",
+    "buildingDamageHint": "дыры и обрушение",
     "resolution": "Разрешение",
     "resNative": "Нативное (100%)",
     "uiSize": "Размер UI",

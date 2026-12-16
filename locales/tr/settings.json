@@ -281,6 +281,8 @@
     "stuckMedium": "Orta (512)",
     "stuckLow": "Düşük (32)",
     "stuckHint": "oklar toprakta/ette kaldı",
+    "buildingDamage": "Bina hasarı",
+    "buildingDamageHint": "delikler ve çökme",
     "resolution": "Çözünürlük",
     "resNative": "Yerel çözünürlük (%100)",
     "uiSize": "Kullanıcı arayüzü boyutu",

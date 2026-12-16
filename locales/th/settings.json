@@ -281,6 +281,8 @@
     "stuckMedium": "กลาง (512)",
     "stuckLow": "ต่ำ (32)",
     "stuckHint": "ลูกธนูค้างในดิน / เนื้อ",
+    "buildingDamage": "ความเสียหายของอาคาร",
+    "buildingDamageHint": "รูโหว่และการพังทลาย",
     "resolution": "ความละเอียด",
     "resNative": "เนทีฟ (100%)",
     "uiSize": "ขนาด UI",

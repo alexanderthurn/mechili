@@ -281,6 +281,8 @@
     "stuckMedium": "Среден (512)",
     "stuckLow": "Ниско (32)",
     "stuckHint": "стрели, оставени в пръстта/плът",
+    "buildingDamage": "Щети по сградите",
+    "buildingDamageHint": "дупки и срутване",
     "resolution": "Резолюция",
     "resNative": "Нативно (100%)",
     "uiSize": "Размер на потребителския интерфейс",

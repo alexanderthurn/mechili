@@ -21,6 +21,14 @@ export type GroundEffectsQuality = 'high' | 'medium' | 'low' | 'off';
 export type FireVfxQuality = 'ultra' | 'high' | 'medium' | 'low' | 'off';
 /** Blood spray / gib particle volume (visual only; ground stains are groundEffects). */
 export type BloodFxQuality = 'off' | 'low' | 'medium' | 'high' | 'ultra';
+/**
+ * Buildings (visual only; the sim's are the same on every level):
+ * - off: they sink into themselves when razed
+ * - low: they fall apart in a few large pieces
+ * - high: blasts and flames leave holes as well, more pieces
+ * - ultra: more holes and pieces
+ */
+export type BuildingDamageQuality = 'off' | 'low' | 'high' | 'ultra';
 /** Stuck arrow / ballista shafts left in units & dirt after hits (visual only). */
 export type StuckProjectilesQuality = 'off' | 'low' | 'medium' | 'high' | 'ultra';
 /** Screen-edge vignette (post-process; visual only). */
@@ -117,6 +125,8 @@ export interface Prefs {
      * - high: up to 128
      */
     stuckProjectiles: StuckProjectilesQuality;
+    /** Holes in buildings and how they fall apart (see BuildingDamageQuality). */
+    buildingDamage: BuildingDamageQuality;
     /**
      * Cap on `devicePixelRatio` for the WebGL canvas.
      * 2 = current default (retina), 1.5 = medium, 1 = 1:1 CSS pixels.
@@ -225,6 +235,7 @@ export type GraphicsPresetValues = Pick<
     | 'fireVfx'
     | 'bloodFx'
     | 'stuckProjectiles'
+    | 'buildingDamage'
     | 'renderScale'
     | 'shadows'
     | 'renderDeadUnits'
@@ -246,6 +257,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         fireVfx: 'off',
         bloodFx: 'off',
         stuckProjectiles: 'off',
+        buildingDamage: 'off',
         renderScale: 0.5,
         shadows: 'off',
         renderDeadUnits: false,
@@ -260,6 +272,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         fireVfx: 'low',
         bloodFx: 'low',
         stuckProjectiles: 'off',
+        buildingDamage: 'off',
         renderScale: 0.75,
         shadows: 'low',
         renderDeadUnits: false,
@@ -274,6 +287,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         fireVfx: 'medium',
         bloodFx: 'medium',
         stuckProjectiles: 'low',
+        buildingDamage: 'off',
         renderScale: 1,
         shadows: 'medium',
         renderDeadUnits: true,
@@ -289,6 +303,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         fireVfx: 'high',
         bloodFx: 'high',
         stuckProjectiles: 'medium',
+        buildingDamage: 'high',
         renderScale: 1,
         shadows: 'high',
         renderDeadUnits: true,
@@ -304,6 +319,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         fireVfx: 'ultra',
         bloodFx: 'ultra',
         stuckProjectiles: 'high',
+        buildingDamage: 'ultra',
         renderScale: 1,
         shadows: 'ultra',
         renderDeadUnits: true,
@@ -324,6 +340,7 @@ export function detectGraphicsPreset(p: Prefs = prefs()): GraphicsPreset | null 
             p.fireVfx === v.fireVfx &&
             p.bloodFx === v.bloodFx &&
             p.stuckProjectiles === v.stuckProjectiles &&
+            p.buildingDamage === v.buildingDamage &&
             p.renderScale === v.renderScale &&
             p.shadows === v.shadows &&
             p.renderDeadUnits === v.renderDeadUnits &&
@@ -421,6 +438,11 @@ function migrateFireVfx(raw: unknown): FireVfxQuality {
     return DEFAULTS.fireVfx;
 }
 
+/** the level the presets give buildings along with this fire */
+function buildingDamageBeside(fire: FireVfxQuality): BuildingDamageQuality {
+    return fire === 'ultra' || fire === 'high' ? fire : 'off';
+}
+
 function migrateBloodFx(raw: unknown): BloodFxQuality {
     if (raw === 'off' || raw === 'low' || raw === 'medium' || raw === 'high' || raw === 'ultra') {
         return raw;
@@ -474,6 +496,7 @@ function normalizePrefs(p: Prefs & { unitShadows?: unknown }): Prefs {
     ) {
         p.stuckProjectiles = DEFAULTS.stuckProjectiles;
     }
+    if (!['off', 'low', 'high', 'ultra'].includes(p.buildingDamage)) p.buildingDamage = DEFAULTS.buildingDamage;
     if (p.shadows === undefined && p.unitShadows !== undefined) {
         p.shadows = migrateShadowQuality(p.unitShadows);
     }
@@ -788,6 +811,7 @@ const SANITIZERS: Partial<Record<keyof Prefs, Sanitizer>> = {
     fireVfx: asWord(QUALITY_5),
     bloodFx: asWord(QUALITY_5),
     stuckProjectiles: asWord(['off', 'low', 'medium', 'high', 'ultra']),
+    buildingDamage: asWord(['off', 'low', 'high', 'ultra']),
     shadows: asWord(QUALITY_5),
     controlScheme: asWord(['auto', 'mouse', 'touch', 'gamepad']),
     language: asWord(LANGUAGE_IDS),
@@ -827,6 +851,8 @@ export function prefs(): Prefs {
                 candidate.scenery = migrateScenery(stored.scenery);
                 candidate.groundEffects = migrateGroundEffects(stored.groundEffects);
                 candidate.fireVfx = migrateFireVfx(stored.fireVfx);
+                // newer than the stored prefs: as the presets pair it with the fire
+                candidate.buildingDamage ??= buildingDamageBeside(migrateFireVfx(stored.fireVfx));
                 if (stored.vignette !== undefined) {
                     candidate.vignette = migrateVignette(stored.vignette);
                 }

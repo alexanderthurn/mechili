@@ -281,6 +281,8 @@
     "stuckMedium": "Medium (512)",
     "stuckLow": "Låg (32)",
     "stuckHint": "pilar kvar i smuts/kött",
+    "buildingDamage": "Byggnadsskador",
+    "buildingDamageHint": "hål och ras",
     "resolution": "Upplösning",
     "resNative": "Inbyggd (100 %)",
     "uiSize": "UI-storlek",

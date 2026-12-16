@@ -281,6 +281,8 @@
     "stuckMedium": "中 (512)",
     "stuckLow": "低（32）",
     "stuckHint": "土／肉に残る矢",
+    "buildingDamage": "建物の損傷",
+    "buildingDamageHint": "穴と崩壊",
     "resolution": "解像度",
     "resNative": "ネイティブ（100%）",
     "uiSize": "UI サイズ",

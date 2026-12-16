@@ -281,6 +281,8 @@
     "stuckMedium": "中 (512)",
     "stuckLow": "低 (32)",
     "stuckHint": "留在泥土/肉體中的箭",
+    "buildingDamage": "建築損傷",
+    "buildingDamageHint": "破洞與坍塌",
     "resolution": "解析度",
     "resNative": "原生 (100%)",
     "uiSize": "界面大小",

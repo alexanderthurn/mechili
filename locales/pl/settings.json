@@ -281,6 +281,8 @@
     "stuckMedium": "Średni (512)",
     "stuckLow": "Niski (32)",
     "stuckHint": "strzały pozostawione w ziemi/ciele",
+    "buildingDamage": "Uszkodzenia budynków",
+    "buildingDamageHint": "dziury i zawalenie",
     "resolution": "Rezolucja",
     "resNative": "Natywna (100%)",
     "uiSize": "Rozmiar interfejsu użytkownika",

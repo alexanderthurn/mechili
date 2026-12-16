@@ -8,7 +8,7 @@ import { Box3, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Intersection
 import { BATCHED_LAYER } from './batchedLayer';
 import { addBuildingSplat, clearBuildingSplats, updateBuildingSplats, type BuildingHazardKind } from './buildingHazard';
 import type { BreathStream } from './dragonFx';
-import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, updateBuildingHoles } from './buildingDamage';
+import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, holesFallen, holeSlots, MAX_R, THIN_MODELS, updateBuildingHoles } from './buildingDamage';
 import type { Particles, StoneChipRenderer } from './effects';
 import { insideAnyShield, type ShieldDisk } from './fire';
 import type { FireFx } from './fireFx';
@@ -37,6 +37,12 @@ interface Target {
     floorY: number;
     /** and how far from the middle: what rises inside that ring is the keep's tower, which breaks like any wall */
     ring: number;
+    /** its holes grow no larger: small buildings take smaller ones */
+    maxR: number;
+    /** canvas and poles */
+    thin: boolean;
+    /** it is razed and its holes know */
+    fallen: boolean;
 }
 
 /** holes: a held flame melts this much per hit (every STREAM_EVERY), burning ground this much at once */
@@ -46,6 +52,8 @@ const MELT_GROUND = 1.3;
 const HOLE_WEAK = 0.7;
 /** the biggest blast near a wall reaches it from at most this share of its radius away */
 const BLAST_REACH = 0.6;
+/** a hole's largest radius as a share of its building's narrower side */
+const HOLE_SHARE = 0.2;
 
 const ray = new Raycaster();
 ray.layers.enable(BATCHED_LAYER);
@@ -109,6 +117,11 @@ export class BuildingHazardFx {
             for (const s of streams) this.stream(s, actors, shields);
         }
 
+        for (const t of this.targets ?? []) {
+            if (!t.breakable || t.fallen || t.actor.alive) continue;
+            t.fallen = true;
+            holesFallen(t.actor.index);
+        }
         const holes = updateBuildingHoles(dt);
         const splats = updateBuildingSplats(dt);
         this.flameAcc += dt;
@@ -140,6 +153,7 @@ export class BuildingHazardFx {
 
     /** something heavy went off: a chunk out of every breakable building it struck */
     private blast(e: Extract<SimEvent, { kind: 'explosion' }>, actors: readonly Actor[], shields: readonly ShieldDisk[]): void {
+        if (holeSlots() === 0) return;
         for (const t of this.buildings(actors)) {
             if (!t.breakable || !t.actor.alive) continue;
             const b = t.box;
@@ -149,7 +163,7 @@ export class BuildingHazardFx {
             const weak = 1 + HOLE_WEAK * (1 - Math.max(0, Math.min(1, t.actor.hp / Math.max(1, t.actor.maxHp))));
             // a shell bites deeper than a stone; the great meteor and the hammer most
             const bite = e.meteor === 'great' || e.rect ? 3.2 : e.rocket ? 3 : e.meteor ? 1.5 : e.shell ? 1.7 : e.heavy ? 1.2 : 0.35 + e.radius * 0.18;
-            const r = bite * weak * (0.85 + Math.random() * 0.3);
+            const r = Math.min(t.maxR * 0.85, bite * weak * (0.85 + Math.random() * 0.3));
             const cx = (b.min.x + b.max.x) / 2;
             const cz = (b.min.z + b.max.z) / 2;
             if (e.meteor || e.rect) {
@@ -185,10 +199,10 @@ export class BuildingHazardFx {
         const above = _hit.y > t.floorY + 0.2;
         const merlon = above && out > t.ring * 0.95 && _hit.y < t.floorY + (b.max.y - b.min.y) * 0.15;
         // where someone may stand: the floor, not the tower's roof
-        const flat = _near.y > 0.6 && _hit.y < t.floorY + 1.5;
+        const flat = Number.isFinite(t.floorY) && _near.y > 0.6 && _hit.y < t.floorY + 1.5;
         return addBuildingHole(
             t.actor.index, melt, _hit.x, _hit.y, _hit.z, _near.x, _near.y, _near.z,
-            merlon ? Math.min(r, 1.1) : r, heat, this.hitWood, flat, above ? Infinity : t.floorY - 0.2,
+            merlon ? Math.min(r, 1.1) : r, heat, this.hitWood, flat, above ? Infinity : t.floorY - 0.2, t.maxR,
         );
     }
 
@@ -253,7 +267,7 @@ export class BuildingHazardFx {
         const p = this.surface(from, dir, far, actors, shields, only);
         if (!p) return false;
         addBuildingSplat(kind, p.x, p.y, p.z, _near.x, _near.y, _near.z, radius);
-        if (this.hitTarget?.breakable && (kind === 'fire' || kind === 'heat')) {
+        if (this.hitTarget?.breakable && holeSlots() > 0 && (kind === 'fire' || kind === 'heat')) {
             this.hole(this.hitTarget, true, only ? MELT_GROUND : MELT_STREAM, 1);
         }
         if (kind === 'acid' || kind === 'frost') {
@@ -295,7 +309,7 @@ export class BuildingHazardFx {
         // under the ground (a wall's foundation), or sheltered by a ward
         if (p.y < groundHeightAt(p.x, p.z) - 0.2) return null;
         if (shields.length > 0 && insideAnyShield(p.x, p.z, shields)) return null;
-        this.hitWood = !!this.hitTarget?.breakable && woodAt(best);
+        this.hitWood = !!this.hitTarget?.breakable && holeSlots() > 0 && (this.hitTarget.thin || woodAt(best));
         // the way out from the surface
         if (best.face) _near.copy(best.face.normal).transformDirection(best.object.matrixWorld);
         else _near.copy(dir).negate();
@@ -334,7 +348,9 @@ export class BuildingHazardFx {
                 floorY = Math.min(floorY, post.y);
                 ring = Math.min(ring, Math.hypot(post.x - (box.min.x + box.max.x) / 2, post.z - (box.min.z + box.max.z) / 2));
             }
-            this.targets.push({ actor, meshes, box: box.expandByScalar(0.1), breakable, floorY, ring });
+            const maxR = Math.min(MAX_R, HOLE_SHARE * Math.min(box.max.x - box.min.x, box.max.z - box.min.z));
+            const thin = THIN_MODELS.has(type.modelId ?? type.id);
+            this.targets.push({ actor, meshes, box: box.expandByScalar(0.1), breakable, floorY, ring, maxR, thin, fallen: false });
         }
         return this.targets;
     }
