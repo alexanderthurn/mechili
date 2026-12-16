@@ -108,6 +108,7 @@ import {
     type LocalMatchOpts,
 } from './menu/matchSettings';
 import { OPEN_SEAT_NAME, opponentDisplayName, rosterWithBots, rosterWithWiredAvatars, seatChipsOf, starAiName } from './menu/lobbyRoster';
+import { testedSide } from './ui/scenarioEditor';
 import { downloadScenarioPackage, editorLinks, editSavedScenario, initEditorMenu, openNewScenarioEditor, openStoredScenarioEditor, savedScenarioDef } from './menu/editorMenu';
 import { BASE_TYPES } from './game/units';
 import { scenarioSlug } from './game/scenario/package';
@@ -3049,7 +3050,9 @@ function openTestBattleReplay(payload: MatchReplayPayload, names: { local: strin
         names,
         replay: payload,
     } as unknown as MatchTelemetry;
-    openReplayView(record, `test:${payload.seed}`, 1);
+    // from the side that was being built, as the test battle is
+    const seat = testedSide() === 'enemy' ? (payload.settings.seats ?? []).findIndex((s) => s.side === 1) : -1;
+    openReplayView(record, `test:${payload.seed}`, 1, seat >= 0 ? seat : undefined);
     testBattleReplay = true;
     returnToEditorAfterMatch = true;
 }
@@ -3061,11 +3064,11 @@ let testBattleReplay = false;
 /** a film (preview or take) is being shot — the replay must not be rebuilt under it */
 let filmBusy = false;
 
-function openReplayView(record: MatchTelemetry, key: string, round: number): void {
+function openReplayView(record: MatchTelemetry, key: string, round: number, seat = recordingSeat(record)): void {
     testBattleReplay = false;
     currentReplayRecord = record;
     currentReplayKey = key;
-    replaySeat = recordingSeat(record);
+    replaySeat = seat;
     replayRound = Math.max(1, Math.min(replayLastRound(record), Math.floor(round) || 1));
     buildReplayGame({ round: replayRound });
     // opened: it waits on Pause until the viewer starts it

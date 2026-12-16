@@ -352,7 +352,7 @@ import { resolveMatchRules, stripOpen, type MatchRules } from './matchRules';
 import { hasErrors, normalizeScenario } from './scenario/normalize';
 import type { ScenarioDef, ScenePlacement, SceneUpgrades } from './scenario/scenarioDef';
 import { applyScenario, type AppliedScene, type ScenarioHost } from './scenario/applyScenario';
-import type { TestBattleSummary } from '../ui/scenarioEditor';
+import { testedSide, type TestBattleSummary } from '../ui/scenarioEditor';
 import { getUnitInstanceRenderer } from './unitInstances';
 
 /** scratch for hoofprint foot positions */
@@ -1585,10 +1585,18 @@ export class Game {
      * always drawn near). Start from the mirrored pose — half a turn round the
      * board centre, which shows exactly the picture before the swap — and orbit
      * back to the real one, so it reads as flying over to the other side.
+     * A camera turned to look from the far side already is where the switch leads:
+     * it keeps its picture, only the side being built changes.
      */
     private swingCameraHalfTurn(): void {
         // a switch mid-swing keeps the real pose as its goal, not the halfway one
         const to = this.cameraSwing?.to ?? this.rig.getPose();
+        if (Math.cos(to.heading) < 0) {
+            const heading = to.heading + Math.PI;
+            this.cameraSwing = null;
+            this.rig.setPose({ ...to, x: -to.x, z: -to.z, heading: heading - Math.round(heading / (Math.PI * 2)) * Math.PI * 2 });
+            return;
+        }
         this.cameraSwing = { to, t: 0 };
         this.applyCameraSwing(0);
     }
@@ -2257,7 +2265,8 @@ export class Game {
         }
         // open centered on the player's own zone (where the starting army
         // stands) — the far-side owner looks at the shared board rotated 180°
-        const nearSide = side === 'a';
+        // (a test battle: from behind the side that was being built)
+        const nearSide = side === 'a' && !(this.editorMode === 'test' && testedSide() === 'enemy');
         this.rig.setBaseHeading(nearSide ? 0 : Math.PI);
         const ownZoneZ =
             (this.map.halfH - (this.map.size.rimCells + this.map.size.zoneRows / 2) * CELL) *

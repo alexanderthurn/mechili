@@ -62,7 +62,8 @@ export interface ScenarioEditorHost {
     /**
      * The armies just swapped ends (the side being built is always drawn near):
      * swing the camera half way round the board so the switch reads as flying
-     * over to the other side, not as the armies jumping.
+     * over to the other side, not as the armies jumping. A camera that already
+     * looks from the other side stays there.
      */
     swingCamera(): void;
     /** the Terrain tool is on: the game HUD's shop column steps aside */
@@ -138,6 +139,11 @@ interface Carried {
 
 /** the editor's state across the restarts it causes (test battle, board size) */
 let carried: Carried | null = null;
+
+/** the side being built when the test battle started: it is watched from behind that one, as it was edited */
+export function testedSide(): Side {
+    return carried?.side ?? 'player';
+}
 
 const DRAG_SLOP_PX = 6;
 const WINDOW_POS_KEY = 'melodan-editor-window';
