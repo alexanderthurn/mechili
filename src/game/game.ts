@@ -139,6 +139,7 @@ import { CloudFx, type CloudCue } from './cloudFx';
 import { ConversionFx } from './conversionFx';
 import { IceBlocks } from './iceBlocks';
 import { DragonFx } from './dragonFx';
+import { setBreakupDust, warmBuildingBreakup } from './buildingBreakup';
 import { BuildingHazardFx } from './buildingHazardFx';
 import { updateFrostSun } from './frostSun';
 import { HammerFx, HAMMER_SWING_SEC } from './hammerFx';
@@ -2206,6 +2207,10 @@ export class Game {
         this.cloudFx = new CloudFx(this.scene);
         this.dragonFx = new DragonFx(this.scene);
         this.buildingHazardFx = new BuildingHazardFx(this.particles, this.fireFx, this.stoneChips);
+        setBreakupDust((x, y, z, size) => {
+            this.particles.burst(x, y, z, { count: Math.round(3 + size * 2), color: 0x9a938a, speed: 3 + size, life: 1.4, up: 2.5, blood: true });
+            this.particles.burst(x, y + 0.5, z, { count: Math.round(2 + size), color: 0x6a655c, speed: 2 + size * 0.6, life: 1.8, up: 3.5, blood: true });
+        });
         this.conversionFx = new ConversionFx(this.scene);
         this.iceBlocks = new IceBlocks(this.scene);
         // a thawing block bursts into ice splinters and a puff of frost
@@ -4091,6 +4096,8 @@ export class Game {
         this.cloudFx.dispose();
         this.dragonFx.dispose();
         this.buildingHazardFx.clear();
+        this.buildingHazardFx.mend();
+        setBreakupDust(null);
         // quitting from the pause menu must not leave the menu's SFX frozen
         audio.setTimeScale(1);
         this.conversionFx.dispose();
@@ -11279,6 +11286,11 @@ export class Game {
         // also gate this battle's debuff tint (see waveRevealsDebuffTint)
         this.towerDebuffFx.clear();
         this.collapseFx.clear();
+        this.buildingHazardFx.mend();
+        if (!this.hydrating) {
+            const keeps = this.placement.allUnits().filter((u) => u.type.structure).flatMap((u) => u.members.map((m) => m.mesh));
+            warmBuildingBreakup(keeps, this.renderer, this.rig.camera, this.scene);
+        }
         this.collapseEndedRound = false;
         this.clashDone = false;
         this.birdsStartled = false;
@@ -12410,6 +12422,7 @@ export class Game {
             if (unit.consumed || unit.summoned) this.placement.discardUnit(unit);
             else unit.resetFormation();
         }
+        this.buildingHazardFx.mend();
         this.placement.refaceAll();
         if (this.star && !this.hydrating) {
             // Rooms don't wait on splash / celebrate: overlay them and start

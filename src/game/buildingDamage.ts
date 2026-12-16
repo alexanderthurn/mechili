@@ -138,9 +138,17 @@ export function updateBuildingHoles(dt: number): readonly BuildingHole[] {
     return holes;
 }
 
-/** the building is gone, its holes with it */
-export function removeBuildingHoles(owner: number): void {
-    for (let i = holes.length - 1; i >= 0; i--) if (holes[i]!.owner === owner) holes.splice(i, 1);
+/** the side a building at (x, z) is worst hit on (a level unit vector), null without holes */
+export function damageSide(x: number, z: number, reach: number): { x: number; z: number } | null {
+    let sx = 0;
+    let sz = 0;
+    for (const h of holes) {
+        if (Math.hypot(h.x - x, h.z - z) > reach) continue;
+        sx += h.nx * h.target ** 2;
+        sz += h.nz * h.target ** 2;
+    }
+    const d = Math.hypot(sx, sz);
+    return d > 0.5 ? { x: sx / d, z: sz / d } : null;
 }
 
 export function clearBuildingHoles(): void {
@@ -308,6 +316,13 @@ const FRAGMENT_COLOR = `
     bdHollowIn = bdHollow;
     bdGlow += vec3(1.9, 0.5, 0.06) * bdRim * bdRim * (0.75 + 0.25 * sin(uBDTime * 5.0 + vBHPos.x * 2.0 + vBHPos.y));
   }
+#ifdef DOUBLE_SIDED
+  // a fallen piece from behind: raw dark masonry (the model is a shell)
+  if (!gl_FrontFacing) {
+    diffuseColor.rgb = vec3(0.11, 0.107, 0.1) * (0.5 + bhNoise(vBDAt * 1.7) * 0.6 + bhNoise(vBDAt * 5.3) * 0.4);
+    bdGlow = vec3(0.0);
+  }
+#endif
 `;
 
 const attached = new WeakSet<MeshStandardMaterial>();
@@ -344,7 +359,7 @@ export function attachBuildingDamage(material: MeshStandardMaterial): void {
                 .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bdGlow;');
     };
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + '|building-damage-v3';
+        return (prevKey ? prevKey.call(this) : '') + '|building-damage-v4';
     };
     material.needsUpdate = true;
 }

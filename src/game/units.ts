@@ -66,6 +66,7 @@ import { cloneAnimatedModel, hasAnimatedModel, loadAnimatedModels, resetAnimated
 import { getUnitInstanceRenderer, UnitInstanceRenderer } from './unitInstances';
 import { beginBuildingCollapse, beginHammerCrush, clearHammerCrush, groundTipAt, hammerCrushSpin, HAMMER_CRUSH_SEAT_Y } from './buildingCollapse';
 import { clearCorpsePose, clearDeathClip, clearDeathFall, clearDeathTip } from './deathFall';
+import { BuildingBreakup } from './buildingBreakup';
 import { preserveBuildingSnow } from './buildingSnow';
 import { createWardDomeMesh } from './wardDomeFx';
 import { packHeadcount } from './formationCount';
@@ -2485,7 +2486,8 @@ export class Unit {
             m.mesh.userData.dead = true;
             setCrowWingRateOnProxy(m.mesh, 0);
             instances?.setDead(m.mesh);
-            beginBuildingCollapse(m.mesh, { tipX, tipZ, sink });
+            const collapse = beginBuildingCollapse(m.mesh, { tipX, tipZ, sink });
+            collapse.breakup = BuildingBreakup.begin(m.mesh, this.id) ?? undefined;
         }
     }
 

@@ -1,4 +1,5 @@
 import { Euler, Group, Quaternion, Vector3 } from 'three';
+import { clearBuildingBreakup, type BuildingBreakup } from './buildingBreakup';
 import { worldHeightAt } from './map';
 
 /** Render-only structure rubble settle — sim death stays instant. */
@@ -24,6 +25,8 @@ export type BuildingCollapseState = {
     /** Local Y at collapse start — tip can lift a wide base, so we sink to compensate. */
     startY: number;
     sink: number;
+    /** it falls apart instead of being squashed */
+    breakup?: BuildingBreakup;
 };
 
 const COLLAPSE_DUR = 0.72;
@@ -242,6 +245,7 @@ export function tickBuildingCollapse(
     renderTime: number,
 ): boolean {
     if (state.startAt < 0) state.startAt = renderTime;
+    if (state.breakup) return state.breakup.tick(renderTime - state.startAt);
     const u = Math.min(1, Math.max(0, (renderTime - state.startAt) / state.dur));
     // heavy drop then soft settle — avoid the early balloon squash
     const e = u < 0.4 ? (u / 0.4) * (u / 0.4) * 0.55 : 0.55 + 0.45 * (1 - Math.pow(1 - (u - 0.4) / 0.6, 2));
@@ -279,8 +283,9 @@ export function clearBuildingCollapse(mesh: Group): void {
     // Keep hammerCrushed so pancakes stay visible after the squash anim ends
 }
 
-/** Round reset / revive — drop the permanent pancake flag too. */
+/** Round reset / revive — drop the permanent pancake flag and the fallen pieces too. */
 export function clearHammerCrush(mesh: Group): void {
     delete mesh.userData.buildingCollapse;
     delete mesh.userData.hammerCrushed;
+    clearBuildingBreakup(mesh);
 }

@@ -8,7 +8,7 @@ import { Box3, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Intersection
 import { BATCHED_LAYER } from './batchedLayer';
 import { addBuildingSplat, clearBuildingSplats, updateBuildingSplats, type BuildingHazardKind } from './buildingHazard';
 import type { BreathStream } from './dragonFx';
-import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, removeBuildingHoles, updateBuildingHoles } from './buildingDamage';
+import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, updateBuildingHoles } from './buildingDamage';
 import type { Particles, StoneChipRenderer } from './effects';
 import { insideAnyShield, type ShieldDisk } from './fire';
 import type { FireFx } from './fireFx';
@@ -78,6 +78,10 @@ export class BuildingHazardFx {
         this.acidDrips.length = 0;
         this.streamAcc = this.flameAcc = this.dropAcc = 0;
         clearBuildingSplats();
+    }
+
+    /** the buildings are whole again (not at the battle's end: the fallen ones' pieces still show theirs) */
+    mend(): void {
         clearBuildingHoles();
     }
 
@@ -105,11 +109,6 @@ export class BuildingHazardFx {
             for (const s of streams) this.stream(s, actors, shields);
         }
 
-        for (const t of this.targets ?? []) {
-            if (!t.breakable || t.actor.alive) continue;
-            t.breakable = false;
-            removeBuildingHoles(t.actor.index);
-        }
         const holes = updateBuildingHoles(dt);
         const splats = updateBuildingSplats(dt);
         this.flameAcc += dt;
