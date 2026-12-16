@@ -1,18 +1,20 @@
 /**
  * Finds where acid, fire and frost hit a building and puts them there (buildingHazard.ts draws the
  * spots): a flamethrower's or a dragon's stream by a ray from its mouth, everything that falls or
- * lies on the ground by rays down onto the roofs. On the buildings' real meshes, render-only —
+ * lies on the ground by rays down onto the roofs. Blasts and flames also leave holes (buildingDamage.ts). On the buildings' real meshes, render-only —
  * the sim knows nothing of it (so Math.random is fine).
  */
 import { Box3, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Intersection } from 'three';
 import { BATCHED_LAYER } from './batchedLayer';
 import { addBuildingSplat, clearBuildingSplats, updateBuildingSplats, type BuildingHazardKind } from './buildingHazard';
 import type { BreathStream } from './dragonFx';
-import type { Particles } from './effects';
+import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, removeBuildingHoles, updateBuildingHoles } from './buildingDamage';
+import type { Particles, StoneChipRenderer } from './effects';
 import { insideAnyShield, type ShieldDisk } from './fire';
 import type { FireFx } from './fireFx';
 import { groundHeightAt } from './map';
 import type { Actor, SimEvent } from './sim';
+import { strongholdArcherSlotWorld } from './units';
 
 /** a pouring stream marks the building this often (s) */
 const STREAM_EVERY = 0.08;
@@ -29,7 +31,21 @@ interface Target {
     actor: Actor;
     meshes: Mesh[];
     box: Box3;
+    /** takes holes */
+    breakable: boolean;
+    /** where its archers stand: holes in the walls stay below (Infinity: nobody up there) */
+    floorY: number;
+    /** and how far from the middle: what rises inside that ring is the keep's tower, which breaks like any wall */
+    ring: number;
 }
+
+/** holes: a held flame melts this much per hit (every STREAM_EVERY), burning ground this much at once */
+const MELT_STREAM = 0.75;
+const MELT_GROUND = 1.3;
+/** a nearly destroyed building breaks this much more than a whole one */
+const HOLE_WEAK = 0.7;
+/** the biggest blast near a wall reaches it from at most this share of its radius away */
+const BLAST_REACH = 0.6;
 
 const ray = new Raycaster();
 ray.layers.enable(BATCHED_LAYER);
@@ -37,6 +53,7 @@ const _from = new Vector3();
 const _dir = new Vector3();
 const _boxHit = new Vector3();
 const _near = new Vector3();
+const _hit = new Vector3();
 const _box = new Box3();
 
 export class BuildingHazardFx {
@@ -47,10 +64,13 @@ export class BuildingHazardFx {
     private dropAcc = 0;
     private acidDrips: { x: number; z: number; at: number; radius: number }[] = [];
     private readonly hits: Intersection[] = [];
+    private hitTarget: Target | null = null;
+    private hitWood = false;
 
     constructor(
         private readonly particles: Particles,
         private readonly fireFx: FireFx,
+        private readonly stoneChips: StoneChipRenderer,
     ) {}
 
     clear(): void {
@@ -58,12 +78,14 @@ export class BuildingHazardFx {
         this.acidDrips.length = 0;
         this.streamAcc = this.flameAcc = this.dropAcc = 0;
         clearBuildingSplats();
+        clearBuildingHoles();
     }
 
     /** what came down this frame: burning ground, frost, falling acid */
     spawnFromEvents(events: readonly SimEvent[], actors: readonly Actor[], shields: readonly ShieldDisk[]): void {
         for (const e of events) {
-            if (e.kind === 'groundFire') this.area('fire', e.x, e.z, e.radius, actors, shields);
+            if (e.kind === 'explosion') this.blast(e, actors, shields);
+            else if (e.kind === 'groundFire') this.area('fire', e.x, e.z, e.radius, actors, shields);
             else if (e.kind === 'groundFrost') this.area('frost', e.x, e.z, e.radius, actors, shields);
             else if (e.kind === 'hazardDrip' && e.hazard === 'acid') this.acidDrips.push({ x: e.x, z: e.z, at: e.at, radius: e.radius });
         }
@@ -83,6 +105,12 @@ export class BuildingHazardFx {
             for (const s of streams) this.stream(s, actors, shields);
         }
 
+        for (const t of this.targets ?? []) {
+            if (!t.breakable || t.actor.alive) continue;
+            t.breakable = false;
+            removeBuildingHoles(t.actor.index);
+        }
+        const holes = updateBuildingHoles(dt);
         const splats = updateBuildingSplats(dt);
         this.flameAcc += dt;
         this.dropAcc += dt;
@@ -91,6 +119,14 @@ export class BuildingHazardFx {
         if (flames) this.flameAcc %= FLAME_EVERY;
         if (drops) this.dropAcc %= DROP_EVERY;
         if (!flames && !drops) return;
+        if (flames) {
+            // molten stone drips out of what is still glowing
+            for (const h of holes) {
+                if (!h.melt || h.heat < 0.4 || Math.random() > 0.3 * h.heat) continue;
+                const a = (Math.random() * 2 - 1) * h.r * 0.5;
+                this.particles.burst(h.x - h.nz * a, h.y - h.r * 0.5, h.z + h.nx * a, { count: 1, color: 0xff8a30, speed: 0.8, life: 0.7, up: 0, spread: 0.6 });
+            }
+        }
         for (const s of splats) {
             if (s.live < 0.15) continue;
             const p = s.points[Math.floor(Math.random() * s.points.length)]!;
@@ -101,6 +137,60 @@ export class BuildingHazardFx {
                 this.particles.burst(p.x + p.nx * 0.2, p.y, p.z + p.nz * 0.2, { count: 1, color: COLOR.acid, speed: 0.8, life: 0.6, up: 0.4, spread: 1 });
             }
         }
+    }
+
+    /** something heavy went off: a chunk out of every breakable building it struck */
+    private blast(e: Extract<SimEvent, { kind: 'explosion' }>, actors: readonly Actor[], shields: readonly ShieldDisk[]): void {
+        for (const t of this.buildings(actors)) {
+            if (!t.breakable || !t.actor.alive) continue;
+            const b = t.box;
+            const nx = Math.min(Math.max(e.x, b.min.x), b.max.x);
+            const nz = Math.min(Math.max(e.z, b.min.z), b.max.z);
+            if (Math.hypot(nx - e.x, nz - e.z) > e.radius * BLAST_REACH) continue;
+            const weak = 1 + HOLE_WEAK * (1 - Math.max(0, Math.min(1, t.actor.hp / Math.max(1, t.actor.maxHp))));
+            // a shell bites deeper than a stone; the great meteor and the hammer most
+            const bite = e.meteor === 'great' || e.rect ? 3.2 : e.rocket ? 3 : e.meteor ? 1.5 : e.shell ? 1.7 : e.heavy ? 1.2 : 0.35 + e.radius * 0.18;
+            const r = bite * weak * (0.85 + Math.random() * 0.3);
+            const cx = (b.min.x + b.max.x) / 2;
+            const cz = (b.min.z + b.max.z) / 2;
+            if (e.meteor || e.rect) {
+                // from the sky, onto what is under it
+                _from.set(nx + (cx - nx) * 0.1, b.max.y + 1, nz + (cz - nz) * 0.1);
+                _dir.set(0, -1, 0);
+            } else {
+                // from outside, at its height, toward the middle
+                const dx = cx - e.x;
+                const dz = cz - e.z;
+                const d = Math.hypot(dx, dz) || 1;
+                const back = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 2;
+                _dir.set(dx / d, 0, dz / d);
+                const y = Math.max(e.y, groundHeightAt(nx, nz) + r * 0.8);
+                _from.set(cx - _dir.x * back, Math.min(y, b.max.y - 0.5), cz - _dir.z * back);
+            }
+            const hit = this.surface(_from, _dir, 200, actors, shields, t);
+            if (!hit) continue;
+            if (!this.hole(t, false, r, e.meteor || e.fire || e.rocket ? 0.8 : 0)) continue;
+            const { x, y, z } = hit;
+            this.stoneChips.spawnChunks(x, y, z, _near.x, _near.y, _near.z, r);
+            this.particles.burst(x + _near.x * 0.4, y + _near.y * 0.4, z + _near.z * 0.4, {
+                count: Math.round(10 + r * 8), color: this.hitWood ? 0x8a5a30 : 0x9a938a, speed: 6 + r * 2, life: 0.9, up: 2, dir: { x: _near.x, y: _near.y, z: _near.z }, blood: true,
+            });
+        }
+    }
+
+    /** a hole at the last surface found ({@link surface}: _hit, _near, hitWood) */
+    private hole(t: Target, melt: boolean, r: number, heat: number): boolean {
+        // the merlons the archers stand behind: only a bite, the floor under them stays
+        const b = t.box;
+        const out = Math.hypot(_hit.x - (b.min.x + b.max.x) / 2, _hit.z - (b.min.z + b.max.z) / 2);
+        const above = _hit.y > t.floorY + 0.2;
+        const merlon = above && out > t.ring * 0.95 && _hit.y < t.floorY + (b.max.y - b.min.y) * 0.15;
+        // where someone may stand: the floor, not the tower's roof
+        const flat = _near.y > 0.6 && _hit.y < t.floorY + 1.5;
+        return addBuildingHole(
+            t.actor.index, melt, _hit.x, _hit.y, _hit.z, _near.x, _near.y, _near.z,
+            merlon ? Math.min(r, 1.1) : r, heat, this.hitWood, flat, above ? Infinity : t.floorY - 0.2,
+        );
     }
 
     /** a stream from a mouth onto its landing spot: the first wall or roof in its way */
@@ -161,34 +251,57 @@ export class BuildingHazardFx {
         shields: readonly ShieldDisk[],
         only?: Target,
     ): boolean {
-        ray.set(from, dir);
-        ray.near = 0;
-        ray.far = far;
-        this.hits.length = 0;
-        for (const t of only ? [only] : this.buildings(actors)) {
-            if (!t.actor.alive) continue;
-            const at = ray.ray.intersectBox(t.box, _boxHit);
-            if (!at || (!t.box.containsPoint(from) && at.distanceTo(from) > far)) continue;
-            for (const m of t.meshes) if (m.visible) ray.intersectObject(m, false, this.hits);
-        }
-        let best: Intersection | null = null;
-        for (const h of this.hits) if (!best || h.distance < best.distance) best = h;
-        if (!best) return false;
-        const p = best.point;
-        // under the ground (a wall's foundation), or sheltered by a ward
-        if (p.y < groundHeightAt(p.x, p.z) - 0.2) return false;
-        if (shields.length > 0 && insideAnyShield(p.x, p.z, shields)) return false;
-        // the way out from the surface
-        if (best.face) _near.copy(best.face.normal).transformDirection(best.object.matrixWorld);
-        else _near.copy(dir).negate();
-        if (_near.dot(dir) > 0) _near.negate();
+        const p = this.surface(from, dir, far, actors, shields, only);
+        if (!p) return false;
         addBuildingSplat(kind, p.x, p.y, p.z, _near.x, _near.y, _near.z, radius);
+        if (this.hitTarget?.breakable && (kind === 'fire' || kind === 'heat')) {
+            this.hole(this.hitTarget, true, only ? MELT_GROUND : MELT_STREAM, 1);
+        }
         if (kind === 'acid' || kind === 'frost') {
             this.particles.burst(p.x + _near.x * 0.3, p.y + _near.y * 0.3, p.z + _near.z * 0.3, {
                 count: 2, color: COLOR[kind], speed: 3, life: 0.5, up: 1.2, dir: { x: _near.x, y: _near.y, z: _near.z }, spread: 0.8,
             });
         }
         return true;
+    }
+
+    /** the first building surface along a ray (in _hit; the way out of it in _near, whose it is in hitTarget) */
+    private surface(
+        from: Vector3,
+        dir: Vector3,
+        far: number,
+        actors: readonly Actor[],
+        shields: readonly ShieldDisk[],
+        only?: Target,
+    ): Vector3 | null {
+        ray.set(from, dir);
+        ray.near = 0;
+        ray.far = far;
+        let best: Intersection | null = null;
+        this.hitTarget = null;
+        for (const t of only ? [only] : this.buildings(actors)) {
+            if (!t.actor.alive) continue;
+            const at = ray.ray.intersectBox(t.box, _boxHit);
+            if (!at || (!t.box.containsPoint(from) && at.distanceTo(from) > far)) continue;
+            this.hits.length = 0;
+            for (const m of t.meshes) if (m.visible) ray.intersectObject(m, false, this.hits);
+            for (const h of this.hits) {
+                if (best && h.distance >= best.distance) continue;
+                best = h;
+                this.hitTarget = t;
+            }
+        }
+        if (!best) return null;
+        const p = _hit.copy(best.point);
+        // under the ground (a wall's foundation), or sheltered by a ward
+        if (p.y < groundHeightAt(p.x, p.z) - 0.2) return null;
+        if (shields.length > 0 && insideAnyShield(p.x, p.z, shields)) return null;
+        this.hitWood = !!this.hitTarget?.breakable && woodAt(best);
+        // the way out from the surface
+        if (best.face) _near.copy(best.face.normal).transformDirection(best.object.matrixWorld);
+        else _near.copy(dir).negate();
+        if (_near.dot(dir) > 0) _near.negate();
+        return p;
     }
 
     /** the buildings with the meshes that can show a spot (not their ward domes, plates and bars) */
@@ -211,7 +324,18 @@ export class BuildingHazardFx {
                 box.union(_box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
                 meshes.push(m);
             });
-            if (meshes.length > 0) this.targets.push({ actor, meshes, box: box.expandByScalar(0.1) });
+            if (meshes.length === 0) continue;
+            const type = actor.unit.type;
+            const breakable = BREAKABLE_MODELS.has(type.modelId ?? type.id);
+            let floorY = Infinity;
+            let ring = Infinity;
+            for (const slot of breakable ? (type.garrison?.slots ?? []) : []) {
+                const post = strongholdArcherSlotWorld(actor.unit, slot);
+                if (!post) continue;
+                floorY = Math.min(floorY, post.y);
+                ring = Math.min(ring, Math.hypot(post.x - (box.min.x + box.max.x) / 2, post.z - (box.min.z + box.max.z) / 2));
+            }
+            this.targets.push({ actor, meshes, box: box.expandByScalar(0.1), breakable, floorY, ring });
         }
         return this.targets;
     }
@@ -219,4 +343,25 @@ export class BuildingHazardFx {
 
 function clampRadius(r: number): number {
     return Math.min(SPLAT_MAX, Math.max(SPLAT_MIN, r));
+}
+
+let pixel: CanvasRenderingContext2D | null = null;
+
+/** whether a ray hit wood: the model's colour there, brown rather than grey (stone) or green (moss) — as buildingDamage's shader tells it */
+function woodAt(h: Intersection): boolean {
+    const mat = (h.object as Mesh).material;
+    const map = ((Array.isArray(mat) ? mat[h.face?.materialIndex ?? 0] : mat) as MeshStandardMaterial | undefined)?.map;
+    const image = map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+    if (!h.uv || !image?.width) return false;
+    if (!pixel) {
+        const c = document.createElement('canvas');
+        c.width = c.height = 1;
+        pixel = c.getContext('2d', { willReadFrequently: true });
+    }
+    if (!pixel) return false;
+    const at = (v: number, n: number) => Math.min(n - 1, Math.floor((v - Math.floor(v)) * n));
+    pixel.drawImage(image, at(h.uv.x, image.width), at(h.uv.y, image.height), 1, 1, 0, 0, 1, 1);
+    const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data as unknown as [number, number, number];
+    const lin = (c: number) => (c / 255) ** 2.2;
+    return lin(r) - lin(b) > 0.5 * lin(r) && lin(g) < 0.85 * lin(r);
 }

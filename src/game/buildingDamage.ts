@@ -1,0 +1,350 @@
+/**
+ * Holes in buildings: where something heavy struck a chunk is gone, where a flame held on the stone
+ * has melted away. Render-only, for this battle — the sim's walls stay whole.
+ *
+ * This file holds the holes and the shader; buildingHazardFx.ts finds where a building is hit.
+ * The models are hollow shells, so nothing is cut out: inside a hole the surface is drawn as what
+ * lies behind it (the view ray's way into the hole's sphere) — the broken thickness of the wall, and
+ * where the hole is deeper than that, the dark inside. Wood (doors, roofs, beams; told by its colour)
+ * is thin and splinters, stone is thick: a small hit leaves a bowl in it. The mesh's own corners in a
+ * hole are pressed in, so the outline loses its chunk too.
+ * Hooked in by attachBuildingSnow for materials marked `breakable` (BREAKABLE_MODELS).
+ * (a leaf module: imports only three)
+ */
+import { Vector3, Vector4, type Material, type MeshStandardMaterial } from 'three';
+
+/** a first trial: only the Stronghold takes holes */
+export const BREAKABLE_MODELS: ReadonlySet<string> = new Set(['stronghold']);
+
+/** how many holes the shader draws at once, all buildings together */
+const MAX_HOLES = 28;
+/** the largest one, world units */
+const MAX_R = 4.2;
+/** cracks and soot reach this far past a hole's rim (× its radius) */
+const REACH = 1.7;
+/** a melted rim glows on this long after the last flame, then cools down (s) */
+const HEAT_HOLD = 1.5;
+const HEAT_FADE = 9;
+/** how thick a stone wall and a door or roof are: deeper holes show the dark inside */
+const STONE_THICK = 1.1;
+const WOOD_THICK = 0.3;
+
+export interface BuildingHole {
+    /** melted by a flame (else knocked out) */
+    melt: boolean;
+    /** struck into wood: all of it broke open */
+    wood: boolean;
+    /** whose it is (the building's actor index) */
+    owner: number;
+    /** the sphere's centre, the way out of the surface */
+    x: number;
+    y: number;
+    z: number;
+    nx: number;
+    ny: number;
+    nz: number;
+    /** on a floor: shallow, and the mesh stays as it is (someone may stand there) */
+    flat: boolean;
+    /** how far the centre stands off the wall's face */
+    off: number;
+    /** now, and what it is growing to */
+    r: number;
+    target: number;
+    /** 0…1 how hot its rim is, and since when nothing heated it */
+    heat: number;
+    cooling: number;
+}
+
+const holes: BuildingHole[] = [];
+let clock = 0;
+
+const uCount = { value: 0 };
+const uTime = { value: 0 };
+const uMin = { value: new Vector3() };
+const uMax = { value: new Vector3() };
+const vec4s = () => ({ value: Array.from({ length: MAX_HOLES }, () => new Vector4()) });
+/** centre, radius */
+const uPos = vec4s();
+/** the way out, 1 = the mesh gives way */
+const uDir = vec4s();
+/** melted, heat, in wood, how far the centre stands off the wall's face */
+const uData = vec4s();
+
+/**
+ * A hole of radius `r` struck or melted into the surface at (x, y, z), (nx, ny, nz) = the way out.
+ * On top of one already there it grows that one. `flat`: on a floor. `maxY`: its rim stays below this height.
+ * Returns true for a new or clearly larger hole.
+ */
+export function addBuildingHole(
+    owner: number, melt: boolean, x: number, y: number, z: number, nx: number, ny: number, nz: number,
+    r: number, heat: number, wood: boolean, flat: boolean, maxY = Infinity,
+): boolean {
+    let near: BuildingHole | null = null;
+    let nearD = Infinity;
+    for (const h of holes) {
+        if (h.owner !== owner || h.nx * nx + h.ny * ny + h.nz * nz < 0.3) continue;
+        const d = Math.hypot(h.x - x, h.y - y, h.z - z);
+        if (d < Math.max(h.target, r) * 0.95 && d < nearD) {
+            near = h;
+            nearD = d;
+        }
+    }
+    if (near) {
+        const before = near.target;
+        near.target = Math.min(MAX_R, Math.cbrt(before ** 3 + r ** 3 * 0.6));
+        if (near.y < maxY) near.y = Math.min(near.y, maxY - near.target * 0.9);
+        near.heat = Math.max(near.heat, heat);
+        near.cooling = 0;
+        near.melt ||= melt && r > before * 0.5;
+        return near.target > before + 0.15;
+    }
+    if (holes.length >= MAX_HOLES) {
+        // full: only one that lies wholly inside a bigger one may go — no hole ever closes before one's eyes
+        const inner = holes.findIndex((h) =>
+            holes.some((g) => g !== h && g.flat === h.flat && g.r > h.target && Math.hypot(g.x - h.x, g.y - h.y, g.z - h.z) + h.target < g.r * 0.9),
+        );
+        if (inner < 0) return false;
+        holes.splice(inner, 1);
+    }
+    // the centre a little off the surface: a bowl, not a ball; on a floor only a shallow dish
+    const off = r * (flat ? 0.65 : 0.25);
+    const cy = y + ny * off;
+    holes.push({
+        melt, wood, owner, x: x + nx * off, y: !flat && y < maxY ? Math.min(cy, maxY - r * 0.9) : cy, z: z + nz * off,
+        nx, ny, nz, flat, off, r: melt ? r * 0.5 : r * 0.85, target: Math.min(MAX_R, r), heat, cooling: 0,
+    });
+    return true;
+}
+
+/** Grow, cool and hand them to the shader (game time: stands still in a pause). */
+export function updateBuildingHoles(dt: number): readonly BuildingHole[] {
+    clock += dt;
+    uTime.value = clock;
+    const lo = uMin.value.setScalar(Infinity);
+    const hi = uMax.value.setScalar(-Infinity);
+    for (let i = 0; i < holes.length; i++) {
+        const h = holes[i]!;
+        h.r += (h.target - h.r) * Math.min(1, dt * (h.melt ? 2.5 : 18));
+        h.cooling += dt;
+        if (h.cooling > HEAT_HOLD) h.heat = Math.max(0, h.heat - dt / HEAT_FADE);
+        uPos.value[i]!.set(h.x, h.y, h.z, h.r);
+        uDir.value[i]!.set(h.nx, h.ny, h.nz, h.flat ? 0 : 1);
+        uData.value[i]!.set(h.melt ? 1 : 0, h.heat, h.wood ? 1 : 0, h.off);
+        const reach = h.r * REACH * 1.3;
+        lo.set(Math.min(lo.x, h.x - reach), Math.min(lo.y, h.y - reach), Math.min(lo.z, h.z - reach));
+        hi.set(Math.max(hi.x, h.x + reach), Math.max(hi.y, h.y + reach), Math.max(hi.z, h.z + reach));
+    }
+    uCount.value = holes.length;
+    return holes;
+}
+
+/** the building is gone, its holes with it */
+export function removeBuildingHoles(owner: number): void {
+    for (let i = holes.length - 1; i >= 0; i--) if (holes[i]!.owner === owner) holes.splice(i, 1);
+}
+
+export function clearBuildingHoles(): void {
+    holes.length = 0;
+    uCount.value = 0;
+    clock = 0;
+}
+
+/** Mark a model's materials: kept by Material.clone(), read when the snow hook goes on. */
+export function markBreakable(material: Material): void {
+    material.userData.breakable = true;
+}
+
+const VERTEX_HEAD = `
+varying vec3 vBDAt;
+uniform int uBDCount;
+uniform vec4 uBDPos[${MAX_HOLES}];
+uniform vec4 uBDDir[${MAX_HOLES}];
+uniform vec4 uBDData[${MAX_HOLES}];
+`;
+
+// (breakable buildings are meshes of their own, scaled evenly — never instanced)
+const VERTEX = `
+  // where it is on the whole building: that decides what lies in a hole, wherever the mesh gives way to
+  vBDAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  if (uBDCount > 0) {
+    vec3 bdAt = vBDAt;
+    vec3 bdPush = vec3(0.0);
+    for (int i = 0; i < ${MAX_HOLES}; i++) {
+      if (i >= uBDCount) break;
+      vec4 p = uBDPos[i];
+      vec4 n = uBDDir[i];
+      vec3 d = bdAt - p.xyz;
+      float q = dot(d, d) / (p.w * p.w);
+      if (n.w < 0.5 || q >= 1.0) continue;
+      float h = dot(d, n.xyz);
+      // in toward the bowl's floor, most of the way; what melts sags as well
+      float bowl = -sqrt(max(0.0, p.w * p.w - dot(d, d) + h * h));
+      vec3 push = -n.xyz * max(0.0, h - bowl) * 0.55;
+      push.y -= p.w * 0.22 * (1.0 - q) * uBDData[i].x;
+      // holes side by side: the stronger one, not both on top of each other
+      if (dot(push, push) > dot(bdPush, bdPush)) bdPush = push;
+    }
+    transformed += transpose(mat3(modelMatrix)) * bdPush / dot(modelMatrix[0].xyz, modelMatrix[0].xyz);
+  }
+`;
+
+const FRAGMENT_HEAD = `
+varying vec3 vBDAt;
+uniform int uBDCount;
+uniform float uBDTime;
+uniform vec3 uBDMin;
+uniform vec3 uBDMax;
+uniform vec4 uBDPos[${MAX_HOLES}];
+uniform vec4 uBDDir[${MAX_HOLES}];
+uniform vec4 uBDData[${MAX_HOLES}];
+`;
+
+// uses buildingHazard's vBHPos and bhNoise
+const FRAGMENT_COLOR = `
+  float bdIn = 0.0;
+  float bdMelt = 0.0;
+  vec3 bdNormal = vec3(0.0, 1.0, 0.0);
+  vec3 bdGlow = vec3(0.0);
+  float bdHollowIn = 0.0;
+  if (uBDCount > 0 && all(greaterThan(vBDAt, uBDMin)) && all(lessThan(vBDAt, uBDMax))) {
+    vec3 bdRay = normalize(vBHPos - cameraPosition);
+    // is it wood here? its brown against the grey stone (and the green moss)
+    float bdWood = 0.0;
+#ifdef USE_MAP
+    vec3 bdBase = texture2D(map, vMapUv, 1.0).rgb;
+    bdWood = smoothstep(0.42, 0.6, (bdBase.r - bdBase.b) / (bdBase.r + 0.002)) * step(bdBase.g, bdBase.r * 0.85);
+#endif
+    // a ragged rim; in wood long splinters along the planks
+    float bdRag = 1.0 + (bhNoise(vBDAt * 1.3) * 0.6 + bhNoise(vBDAt * 3.3) * 0.4 - 0.5) * 0.55;
+    float bdSplit = 1.0 + (bhNoise(vec3(vBDAt.x * 4.5, vBDAt.y * 0.5, vBDAt.z * 4.5)) - 0.5) * 0.9;
+    float bdHollow = 0.0;
+    float bdDeep = 0.0, bdSize = 1.0, bdRing = 0.0, bdSoot = 0.0, bdRim = 0.0, bdHeat = 0.0, bdPlank = 0.0;
+    vec3 bdFloor = vBHPos;
+    for (int i = 0; i < ${MAX_HOLES}; i++) {
+      if (i >= uBDCount) break;
+      vec4 p = uBDPos[i];
+      vec3 d = vBDAt - p.xyz;
+      vec4 s = uBDData[i];
+      float wood = max(bdWood, s.z);
+      float r = p.w * mix(bdRag, bdSplit, bdWood);
+      float dd = dot(d, d);
+      if (dd > r * r * ${(REACH * REACH).toFixed(2)}) continue;
+      float q = sqrt(dd) / r;
+      float ring = 1.0 - smoothstep(1.0, ${REACH.toFixed(2)}, q);
+      bdRing = max(bdRing, ring * (1.0 - s.x));
+      bdSoot = max(bdSoot, ring * max(s.x, s.y));
+      bdRim = max(bdRim, s.y * smoothstep(0.6, 0.98, q) * (1.0 - smoothstep(1.0, 1.0 + 0.3 * s.y, q)));
+      if (q >= 1.0) continue;
+      // what lies behind the surface: where the view ray leaves the sphere, or comes through the wall
+      vec3 e = vBHPos - p.xyz;
+      float b = dot(e, bdRay);
+      float t = max(0.01, -b + sqrt(max(0.0, b * b + r * r - dot(e, e))));
+      // broken through in any of them is broken through (the wall's face lies s.w in from the sphere's centre; no breach in a floor)
+      float through = s.w + mix(${STONE_THICK.toFixed(2)}, ${WOOD_THICK.toFixed(2)}, wood);
+      float depth = -dot(e + bdRay * t, uBDDir[i].xyz) - through;
+      bdHollow = max(bdHollow, uBDDir[i].w * smoothstep(-0.12, 0.12, depth + (bdRag - 1.0) * 0.8));
+      if (t > bdDeep) {
+        bdDeep = t;
+        bdSize = r;
+        bdFloor = vBHPos + bdRay * t;
+        bdNormal = (p.xyz - bdFloor) / r;
+        bdPlank = wood;
+        bdMelt = s.x;
+        bdHeat = s.y;
+        bdIn = 1.0;
+      }
+    }
+    // the ray may come out of one hole into the next: no wall between them
+    if (bdIn > 0.0) {
+      for (int i = 0; i < ${MAX_HOLES}; i++) {
+        if (i >= uBDCount) break;
+        vec4 p = uBDPos[i];
+        vec3 e = bdFloor - p.xyz;
+        float r = p.w * bdRag;
+        float ee = dot(e, e);
+        if (ee >= r * r * 0.98) continue;
+        float b = dot(e, bdRay);
+        float t = -b + sqrt(max(0.0, b * b + r * r - ee));
+        vec4 s = uBDData[i];
+        bdDeep += t;
+        bdFloor += bdRay * t;
+        bdNormal = (p.xyz - bdFloor) / r;
+        bdPlank = max(bdWood, s.z);
+        float through = s.w + mix(${STONE_THICK.toFixed(2)}, ${WOOD_THICK.toFixed(2)}, bdPlank);
+        float depth = -dot(bdFloor - p.xyz, uBDDir[i].xyz) - through;
+        bdHollow = max(bdHollow, uBDDir[i].w * smoothstep(-0.12, 0.12, depth + (bdRag - 1.0) * 0.8));
+      }
+    }
+    // round it: cracks in the stone, soot where it was hot
+    float bdCrack = 1.0 - smoothstep(0.0, 0.07, abs(bhNoise(vBHPos * 1.9 + 3.7) - 0.5));
+    diffuseColor.rgb *= 1.0 - max(bdCrack * 0.75, 0.2) * bdRing;
+    diffuseColor.rgb *= 1.0 - 0.75 * bdSoot;
+    if (bdIn > 0.0) {
+      float coarse = bhNoise(bdFloor * 1.5);
+      float fine = bhNoise(bdFloor * 5.0);
+      vec3 rough = vec3(bhNoise(bdFloor * 2.1), bhNoise(bdFloor * 2.1 + 11.3), bhNoise(bdFloor * 2.1 + 23.9)) - 0.5;
+      // broken masonry: blocks of the wall's grey, each at its own tilt and shade, dark gaps between
+      vec3 cell = bdFloor * vec3(1.1, 1.7, 1.1) + rough * 0.7;
+      vec3 block = floor(cell);
+      vec3 edge = abs(fract(cell) - 0.5);
+      vec3 tilt = vec3(bhHash(block), bhHash(block + 17.0), bhHash(block + 31.0)) - 0.5;
+      bdNormal = normalize(bdNormal + tilt * mix(1.5, 0.3, bdMelt) + rough * 0.8);
+      vec3 stone = vec3(0.2, 0.2, 0.195) * (0.55 + 0.6 * bhHash(block + 5.0) + 0.35 * (fine - 0.5) + 0.3 * (coarse - 0.5));
+      stone *= 1.0 - 0.65 * smoothstep(0.4, 0.49, max(edge.x, max(edge.y, edge.z)));
+      // raw broken wood, its grain along the planks
+      float grain = bhNoise(vec3(bdFloor.x * 9.0, bdFloor.y * 0.8, bdFloor.z * 9.0));
+      stone = mix(stone, mix(vec3(0.1, 0.05, 0.025), vec3(0.36, 0.21, 0.1), grain), bdPlank);
+      vec3 slag = mix(vec3(0.03, 0.026, 0.024), vec3(0.11, 0.09, 0.08), fine);
+      // deeper is darker: little light gets in
+      float ao = mix(1.0, 0.35, clamp(bdDeep / (bdSize * 1.6), 0.0, 1.0));
+      diffuseColor.rgb = mix(stone, slag, max(bdMelt, bdHeat * 0.6)) * ao;
+      // broken through: the dark inside
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.008, 0.007, 0.006), bdHollow);
+      // still hot: lava veins running down the bowl
+      float vein = bhNoise(vec3(bdFloor.x * 1.8, bdFloor.y * 0.7 + uBDTime * 0.25, bdFloor.z * 1.8));
+      float lava = smoothstep(0.75 - 0.5 * bdHeat, 1.0 - 0.3 * bdHeat, vein + 0.25 * bdHeat);
+      bdGlow += mix(vec3(0.9, 0.1, 0.01), vec3(2.4, 0.95, 0.2), lava) * lava * bdHeat * (1.0 - bdHollow);
+    }
+    bdHollowIn = bdHollow;
+    bdGlow += vec3(1.9, 0.5, 0.06) * bdRim * bdRim * (0.75 + 0.25 * sin(uBDTime * 5.0 + vBHPos.x * 2.0 + vBHPos.y));
+  }
+`;
+
+const attached = new WeakSet<MeshStandardMaterial>();
+
+/** After attachBuildingHazard (its world position and noise are used here). */
+export function attachBuildingDamage(material: MeshStandardMaterial): void {
+    if (attached.has(material)) return;
+    attached.add(material);
+    const prevCompile = material.onBeforeCompile;
+    const prevKey = material.customProgramCacheKey;
+    material.onBeforeCompile = (shader, renderer) => {
+        prevCompile?.call(material, shader, renderer);
+        shader.uniforms.uBDCount = uCount;
+        shader.uniforms.uBDTime = uTime;
+        shader.uniforms.uBDMin = uMin;
+        shader.uniforms.uBDMax = uMax;
+        shader.uniforms.uBDPos = uPos;
+        shader.uniforms.uBDDir = uDir;
+        shader.uniforms.uBDData = uData;
+        shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX}`);
+        shader.fragmentShader =
+            FRAGMENT_HEAD +
+            shader.fragmentShader
+                .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_COLOR}`)
+                .replace(
+                    '#include <roughnessmap_fragment>',
+                    '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(1.0, 0.45, bdMelt * (1.0 - bdHollowIn)), bdIn);',
+                )
+                .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - bdIn;')
+                .replace(
+                    '#include <normal_fragment_maps>',
+                    '#include <normal_fragment_maps>\nif (bdIn > 0.0) normal = normalize((viewMatrix * vec4(bdNormal, 0.0)).xyz);',
+                )
+                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bdGlow;');
+    };
+    material.customProgramCacheKey = function () {
+        return (prevKey ? prevKey.call(this) : '') + '|building-damage-v3';
+    };
+    material.needsUpdate = true;
+}

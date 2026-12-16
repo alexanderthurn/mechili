@@ -2007,6 +2007,32 @@ export class StoneChipRenderer {
         }
     }
 
+    /** Chunks blown out of a building's wall at (x, y, z), (nx, ny, nz) = the way out; `size` = the hole's radius. */
+    spawnChunks(x: number, y: number, z: number, nx: number, ny: number, nz: number, size: number): void {
+        const n = Math.round(5 + size * 5);
+        for (let i = 0; i < n; i++) {
+            const out = 4 + Math.random() * 9;
+            const px = x + nx * 0.4 + (Math.random() * 2 - 1) * size * 0.5;
+            const pz = z + nz * 0.4 + (Math.random() * 2 - 1) * size * 0.5;
+            // a few big ones among the crumbs
+            const s = size * (i < 3 ? 0.35 + Math.random() * 0.2 : 0.12 + Math.random() * 0.16);
+            this.pushChip({
+                shape: 'brick',
+                x: px,
+                y: y + (Math.random() * 2 - 1) * size * 0.5,
+                z: pz,
+                vx: nx * out + (Math.random() * 2 - 1) * 4,
+                vy: ny * out * 0.6 + 2 + Math.random() * 6,
+                vz: nz * out + (Math.random() * 2 - 1) * 4,
+                sx: s * (0.9 + Math.random() * 0.6),
+                sy: s * (0.7 + Math.random() * 0.4),
+                sz: s * (0.8 + Math.random() * 0.5),
+                groundY: this.groundAt?.(px, pz) ?? 0,
+                groundLinger: HIT_GROUND_LINGER * (1.5 + Math.random()),
+            });
+        }
+    }
+
     /** Crow-rider projectile — same round rock, short rest on the lawn. */
     private spawnCrowStone(
         e: Extract<SimEvent, { kind: 'impact' }>,

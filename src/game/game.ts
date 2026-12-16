@@ -2205,7 +2205,7 @@ export class Game {
         this.meteorFx = new MeteorFx(this.scene);
         this.cloudFx = new CloudFx(this.scene);
         this.dragonFx = new DragonFx(this.scene);
-        this.buildingHazardFx = new BuildingHazardFx(this.particles, this.fireFx);
+        this.buildingHazardFx = new BuildingHazardFx(this.particles, this.fireFx, this.stoneChips);
         this.conversionFx = new ConversionFx(this.scene);
         this.iceBlocks = new IceBlocks(this.scene);
         // a thawing block bursts into ice splinters and a puff of frost

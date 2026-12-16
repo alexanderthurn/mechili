@@ -23,6 +23,7 @@ import { detCos, detSin } from './detMath';
 import { applyTextureBudget, modelTextureBudget } from './textureBudget';
 import { touchFirstDevice } from './inputCapabilities';
 import { attachBuildingSnow, attachBuildingSnowToObject } from './buildingSnow';
+import { BREAKABLE_MODELS, markBreakable } from './buildingDamage';
 import { markCrowWingFlapMaterial, type WingFlapData } from './crowWingFlap';
 import type { BattleTeam, UnitType } from './units';
 import type { ModelAnimation } from './unitAnimated';
@@ -896,6 +897,12 @@ async function loadUnitModelsNow(
             if (textureBudget) applyTextureBudget(gltf.scene, textureBudget);
             const h = (heights[id] || 1) * (spec.scale ?? 1);
             const clone = prepareClone(gltf.scene);
+            if (BREAKABLE_MODELS.has(id)) {
+                clone.traverse((o) => {
+                    const m = (o as Mesh).material;
+                    if (m) for (const mat of Array.isArray(m) ? m : [m]) markBreakable(mat);
+                });
+            }
             const root = normalize(
                 clone,
                 h,
