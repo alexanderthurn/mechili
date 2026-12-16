@@ -18,7 +18,7 @@
   "backToMainMenu": "Kembali ke menu utama",
   "retryLastRound": "Cuba semula pusingan terakhir",
   "chooseCommander": "Pilih komander anda",
-  "chooseCard": "Pilih kad anda",
+  "chooseCard": "Pilih tawaran",
   "waitingOpponent": "Menunggu lawan",
   "round": "Pusingan {{n}}",
   "climbRoundShort": "Pusingan {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Menukar tembok ini menjadi gerbang yang boleh dilalui unit anda. Ia tidak boleh ditukar semula menjadi tembok.",
   "makeGateArchersDesc": "Menukar tembok ini menjadi gerbang yang boleh dilalui unit anda. Pemanahnya akan hilang. Ia tidak boleh ditukar semula menjadi tembok.",
   "replaySeat": "Pemain",
-  "replayTryRound": "Cuba pusingan ini"
+  "replayTryRound": "Cuba pusingan ini",
+  "cardUnitLevel": "Tahap {{n}}",
+  "cardSkipped": "Tiada kad",
+  "cardSkip": "Langkau"
 }

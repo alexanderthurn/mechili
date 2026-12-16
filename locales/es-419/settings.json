@@ -52,9 +52,8 @@
   "hordeHigh": "Alto — ingreso +{{income}} cada ronda",
   "hordeUltra": "Ultra — ingreso +{{income}} cada ronda",
   "cardsOff": "Apagado — sin cartas entre rondas",
-  "cardsSpare": "Runas solamente (de repuesto) — runas base en las rondas 2, 4, 6, 8, 10",
-  "cardsEvery": "Solo runas (en cada ronda) — runas base en cada ronda a partir de la ronda 2",
-  "cardsFull": "Completo — rondas 2-4 runas, 5-7 Packs de unidades, 8-10 hechizos",
+  "cardsGifts": "Cada ronda — un regalo desde la ronda 2: unidades, runas o hechizos, mayor en cada ronda",
+  "cardsGiftsSpare": "Cada dos rondas — los mismos regalos en las rondas 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP por bando",
     "timersTitle": "Temporizadores y HP",

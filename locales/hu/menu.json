@@ -33,6 +33,7 @@
   "preset": "Előbeállítás",
   "presets": {
     "standard": "Normál",
+    "classic": "Klasszikus",
     "siege": "Ostrom",
     "komtur": "A Komtur"
   },

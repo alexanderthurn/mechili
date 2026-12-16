@@ -33,6 +33,7 @@
   "preset": "Předvolba",
   "presets": {
     "standard": "Standardní",
+    "classic": "Klasický",
     "siege": "Obléhání",
     "komtur": "Komtur"
   },

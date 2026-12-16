@@ -18,7 +18,7 @@
   "backToMainMenu": "Înapoi la meniul principal",
   "retryLastRound": "Reîncearcă ultima rundă",
   "chooseCommander": "Alege-ți comandantul",
-  "chooseCard": "Alege-ți cardul",
+  "chooseCard": "Alege o ofertă",
   "waitingOpponent": "Așteptând adversarul",
   "round": "Runda {{n}}",
   "climbRoundShort": "Runda {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Transformă acest zid într-o poartă prin care trec unitățile tale. Nu mai poate redeveni zid.",
   "makeGateArchersDesc": "Transformă acest zid într-o poartă prin care trec unitățile tale. Arcașii lui se pierd. Nu mai poate redeveni zid.",
   "replaySeat": "Jucător",
-  "replayTryRound": "Încearcă această rundă"
+  "replayTryRound": "Încearcă această rundă",
+  "cardUnitLevel": "Nivel {{n}}",
+  "cardSkipped": "Fără carte",
+  "cardSkip": "Sari peste"
 }

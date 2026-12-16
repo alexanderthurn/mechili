@@ -7,5 +7,6 @@
     "mods": {},
     "debuffImmune": true,
     "cardCost": 50,
+    "giftValue": 150,
     "description": "Immune to tower debuffs and takes 30% less damage. Wizards cannot convert — the ray deals damage instead.",
 }

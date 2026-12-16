@@ -208,6 +208,43 @@ try {
         else console.log(`ok   commanders: ${T.commanders.length} offered + ${hidden.length} hidden; ${T.roundCards.length} round cards; spell ids exist; commander shops (Komtur)`);
     }
 
+    // ---- round gifts: every offer has four cards, one of them free, and the id alone gives the same card again
+    {
+        const gifts = await server.ssrLoadModule('/src/game/roundGifts.ts');
+        const { mulberry32 } = await server.ssrLoadModule('/src/game/map.ts');
+        const T = units.BASE_TYPES;
+        const problems = new Set();
+        for (const commander of [null, ...T.commanders]) {
+            for (let round = 2; round <= 30; round++) {
+                for (let seed = 0; seed < 40; seed++) {
+                    const ctx = { types: T, rng: mulberry32(round * 977 + seed * 13), commander, ownedSpells: [] };
+                    const offer = gifts.drawGiftOffer(round, ctx);
+                    const at = `round ${round}, ${commander?.id ?? 'no commander'}: ${offer.map((c) => c.id).join(' | ')}`;
+                    if (offer.length !== 4) problems.add(`${offer.length} cards — ${at}`);
+                    if (!offer.some((c) => c.cost === 0)) problems.add(`none is free — ${at}`);
+                    if (new Set(offer.map((c) => c.id)).size !== offer.length) problems.add(`the same card twice — ${at}`);
+                    for (const c of offer) {
+                        if (JSON.stringify(gifts.giftCard(c.id, round, T)) !== JSON.stringify(c)) problems.add(`${c.id} reads differently — ${at}`);
+                    }
+                }
+            }
+        }
+        if (problems.size > 0) {
+            failed = true;
+            for (const p of [...problems].slice(0, 10)) console.error(`FAIL round gifts: ${p}`);
+        } else console.log('ok   round gifts: four cards an offer, one free, rounds 2–30, every commander');
+        if (process.env.SHOW_GIFTS) {
+            const text = await server.ssrLoadModule('/src/game/roundCardText.ts');
+            for (let round = 2; round <= 16; round++) {
+                console.log(`round ${round}, gift ${gifts.roundGift(round)}`);
+                for (let seed = 0; seed < 2; seed++) {
+                    const offer = gifts.drawGiftOffer(round, { types: T, rng: mulberry32(round * 77 + seed), commander: null, ownedSpells: [] });
+                    console.log('   ' + offer.map((c) => `${text.roundCardText(c, T).title}${c.unitLevel > 1 ? ` L${c.unitLevel}` : ''} (${c.value} → ${c.cost})`).join(' | '));
+                }
+            }
+        }
+    }
+
     // ---- tutorials: the units, footprints, talent and commanders the lessons are scripted around
     {
         const tutorial = await server.ssrLoadModule('/src/game/tutorial.ts');

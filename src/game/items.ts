@@ -66,6 +66,8 @@ export interface ItemDef {
     forgeCost?: number;
     /** supply price as a between-round card (default 50) */
     cardCost?: number;
+    /** advanced runes: what one is worth among the round gifts, in supply (an elemental rune: 50 a level) */
+    giftValue?: number;
     /** `false` = never among the between-round cards (still being tuned) */
     offered?: boolean;
     description: string;

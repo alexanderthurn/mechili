@@ -52,9 +52,8 @@
   "hordeHigh": "Korkea — tulot +{{income}} joka kierros",
   "hordeUltra": "Ultra — tulot +{{income}} joka kierros",
   "cardsOff": "Pois päältä — ei kortteja kierrosten välillä",
-  "cardsSpare": "Vain riimut (varalla) — perusriimut kierroksilla 2, 4, 6, 8 ja 10",
-  "cardsEvery": "Vain riimut (jokainen kierros) — perusriimut joka kierros alkaen 2. kierroksesta",
-  "cardsFull": "Täysi — kierroksia 2–4 riimua, 5–7 yksikköpakkaa, 8–10 loitsua",
+  "cardsGifts": "Joka kierros — lahja 2. kierroksesta alkaen: yksiköitä, riimuja tai loitsuja, joka kierros arvokkaampi",
+  "cardsGiftsSpare": "Joka toinen kierros — samat lahjat kierroksilla 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP kummallekin puolelle",
     "timersTitle": "Ajastimet ja HP",

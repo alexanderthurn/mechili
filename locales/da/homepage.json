@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Rundekort",
-    "sub": "Fra runde to og fremefter skal du udvælge et af flere tilbudte {{items}}-kort, der trækkes fra kamppuljen. Kampbesværgelser købes i Fæstningen, ikke udvælges fra kort.",
+    "sub": "Fra runde to og fremefter skal du udvælge et af flere tilbudte {{items}}-kort, der trækkes fra kamppuljen.",
     "select": "Vælg et rundekort"
   },
   "music": {

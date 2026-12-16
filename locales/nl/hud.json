@@ -18,7 +18,7 @@
   "backToMainMenu": "Terug naar het hoofdmenu",
   "retryLastRound": "Laatste ronde opnieuw",
   "chooseCommander": "Kies je commandant",
-  "chooseCard": "Kies je kaart",
+  "chooseCard": "Kies een aanbod",
   "waitingOpponent": "Wachten op tegenstander",
   "round": "Ronde {{n}}",
   "climbRoundShort": "Ronde {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Maakt van deze muur een poort waar je eigen eenheden door kunnen. Het kan geen muur meer worden.",
   "makeGateArchersDesc": "Maakt van deze muur een poort waar je eigen eenheden door kunnen. De schutters gaan verloren. Het kan geen muur meer worden.",
   "replaySeat": "Speler",
-  "replayTryRound": "Deze ronde proberen"
+  "replayTryRound": "Deze ronde proberen",
+  "cardUnitLevel": "Niveau {{n}}",
+  "cardSkipped": "Geen kaart",
+  "cardSkip": "Overslaan"
 }

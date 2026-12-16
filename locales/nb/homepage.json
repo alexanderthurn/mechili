@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Rundekort",
-    "sub": "Fra runde to og utover, draft ett av flere tilbudte {{items}}-kort trukket fra kamppotten. Kampformler kjøpes i Festningen, ikke draftes fra kort.",
+    "sub": "Fra runde to og utover, draft ett av flere tilbudte {{items}}-kort trukket fra kamppotten.",
     "select": "Velg et rundekort"
   },
   "music": {

@@ -18,7 +18,7 @@
   "backToMainMenu": "Voltar ao menu principal",
   "retryLastRound": "Repetir a última ronda",
   "chooseCommander": "Escolha seu comandante",
-  "chooseCard": "Escolha seu cartão",
+  "chooseCard": "Escolha uma oferta",
   "waitingOpponent": "Aguardando o oponente",
   "round": "Rodada {{n}}",
   "climbRoundShort": "Ronda {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Transforma este muro num portão que as tuas unidades podem atravessar. Não pode voltar a ser um muro.",
   "makeGateArchersDesc": "Transforma este muro num portão que as tuas unidades podem atravessar. Os seus arqueiros perdem-se. Não pode voltar a ser um muro.",
   "replaySeat": "Jogador",
-  "replayTryRound": "Experimentar esta ronda"
+  "replayTryRound": "Experimentar esta ronda",
+  "cardUnitLevel": "Nível {{n}}",
+  "cardSkipped": "Sem carta",
+  "cardSkip": "Passar"
 }

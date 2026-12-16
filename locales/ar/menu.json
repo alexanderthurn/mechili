@@ -33,6 +33,7 @@
   "preset": "إعداد مسبق",
   "presets": {
     "standard": "قياسي",
+    "classic": "كلاسيكي",
     "siege": "حصار",
     "komtur": "الكومتور"
   },

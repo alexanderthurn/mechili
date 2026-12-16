@@ -33,6 +33,7 @@
   "preset": "Voorinstelling",
   "presets": {
     "standard": "Standaard",
+    "classic": "Klassiek",
     "siege": "Belegering",
     "komtur": "De Komtur"
   },

@@ -33,6 +33,7 @@
   "preset": "프리셋",
   "presets": {
     "standard": "표준",
+    "classic": "클래식",
     "siege": "공성전",
     "komtur": "기사단장"
   },

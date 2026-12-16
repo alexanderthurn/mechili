@@ -18,7 +18,7 @@
   "backToMainMenu": "Ana menüye geri dön",
   "retryLastRound": "Son turu tekrarla",
   "chooseCommander": "Komutanınızı seçin",
-  "chooseCard": "Kartınızı seçin",
+  "chooseCard": "Bir teklif seçin",
   "waitingOpponent": "Rakibi bekliyor",
   "round": "Tur {{n}}",
   "climbRoundShort": "Tur {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Bu suru, birliklerinin geçebildiği bir kapıya çevirir. Tekrar sura çevrilemez.",
   "makeGateArchersDesc": "Bu suru, birliklerinin geçebildiği bir kapıya çevirir. Okçuları kaybolur. Tekrar sura çevrilemez.",
   "replaySeat": "Oyuncu",
-  "replayTryRound": "Bu turu dene"
+  "replayTryRound": "Bu turu dene",
+  "cardUnitLevel": "Seviye {{n}}",
+  "cardSkipped": "Kart yok",
+  "cardSkip": "Atla"
 }

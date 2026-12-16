@@ -52,9 +52,8 @@
   "hordeHigh": "Hoch — Einkommen +{{income}} jede Runde",
   "hordeUltra": "Ultra — Einkommen +{{income}} jede Runde",
   "cardsOff": "Aus — keine Karten zwischen den Runden",
-  "cardsSpare": "Nur Runen (knapp) — erweiterte Runen in Runden 2, 4, 6, 8, 10",
-  "cardsEvery": "Nur Runen (jede Runde) — erweiterte Runen ab Runde 2",
-  "cardsFull": "Vollständig — Runden 2–4 erweiterte Runen, 5–7 Einheiten-Packs, 8–10 Zauber",
+  "cardsGifts": "Jede Runde — ab Runde 2 ein Geschenk: Einheiten, Runen oder Zauber, jede Runde wertvoller",
+  "cardsGiftsSpare": "Jede zweite Runde — dieselben Geschenke in Runde 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP pro Seite",
     "timersTitle": "Timer & HP",

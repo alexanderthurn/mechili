@@ -33,6 +33,7 @@
   "preset": "預設",
   "presets": {
     "standard": "標準",
+    "classic": "經典",
     "siege": "攻城",
     "komtur": "騎士團長"
   },

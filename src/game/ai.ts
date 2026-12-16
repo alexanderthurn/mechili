@@ -489,7 +489,12 @@ export class AiOpponent implements Opponent, ThinkingAi {
     /** the between-round card: any it can afford whose charges it uses (it never sells or moves old packs) */
     onRoundCards(offer: readonly RoundCard[]): void {
         const affordable = offer.filter(
-            (c) => this.ctx.economy.balance(this.seat) >= c.cost && !c.tactics?.includes(SELL_UNIT_ID) && !c.tactics?.includes(MOVE_UNIT_ID),
+            (c) =>
+                this.ctx.economy.balance(this.seat) >= c.cost &&
+                // its spells start with the round it buys them from
+                (!c.tactics || this.round >= SPELLS_FROM_ROUND) &&
+                !c.tactics?.includes(SELL_UNIT_ID) &&
+                !c.tactics?.includes(MOVE_UNIT_ID),
         );
         const pick = affordable.length > 0 ? affordable[Math.floor(this.ctx.rng() * affordable.length)]! : null;
         this.ctx.dispatch({

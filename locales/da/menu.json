@@ -33,6 +33,7 @@
   "preset": "Forudindstilling",
   "presets": {
     "standard": "Standard",
+    "classic": "Klassisk",
     "siege": "Belejring",
     "komtur": "Komturen"
   },

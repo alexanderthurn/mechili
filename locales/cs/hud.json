@@ -18,7 +18,7 @@
   "backToMainMenu": "Zpět do hlavní nabídky",
   "retryLastRound": "Zkusit poslední kolo znovu",
   "chooseCommander": "Vyberte si svého velitele",
-  "chooseCard": "Vyberte si kartu",
+  "chooseCard": "Vyberte si nabídku",
   "waitingOpponent": "Čekání na soupeře",
   "round": "Kolo {{n}}",
   "climbRoundShort": "Kolo {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Promění tuto zeď v bránu, kterou projdou vaše jednotky. Zpátky na zeď ji změnit nejde.",
   "makeGateArchersDesc": "Promění tuto zeď v bránu, kterou projdou vaše jednotky. Její lučištníci budou ztraceni. Zpátky na zeď ji změnit nejde.",
   "replaySeat": "Hráč",
-  "replayTryRound": "Zkusit toto kolo"
+  "replayTryRound": "Zkusit toto kolo",
+  "cardUnitLevel": "Úroveň {{n}}",
+  "cardSkipped": "Bez karty",
+  "cardSkip": "Přeskočit"
 }

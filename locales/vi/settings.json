@@ -52,9 +52,8 @@
   "hordeHigh": "Cao — thu nhập +{{income}} mỗi vòng",
   "hordeUltra": "Siêu cấp — thu nhập +{{income}} mỗi vòng",
   "cardsOff": "Tắt — không có thẻ giữa các vòng",
-  "cardsSpare": "Chỉ dùng Runes (Dự phòng) — runes cơ bản ở các vòng 2, 4, 6, 8, 10",
-  "cardsEvery": "Chỉ dùng Runes (Mỗi vòng) — runes cơ bản mỗi vòng từ vòng 2 trở đi.",
-  "cardsFull": "Đầy đủ — vòng 2–4 rune, 5–7 Pack đơn vị, 8–10 phép thuật",
+  "cardsGifts": "Mỗi vòng — một món quà từ vòng 2: đơn vị, rune hoặc phép thuật, lớn dần mỗi vòng",
+  "cardsGiftsSpare": "Cách một vòng — những món quà đó ở các vòng 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP mỗi bên",
     "timersTitle": "Bộ hẹn giờ & HP",

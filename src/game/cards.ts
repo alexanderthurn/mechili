@@ -2,7 +2,7 @@
  * The specialist system: before round 1 each player picks a SPECIALIST card
  * — a starting army (equal total value), a starting HP pool, a permanent
  * speciality, and possibly pack items. Between rounds, round cards are
- * offered; the live offer currently draws advanced runes only.
+ * offered as presents that grow with the rounds (roundGifts.ts).
  *
  * Commanders and round cards are data (`assets/data/commanders`,
  * `assets/data/roundCards`, rune cards from `assets/data/runes`), served by the
@@ -59,18 +59,19 @@ export function unlockCostFor(typeId: string, commander: StartCard | null, types
 /** flank spawn duration multiplier of the Flanky round card */
 export const FLANK_SPAWN_HALF_MULT = 0.5;
 
-/** skipping the between-round card pays this instead */
-export const SKIP_CARD_REWARD = 50;
-
-/** a between-round card: picked from a random 4 at each round start (round 2+) */
+/** a between-round card: picked from an offer at the round's start (round 2+, see roundGifts.ts) */
 export interface RoundCard {
     id: string;
     title: string;
     /** supply price (0 = free) */
     cost: number;
+    /** what it is worth: the round's gift pays for it up to that much, `cost` is the rest */
+    value?: number;
     /** free units spawned on pick (movable that round) */
     units?: string[];
     unitsLabel?: string;
+    /** the level those units come at (omit = 1) */
+    unitLevel?: number;
     /** items granted into the inventory */
     items?: string[];
     /** tactical order charges granted into the tactics strip */
@@ -82,42 +83,8 @@ export interface RoundCard {
     description: string;
 }
 
-/** shuffle in place with the given rng */
-function shuffleInPlace<T>(deck: T[], rng: () => number): void {
-    for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [deck[i], deck[j]] = [deck[j]!, deck[i]!];
-    }
-}
-
 /** Which catalog slice a between-round offer draws from. */
 export type RoundCardDrawPool = 'runes' | 'units' | 'spells';
-
-/**
- * Between-round offer: shuffle the configured pool and take up to `offerCount`.
- * The rune pool defaults to **advanced** runes only (bases are shop / forge).
- */
-export function drawRoundCardOffer(
-    types: TypeRegistry,
-    rng: () => number,
-    opts?: {
-        itemIds?: readonly string[];
-        offerCount?: number;
-        pool?: RoundCardDrawPool;
-    },
-): RoundCard[] {
-    const pool = opts?.pool ?? 'runes';
-    let deck = types.roundCardsInPool(pool);
-    if (pool === 'runes') {
-        const allowed = new Set(opts?.itemIds?.length ? opts.itemIds : types.advancedRuneIds);
-        deck = deck.filter((c) => allowed.has(c.id));
-    }
-    if (deck.length === 0) return [];
-    const shuffled = [...deck];
-    shuffleInPlace(shuffled, rng);
-    const n = Math.max(1, opts?.offerCount ?? shuffled.length);
-    return shuffled.slice(0, Math.min(n, shuffled.length));
-}
 
 /** Classify a round card for offer-title wording. */
 export function roundCardKind(c: RoundCard): 'rune' | 'unit' | 'spell' | 'other' {

@@ -52,9 +52,8 @@
   "hordeHigh": "Haut — revenu +{{income}} à chaque manche",
   "hordeUltra": "Ultra — revenu +{{income}} à chaque manche",
   "cardsOff": "Hors jeu — pas de cartes entre les tours",
-  "cardsSpare": "Runes uniquement (de rechange) — runes de base aux tours 2, 4, 6, 8 et 10",
-  "cardsEvery": "Runes uniquement (à chaque tour) — runes de base à chaque tour à partir du tour 2",
-  "cardsFull": "Complet — tours 2 à 4 runes, 5 à 7 packs d'unités, 8 à 10 sorts",
+  "cardsGifts": "Chaque tour — un cadeau dès le tour 2 : unités, runes ou sorts, plus grand à chaque tour",
+  "cardsGiftsSpare": "Un tour sur deux — les mêmes cadeaux aux tours 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP par camp",
     "timersTitle": "Minuteurs et HP",

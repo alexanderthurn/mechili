@@ -33,6 +33,7 @@
   "preset": "Presetare",
   "presets": {
     "standard": "Standard",
+    "classic": "Clasic",
     "siege": "Asediu",
     "komtur": "Komturul"
   },

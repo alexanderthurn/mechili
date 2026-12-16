@@ -10,18 +10,21 @@
  */
 import type { CustomGameConfig } from '../game/net';
 import { hordeAlgorithmById } from '../game/hordeAlgorithms';
+import { roundCardAlgorithmById } from '../game/roundCardAlgorithms';
 import {
+    CLASSIC_MONEY_FACTOR,
     commanderHpFactorOption,
     moneyFactorOption,
     postedUnitsModeOption,
     resolveFixedSideHp,
     startMoneyOption,
+    strongholdModeOption,
     wallsModeOption,
 } from '../game/settings';
 import { seasonsModeOption } from '../game/seasons';
 import { terrainShapeOption } from '../game/terrainShapes';
 
-export type RoomPresetId = 'standard' | 'siege' | 'komtur';
+export type RoomPresetId = 'standard' | 'classic' | 'siege' | 'komtur';
 
 /** what a preset writes: these keys, and only these */
 export type RoomPresetValues = Required<
@@ -30,6 +33,7 @@ export type RoomPresetValues = Required<
         | 'siege'
         | 'victory'
         | 'hordePreset'
+        | 'roundCardPreset'
         | 'moneyFactor'
         | 'startMoney'
         | 'commanderHpFactor'
@@ -37,6 +41,7 @@ export type RoomPresetValues = Required<
         | 'walls'
         | 'postedUnits'
         | 'seasons'
+        | 'strongholdMode'
         | 'terrainShape'
     >
 >;
@@ -44,9 +49,11 @@ export type RoomPresetValues = Required<
 export interface RoomPreset {
     id: RoomPresetId;
     values: RoomPresetValues;
+    /** not offered for now — kept to bring it back later */
+    hidden?: boolean;
 }
 
-export const ROOM_PRESETS: readonly RoomPreset[] = [
+const ALL_ROOM_PRESETS: readonly RoomPreset[] = [
     {
         // both sides equal, won on hit points, a light Komtur on the side
         id: 'standard',
@@ -54,6 +61,7 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
             siege: false,
             victory: 'hp',
             hordePreset: 'low',
+            roundCardPreset: 'off',
             moneyFactor: 1,
             startMoney: 0,
             commanderHpFactor: 1,
@@ -62,6 +70,27 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
             // the archers on walls and buildings only defend (they don't score, take no buy)
             postedUnits: 'passive',
             seasons: 'fourRoundSeasons',
+            strongholdMode: 'lifeline',
+            terrainShape: 'standard',
+        },
+    },
+    {
+        // the genre's original rules: two armies and a growing present each round — no Komtur, no Stronghold
+        // (so no forge and no spell shop), no walls or towers, 200 more supply each round
+        id: 'classic',
+        values: {
+            siege: false,
+            victory: 'hp',
+            hordePreset: 'off',
+            roundCardPreset: 'gifts',
+            moneyFactor: CLASSIC_MONEY_FACTOR,
+            startMoney: 0,
+            commanderHpFactor: 1,
+            fixedSideHp: null,
+            walls: 'off',
+            postedUnits: 'passive',
+            seasons: 'year',
+            strongholdMode: 'none',
             terrainShape: 'standard',
         },
     },
@@ -69,10 +98,12 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
         // an attacker against a defender behind ready walls, a Year of 12 rounds through the
         // seasons — the two of them alone, the archers on the walls only defend
         id: 'siege',
+        hidden: true,
         values: {
             siege: true,
             victory: 'rounds',
             hordePreset: 'off',
+            roundCardPreset: 'off',
             moneyFactor: 1,
             startMoney: 0,
             commanderHpFactor: 1,
@@ -80,6 +111,7 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
             walls: 'prebuilt',
             postedUnits: 'passive',
             seasons: 'year',
+            strongholdMode: 'lifeline',
             terrainShape: 'standard',
         },
     },
@@ -87,10 +119,12 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
         // a Year of 12 rounds against the strongest Komtur on rolling hills, from a head
         // start; the archers on the walls only defend
         id: 'komtur',
+        hidden: true,
         values: {
             siege: false,
             victory: 'rounds',
             hordePreset: 'ultra',
+            roundCardPreset: 'off',
             moneyFactor: 1,
             startMoney: 300,
             commanderHpFactor: 2,
@@ -98,10 +132,14 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
             walls: 'normal',
             postedUnits: 'passive',
             seasons: 'year',
+            strongholdMode: 'lifeline',
             terrainShape: 'hills',
         },
     },
 ];
+
+/** the presets the lobby offers */
+export const ROOM_PRESETS: readonly RoomPreset[] = ALL_ROOM_PRESETS.filter((p) => !p.hidden);
 
 export const DEFAULT_ROOM_PRESET: RoomPreset = ROOM_PRESETS[0]!;
 
@@ -111,6 +149,7 @@ function presetValuesOf(cfg: Partial<CustomGameConfig>): RoomPresetValues {
         siege: cfg.siege === true,
         victory: cfg.victory === 'rounds' ? 'rounds' : 'hp',
         hordePreset: hordeAlgorithmById(cfg.hordePreset).id,
+        roundCardPreset: roundCardAlgorithmById(cfg.roundCardPreset).id,
         moneyFactor: moneyFactorOption(cfg.moneyFactor),
         startMoney: startMoneyOption(cfg.startMoney),
         commanderHpFactor: commanderHpFactorOption(cfg.commanderHpFactor),
@@ -118,6 +157,7 @@ function presetValuesOf(cfg: Partial<CustomGameConfig>): RoomPresetValues {
         walls: wallsModeOption(cfg.walls),
         postedUnits: postedUnitsModeOption(cfg.postedUnits),
         seasons: seasonsModeOption(cfg.seasons),
+        strongholdMode: strongholdModeOption(cfg.strongholdMode),
         terrainShape: terrainShapeOption(cfg.terrainShape),
     };
 }

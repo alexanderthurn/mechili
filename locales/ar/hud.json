@@ -18,7 +18,7 @@
   "backToMainMenu": "العودة إلى القائمة الرئيسية",
   "retryLastRound": "إعادة المحاولة للجولة الأخيرة",
   "chooseCommander": "اختر قائدك",
-  "chooseCard": "اختر بطاقتك",
+  "chooseCard": "اختر عرضًا",
   "waitingOpponent": "في انتظار الخصم",
   "round": "الجولة {{n}}",
   "climbRoundShort": "الجولة {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "يحوّل هذا السور إلى بوابة تعبرها وحداتك. لا يمكن إعادته سورًا.",
   "makeGateArchersDesc": "يحوّل هذا السور إلى بوابة تعبرها وحداتك. تفقد رماته. لا يمكن إعادته سورًا.",
   "replaySeat": "اللاعب",
-  "replayTryRound": "جرّب هذه الجولة"
+  "replayTryRound": "جرّب هذه الجولة",
+  "cardUnitLevel": "المستوى {{n}}",
+  "cardSkipped": "بلا بطاقة",
+  "cardSkip": "تخطٍّ"
 }

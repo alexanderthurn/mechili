@@ -15,6 +15,10 @@
           "type": "number",
           "description": "supply price (0 = free)"
         },
+        "value": {
+          "type": "number",
+          "description": "what it is worth: the round's gift pays for it up to that much, `cost` is the rest"
+        },
         "units": {
           "type": "array",
           "items": {
@@ -24,6 +28,10 @@
         },
         "unitsLabel": {
           "type": "string"
+        },
+        "unitLevel": {
+          "type": "number",
+          "description": "the level those units come at (omit = 1)"
         },
         "items": {
           "type": "array",
@@ -59,7 +67,7 @@
         "description"
       ],
       "additionalProperties": false,
-      "description": "a between-round card: picked from a random 4 at each round start (round 2+)"
+      "description": "a between-round card: picked from an offer at the round's start (round 2+, see roundGifts.ts)"
     },
     "RoundCardDrawPool": {
       "type": "string",

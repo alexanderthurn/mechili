@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Karty kola",
-    "sub": "Od druhého kola si draftujte jednu z několika nabízených karet {{items}} vylosovaných z herního poolu. Bojová kouzla se kupují v pevnosti, ne draftují se z karet.",
+    "sub": "Od druhého kola si draftujte jednu z několika nabízených karet {{items}} vylosovaných z herního poolu.",
     "select": "Vyberte kartu kola"
   },
   "music": {

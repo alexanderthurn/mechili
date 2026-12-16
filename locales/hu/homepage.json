@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Körkártyák",
-    "sub": "A második körtől kezdve húzz egyet a felkínált {{items}} lapok közül a meccskészletből. A harci varázslatokat az Erődben kell megvásárolni, nem kártyákból.",
+    "sub": "A második körtől kezdve húzz egyet a felkínált {{items}} lapok közül a meccskészletből.",
     "select": "Válassz egy körkártyát"
   },
   "music": {

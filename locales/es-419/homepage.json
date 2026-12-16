@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Cartas de ronda",
-    "sub": "A partir de la segunda ronda, elige una de las varias cartas {{items}} ofrecidas, extraídas del conjunto de cartas disponibles. Los hechizos de batalla se compran en la Fortaleza, no se eligen de las cartas.",
+    "sub": "A partir de la segunda ronda, elige una de las varias cartas {{items}} ofrecidas, extraídas del conjunto de cartas disponibles.",
     "select": "Elige una carta de ronda"
   },
   "music": {

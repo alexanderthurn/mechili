@@ -18,7 +18,7 @@
   "backToMainMenu": "メインメニューへ戻る",
   "retryLastRound": "直前のラウンドを再挑戦",
   "chooseCommander": "指揮官を選ぶ",
-  "chooseCard": "カードを選ぶ",
+  "chooseCard": "申し出を選ぶ",
   "waitingOpponent": "対戦相手待ち",
   "round": "ラウンド {{n}}",
   "climbRoundShort": "ラウンド {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "この壁を自軍が通れる門に変える。壁には戻せない。",
   "makeGateArchersDesc": "この壁を自軍が通れる門に変える。壁の弓兵は失われる。壁には戻せない。",
   "replaySeat": "プレイヤー",
-  "replayTryRound": "このラウンドを試す"
+  "replayTryRound": "このラウンドを試す",
+  "cardUnitLevel": "レベル {{n}}",
+  "cardSkipped": "カードなし",
+  "cardSkip": "スキップ"
 }

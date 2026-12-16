@@ -18,7 +18,7 @@
   "backToMainMenu": "Back to main menu",
   "retryLastRound": "Retry last round",
   "chooseCommander": "Choose your commander",
-  "chooseCard": "Choose your card",
+  "chooseCard": "Choose an offer",
   "waitingOpponent": "Waiting for opponent",
   "round": "Round {{n}}",
   "climbRoundShort": "Round {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Turn this wall into a gate your own units walk through. It can't be turned back into a wall.",
   "makeGateArchersDesc": "Turn this wall into a gate your own units walk through. Its archers are lost. It can't be turned back into a wall.",
   "replaySeat": "Player",
-  "replayTryRound": "Try this round"
+  "replayTryRound": "Try this round",
+  "cardUnitLevel": "Level {{n}}",
+  "cardSkipped": "No card",
+  "cardSkip": "Skip"
 }

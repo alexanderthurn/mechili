@@ -18,7 +18,7 @@
   "backToMainMenu": "Tillbaka till huvudmenyn",
   "retryLastRound": "Försök igen senaste rundan",
   "chooseCommander": "Välj din befälhavare",
-  "chooseCard": "Välj ditt kort",
+  "chooseCard": "Välj ett erbjudande",
   "waitingOpponent": "Väntar på motståndaren",
   "round": "Runda {{n}}",
   "climbRoundShort": "Runda {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Gör den här muren till en port som dina egna enheter kan gå igenom. Den kan inte bli en mur igen.",
   "makeGateArchersDesc": "Gör den här muren till en port som dina egna enheter kan gå igenom. Dess skyttar går förlorade. Den kan inte bli en mur igen.",
   "replaySeat": "Spelare",
-  "replayTryRound": "Prova den här rundan"
+  "replayTryRound": "Prova den här rundan",
+  "cardUnitLevel": "Nivå {{n}}",
+  "cardSkipped": "Inget kort",
+  "cardSkip": "Hoppa över"
 }

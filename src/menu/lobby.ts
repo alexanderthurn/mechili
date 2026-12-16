@@ -12,7 +12,7 @@ import { getPlayerName } from '../game/player';
 import { ROUND_CARD_ALGORITHMS, roundCardAlgorithmById } from '../game/roundCardAlgorithms';
 import { SEASONS_MODES, seasonsModeOption } from '../game/seasons';
 import type { CanonicalSeatDef, SeatId } from '../game/seats';
-import { BUYS_PER_ROUND_OPTIONS, buysPerRoundOption, CLIMB_ROUNDS, COMMANDER_HP_FACTOR_OPTIONS, commanderHpOptionById, commanderHpSelectId, CUSTOM_GAME_PACE_PRESETS, customGamePaceById, customGamePaceName, formatCommanderHpFactorOption, formatCustomGamePaceOption, formatStrongholdModeOption, HORDE_ALGORITHMS, hordeAlgorithmById, MONEY_FACTOR_OPTIONS, moneyFactorOption, POSTED_UNITS_MODES, postedUnitsModeName, postedUnitsModeOption, seasonsModeName, START_MONEY_OPTIONS, startMoneyOption, STRONGHOLD_MODE_OPTIONS, strongholdModeName, strongholdModeOption, WALLS_MODES, wallsModeName, wallsModeOption } from '../game/settings';
+import { BUYS_PER_ROUND_OPTIONS, buysPerRoundOption, CLIMB_ROUNDS, COMMANDER_HP_FACTOR_OPTIONS, commanderHpOptionById, commanderHpSelectId, CUSTOM_GAME_PACE_PRESETS, customGamePaceById, customGamePaceName, formatCommanderHpFactorOption, formatCustomGamePaceOption, formatStrongholdModeOption, HORDE_ALGORITHMS, hordeAlgorithmById, MONEY_FACTOR_OPTIONS, moneyFactorName, moneyFactorOption, POSTED_UNITS_MODES, postedUnitsModeName, postedUnitsModeOption, seasonsModeName, START_MONEY_OPTIONS, startMoneyOption, STRONGHOLD_MODE_OPTIONS, strongholdModeName, strongholdModeOption, WALLS_MODES, wallsModeName, wallsModeOption } from '../game/settings';
 import { DEFAULT_TERRAIN_SHAPE, TERRAIN_SHAPES, type TerrainShape, terrainShapeOption } from '../game/terrainShapes';
 import { BASE_TYPES } from '../game/units';
 import { onLanguageChange, t } from '../i18n';
@@ -231,7 +231,7 @@ function fillLobbySettingOptions(): void {
     }));
     fill(cgRoundCardsEl, ROUND_CARD_ALGORITHMS.map((a) => [a.id, ...fromBlurb(a.describe())]));
     fill(cgCommanderHpEl, COMMANDER_HP_FACTOR_OPTIONS.map((o) => [o.id, o.label, formatCommanderHpFactorOption(o)]));
-    fill(cgMoneyEl, MONEY_FACTOR_OPTIONS.map((o) => [String(o.factor), o.label, o.label]));
+    fill(cgMoneyEl, MONEY_FACTOR_OPTIONS.map((o) => [String(o.factor), moneyFactorName(o.factor), moneyFactorName(o.factor)]));
     // the amount alone says it: the row's own label names the setting
     fill(cgStartMoneyEl, START_MONEY_OPTIONS.map((o) => [String(o.amount), o.label, o.label]));
     fill(cgBuysEl, BUYS_PER_ROUND_OPTIONS.map((n) => {

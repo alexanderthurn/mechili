@@ -52,9 +52,8 @@
   "hordeHigh": "높음 — 수입 매 라운드 +{{income}}",
   "hordeUltra": "울트라 — 수입 매 라운드 +{{income}}",
   "cardsOff": "끔 — 라운드 사이 카드 없음",
-  "cardsSpare": "룬만 (여유) — 2, 4, 6, 8, 10라운드에 기본 룬",
-  "cardsEvery": "룬만 (매 라운드) — 2라운드부터 매 라운드 기본 룬",
-  "cardsFull": "전체 — 2–4라운드 룬, 5–7 유닛 편대, 8–10 주문",
+  "cardsGifts": "매 라운드 — 2라운드부터 선물: 유닛, 룬 또는 주문, 라운드마다 커집니다",
+  "cardsGiftsSpare": "격 라운드 — 2, 4, 6… 라운드에 같은 선물",
   "sheet": {
     "commanderHpFixedOption": "양측 체력 {{hp}}",
     "timersTitle": "타이머 & 체력",

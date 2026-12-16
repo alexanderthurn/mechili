@@ -33,6 +33,7 @@
   "preset": "Prasetel",
   "presets": {
     "standard": "Standar",
+    "classic": "Klasik",
     "siege": "Pengepungan",
     "komtur": "Komtur"
   },

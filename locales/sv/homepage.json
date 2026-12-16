@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Rundkort",
-    "sub": "Från och med runda två, drafta ett av flera erbjudna {{items}}-kort som dras från matchpoolen. Stridsformler köps vid Fästet, draftas inte från kort.",
+    "sub": "Från och med runda två, drafta ett av flera erbjudna {{items}}-kort som dras från matchpoolen.",
     "select": "Välj ett rundkort"
   },
   "music": {

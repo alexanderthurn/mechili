@@ -18,7 +18,7 @@
   "backToMainMenu": "Vissza a főmenübe",
   "retryLastRound": "Utolsó kör újrapróbálása",
   "chooseCommander": "Válaszd ki a parancsnokodat",
-  "chooseCard": "Válassza ki a kártyáját",
+  "chooseCard": "Válasszon egy ajánlatot",
   "waitingOpponent": "Ellenfélre várva",
   "round": "Kör {{n}}",
   "climbRoundShort": "{{n}}/{{total}}. kör",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Ezt a falat kapuvá alakítja, amelyen átmehetnek az egységeid. Nem alakítható vissza fallá.",
   "makeGateArchersDesc": "Ezt a falat kapuvá alakítja, amelyen átmehetnek az egységeid. Az íjászai elvesznek. Nem alakítható vissza fallá.",
   "replaySeat": "Játékos",
-  "replayTryRound": "Próbáld ki ezt a kört"
+  "replayTryRound": "Próbáld ki ezt a kört",
+  "cardUnitLevel": "{{n}}. szint",
+  "cardSkipped": "Nincs lap",
+  "cardSkip": "Kihagyás"
 }

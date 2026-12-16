@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Cartes de manche",
-    "sub": "À partir du deuxième tour, choisissez une carte parmi celles proposées ({{items}}) issues de la réserve. Les sorts de combat s'achètent à la Forteresse et ne sont pas choisis parmi les cartes.",
+    "sub": "À partir du deuxième tour, choisissez une carte parmi celles proposées ({{items}}) issues de la réserve.",
     "select": "Choisis une carte de manche"
   },
   "music": {

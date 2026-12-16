@@ -5011,7 +5011,7 @@ export class Hud {
                     picks.length === 0
                         ? ''
                         : `<div class="round-picks">` +
-                          `<div class="round-picks-title">Round cards</div>` +
+                          `<div class="round-picks-title">${escapeHtml(t('menu:roundCards'))}</div>` +
                           picks
                               .map(
                                   (p) =>
@@ -5268,23 +5268,25 @@ export class Hud {
         const faceOpts = {
             ownedItemIds: opts?.ownedItemIds,
             forgePool: opts?.forgePool,
+            unitArt: (id: string) => this.unitIcons.get(id),
         };
         const overlay = document.createElement('div');
         overlay.className = 'mechili-cards';
         overlay.innerHTML =
-            `<div class="cards-title">${escapeHtml(title)}</div><div class="cards-row">` +
+            `<div class="cards-title">${escapeHtml(title)}</div>` +
+            `<div class="cards-row">` +
             cards
                 .map((c) => {
                     const affordable = canAfford(c);
                     return (
-                        `<button class="card" data-card="${escapeAttr(c.id)}" ${affordable ? '' : 'disabled'}>` +
+                        `<button class="card${c.value !== undefined ? ' gift' : ''}" data-card="${escapeAttr(c.id)}" ${affordable ? '' : 'disabled'}>` +
                         roundCardFaceHtml(c, faceOpts) +
                         `</button>`
                     );
                 })
                 .join('') +
             `</div>` +
-            `<button class="cards-skip">Skip — take ${moneyHtml(skipReward)}</button>`;
+            `<button class="cards-skip">${escapeHtml(t('hud:cardSkip', { defaultValue: 'Skip' }))} ${moneyHtml(skipReward)}</button>`;
         overlay.addEventListener('click', (e) => {
             const target = e.target as HTMLElement;
             if (target.closest('.cards-skip')) {

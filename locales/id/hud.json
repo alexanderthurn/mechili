@@ -18,7 +18,7 @@
   "backToMainMenu": "Kembali ke menu utama",
   "retryLastRound": "Coba lagi ronde terakhir",
   "chooseCommander": "Pilih komandanmu",
-  "chooseCard": "Pilih kartu Anda",
+  "chooseCard": "Pilih tawaran",
   "waitingOpponent": "Menunggu lawan",
   "round": "Putaran {{n}}",
   "climbRoundShort": "Ronde {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Mengubah tembok ini menjadi gerbang yang bisa dilewati unitmu. Tidak bisa diubah kembali menjadi tembok.",
   "makeGateArchersDesc": "Mengubah tembok ini menjadi gerbang yang bisa dilewati unitmu. Pemanahnya akan hilang. Tidak bisa diubah kembali menjadi tembok.",
   "replaySeat": "Pemain",
-  "replayTryRound": "Coba ronde ini"
+  "replayTryRound": "Coba ronde ini",
+  "cardUnitLevel": "Level {{n}}",
+  "cardSkipped": "Tanpa kartu",
+  "cardSkip": "Lewati"
 }

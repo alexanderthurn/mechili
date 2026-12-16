@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Rundenkarten",
-    "sub": "Ab der zweiten Runde wählst du eine der angebotenen {{items}}-Karten aus dem Spielpool. Kampfzauber werden in der Hochburg gekauft und nicht aus Karten gezogen.",
+    "sub": "Ab der zweiten Runde wählst du eine der angebotenen {{items}}-Karten aus dem Spielpool.",
     "select": "Wähle eine Rundenkarte"
   },
   "music": {

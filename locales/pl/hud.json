@@ -18,7 +18,7 @@
   "backToMainMenu": "Wróć do menu głównego",
   "retryLastRound": "Ponów ostatnią rundę",
   "chooseCommander": "Wybierz swojego dowódcę",
-  "chooseCard": "Wybierz swoją kartę",
+  "chooseCard": "Wybierz ofertę",
   "waitingOpponent": "Czekając na przeciwnika",
   "round": "Runda {{n}}",
   "climbRoundShort": "Runda {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Zamienia ten mur w bramę, przez którą przechodzą twoje jednostki. Nie można zamienić jej z powrotem w mur.",
   "makeGateArchersDesc": "Zamienia ten mur w bramę, przez którą przechodzą twoje jednostki. Jego łucznicy przepadają. Nie można zamienić jej z powrotem w mur.",
   "replaySeat": "Gracz",
-  "replayTryRound": "Zagraj tę rundę"
+  "replayTryRound": "Zagraj tę rundę",
+  "cardUnitLevel": "Poziom {{n}}",
+  "cardSkipped": "Bez karty",
+  "cardSkip": "Pomiń"
 }

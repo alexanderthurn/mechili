@@ -33,6 +33,7 @@
   "preset": "プリセット",
   "presets": {
     "standard": "スタンダード",
+    "classic": "クラシック",
     "siege": "攻城戦",
     "komtur": "コムトゥール"
   },

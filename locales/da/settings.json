@@ -52,9 +52,8 @@
   "hordeHigh": "Høj — indkomst +{{income}} hver runde",
   "hordeUltra": "Ultra — indkomst +{{income}} hver runde",
   "cardsOff": "Fra — ingen kort mellem runderne",
-  "cardsSpare": "Kun runer (reserve) — basisruner på runde 2, 4, 6, 8, 10",
-  "cardsEvery": "Kun runer (hver runde) — basisruner hver runde fra runde 2",
-  "cardsFull": "Fuld — runder 2–4 runer, 5–7 enhedspakker, 8–10 trylleformularer",
+  "cardsGifts": "Hver runde — en gave fra runde 2: enheder, runer eller besværgelser, større hver runde",
+  "cardsGiftsSpare": "Hver anden runde — de samme gaver i runde 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP til hver side",
     "timersTitle": "Timere og HP",

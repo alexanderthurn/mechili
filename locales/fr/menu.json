@@ -33,6 +33,7 @@
   "preset": "Préréglage",
   "presets": {
     "standard": "Standard",
+    "classic": "Classique",
     "siege": "Siège",
     "komtur": "Le Komtur"
   },

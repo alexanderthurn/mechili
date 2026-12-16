@@ -52,9 +52,8 @@
   "hordeHigh": "Yüksek — gelir her tur +{{income}}",
   "hordeUltra": "Ultra — gelir her tur +{{income}}",
   "cardsOff": "Kapalı — turlar arası kart yok",
-  "cardsSpare": "Yalnızca Rünler (Yedek) — 2, 4, 6, 8, 10. turlardaki temel rünler",
-  "cardsEvery": "Sadece Rünler (Her Turda) — 2. turdan itibaren her turda temel rünler.",
-  "cardsFull": "Tamamı — 2-4. tur rünleri, 5-7. tur birim Packleri, 8-10. tur büyüleri",
+  "cardsGifts": "Her tur — 2. turdan itibaren bir hediye: birlikler, rünler veya büyüler, her tur daha değerli",
+  "cardsGiftsSpare": "İki turda bir — 2, 4, 6, … turlarında aynı hediyeler",
   "sheet": {
     "commanderHpFixedOption": "Taraf başına {{hp}} HP",
     "timersTitle": "Zamanlayıcılar ve HP",

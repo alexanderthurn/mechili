@@ -18,7 +18,7 @@
   "backToMainMenu": "Zurück zum Hauptmenü",
   "retryLastRound": "Letzte Runde wiederholen",
   "chooseCommander": "Wähle deinen Kommandanten",
-  "chooseCard": "Wähle deine Karte",
+  "chooseCard": "Wähle ein Angebot",
   "waitingOpponent": "Warten auf den Gegner",
   "round": "Runde {{n}}",
   "climbRoundShort": "Runde {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Macht aus dieser Mauer ein Tor, durch das deine Einheiten gehen. Es lässt sich nicht in eine Mauer zurückverwandeln.",
   "makeGateArchersDesc": "Macht aus dieser Mauer ein Tor, durch das deine Einheiten gehen. Ihre Schützen gehen verloren. Es lässt sich nicht in eine Mauer zurückverwandeln.",
   "replaySeat": "Spieler",
-  "replayTryRound": "Diese Runde ausprobieren"
+  "replayTryRound": "Diese Runde ausprobieren",
+  "cardUnitLevel": "Level {{n}}",
+  "cardSkipped": "Keine Karte",
+  "cardSkip": "Überspringen"
 }

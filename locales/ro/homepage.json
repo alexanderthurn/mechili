@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Cărți de rundă",
-    "sub": "Din runda a doua încolo, alege una dintre cărțile {{items}} oferite, trase din rezerva de potrivire. Vrăjile de luptă se cumpără la Fortăreață, nu se draftează din cărți.",
+    "sub": "Din runda a doua încolo, alege una dintre cărțile {{items}} oferite, trase din rezerva de potrivire.",
     "select": "Alege o carte de rundă"
   },
   "music": {

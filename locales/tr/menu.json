@@ -33,6 +33,7 @@
   "preset": "Hazır ayar",
   "presets": {
     "standard": "Standart",
+    "classic": "Klasik",
     "siege": "Kuşatma",
     "komtur": "Komtur"
   },

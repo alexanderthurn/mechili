@@ -52,9 +52,8 @@
   "hordeHigh": "高 — 収入 毎ラウンド +{{income}}",
   "hordeUltra": "ウルトラ — 収入 毎ラウンド +{{income}}",
   "cardsOff": "オフ — ラウンド間カードなし",
-  "cardsSpare": "ルーンのみ（控えめ） — ラウンド 2、4、6、8、10 に基本ルーン",
-  "cardsEvery": "ルーンのみ（毎ラウンド） — ラウンド 2 から毎ラウンド基本ルーン",
-  "cardsFull": "フル — ラウンド 2–4 ルーン、5–7 ユニットパック、8–10 スペル",
+  "cardsGifts": "毎ラウンド — ラウンド 2 から贈り物：ユニット、ルーン、スペル。ラウンドごとに豪華に",
+  "cardsGiftsSpare": "1 ラウンドおき — ラウンド 2、4、6…に同じ贈り物",
   "sheet": {
     "commanderHpFixedOption": "各陣営 {{hp}} HP",
     "timersTitle": "タイマーと HP",

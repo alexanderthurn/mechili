@@ -33,6 +33,7 @@
   "preset": "Thiết lập sẵn",
   "presets": {
     "standard": "Tiêu chuẩn",
+    "classic": "Cổ điển",
     "siege": "Vây hãm",
     "komtur": "Komtur"
   },

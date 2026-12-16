@@ -52,9 +52,8 @@
   "hordeHigh": "Alto — rendimento +{{income}} a cada ronda",
   "hordeUltra": "Ultra — rendimento +{{income}} a cada ronda",
   "cardsOff": "Desligado — sem cartões entre as rodadas",
-  "cardsSpare": "Apenas Runas (Reserva) — runas básicas nas rodadas 2, 4, 6, 8 e 10",
-  "cardsEvery": "Apenas Runas (A cada rodada) — runas básicas a cada rodada a partir da rodada 2",
-  "cardsFull": "Completo — rodadas 2–4 runas, 5–7 Packs de unidades, 8–10 feitiços",
+  "cardsGifts": "A cada rodada — um presente a partir da rodada 2: unidades, runas ou feitiços, maior a cada rodada",
+  "cardsGiftsSpare": "Rodada sim, rodada não — os mesmos presentes nas rodadas 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP por lado",
     "timersTitle": "Temporizadores e HP",

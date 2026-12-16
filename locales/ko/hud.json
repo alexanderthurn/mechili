@@ -18,7 +18,7 @@
   "backToMainMenu": "메인 메뉴로",
   "retryLastRound": "마지막 라운드 재시도",
   "chooseCommander": "지휘관을 선택하세요",
-  "chooseCard": "카드를 선택하세요",
+  "chooseCard": "제안을 선택하세요",
   "waitingOpponent": "상대를 기다리는 중",
   "round": "{{n}}라운드",
   "climbRoundShort": "라운드 {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "이 성벽을 아군 유닛이 지나갈 수 있는 성문으로 바꿉니다. 다시 성벽으로 되돌릴 수 없습니다.",
   "makeGateArchersDesc": "이 성벽을 아군 유닛이 지나갈 수 있는 성문으로 바꿉니다. 성벽의 궁수는 사라집니다. 다시 성벽으로 되돌릴 수 없습니다.",
   "replaySeat": "플레이어",
-  "replayTryRound": "이 라운드 해보기"
+  "replayTryRound": "이 라운드 해보기",
+  "cardUnitLevel": "레벨 {{n}}",
+  "cardSkipped": "카드 없음",
+  "cardSkip": "건너뛰기"
 }

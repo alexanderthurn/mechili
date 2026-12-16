@@ -33,6 +33,7 @@
   "preset": "Ustawienie",
   "presets": {
     "standard": "Standard",
+    "classic": "Klasyczny",
     "siege": "Oblężenie",
     "komtur": "Komtur"
   },

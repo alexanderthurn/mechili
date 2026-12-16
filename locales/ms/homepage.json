@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Kad pusingan",
-    "sub": "Dari pusingan kedua dan seterusnya, draf salah satu daripada beberapa kad {{items}} yang ditawarkan yang diambil dari kolam perlawanan. Jampi pertempuran dibeli di Stronghold, bukan didraf daripada kad.",
+    "sub": "Dari pusingan kedua dan seterusnya, draf salah satu daripada beberapa kad {{items}} yang ditawarkan yang diambil dari kolam perlawanan.",
     "select": "Pilih kad pusingan"
   },
   "music": {

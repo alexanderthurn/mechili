@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Thẻ vòng",
-    "sub": "Từ vòng hai trở đi, hãy chọn một trong số các lá bài {{items}} được cung cấp từ bộ bài của trận đấu. Các lá bài phép thuật chiến đấu được mua tại Pháo đài, chứ không phải được chọn từ các lá bài.",
+    "sub": "Từ vòng hai trở đi, hãy chọn một trong số các lá bài {{items}} được cung cấp từ bộ bài của trận đấu.",
     "select": "Chọn một thẻ vòng"
   },
   "music": {

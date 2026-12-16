@@ -18,7 +18,7 @@
   "backToMainMenu": "Takaisin päävalikkoon",
   "retryLastRound": "Yritä viimeistä kierrosta uudelleen",
   "chooseCommander": "Valitse komentajasi",
-  "chooseCard": "Valitse korttisi",
+  "chooseCard": "Valitse tarjous",
   "waitingOpponent": "Vastustajaa odotellessa",
   "round": "Kierros {{n}}",
   "climbRoundShort": "Kierros {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Muuttaa tämän muurin portiksi, josta omat yksikkösi pääsevät läpi. Sitä ei voi muuttaa takaisin muuriksi.",
   "makeGateArchersDesc": "Muuttaa tämän muurin portiksi, josta omat yksikkösi pääsevät läpi. Sen jousimiehet menetetään. Sitä ei voi muuttaa takaisin muuriksi.",
   "replaySeat": "Pelaaja",
-  "replayTryRound": "Kokeile tätä kierrosta"
+  "replayTryRound": "Kokeile tätä kierrosta",
+  "cardUnitLevel": "Taso {{n}}",
+  "cardSkipped": "Ei korttia",
+  "cardSkip": "Ohita"
 }

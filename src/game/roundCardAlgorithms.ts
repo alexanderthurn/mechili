@@ -1,37 +1,21 @@
 /**
- * Between-round card presets: match config stores only an id; each algorithm
- * owns schedule + pool progression and the select-box blurb.
+ * Between-round card modes: match config stores only an id; a mode says in
+ * which rounds cards are dealt. What is dealt, and how it grows with the
+ * rounds, is the same for all of them (roundGifts.ts).
  */
 
 import { t } from '../i18n';
-import type { TypeRegistry } from './content/typeRegistry';
-import {
-    drawRoundCardOffer,
-    type RoundCard,
-    type RoundCardDrawPool,
-} from './cards';
-
-/** How many choices each offer shows (capped by pool size). */
-const DEFAULT_OFFER_COUNT = 4;
+import type { RoundCard } from './cards';
+import { drawGiftOffer, type GiftOfferContext } from './roundGifts';
 
 export abstract class RoundCardAlgorithm {
     abstract readonly id: string;
     /** Full select-option text (name + what the player gets). */
     abstract describe(): string;
     abstract shouldOffer(round: number): boolean;
-    /** Pool used when {@link shouldOffer} is true for this round. */
-    abstract poolForRound(round: number): RoundCardDrawPool;
 
-    offerCount(): number {
-        return DEFAULT_OFFER_COUNT;
-    }
-
-    drawOffer(round: number, rng: () => number, types: TypeRegistry): RoundCard[] {
-        if (!this.shouldOffer(round)) return [];
-        return drawRoundCardOffer(types, rng, {
-            offerCount: this.offerCount(),
-            pool: this.poolForRound(round),
-        });
+    drawOffer(round: number, ctx: GiftOfferContext): RoundCard[] {
+        return this.shouldOffer(round) ? drawGiftOffer(round, ctx) : [];
     }
 }
 
@@ -44,61 +28,31 @@ class OffRoundCards extends RoundCardAlgorithm {
     shouldOffer(): boolean {
         return false;
     }
-    poolForRound(): RoundCardDrawPool {
-        return 'runes';
-    }
 }
 
-/** Advanced runes on even rounds only (sparse). */
-class RunesSpareRoundCards extends RoundCardAlgorithm {
-    readonly id = 'runes-spare';
+/** A present every round from round 2. */
+class GiftsEveryRound extends RoundCardAlgorithm {
+    readonly id = 'gifts';
     describe(): string {
-        return t('settings:cardsSpare', {
-            defaultValue: 'Runes Only (Spare) — advanced runes on rounds 2, 4, 6, 8, 10',
-        });
-    }
-    shouldOffer(round: number): boolean {
-        return round >= 2 && round % 2 === 0;
-    }
-    poolForRound(): RoundCardDrawPool {
-        return 'runes';
-    }
-}
-
-/** Advanced runes every round from round 2. */
-class RunesEveryRoundCards extends RoundCardAlgorithm {
-    readonly id = 'runes-every';
-    describe(): string {
-        return t('settings:cardsEvery', {
-            defaultValue: 'Runes Only (Every Round) — advanced runes every round from round 2',
+        return t('settings:cardsGifts', {
+            defaultValue: 'Every round — a present from round 2 on: units, runes or spells, growing each round',
         });
     }
     shouldOffer(round: number): boolean {
         return round >= 2;
     }
-    poolForRound(): RoundCardDrawPool {
-        return 'runes';
-    }
 }
 
-/**
- * Escalating pools across the match:
- * rounds 2–4 advanced runes → 5–7 unit packs → 8–10 spells.
- */
-class FullRoundCards extends RoundCardAlgorithm {
-    readonly id = 'full';
+/** The same presents, on even rounds only. */
+class GiftsEveryOtherRound extends RoundCardAlgorithm {
+    readonly id = 'gifts-spare';
     describe(): string {
-        return t('settings:cardsFull', {
-            defaultValue: 'Full — rounds 2–4 advanced runes, 5–7 unit packs, 8–10 spells',
+        return t('settings:cardsGiftsSpare', {
+            defaultValue: 'Every other round — the same presents in rounds 2, 4, 6, …',
         });
     }
     shouldOffer(round: number): boolean {
-        return round >= 2 && round <= 10;
-    }
-    poolForRound(round: number): RoundCardDrawPool {
-        if (round <= 4) return 'runes';
-        if (round <= 7) return 'units';
-        return 'spells';
+        return round >= 2 && round % 2 === 0;
     }
 }
 
@@ -106,12 +60,19 @@ export const DEFAULT_ROUND_CARD_PRESET_ID = 'off';
 
 export const ROUND_CARD_ALGORITHMS: readonly RoundCardAlgorithm[] = [
     new OffRoundCards(),
-    new RunesSpareRoundCards(),
-    new RunesEveryRoundCards(),
-    new FullRoundCards(),
+    new GiftsEveryRound(),
+    new GiftsEveryOtherRound(),
 ];
 
+/** modes of before (saved rooms, scenarios), as what they are now */
+const FORMER_IDS: Readonly<Record<string, string>> = {
+    full: 'gifts',
+    'runes-every': 'gifts',
+    'runes-spare': 'gifts-spare',
+};
+
 export function roundCardAlgorithmById(id: string | undefined | null): RoundCardAlgorithm {
-    const found = ROUND_CARD_ALGORITHMS.find((a) => a.id === id);
+    const now = FORMER_IDS[id ?? ''] ?? id;
+    const found = ROUND_CARD_ALGORITHMS.find((a) => a.id === now);
     return found ?? ROUND_CARD_ALGORITHMS.find((a) => a.id === DEFAULT_ROUND_CARD_PRESET_ID)!;
 }

@@ -2,6 +2,16 @@
 import { HORDE_COLOR, shadeCss, teamColors } from '../game/colors';
 import { THEME, gamepadCursorStyles, POLE, PARCHMENT_FILL, INK, INK_MUTED, INK_RUST, PARCHMENT_EDGE, WOOD_BUTTON, materialStyles, hpTubeTrack, hpTubeFill, hpTubeVal, fontFaceCss, dialogFadeStyles, cardSpellTipStyles, iconBaseStyles, chatFloatStyles, chatBarStyles } from '../theme';
 
+/** the torn edge of a gift card's parchment (two, so neighbours differ) */
+const GIFT_TEAR_A = 'polygon(0px 4px, 100% 4px, calc(100% - 1px) 4.0%, calc(100% - 1px) 8.2%, calc(100% - 3.5px) 11.6%, calc(100% - 0.5px) 15.8%, calc(100% - 3.5px) 20.0%, calc(100% - 1px) 23.1%, calc(100% - 3.5px) 25.9%, calc(100% - 5px) 29.9%, calc(100% - 1px) 33.7%, calc(100% - 1px) 36.7%, calc(100% - 5px) 41.7%, calc(100% - 0px) 45.2%, calc(100% - 0.5px) 49.6%, calc(100% - 0px) 52.3%, calc(100% - 0px) 55.5%, calc(100% - 1.5px) 60.5%, calc(100% - 2.5px) 64.2%, calc(100% - 2.5px) 68.8%, calc(100% - 3.5px) 72.3%, calc(100% - 1px) 77.7%, calc(100% - 0.5px) 82.8%, calc(100% - 3.5px) 85.1%, calc(100% - 2.5px) 88.0%, calc(100% - 1.5px) 92.8%, calc(100% - 4px) 99%, 97.0% calc(100% - 2.5px), 91.7% calc(100% - 5px), 86.4% calc(100% - 1px), 79.7% calc(100% - 0px), 73.3% calc(100% - 1px), 67.5% calc(100% - 2px), 60.7% calc(100% - 0.5px), 54.8% calc(100% - 1px), 49.3% calc(100% - 1.5px), 45.1% calc(100% - 0.5px), 40.2% calc(100% - 3.5px), 36.9% calc(100% - 0.5px), 32.2% calc(100% - 1px), 29.1% calc(100% - 2.5px), 23.1% calc(100% - 0.5px), 19.9% calc(100% - 0px), 15.4% calc(100% - 2px), 10.2% calc(100% - 1.5px), 5.1% calc(100% - 0px), 4px 99%, 0.5px 96.0%, 5px 93.4%, 1px 91.1%, 1.5px 85.7%, 1px 81.5%, 2px 77.0%, 1px 73.8%, 2.5px 68.6%, 5px 65.2%, 5px 61.7%, 5px 59.2%, 1px 56.1%, 2.5px 50.8%, 5px 45.4%, 2px 42.2%, 2.5px 39.9%, 2px 34.5%, 1px 32.2%, 2px 29.8%, 2px 26.1%, 1.5px 21.9%, 0px 17.2%, 0px 13.1%, 1.5px 7.7%)';
+const GIFT_TEAR_B = 'polygon(0px 4px, 100% 4px, calc(100% - 3.5px) 4.0%, calc(100% - 3.5px) 9.1%, calc(100% - 1px) 12.7%, calc(100% - 5px) 15.6%, calc(100% - 1px) 19.3%, calc(100% - 1.5px) 21.8%, calc(100% - 5px) 24.5%, calc(100% - 0px) 29.4%, calc(100% - 2.5px) 33.5%, calc(100% - 1px) 38.9%, calc(100% - 5px) 43.2%, calc(100% - 0px) 45.6%, calc(100% - 1px) 48.4%, calc(100% - 3.5px) 52.6%, calc(100% - 1px) 55.9%, calc(100% - 1.5px) 59.8%, calc(100% - 0.5px) 63.6%, calc(100% - 1.5px) 67.3%, calc(100% - 5px) 70.9%, calc(100% - 0.5px) 76.4%, calc(100% - 2px) 80.9%, calc(100% - 5px) 85.6%, calc(100% - 0.5px) 88.8%, calc(100% - 0.5px) 92.8%, calc(100% - 4px) 99%, 97.0% calc(100% - 1.5px), 92.5% calc(100% - 0px), 86.1% calc(100% - 0px), 82.2% calc(100% - 0px), 77.3% calc(100% - 2.5px), 72.7% calc(100% - 1px), 66.5% calc(100% - 1.5px), 62.2% calc(100% - 1.5px), 57.9% calc(100% - 2.5px), 51.8% calc(100% - 0.5px), 48.3% calc(100% - 0.5px), 45.2% calc(100% - 3.5px), 39.1% calc(100% - 1px), 33.3% calc(100% - 1px), 28.5% calc(100% - 1px), 21.6% calc(100% - 1px), 16.9% calc(100% - 2.5px), 13.5% calc(100% - 2.5px), 6.5% calc(100% - 0px), 4px 99%, 1.5px 96.0%, 0px 90.5%, 2.5px 87.6%, 0.5px 82.1%, 1px 79.8%, 1.5px 76.9%, 2px 74.7%, 2.5px 69.7%, 0.5px 67.3%, 1px 64.4%, 2px 62.1%, 3.5px 58.7%, 3.5px 56.1%, 1px 51.1%, 1px 46.1%, 1.5px 41.8%, 1px 36.6%, 1px 32.0%, 5px 27.4%, 2.5px 24.5%, 0.5px 19.4%, 0.5px 15.8%, 5px 13.3%, 1px 7.9%)';
+/** the inked circle runes and spells lie on: two rings, ticks and a square star */
+const GIFT_CIRCLE_SVG =
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='#6a3410'>" +
+    "<circle cx='100' cy='100' r='95' stroke-width='2.2'/><circle cx='100' cy='100' r='82' stroke-width='1.2'/>" +
+    "<circle cx='100' cy='100' r='88.5' stroke-width='9' stroke-dasharray='1.6 9.98'/>" +
+    "<rect x='42' y='42' width='116' height='116' stroke-width='1.2'/>" +
+    "<rect x='42' y='42' width='116' height='116' stroke-width='1.2' transform='rotate(45 100 100)'/></svg>";
 /** frayed cloth edge for the health banner: a jagged band, tiled along it */
 const FRAY_SVG =
     "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='100' viewBox='0 0 40 100' preserveAspectRatio='none'><path d='M0 4 L3 1 L5 5 L8 2 L11 6 L13 1 L16 3 L19 0 L22 5 L25 2 L27 6 L30 1 L33 4 L36 2 L40 4 L40 96 L37 99 L35 95 L32 98 L29 94 L26 100 L23 96 L20 99 L17 95 L14 98 L12 94 L9 99 L6 96 L3 100 L0 96 Z' fill='black'/></svg>";
@@ -920,7 +930,7 @@ ${chatFloatStyles(u, pc, ec)}
 .mechili-panel .panel-head {
     display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
 }
-.mechili-panel .lvl-big {
+:is(.mechili-panel, .mechili-cards) .lvl-big {
     flex-shrink: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     min-width: 42px; padding: 2px 6px 3px;
@@ -931,20 +941,20 @@ ${chatFloatStyles(u, pc, ec)}
     box-shadow: inset 0 0 6px rgba(90, 48, 16, 0.18);
     line-height: 1;
 }
-.mechili-panel .lvl-big .lvl-cap { font-size: 8px; font-weight: bold; letter-spacing: 1.5px; color: ${INK_MUTED}; }
-.mechili-panel .lvl-big .lvl-num { font-size: 27px; font-weight: 900; color: ${INK_RUST}; }
+:is(.mechili-panel, .mechili-cards) .lvl-big .lvl-cap { font-size: 8px; font-weight: bold; letter-spacing: 1.5px; color: ${INK_MUTED}; }
+:is(.mechili-panel, .mechili-cards) .lvl-big .lvl-num { font-size: 27px; font-weight: 900; color: ${INK_RUST}; }
 /* level 2+: a solid badge in the level's own colour (exactly the unit's tint in the
    world — blue, gold), a darker rim, light lettering with a dark shadow so it reads
    on either */
-.mechili-panel .lvl-big[style*="--lvl"] {
+:is(.mechili-panel, .mechili-cards) .lvl-big[style*="--lvl"] {
     background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 45%, rgba(0, 0, 0, 0.12) 100%),
         var(--lvl);
     border-color: color-mix(in srgb, var(--lvl) 55%, black);
     box-shadow: 0 1px 3px rgba(40, 20, 4, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.mechili-panel .lvl-big[style*="--lvl"] .lvl-num,
-.mechili-panel .lvl-big[style*="--lvl"] .lvl-cap {
+:is(.mechili-panel, .mechili-cards) .lvl-big[style*="--lvl"] .lvl-num,
+:is(.mechili-panel, .mechili-cards) .lvl-big[style*="--lvl"] .lvl-cap {
     color: #fff;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 4px rgba(0, 0, 0, 0.45);
 }
@@ -1490,7 +1500,8 @@ ${chatFloatStyles(u, pc, ec)}
 }
 .mechili-sidebar .inv-item .rune-lvl,
 .mechili-panel .rune-slot .rune-lvl,
-.mechili-panel .item-sq .rune-lvl {
+.mechili-panel .item-sq .rune-lvl,
+.mechili-cards .g-medal .rune-lvl {
     position: absolute;
     right: -7px;
     bottom: -7px;
@@ -2710,6 +2721,162 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
         0 4px 10px rgba(0, 0, 0, 0.3);
 }
 .mechili-cards .c-portrait .m-icon { width: 100%; height: 100%; }
+/* a round gift: a torn parchment hung from a pole, its kind on a strip of cloth, the
+   gift painted on the sheet, its name and the price in ink */
+.mechili-cards .card.gift {
+    isolation: isolate;
+    overflow: visible;
+    padding: 24px 14px 22px;
+    gap: 0;
+    color: ${INK};
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    filter: drop-shadow(0 9px 10px rgba(0, 0, 0, 0.55));
+}
+.mechili-cards .card.gift:hover { filter: drop-shadow(0 14px 14px rgba(0, 0, 0, 0.6)) brightness(1.06); }
+.mechili-cards .card.gift:focus-visible { filter: drop-shadow(0 0 7px rgba(255, 214, 130, 0.9)); }
+.mechili-cards.picking .card.gift.chosen { box-shadow: none; }
+/* hung by hand: none quite straight */
+.mechili-cards .card.gift:nth-child(odd) { rotate: -0.7deg; }
+.mechili-cards .card.gift:nth-child(even) { rotate: 0.5deg; }
+.mechili-cards .card.gift:nth-child(3) { rotate: 0.9deg; }
+.mechili-cards .card.gift::before {
+    content: '';
+    position: absolute;
+    inset: 0 5px;
+    z-index: -1;
+    background: ${PARCHMENT_FILL};
+    box-shadow: inset 0 0 34px rgba(95, 48, 14, 0.75), inset 0 0 10px rgba(52, 24, 5, 0.8);
+    clip-path: ${GIFT_TEAR_A};
+}
+.mechili-cards .card.gift:nth-child(even)::before { clip-path: ${GIFT_TEAR_B}; }
+.mechili-cards .card.gift::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    ${POLE}
+    top: -3px;
+    left: -5px;
+    right: -5px;
+}
+.mechili-cards .g-kind {
+    position: relative;
+    min-width: 62%;
+    padding: 5px 24px 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-align: center;
+    color: #f0dfb8;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+    /* dyed cloth: woven threads, worn lighter in the folds */
+    background:
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.13) 0 1px, transparent 1px 3px),
+        repeating-linear-gradient(0deg, rgba(255, 235, 200, 0.07) 0 1px, transparent 1px 3px),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.4), transparent 18%, rgba(255, 230, 190, 0.12) 50%, transparent 82%, rgba(0, 0, 0, 0.4)),
+        var(--cloth);
+    clip-path: polygon(0 0, 100% 4%, calc(100% - 10px) 52%, 99% 100%, 1% 96%, 10px 48%);
+}
+.mechili-cards .g-unit { --cloth: #74291f; }
+.mechili-cards .g-rune { --cloth: #34553f; }
+.mechili-cards .g-spell { --cloth: #3d3767; }
+.mechili-cards .g-art {
+    position: relative;
+    align-self: stretch;
+    flex-shrink: 0;
+    height: clamp(116px, 13.5vw, 156px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+/* the thumbnail's bright ground vanishes into the parchment: the unit looks painted on it */
+.mechili-cards .g-pic {
+    position: absolute;
+    inset: 2px 0 0;
+    background-size: cover;
+    background-position: center 35%;
+    mix-blend-mode: multiply;
+    filter: sepia(0.3) saturate(1.1) brightness(1.18) contrast(1.08);
+    -webkit-mask-image: radial-gradient(ellipse 54% 56% at 50% 50%, #000 62%, transparent 100%);
+    mask-image: radial-gradient(ellipse 54% 56% at 50% 50%, #000 62%, transparent 100%);
+}
+/* runes and spells lie on a circle drawn in ink */
+.mechili-cards .g-art.g-rune::before,
+.mechili-cards .g-art.g-spell::before {
+    content: '';
+    position: absolute;
+    inset: 4px 0;
+    background: url("data:image/svg+xml,${encodeURIComponent(GIFT_CIRCLE_SVG)}") center / contain no-repeat;
+    opacity: 0.5;
+}
+.mechili-cards .g-medal {
+    position: relative;
+    z-index: 1;
+    width: 84px;
+    height: 84px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 4px 5px rgba(40, 20, 5, 0.6));
+}
+.mechili-cards .g-medal .m-icon { width: 100%; height: 100%; border-radius: 50%; }
+.mechili-cards .g-art.n2 { gap: 6px; }
+.mechili-cards .g-art.n2 .g-medal { width: 66px; height: 66px; }
+.mechili-cards .g-art.n2 .g-medal:first-of-type { translate: 0 -8px; }
+.mechili-cards .g-art.n2 .g-medal:last-of-type { translate: 0 8px; }
+.mechili-cards .g-art.n3 { gap: 2px; }
+.mechili-cards .g-art.n3 .g-medal { width: 50px; height: 50px; translate: 0 14px; }
+.mechili-cards .g-art.n3 .g-medal:nth-of-type(2) { translate: 0 -18px; }
+/* the levels as everywhere else (.rune-lvl, .lvl-big), sized for the card */
+.mechili-cards .g-medal[style*="--rune-lvl"] .m-icon { box-shadow: 0 0 0 2px var(--rune-lvl); }
+.mechili-cards .g-medal .rune-lvl {
+    right: -5px;
+    bottom: -4px;
+    width: 26px;
+    height: 26px;
+    box-sizing: border-box;
+    font-size: 15px;
+}
+.mechili-cards .g-unit .lvl-big {
+    position: absolute;
+    z-index: 1;
+    right: 10%;
+    bottom: 4px;
+}
+.mechili-cards .card.gift .c-title {
+    /* takes the room between picture and price, the name(s) in its middle */
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    width: auto;
+    margin: 0;
+    padding: 10px 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    line-height: 1.15;
+    color: ${INK};
+    border: none;
+    box-shadow: none;
+    background: none;
+}
+/* the price: just coin and number, in ink */
+.mechili-cards .g-price {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: ${INK};
+}
+.mechili-cards .g-price .money-ico.m-icon { flex: none; width: 24px; height: 24px; margin: 0; }
 .mechili-cards .c-units { font-size: 12.5px; color: ${u.parchmentInk}; }
 .mechili-cards .c-hp { font-size: 14px; font-weight: bold; color: ${u.parchmentInk}; }
 .mechili-cards .c-desc { font-size: 12.5px; color: ${u.parchmentInkMuted}; line-height: 1.55; }
@@ -4222,7 +4389,7 @@ ${hpTubeVal('.mechili-fightbar .hp-val', '13px')}
     .mechili-shop .shop-tile.unlock .unlock-label { font-size: 9px; }
     .mechili-extras .level-all-global .title,
     .shop-toolbar .level-all-global .title { font-size: 11px; }
-    .mechili-panel .lvl-big .lvl-cap { font-size: 9px; }
+    :is(.mechili-panel, .mechili-cards) .lvl-big .lvl-cap { font-size: 9px; }
 }
 
 /*

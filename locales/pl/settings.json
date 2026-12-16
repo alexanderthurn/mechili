@@ -52,9 +52,8 @@
   "hordeHigh": "Wysoka — dochód +{{income}} co rundę",
   "hordeUltra": "Ultra — dochód +{{income}} co rundę",
   "cardsOff": "Wyłączone — brak kart między rundami",
-  "cardsSpare": "Tylko runy (zapasowe) — runy podstawowe w rundach 2, 4, 6, 8, 10",
-  "cardsEvery": "Tylko runy (co rundę) — runy podstawowe w każdej rundzie od rundy 2",
-  "cardsFull": "Pełna — rundy 2–4 runy, 5–7 Packów jednostek, 8–10 zaklęć",
+  "cardsGifts": "Co rundę — prezent od rundy 2: jednostki, runy lub zaklęcia, coraz cenniejszy",
+  "cardsGiftsSpare": "Co drugą rundę — te same prezenty w rundach 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP na stronę",
     "timersTitle": "Timery i HP",

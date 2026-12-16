@@ -38,6 +38,7 @@
   "preset": "Preset",
   "presets": {
     "standard": "Standard",
+    "classic": "Classic",
     "siege": "Siege",
     "komtur": "The Komtur"
   },

@@ -170,7 +170,7 @@ export function loadCustomGameConfig(): CustomGameConfig {
         }
         let roundCardPreset = parsed.roundCardPreset;
         if (!roundCardPreset && typeof parsed.roundCards === 'boolean') {
-            roundCardPreset = parsed.roundCards ? 'runes-every' : 'off';
+            roundCardPreset = parsed.roundCards ? 'gifts' : 'off';
         }
         let hordePreset = parsed.hordePreset ?? parsed.horde;
         const loaded: CustomGameConfig = {
@@ -278,7 +278,7 @@ export function settingsFromUrl(): GameSettings {
     const card = parseTimer(params.get('card'));
     if (card !== null) settings.cardTimeSeconds = card;
 
-    // between-round cards: ?nocards | ?roundCardPreset=full | legacy ?roundCards=
+    // between-round cards: ?nocards | ?roundCardPreset=gifts | legacy ?roundCards=
     if (params.has('nocards') || params.get('roundCards') === 'off' || params.get('roundCardPreset') === 'off') {
         settings.roundCardPreset = 'off';
     } else {
@@ -286,12 +286,12 @@ export function settingsFromUrl(): GameSettings {
         if (presetRaw) {
             settings.roundCardPreset = roundCardAlgorithmById(presetRaw).id;
         } else if (params.get('roundCards') === 'true' || params.get('roundCards') === '1') {
-            settings.roundCardPreset = 'runes-every';
+            settings.roundCardPreset = 'gifts';
         } else {
             const raw = params.get('roundCards');
             if (raw && raw.includes(',')) {
                 // legacy sparse list → spare if even rounds, else every
-                settings.roundCardPreset = 'runes-spare';
+                settings.roundCardPreset = 'gifts-spare';
             }
         }
     }

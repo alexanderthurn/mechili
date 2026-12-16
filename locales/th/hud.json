@@ -18,7 +18,7 @@
   "backToMainMenu": "กลับเมนูหลัก",
   "retryLastRound": "ลองรอบล่าสุดอีกครั้ง",
   "chooseCommander": "เลือกผู้บัญชาการ",
-  "chooseCard": "เลือกการ์ด",
+  "chooseCard": "เลือกข้อเสนอ",
   "waitingOpponent": "รอคู่แข่ง",
   "round": "รอบ {{n}}",
   "climbRoundShort": "รอบ {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "เปลี่ยนกำแพงนี้ให้เป็นประตูที่หน่วยของคุณเดินผ่านได้ เปลี่ยนกลับเป็นกำแพงไม่ได้",
   "makeGateArchersDesc": "เปลี่ยนกำแพงนี้ให้เป็นประตูที่หน่วยของคุณเดินผ่านได้ นักธนูบนกำแพงจะหายไป เปลี่ยนกลับเป็นกำแพงไม่ได้",
   "replaySeat": "ผู้เล่น",
-  "replayTryRound": "ลองเล่นรอบนี้"
+  "replayTryRound": "ลองเล่นรอบนี้",
+  "cardUnitLevel": "เลเวล {{n}}",
+  "cardSkipped": "ไม่เลือกการ์ด",
+  "cardSkip": "ข้าม"
 }

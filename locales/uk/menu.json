@@ -33,6 +33,7 @@
   "preset": "Пресет",
   "presets": {
     "standard": "Стандарт",
+    "classic": "Класика",
     "siege": "Облога",
     "komtur": "Комтур"
   },

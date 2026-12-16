@@ -52,9 +52,8 @@
   "hordeHigh": "High — income +{{income}} every round",
   "hordeUltra": "Ultra — income +{{income}} every round",
   "cardsOff": "Off — no between-round cards",
-  "cardsSpare": "Runes Only (Spare) — advanced runes on rounds 2, 4, 6, 8, 10",
-  "cardsEvery": "Runes Only (Every Round) — advanced runes every round from round 2",
-  "cardsFull": "Full — rounds 2–4 advanced runes, 5–7 unit packs, 8–10 spells",
+  "cardsGifts": "Every round — a present from round 2 on: units, runes or spells, growing each round",
+  "cardsGiftsSpare": "Every other round — the same presents in rounds 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP each side",
     "timersTitle": "Timers & HP",

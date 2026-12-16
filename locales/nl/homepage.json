@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Rondekaarten",
-    "sub": "Vanaf ronde twee kies je één van de verschillende aangeboden {{items}}-kaarten uit de wedstrijdpool. Gevechtsspreuken worden gekocht in de Stronghold, niet gekozen uit kaarten.",
+    "sub": "Vanaf ronde twee kies je één van de verschillende aangeboden {{items}}-kaarten uit de wedstrijdpool.",
     "select": "Kies een rondekaart"
   },
   "music": {

@@ -18,7 +18,7 @@
   "backToMainMenu": "Tilbake til hovedmenyen",
   "retryLastRound": "Prøv siste runde på nytt",
   "chooseCommander": "Velg din kommandør",
-  "chooseCard": "Velg kortet ditt",
+  "chooseCard": "Velg et tilbud",
   "waitingOpponent": "Venter på motstanderen",
   "round": "Runde {{n}}",
   "climbRoundShort": "Runde {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Gjør denne muren til en port som dine egne enheter kan gå gjennom. Den kan ikke bli en mur igjen.",
   "makeGateArchersDesc": "Gjør denne muren til en port som dine egne enheter kan gå gjennom. Skytterne på den går tapt. Den kan ikke bli en mur igjen.",
   "replaySeat": "Spiller",
-  "replayTryRound": "Prøv denne runden"
+  "replayTryRound": "Prøv denne runden",
+  "cardUnitLevel": "Nivå {{n}}",
+  "cardSkipped": "Ingen kort",
+  "cardSkip": "Hopp over"
 }

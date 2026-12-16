@@ -18,7 +18,7 @@
   "backToMainMenu": "Trở lại menu chính",
   "retryLastRound": "Thử lại vòng trước",
   "chooseCommander": "Hãy chọn vị chỉ huy của bạn",
-  "chooseCard": "Chọn thẻ của bạn",
+  "chooseCard": "Chọn một đề nghị",
   "waitingOpponent": "Đang chờ đối thủ",
   "round": "Vòng {{n}}",
   "climbRoundShort": "Vòng {{n}}/{{total}}",
@@ -313,5 +313,8 @@
   "makeGateDesc": "Biến bức tường này thành cổng cho đơn vị của bạn đi qua. Không thể biến lại thành tường.",
   "makeGateArchersDesc": "Biến bức tường này thành cổng cho đơn vị của bạn đi qua. Cung thủ trên tường sẽ mất. Không thể biến lại thành tường.",
   "replaySeat": "Người chơi",
-  "replayTryRound": "Chơi thử vòng này"
+  "replayTryRound": "Chơi thử vòng này",
+  "cardUnitLevel": "Cấp {{n}}",
+  "cardSkipped": "Không lấy thẻ",
+  "cardSkip": "Bỏ qua"
 }

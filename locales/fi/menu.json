@@ -33,6 +33,7 @@
   "preset": "Esiasetus",
   "presets": {
     "standard": "Tavallinen",
+    "classic": "Klassinen",
     "siege": "Piiritys",
     "komtur": "Komtur"
   },

@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Kartu ronde",
-    "sub": "Mulai ronde kedua dan seterusnya, pilih salah satu dari beberapa kartu {{items}} yang ditawarkan yang diambil dari kumpulan kartu pertandingan. Mantra pertempuran dibeli di Benteng, bukan dipilih dari kartu.",
+    "sub": "Mulai ronde kedua dan seterusnya, pilih salah satu dari beberapa kartu {{items}} yang ditawarkan yang diambil dari kumpulan kartu pertandingan.",
     "select": "Pilih kartu ronde"
   },
   "music": {

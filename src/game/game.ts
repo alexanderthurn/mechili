@@ -108,7 +108,6 @@ import { DEFAULT_MMR, mmrDelta } from './mmr';
 import {
     SPECIALITY_TACTIC_ROUND,
     unlockCostFor,
-    SKIP_CARD_REWARD,
     NO_COMMANDER_CARD_ID,
     roundOfferTitle,
     type RoundCard,
@@ -118,6 +117,7 @@ import {
 import { iconCursorCss } from '../ui/iconAtlas';
 import { clearAllHoverTips } from '../ui/hoverTips';
 import { roundCardAlgorithmById } from './roundCardAlgorithms';
+import { skipReward } from './roundGifts';
 import { assignTeamColors, colorForBattleTeam } from './colors';
 import { CHAT_COOLDOWN_MS, CHAT_TEXT_LIMIT, type ChatItem } from './emotes';
 import { HazardField, HAZARD_POUR_DELAY_SEC, livingShieldDisks, OIL_SPILL_DURATION_ROUNDS, OIL_SPILL_RADIUS } from './fire';
@@ -760,11 +760,6 @@ export class Game {
     private readonly rngAi: () => number;
     /** per-side streams for the specialist pick (each fighter gets a different draw) */
     private readonly rngCards: Record<Team, () => number>;
-    /** per-SEAT stream for between-round card offers — each seat gets its own
-     *  independent draw now that round cards are a per-seat pick, same as
-     *  the starter pick already does for extra AI seats (own seed by
-     *  canonical seat index, so it's identical on every client) */
-    private readonly rngRoundCards: (() => number)[];
     /** the other side's decision maker (built-in AI or the network peer) */
     private readonly opponent: Opponent;
     /** which sides locked in the current deployment — battle starts at both */
@@ -2381,10 +2376,6 @@ export class Game {
             player: mulberry32(seedFrom(this.seed, `cards-${side}`)),
             enemy: mulberry32(seedFrom(this.seed, `cards-${side === 'a' ? 'b' : 'a'}`)),
         };
-        // one stream per SEAT, keyed by canonical seat index (same array
-        // order/index on every client, star mode or not) — each seat's own
-        // independent draw, matching how extraAis' own starter-card pick works
-        this.rngRoundCards = this.seats.map((_, seat) => mulberry32(seedFrom(this.seed, `round-cards-${seat}`)));
         // Siege: the attacker buys one more pack a round (in place of most of the walls' worth in money)
         const siegeAttacker = isSiege(settings) ? this.yearAttackerTeam() : null;
         this.deployState = {
@@ -2803,6 +2794,7 @@ export class Game {
             runeWorks: this.runeWorks,
             runeWorksSettings: settings.runeWorks,
             hasRuneWorks: (team: Team) => this.hasRuneWorks(team),
+            hasSpellForge: (team: Team) => this.hasSpellForge(team),
             roundBoosts: this.roundBoosts,
             creditUsed: this.creditUsed,
             creditDebt: this.creditDebt,
@@ -9450,52 +9442,37 @@ export class Game {
     private offerRoundCards(): void {
         this.roundCardTaken.fill(false);
 
-        const draw = (rng: () => number) =>
-            roundCardAlgorithmById(this.settings.roundCardPreset).drawOffer(this.round, rng, this.types);
-        const myOffer = draw(this.rngRoundCards[this.humanSeat]!);
-        // the classic single opponent's own seat-scoped draw (vestigial no-op
-        // on a star guest, since NetworkOpponent.onRoundCards does nothing —
-        // still drawn so every client consumes this seat's stream equally)
-        const enemyPrimary = primarySeatOf(this.seats, 'enemy');
-        const enemyOffer = draw(this.rngRoundCards[enemyPrimary]!);
+        const myOffer = this.drawRoundOffer(this.humanSeat);
         if (this.hydrating || this.watching || this.practiceRound !== null) {
             // no UI, no opponent hook — hydrating: the recorded actions
             // carry the picks and this is re-shown once rebuilt (see
             // hydrate()); watching: the replay log drives the pick
-            // directly (tickReplayPlayback) and never needs showing at all —
-            // the streams were consumed above so future offers stay aligned.
-            // Burn extra-AI card streams here without dispatching — live
-            // triggerExtraRoundCards would both draw and pick; during hydrate
-            // the pick must come from the log (otherwise rngAi runs and the
-            // logged pick is ignored because roundCardTaken is already set).
-            for (const e of this.extraAis) {
-                roundCardAlgorithmById(this.settings.roundCardPreset).drawOffer(
-                    this.round,
-                    this.rngRoundCards[e.seat]!,
-                    this.types,
-                );
-            }
+            // directly (tickReplayPlayback) and never needs showing at all
             this.pendingOffer = myOffer;
             return;
         }
         this.triggerExtraRoundCards();
-        this.opponent.onRoundCards(enemyOffer);
+        this.opponent.onRoundCards(this.drawRoundOffer(primarySeatOf(this.seats, 'enemy')));
         this.awaitingCards = true;
         this.phaseRemaining = this.cardSeconds();
         this.showRoundOffer(myOffer);
+    }
+
+    /** a seat's cards this round: the same however often, and by whomever, they are drawn */
+    private drawRoundOffer(seat: SeatId): RoundCard[] {
+        return roundCardAlgorithmById(this.settings.roundCardPreset).drawOffer(this.round, {
+            types: this.types,
+            rng: mulberry32(seedFrom(this.seed, `round-cards-${seat}-${this.round}`)),
+            commander: this.starterCardOfSeat(seat),
+            ownedSpells: this.tacticInventory[seat]!,
+        });
     }
 
     /** every AI-controlled seat beyond the classic opponent also gets its own
      *  round-card offer and picks for itself — mirrors triggerExtraStarters */
     private triggerExtraRoundCards(): void {
         for (const e of this.extraAis) {
-            e.ai.onRoundCards(
-                roundCardAlgorithmById(this.settings.roundCardPreset).drawOffer(
-                    this.round,
-                    this.rngRoundCards[e.seat]!,
-                    this.types,
-                ),
-            );
+            e.ai.onRoundCards(this.drawRoundOffer(e.seat));
         }
     }
 
@@ -9508,7 +9485,7 @@ export class Game {
         }
         this.hud.showRoundCards(
             offer,
-            SKIP_CARD_REWARD,
+            skipReward(this.round),
             (cardId) => {
                 this.dispatchPlayer({ kind: 'roundCard', team: 'player', cardId });
                 this.awaitingCards = false;
@@ -10359,6 +10336,11 @@ export class Game {
     /** the side has a building with the rune works (not in the tutorials: their lessons deal the runes) */
     private hasRuneWorks(team: Team): boolean {
         return !this.tutorial && this.placement.allUnits().some((u) => u.team === team && hasAbility(u.type, 'runeWorks'));
+    }
+
+    /** the side has a building with the commander's spells (the Stronghold, a Siege's Tent); tutorials set their own */
+    private hasSpellForge(team: Team): boolean {
+        return !!this.tutorial || this.placement.allUnits().some((u) => u.team === team && hasAbility(u.type, 'forgeSpells'));
     }
 
     /**

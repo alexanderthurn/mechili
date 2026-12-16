@@ -1,4 +1,5 @@
-import { FLANK_SPAWN_HALF_MULT, SKIP_CARD_REWARD, starterUnlockedUnits, TUTORIAL_2_START_CARD_ID, TUTORIAL_3_START_CARD_ID, TUTORIAL_4_START_CARD_ID, TUTORIAL_5_START_CARD_ID, TUTORIAL_START_CARD_ID, unlockCostFor, type SpecialityId, type ShopUnitId } from './cards';
+import { FLANK_SPAWN_HALF_MULT, starterUnlockedUnits, TUTORIAL_2_START_CARD_ID, TUTORIAL_3_START_CARD_ID, TUTORIAL_4_START_CARD_ID, TUTORIAL_5_START_CARD_ID, TUTORIAL_START_CARD_ID, unlockCostFor, type SpecialityId, type ShopUnitId } from './cards';
+import { giftCard, skipReward } from './roundGifts';
 import {
     ACID_SPILL_RADIUS,
     FIRE_SPILL_RADIUS,
@@ -687,6 +688,8 @@ export interface ActionContext {
     runeWorksSettings: RuneWorksSettings;
     /** the side has a building with the rune works */
     hasRuneWorks: (team: Team) => boolean;
+    /** the side has a building that sells its commanders' own spells (no Stronghold: none) */
+    hasSpellForge: (team: Team) => boolean;
     /** per-SEAT round-only stat boosts from the Research Center (reset each round) */
     roundBoosts: { range: boolean[]; speed: boolean[] };
     /** Command Tower Credit (per SEAT): used this round (reset each deployment) */
@@ -1481,7 +1484,7 @@ export class ActionDispatcher {
                 const def = this.ctx.types.tactic(action.tacticId);
                 // On the seat's own forge list it is the Stronghold's, at the Stronghold price;
                 // any spell with a vanguardCost is also on the Vanguard's shelf for everyone.
-                const fromForge = !!pool?.includes(action.tacticId);
+                const fromForge = !!pool?.includes(action.tacticId) && this.ctx.hasSpellForge(action.team);
                 if (!fromForge && def?.vanguardCost === undefined) return false;
                 // price rides on the spell; no price means it is not sold here
                 const cost = fromForge ? def?.strongholdCost : def?.vanguardCost;
@@ -1884,12 +1887,13 @@ export class ActionDispatcher {
                 if (this.ctx.roundCardTaken[seat]) return false; // one per seat per round
                 if (action.cardId === null) {
                     // skip: take the consolation supply instead
-                    economy.credit(seat, SKIP_CARD_REWARD);
-                    entry.paid = -SKIP_CARD_REWARD;
+                    const reward = skipReward(entry.round);
+                    economy.credit(seat, reward);
+                    entry.paid = -reward;
                     this.ctx.roundCardTaken[seat] = true;
                     return true;
                 }
-                const card = this.ctx.types.roundCard(action.cardId);
+                const card = giftCard(action.cardId, entry.round, this.ctx.types) ?? this.ctx.types.roundCard(action.cardId);
                 if (!card) return false;
                 if (!economy.spend(seat, card.cost)) return false;
                 entry.paid = card.cost;
@@ -1900,7 +1904,12 @@ export class ActionDispatcher {
                     const anchor = placement.findStartSpot(action.team, type, seat);
                     if (!anchor) continue;
                     const unit = placement.spawn(type, anchor, action.team, false, true, seat);
-                    if (unit) entry.units.push(unit); // movable: deployedRound = this round
+                    if (!unit) continue;
+                    if (card.unitLevel && card.unitLevel > 1) {
+                        unit.level = card.unitLevel;
+                        unit.refreshLevelBadge();
+                    }
+                    entry.units.push(unit); // movable: deployedRound = this round
                 }
                 if (card.items) {
                     this.ctx.items[seat]!.push(...card.items);

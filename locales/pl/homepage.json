@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Karty rundy",
-    "sub": "Od drugiej rundy dobieraj jedną z kilku oferowanych kart {{items}} z puli meczowej. Zaklęcia bojowe kupuje się w Twierdzy, a nie dobiera z kart.",
+    "sub": "Od drugiej rundy dobieraj jedną z kilku oferowanych kart {{items}} z puli meczowej.",
     "select": "Wybierz kartę rundy"
   },
   "music": {

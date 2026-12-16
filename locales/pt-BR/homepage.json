@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Cartas de rodada",
-    "sub": "A partir da segunda rodada, escolha uma das várias cartas {{items}} oferecidas, sorteadas do conjunto de cartas da partida. Feitiços de batalha são comprados na Fortaleza, não sorteados de cartas.",
+    "sub": "A partir da segunda rodada, escolha uma das várias cartas {{items}} oferecidas, sorteadas do conjunto de cartas da partida.",
     "select": "Escolha uma carta de rodada"
   },
   "music": {

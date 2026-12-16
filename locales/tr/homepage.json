@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Tur kartları",
-    "sub": "İkinci turdan itibaren, maç havuzundan çekilen çeşitli {{items}} kartlarından birini seçin. Savaş büyüleri Kale'den satın alınır, kartlardan seçilmez.",
+    "sub": "İkinci turdan itibaren, maç havuzundan çekilen çeşitli {{items}} kartlarından birini seçin.",
     "select": "Bir tur kartı seçin"
   },
   "music": {

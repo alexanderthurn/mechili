@@ -52,9 +52,8 @@
   "hordeHigh": "Tinggi — pendapatan +{{income}} setiap pusingan",
   "hordeUltra": "Ultra — pendapatan +{{income}} setiap pusingan",
   "cardsOff": "Mati — tiada kad antara pusingan",
-  "cardsSpare": "Runes Sahaja (Gantian) — runes asas pada pusingan 2, 4, 6, 8, 10",
-  "cardsEvery": "Runes Sahaja (Setiap Pusingan) — runes asas setiap pusingan dari pusingan 2",
-  "cardsFull": "Penuh — pusingan 2–4 rune, 5–7 Pack unit, 8–10 jampi",
+  "cardsGifts": "Setiap pusingan — hadiah dari pusingan 2: unit, rune atau jampi, makin besar setiap pusingan",
+  "cardsGiftsSpare": "Selang satu pusingan — hadiah yang sama pada pusingan 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP setiap pihak",
     "timersTitle": "Pemasa & HP",

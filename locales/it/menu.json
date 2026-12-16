@@ -33,6 +33,7 @@
   "preset": "Preimpostazione",
   "presets": {
     "standard": "Standard",
+    "classic": "Classico",
     "siege": "Assedio",
     "komtur": "Il Komtur"
   },

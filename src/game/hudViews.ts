@@ -7,7 +7,8 @@
 import { t, tacticDescription, tacticName } from '../i18n';
 import type { Phase } from '../ui/hud';
 import type { ActionDispatcher } from './actions';
-import { SKIP_CARD_REWARD } from './cards';
+import { roundCardText } from './roundCardText';
+import { giftCard, skipReward } from './roundGifts';
 import type { TypeRegistry } from './content/typeRegistry';
 import type { ForgeSlot } from './forgeRecipes';
 import type { PlacementController } from './placement';
@@ -497,17 +498,16 @@ export class HudViews {
             if (p.cardId === null) {
                 return {
                     round: p.round,
-                    title: 'Skipped',
-                    body: `+${SKIP_CARD_REWARD} supply`,
+                    title: t('hud:cardSkipped', { defaultValue: 'No card' }),
+                    body: `+${skipReward(p.round)}`,
                 };
             }
-            const card = this.host.types.roundCard(p.cardId);
+            const card = giftCard(p.cardId, p.round, this.host.types) ?? this.host.types.roundCard(p.cardId);
+            const text = card ? roundCardText(card, this.host.types) : null;
             return {
                 round: p.round,
-                title: card?.title ?? p.cardId,
-                body: card
-                    ? (card.unitsLabel ? `${card.unitsLabel} — ` : '') + card.description
-                    : '',
+                title: text?.title ?? p.cardId,
+                body: text ? [text.subtitle, text.description].filter((s) => s !== '').join(' — ') : '',
             };
         });
     }

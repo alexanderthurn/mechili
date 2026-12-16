@@ -33,6 +33,7 @@
   "preset": "Predefinição",
   "presets": {
     "standard": "Padrão",
+    "classic": "Clássico",
     "siege": "Cerco",
     "komtur": "O Komtur"
   },

@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Carte del round",
-    "sub": "Dal secondo round in poi, scegli una delle diverse carte {{items}} offerte, pescate dal pool di carte della partita. Gli incantesimi di battaglia si acquistano alla Fortezza, non si scelgono dalle carte.",
+    "sub": "Dal secondo round in poi, scegli una delle diverse carte {{items}} offerte, pescate dal pool di carte della partita.",
     "select": "Scegli una carta del round"
   },
   "music": {

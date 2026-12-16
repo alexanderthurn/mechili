@@ -18,7 +18,7 @@
   "backToMainMenu": "返回主菜单",
   "retryLastRound": "重试上一回合",
   "chooseCommander": "选择你的指挥官",
-  "chooseCard": "选择你的卡牌",
+  "chooseCard": "选择一项提议",
   "waitingOpponent": "等待对手",
   "round": "第 {{n}} 回合",
   "climbRoundShort": "第 {{n}}/{{total}} 回合",
@@ -313,5 +313,8 @@
   "makeGateDesc": "将这段城墙改为己方单位可通行的城门。无法再改回城墙。",
   "makeGateArchersDesc": "将这段城墙改为己方单位可通行的城门。城墙上的弓手会失去。无法再改回城墙。",
   "replaySeat": "玩家",
-  "replayTryRound": "试玩本回合"
+  "replayTryRound": "试玩本回合",
+  "cardUnitLevel": "等级 {{n}}",
+  "cardSkipped": "不选卡",
+  "cardSkip": "跳过"
 }

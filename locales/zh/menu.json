@@ -33,6 +33,7 @@
   "preset": "预设",
   "presets": {
     "standard": "标准",
+    "classic": "经典",
     "siege": "攻城",
     "komtur": "骑士团长"
   },

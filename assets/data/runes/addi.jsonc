@@ -6,5 +6,6 @@
     "icon": "item-addi",
     "mods": { "damage": 1.15, "hp": 1.15 },
     "cardCost": 50,
+    "giftValue": 100,
     "description": "+15% attack and HP.",
 }

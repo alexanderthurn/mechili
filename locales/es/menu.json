@@ -33,6 +33,7 @@
   "preset": "Ajuste",
   "presets": {
     "standard": "Estándar",
+    "classic": "Clásico",
     "siege": "Asedio",
     "komtur": "El Komtur"
   },

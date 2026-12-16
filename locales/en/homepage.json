@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Round cards",
-    "sub": "From round two onward, draft one of several offered {{items}} cards drawn from the match pool. Battle spells are bought at the Stronghold, not drafted from cards.",
+    "sub": "From round two onward, draft one of several offered {{items}} cards drawn from the match pool.",
     "select": "Choose a round card"
   },
   "music": {

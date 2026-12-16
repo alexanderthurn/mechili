@@ -126,7 +126,7 @@
   },
   "roundCards": {
     "title": "Kierroskortit",
-    "sub": "Toisesta kierroksesta eteenpäin nosta yksi useista tarjotuista {{items}}-korteista otteluvarastosta. Taisteluloitsuja ostetaan linnoituksesta, niitä ei nosteta korteista.",
+    "sub": "Toisesta kierroksesta eteenpäin nosta yksi useista tarjotuista {{items}}-korteista otteluvarastosta.",
     "select": "Valitse kierroskortti"
   },
   "music": {

@@ -33,6 +33,7 @@
   "preset": "Vorlage",
   "presets": {
     "standard": "Standard",
+    "classic": "Klassisch",
     "siege": "Belagerung",
     "komtur": "Der Komtur"
   },

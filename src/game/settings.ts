@@ -608,7 +608,7 @@ export function formatStrongholdModeOption(o: StrongholdModeOption): string {
  * Stone Walls in a match.
  *
  * - `normal`   — the default: a side that gets walls (boardExtrasFor) buys them.
- * - `off`      — nobody can build a wall (nor, so, a gate).
+ * - `off`      — nobody can build a wall (nor, so, a gate) or a tower.
  * - `prebuilt` — as normal, and each seat that gets walls starts with the full
  *                fortress the AI builds (aiWalls' plan, gates included). In a
  *                Siege only the defender gets it; the attacker gets what it is
@@ -766,13 +766,29 @@ export interface MoneyFactorOption {
     label: string;
 }
 
+/** supply a round grows by at 1× (300, 600, 900, …) */
+const BASE_INCOME_PER_ROUND = 300;
+/** Classic income, as in the original autobattlers: 200, 400, 600, … */
+const CLASSIC_INCOME_PER_ROUND = 200;
+/** the Classic preset's supply option: the factor that turns the normal income into the classic one */
+export const CLASSIC_MONEY_FACTOR = CLASSIC_INCOME_PER_ROUND / BASE_INCOME_PER_ROUND;
+
 export const MONEY_FACTOR_OPTIONS: readonly MoneyFactorOption[] = [
     { factor: 0.5, label: '0.5×' },
+    { factor: CLASSIC_MONEY_FACTOR, label: 'Classic' },
     { factor: 1, label: '1×' },
     { factor: 2, label: '2×' },
     { factor: 5, label: '5×' },
     { factor: 10, label: '10×' },
 ];
+
+/** a supply factor as the lobby and the match's settings sheet show it: "2×", "Classic (200)" */
+export function moneyFactorName(factor: number): string {
+    if (factor === CLASSIC_MONEY_FACTOR) {
+        return `${t('menu:presets.classic', { defaultValue: 'Classic' })} (${CLASSIC_INCOME_PER_ROUND})`;
+    }
+    return MONEY_FACTOR_OPTIONS.find((o) => o.factor === factor)?.label ?? `${factor}×`;
+}
 
 export const DEFAULT_MONEY_FACTOR = 1;
 /** see {@link EconomySettings.flatIncomePerRound} */
@@ -861,8 +877,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
     strongholdMode: DEFAULT_STRONGHOLD_MODE,
     economy: {
         // 1× income: 300 × the round number (300, 600, 900, …), no flat part
-        startingSupply: 300,
-        supplyGrowthPerRound: 300,
+        startingSupply: BASE_INCOME_PER_ROUND,
+        supplyGrowthPerRound: BASE_INCOME_PER_ROUND,
         flatIncomePerRound: DEFAULT_FLAT_INCOME_PER_ROUND,
         techCostEscalation: 200,
     },
@@ -1040,15 +1056,14 @@ function resolveHordePreset(settings: LegacyGameSettings): string {
 }
 
 function resolveRoundCardPreset(settings: LegacyGameSettings): string {
-    const known = ROUND_CARD_ALGORITHMS.find((a) => a.id === settings.roundCardPreset);
-    if (known) return known.id;
+    if (settings.roundCardPreset) return roundCardAlgorithmById(settings.roundCardPreset).id;
     const schedule = settings.roundCards;
-    if (schedule === true) return 'runes-every';
+    if (schedule === true) return 'gifts';
     if (Array.isArray(schedule) && schedule.length > 0) {
         const evenSpare = [2, 4, 6, 8, 10];
         const matchesSpare =
             schedule.length === evenSpare.length && evenSpare.every((r) => schedule.includes(r));
-        return matchesSpare ? 'runes-spare' : 'runes-every';
+        return matchesSpare ? 'gifts-spare' : 'gifts';
     }
     return DEFAULT_ROUND_CARD_PRESET_ID;
 }
@@ -1303,10 +1318,13 @@ export function describeGameSettings(settings: GameSettings): SettingGroup[] {
                 },
                 {
                     label: t('settings:sheet.moneyFactor', { defaultValue: 'Supply factor' }),
-                    value: t('settings:sheet.moneyFactorValue', {
-                        factor: settings.moneyFactor,
-                        defaultValue: `×${settings.moneyFactor}`,
-                    }),
+                    value:
+                        settings.moneyFactor === CLASSIC_MONEY_FACTOR
+                            ? moneyFactorName(settings.moneyFactor)
+                            : t('settings:sheet.moneyFactorValue', {
+                                  factor: settings.moneyFactor,
+                                  defaultValue: `×${settings.moneyFactor}`,
+                              }),
                     note: t('settings:sheet.moneyFactorNote', {
                         defaultValue: 'scales every round’s income for both teams',
                     }),
