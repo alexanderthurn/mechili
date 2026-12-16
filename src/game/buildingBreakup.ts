@@ -6,21 +6,33 @@
  * The models are hollow shells, so every piece gets an inner side and broken edges: a wall has its
  * thickness, stone a lot, planks and canvas little.
  *
+ * Walls and gates too, along their line from the breach outward, over the way the blow went. Each
+ * lies on the ground in a shape of its own, so it is split only when it falls; its stone, timber
+ * and iron are one mesh each, however many parts it is built of.
+ *
  * The wreck is one skinned mesh, a bone per chunk, in the place of the model's own meshes until the
  * next round. Its material is the building's, so holes, soot and snow stay on the pieces (they are
  * looked up where the piece was on the whole building — see vBDAt in buildingDamage.ts).
  */
 import {
-    Bone, Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3,
-    type Camera, type Group, type Scene, type WebGLRenderer,
+    Bone, Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3,
+    type Camera, type Group, type Object3D, type Scene, type WebGLRenderer,
 } from 'three';
 import { damageSide } from './buildingDamage';
-import { preserveBuildingSnow } from './buildingSnow';
+import { attachBuildingSnow, preserveBuildingSnow } from './buildingSnow';
+import { gateIronMaterial } from './gateBuild';
 import { worldHeightAt } from './map';
 import { prefs, type BuildingDamageQuality } from './prefs';
+import { wallStoneMaterial, wallWoodMaterial } from './wallBuild';
 
 /** into how many pieces a model breaks (off: it doesn't) */
 const CHUNKS: Record<BuildingDamageQuality, number> = { off: 0, low: 24, high: 60, ultra: 110 };
+/** …and a wall or gate, its stone, timber and iron together (0: it is squashed) */
+const WALL_CHUNKS: Record<BuildingDamageQuality, number> = { off: 0, low: 0, high: 36, ultra: 64 };
+/** at most this many of them lie in pieces at a time; the next are squashed */
+const WALL_WRECKS: Record<BuildingDamageQuality, number> = { off: 0, low: 0, high: 12, ultra: 40 };
+/** a wall's heap rises to this share of its height */
+const WALL_HEAP_MAX = 0.15;
 /** the speeds and widths here are made for a building this high (the Stronghold); a smaller one's are less */
 const FULL_HEIGHT = 19;
 /** it shudders and cracks this long before anything falls (s) */
@@ -53,8 +65,9 @@ export function setBreakupDust(fn: typeof dust): void {
 
 interface Split {
     geometry: BufferGeometry;
-    /** each chunk's box in the geometry's space */
+    /** each chunk's box in the geometry's space, and the point it was formed round */
     boxes: Box3[];
+    seeds: Vector3[];
 }
 /** by model and number of pieces */
 const _a = new Vector3();
@@ -108,8 +121,9 @@ function innerSide(flat: BufferGeometry, material: MeshStandardMaterial): { id: 
     }
     const size = box.getSize(v);
     const long = Math.max(size.x, size.y, size.z);
-    const wood = material.userData.breakable === 'thin' || !uv ? null : woodMap(material);
-    const full = long * (material.userData.breakable === 'thin' ? THICK.thin : THICK.stone);
+    const kind = material.userData.breakable as keyof typeof THICK;
+    const wood = kind !== 'stone' || material.userData.wallStone || !uv ? null : woodMap(material);
+    const full = long * THICK[kind];
 
     // the corners that meet in one point, with the way out there and how thick the wall is
     const id = new Uint32Array(n);
@@ -231,9 +245,11 @@ function splitOf(source: BufferGeometry, material: MeshStandardMaterial, pieces:
     const chunk = new Uint16Array(tris);
     const dist = new Float32Array(tris).fill(Infinity);
     const n = Math.min(pieces, tris);
+    const seeds: Vector3[] = [];
     let next = 0;
     for (let c = 0; c < n; c++) {
         const x = mid[next * 3]!, y = mid[next * 3 + 1]!, z = mid[next * 3 + 2]!;
+        seeds.push(new Vector3(x, y, z));
         let far = -1;
         for (let t = 0; t < tris; t++) {
             const d = (mid[t * 3]! - x) ** 2 + (mid[t * 3 + 1]! - y) ** 2 + (mid[t * 3 + 2]! - z) ** 2;
@@ -305,7 +321,7 @@ function splitOf(source: BufferGeometry, material: MeshStandardMaterial, pieces:
     geometry.setAttribute('bdRaw', new BufferAttribute(new Float32Array(raw), 1));
     geometry.setAttribute('skinIndex', new BufferAttribute(bone, 4));
     geometry.setAttribute('skinWeight', new BufferAttribute(weight, 4));
-    const split = { geometry, boxes };
+    const split = { geometry, boxes, seeds };
     sizes.set(pieces, split);
     return split;
 }
@@ -329,9 +345,126 @@ function wreckMaterialOf(src: MeshStandardMaterial): MeshStandardMaterial {
 const isWhole = (o: unknown): o is Mesh<BufferGeometry, MeshStandardMaterial> =>
     o instanceof Mesh && !(o instanceof SkinnedMesh) && o.visible && o.material instanceof MeshStandardMaterial && !!o.material.userData.breakable;
 
-function makeWreck(src: Mesh<BufferGeometry, MeshStandardMaterial>): { wreck: SkinnedMesh; bones: Bone[]; centres: Vector3[]; halves: Vector3[] } {
-    const { geometry, boxes } = splitOf(src.geometry, src.material, CHUNKS[prefs().buildingDamage]);
-    const wreck = new SkinnedMesh(geometry, wreckMaterialOf(src.material));
+interface Wreck {
+    wreck: SkinnedMesh;
+    /** the points the pieces were formed round, in the world */
+    seeds: Vector3[];
+    bones: Bone[];
+    centres: Vector3[];
+    halves: Vector3[];
+}
+
+type WallKind = 'stone' | 'wood' | 'iron';
+
+function wallKindOf(o: unknown): WallKind | null {
+    if (!(o instanceof Mesh) || o instanceof SkinnedMesh) return null;
+    const m = (o.userData.battleOrigMat ?? o.material) as MeshStandardMaterial;
+    return m.userData?.wallStone ? 'stone' : m.userData?.wallWood ? 'wood' : m.userData?.wallIron ? 'iron' : null;
+}
+
+/** the standing parts of a wall or gate by what they are of, null for any other building */
+function wallPartsOf(root: Group): Map<WallKind, Mesh[]> | null {
+    const parts = new Map<WallKind, Mesh[]>();
+    const add = (kind: WallKind, m: Mesh) => {
+        const list = parts.get(kind);
+        if (list) list.push(m);
+        else parts.set(kind, [m]);
+    };
+    const others: Mesh[] = [];
+    root.traverseVisible((o) => {
+        const kind = wallKindOf(o);
+        if (kind) add(kind, o as Mesh);
+        else if (o instanceof Mesh && !(o instanceof SkinnedMesh) && o.material instanceof MeshStandardMaterial) others.push(o);
+    });
+    if (parts.size === 0) return null;
+    // the wooden doors' fittings, still in the model's own iron
+    for (const m of others) add('iron', m);
+    return parts;
+}
+
+/** shared by all fallen walls */
+const wallMaterials = new Map<WallKind, MeshStandardMaterial>();
+function wallMaterial(kind: WallKind): MeshStandardMaterial {
+    let m = wallMaterials.get(kind);
+    if (!m) {
+        m = kind === 'stone' ? wallStoneMaterial() : kind === 'wood' ? wallWoodMaterial() : gateIronMaterial();
+        m.side = DoubleSide;
+        m.vertexColors = true;
+        // (iron is iron inside as well)
+        if (kind !== 'iron') m.defines = { ...m.defines, BD_WRECK: '', ...(kind === 'wood' ? { BD_TIMBER: '' } : {}) };
+        m.userData.breakable = kind === 'stone' ? 'stone' : 'wood';
+        m.userData.noHoles = true;
+        attachBuildingSnow(m);
+        wallMaterials.set(kind, m);
+    }
+    return m;
+}
+
+const WALL_ATTRIBUTES = [['position', 3, 0], ['normal', 3, 0], ['uv', 2, 0], ['color', 3, 1], ['snowTop', 1, 0]] as const;
+const _rootInv = new Matrix4();
+const _rel = new Matrix4();
+const _nrm = new Matrix3();
+
+/** meshes under `root` as one geometry in its space, no index, with the attributes the walls' shaders read; and its area */
+function merged(root: Group, meshes: readonly Mesh[]): { geometry: BufferGeometry; area: number } {
+    const corners = meshes.map((m) => m.geometry.index?.count ?? m.geometry.getAttribute('position').count);
+    const total = corners.reduce((s, n) => s + n, 0);
+    const data = WALL_ATTRIBUTES.map(([, size]) => new Float32Array(total * size));
+    _rootInv.copy(root.matrixWorld).invert();
+    const v = new Vector3();
+    let at = 0;
+    meshes.forEach((mesh, m) => {
+        const g = mesh.geometry;
+        _rel.multiplyMatrices(_rootInv, mesh.matrixWorld);
+        _nrm.getNormalMatrix(_rel);
+        // a mirrored part: its triangles the other way round
+        const flip = _rel.determinant() < 0;
+        WALL_ATTRIBUTES.forEach(([name, size, fill], a) => {
+            const src = g.getAttribute(name);
+            const out = data[a]!;
+            for (let i = 0; i < corners[m]!; i++) {
+                const k = flip && i % 3 > 0 ? i + (i % 3 === 1 ? 1 : -1) : i;
+                const j = g.index ? g.index.getX(k) : k;
+                const to = (at + i) * size;
+                if (name === 'position') v.fromBufferAttribute(src!, j).applyMatrix4(_rel).toArray(out, to);
+                else if (name === 'normal' && src) v.fromBufferAttribute(src, j).applyMatrix3(_nrm).normalize().toArray(out, to);
+                else for (let c = 0; c < size; c++) out[to + c] = src && c < src.itemSize ? src.getComponent(j, c) : fill;
+            }
+        });
+        at += corners[m]!;
+    });
+    const geometry = new BufferGeometry();
+    WALL_ATTRIBUTES.forEach(([name, size], a) => geometry.setAttribute(name, new BufferAttribute(data[a]!, size)));
+    let area = 0;
+    const p = data[0]!;
+    for (let i = 0; i + 8 < p.length; i += 9) {
+        v.set(p[i + 3]! - p[i]!, p[i + 4]! - p[i + 1]!, p[i + 5]! - p[i + 2]!);
+        area += v.cross(_a.set(p[i + 6]! - p[i]!, p[i + 7]! - p[i + 1]!, p[i + 8]! - p[i + 2]!)).length() / 2;
+    }
+    return { geometry, area };
+}
+
+/** A wall's wrecks, one for each thing it is of; the pieces shared out by how much there is of each. */
+function makeWallWrecks(root: Group, parts: Map<WallKind, Mesh[]>): Wreck[] {
+    root.updateWorldMatrix(true, true);
+    const whole = [...parts].map(([kind, meshes]) => ({ kind, ...merged(root, meshes) }));
+    const area = whole.reduce((s, w) => s + w.area, 0) || 1;
+    return whole.map((w) => {
+        const src = new Mesh(w.geometry, wallMaterial(w.kind));
+        src.castShadow = src.receiveShadow = true;
+        src.matrixWorld.copy(root.matrixWorld);
+        src.matrixWorldAutoUpdate = false;
+        return makeWreck(src, src.material, Math.max(3, Math.round((WALL_CHUNKS[prefs().buildingDamage] * w.area) / area)));
+    });
+}
+
+function makeWreck(
+    src: Mesh<BufferGeometry, MeshStandardMaterial>,
+    material = wreckMaterialOf(src.material),
+    pieces = CHUNKS[prefs().buildingDamage],
+): Wreck {
+    const { geometry, boxes, seeds } = splitOf(src.geometry, src.material, pieces);
+    const wreck = new SkinnedMesh(geometry, material);
     wreck.position.copy(src.position);
     wreck.quaternion.copy(src.quaternion);
     wreck.scale.copy(src.scale);
@@ -353,11 +486,12 @@ function makeWreck(src: Mesh<BufferGeometry, MeshStandardMaterial>): { wreck: Sk
         return bone;
     });
     wreck.bind(new Skeleton(bones, centres.map((c) => new Matrix4().makeTranslation(-c.x, -c.y, -c.z))), src.matrixWorld.clone());
-    return { wreck, bones, centres, halves };
+    return { wreck, seeds: seeds.map((s) => s.clone().applyMatrix4(src.matrixWorld)), bones, centres, halves };
 }
 
 interface Chunk {
     bone: Bone;
+    seed: Vector3;
     home: Vector3;
     half: Vector3;
     size: number;
@@ -377,9 +511,23 @@ const _dq = new Quaternion();
 const _one = new Vector3(1, 1, 1);
 const _box = new Box3();
 
+/** the walls that lie in pieces now */
+const fallenWalls = new Set<BuildingBreakup>();
+
+function topOf(o: Object3D): Object3D {
+    while (o.parent) o = o.parent;
+    return o;
+}
+
+/** how many walls lie in pieces where `root` stands; those taken away since (sold, another match) are cleared up */
+function lyingWalls(root: Group): number {
+    const here = topOf(root);
+    for (const b of fallenWalls) if (b.place !== here) b.dispose();
+    return fallenWalls.size;
+}
+
 export class BuildingBreakup {
     private readonly wrecks: SkinnedMesh[] = [];
-    private readonly hidden: Mesh[] = [];
     private readonly chunks: Chunk[] = [];
     private readonly heap = new Map<string, number>();
     private clock = 0;
@@ -389,21 +537,30 @@ export class BuildingBreakup {
     private readonly height: number;
     private readonly cell: number;
 
-    private constructor(root: Group, whole: Mesh<BufferGeometry, MeshStandardMaterial>[], seed: number) {
+    /** how far a piece's lowest corner sinks into the rubble */
+    private readonly sink: number;
+
+    /** `parts`: the meshes it takes the place of, and the wrecks with what they hang under */
+    private constructor(
+        private readonly root: Group,
+        private readonly hidden: readonly Mesh[],
+        parts: readonly { wreck: Wreck; under: Object3D }[],
+        seed: number,
+        private readonly wall: boolean,
+        knock?: { x: number; z: number },
+    ) {
         const rng = rngOf(seed);
         const all = new Box3();
-        for (const src of whole) {
-            const { wreck, bones, centres, halves } = makeWreck(src);
-            src.parent!.add(wreck);
-            src.visible = false;
-            this.hidden.push(src);
+        for (const m of hidden) m.visible = false;
+        for (const { wreck: { wreck, seeds, bones, centres, halves }, under } of parts) {
+            under.add(wreck);
             this.wrecks.push(wreck);
             bones.forEach((bone, i) => {
                 const home = centres[i]!;
                 const half = halves[i]!;
                 all.union(_box.setFromCenterAndSize(home, _c.copy(half).multiplyScalar(2)));
                 this.chunks.push({
-                    bone, home, half, size: half.length(), at: home.clone(), v: new Vector3(), q: new Quaternion(), w: new Vector3(),
+                    bone, seed: seeds[i]!, home, half, size: half.length(), at: home.clone(), v: new Vector3(), q: new Quaternion(), w: new Vector3(),
                     release: 0, stump: false, rest: false, hit: false,
                 });
             });
@@ -415,6 +572,15 @@ export class BuildingBreakup {
         this.height = Math.max(1, all.max.y - this.footY);
         const small = Math.min(1, Math.max(0.4, this.height / FULL_HEIGHT));
         this.cell = HEAP_CELL * small;
+        // (few large ones would pile up too high)
+        this.sink = !wall && this.chunks.length < 40 ? 0.25 : 0.45;
+        root.userData.breakup = this;
+        // (wakes up the shafts sticking in it: StuckBoltRenderer)
+        root.userData.stuckStill = 0;
+        if (wall) {
+            this.fellWall(all.getSize(_c), rng, knock);
+            return;
+        }
         // it comes down toward its worst side
         const any = rng() * Math.PI * 2;
         const side = damageSide(this.cx, this.cz, all.getSize(_c).length() / 2) ?? { x: Math.cos(any), z: Math.sin(any) };
@@ -445,17 +611,55 @@ export class BuildingBreakup {
                 c.w.set((rng() - 0.5) * 2.4 + (dz / d) * 0.8, (rng() - 0.5) * 1.5, (rng() - 0.5) * 2.4 - (dx / d) * 0.8);
             }
         }
-        root.userData.breakup = this;
+    }
+
+    /** A wall gives way at one place and then along its line, its top falling farthest, the way the blow went. */
+    private fellWall(size: Vector3, rng: () => number, knock?: { x: number; z: number }): void {
+        const alongX = size.x > size.z;
+        const long = alongX ? size.x : size.z;
+        const blow = knock ? (alongX ? knock.z : knock.x) : 0;
+        const sign = Math.abs(blow) > 0.05 ? Math.sign(blow) : rng() < 0.5 ? -1 : 1;
+        const nx = alongX ? 0 : sign;
+        const nz = alongX ? sign : 0;
+        const breach = (rng() - 0.5) * 0.5 * long;
+        for (const c of this.chunks) {
+            const along = alongX ? c.home.x - this.cx : c.home.z - this.cz;
+            const up = Math.min(1, Math.max(0, c.home.y - worldHeightAt(c.home.x, c.home.z)) / this.height);
+            c.stump = up < 0.3 && rng() < 0.5;
+            c.release = SHUDDER * 0.5 + (0.6 * Math.abs(along - breach)) / long + 0.12 * up + rng() * 0.08;
+            if (c.stump) {
+                const lean = 0.2 + rng() * 0.6;
+                c.w.set(nz * lean, (rng() - 0.5) * 0.3, -nx * lean);
+                continue;
+            }
+            // some of the foot goes the other way
+            const way = up < 0.5 && rng() < 0.25 ? -0.7 : 1;
+            const out = (0.5 + 2.4 * up + rng() * 0.9) * way;
+            const aside = (rng() - 0.5) * 1.4;
+            c.v.set(nx * out + nz * aside, rng() * 0.8, nz * out + nx * aside);
+            const over = (0.7 + 1.8 * up) * way;
+            c.w.set(nz * over + (rng() - 0.5) * 0.9, (rng() - 0.5) * 0.9, -nx * over + (rng() - 0.5) * 0.9);
+        }
     }
 
     /** Null: nothing here breaks into pieces (then the old squash does it). */
-    static begin(root: Group, seed: number): BuildingBreakup | null {
-        if (CHUNKS[prefs().buildingDamage] === 0) return null;
+    static begin(root: Group, seed: number, knock?: { x: number; z: number }): BuildingBreakup | null {
+        const quality = prefs().buildingDamage;
+        if (CHUNKS[quality] === 0) return null;
+        const wall = wallPartsOf(root);
+        if (wall) {
+            if (WALL_CHUNKS[quality] === 0 || lyingWalls(root) >= WALL_WRECKS[quality]) return null;
+            const wrecks = makeWallWrecks(root, wall);
+            const b = new BuildingBreakup(root, [...wall.values()].flat(), wrecks.map((wreck) => ({ wreck, under: root })), seed, true, knock);
+            fallenWalls.add(b);
+            return b;
+        }
         const whole: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
         root.traverse((o) => {
             if (isWhole(o)) whole.push(o);
         });
-        return whole.length > 0 ? new BuildingBreakup(root, whole, seed) : null;
+        if (whole.length === 0) return null;
+        return new BuildingBreakup(root, whole, whole.map((m) => ({ wreck: makeWreck(m), under: m.parent! })), seed, false);
     }
 
     /** On to `t` seconds after it was razed. Returns false once everything lies still. */
@@ -498,7 +702,7 @@ export class BuildingBreakup {
         const kz = Math.floor(c.at.z / this.cell);
         const floor = worldHeightAt(c.at.x, c.at.z) + (this.heap.get(`${kx},${kz}`) ?? 0);
         // its lowest corner, sunk in a little: a ragged piece digs into the rubble
-        const under = lowest(c) * (this.chunks.length < 40 ? 0.25 : 0.45); // (few large ones would pile up too high)
+        const under = lowest(c) * this.sink;
         if (c.at.y - under > floor || c.v.y > 0) return;
         c.at.y = floor + under;
         if (!c.hit) {
@@ -518,18 +722,35 @@ export class BuildingBreakup {
             for (let iz = -1; iz <= 1; iz++) {
                 const key = `${kx + ix},${kz + iz}`;
                 const share = ix === 0 && iz === 0 ? 0.3 : ix === 0 || iz === 0 ? 0.1 : 0.04;
-                this.heap.set(key, Math.min(this.height * HEAP_MAX, (this.heap.get(key) ?? 0) + Math.min(1.1, c.size * share)));
+                this.heap.set(key, Math.min(this.height * (this.wall ? WALL_HEAP_MAX : HEAP_MAX), (this.heap.get(key) ?? 0) + Math.min(1.1, c.size * share)));
             }
         }
     }
 
-    /** the building stands again: its own meshes back, the pieces gone (geometry and material are kept for the next time) */
+    /**
+     * The piece a point of the whole building belongs to, for something that sticks there: its
+     * `bone` moves with it (world matrix), `home` is where that began.
+     */
+    pieceAt(at: Vector3): { bone: Bone; home: Vector3 } {
+        let best = this.chunks[0]!;
+        for (const c of this.chunks) if (c.seed.distanceToSquared(at) < best.seed.distanceToSquared(at)) best = c;
+        return best;
+    }
+
+    /** what it stands in, all the way up: the scene, unless it was taken away */
+    get place(): Object3D {
+        return topOf(this.root);
+    }
+
+    /** the building stands again: its own meshes back, the pieces gone (material and a building's geometry are kept for the next time) */
     dispose(): void {
         for (const w of this.wrecks) {
             w.removeFromParent();
             w.skeleton.dispose();
+            if (this.wall) w.geometry.dispose();
         }
         for (const m of this.hidden) m.visible = true;
+        fallenWalls.delete(this);
     }
 }
 
@@ -556,11 +777,29 @@ export function clearBuildingBreakup(root: Group): void {
     delete root.userData.breakup;
 }
 
+/** what walls' wrecks are compiled already */
+const wallsWarm = new WeakMap<WebGLRenderer, Set<WallKind>>();
+
 /** Split and compile ahead of time, at a battle's start: the collapse itself must not stutter. */
 export function warmBuildingBreakup(roots: Iterable<Group>, renderer: WebGLRenderer, camera: Camera, scene: Scene): void {
     const pieces = CHUNKS[prefs().buildingDamage];
     if (pieces === 0) return;
     for (const root of roots) {
+        // a wall: only its shaders (its shape is its own, and split when it falls)
+        const wall = WALL_CHUNKS[prefs().buildingDamage] > 0 ? wallPartsOf(root) : null;
+        if (wall) {
+            const done = wallsWarm.get(renderer) ?? new Set<WallKind>();
+            wallsWarm.set(renderer, done);
+            if ([...wall.keys()].every((k) => done.has(k))) continue;
+            for (const k of wall.keys()) done.add(k);
+            for (const { wreck } of makeWallWrecks(root, wall)) {
+                void renderer.compileAsync(wreck, camera, scene).finally(() => {
+                    wreck.skeleton.dispose();
+                    wreck.geometry.dispose();
+                });
+            }
+            continue;
+        }
         root.traverse((o) => {
             if (!isWhole(o) || (o.userData.breakupWarm === o.material && o.userData.breakupPieces === pieces)) return;
             o.userData.breakupWarm = o.material;

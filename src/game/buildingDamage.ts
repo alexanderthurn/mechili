@@ -15,7 +15,7 @@
 import { Vector3, Vector4, type Material, type MeshStandardMaterial } from 'three';
 import { onPrefsChange, prefs, type BuildingDamageQuality } from './prefs';
 
-/** the buildings that take holes and fall apart (model ids; walls and gates are drawn in batches and don't) */
+/** the buildings that take holes and fall apart (model ids; walls and gates only fall apart, see buildingBreakup.ts) */
 export const BREAKABLE_MODELS: ReadonlySet<string> = new Set(['stronghold', 'command-tower', 'research-center', 'tent', 'tower']);
 /** …of these, all canvas and poles: every hole goes through */
 export const THIN_MODELS: ReadonlySet<string> = new Set(['tent']);
@@ -255,7 +255,12 @@ const FRAGMENT_BACK = `
     float bdRawWood = 0.0;
 #ifdef USE_MAP
     vec3 bdOwn = texture2D(map, vMapUv).rgb;
+#ifdef BD_TIMBER
+    bdOwn *= diffuse;
+    bdRawWood = 1.0;
+#else
     bdRawWood = bdWoodOf(bdOwn);
+#endif
     bdRawColor = mix(bdRawColor, bdOwn * (0.4 + 0.5 * bhNoise(vBDAt * vec3(7.0, 1.2, 7.0))), bdRawWood);
 #endif
     bdTilt = ((vec3(bhHash(bdBlock), bhHash(bdBlock + 17.0), bhHash(bdBlock + 31.0)) - 0.5) + bdBend) * mix(0.8, 0.2, bdRawWood);
@@ -392,6 +397,8 @@ const fragmentColor = (slots: number) => `
 ${FRAGMENT_BACK.replace('BD_COLD', 'bdGlow = vec3(0.0);')}`;
 
 const attached = new WeakSet<MeshStandardMaterial>();
+/** a wall's pieces take none (the standing walls don't either) */
+const slotsOf = (m: Material) => (m.userData.noHoles ? 0 : holeSlots());
 /** the same ones, to build their shaders anew when the setting changes */
 const hooked: WeakRef<MeshStandardMaterial>[] = [];
 let shownSlots = -1;
@@ -416,7 +423,7 @@ export function attachBuildingDamage(material: MeshStandardMaterial): void {
     const prevKey = material.customProgramCacheKey;
     material.onBeforeCompile = (shader, renderer) => {
         prevCompile?.call(material, shader, renderer);
-        const slots = holeSlots();
+        const slots = slotsOf(material);
         if (slots === 0) {
             // no holes: only the pieces' broken sides
             shader.vertexShader =
@@ -427,7 +434,8 @@ export function attachBuildingDamage(material: MeshStandardMaterial): void {
                 WRECK_FRAGMENT_HEAD +
                 shader.fragmentShader
                     .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_BACK.replace('BD_COLD', '')}`)
-                    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${WRECK_NORMAL}`);
+                    // (after the normal map; the walls' own shader has replaced that include)
+                    .replace('#include <clearcoat_normal_fragment_begin>', `${WRECK_NORMAL}\n#include <clearcoat_normal_fragment_begin>`);
             return;
         }
         shader.uniforms.uBDCount = uCount;
@@ -455,7 +463,7 @@ export function attachBuildingDamage(material: MeshStandardMaterial): void {
                 .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bdGlow;');
     };
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + `|building-damage-v6:${holeSlots()}`;
+        return (prevKey ? prevKey.call(this) : '') + `|building-damage-v7:${slotsOf(material)}`;
     };
     material.needsUpdate = true;
 }

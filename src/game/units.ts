@@ -2447,7 +2447,7 @@ export class Unit {
      * The settle leans a little in a random direction (RUBBLE_TILT, render-only).
      * `crush` = Hammer of the Gods pancake (super-flat).
      */
-    markDestroyed(_knock?: { x: number; z: number }, opts?: { crush?: boolean }): void {
+    markDestroyed(knock?: { x: number; z: number }, opts?: { crush?: boolean }): void {
         this.destroyed = true;
         const instances = getUnitInstanceRenderer();
         if (opts?.crush) {
@@ -2487,7 +2487,7 @@ export class Unit {
             setCrowWingRateOnProxy(m.mesh, 0);
             instances?.setDead(m.mesh);
             const collapse = beginBuildingCollapse(m.mesh, { tipX, tipZ, sink });
-            collapse.breakup = BuildingBreakup.begin(m.mesh, this.id) ?? undefined;
+            collapse.breakup = BuildingBreakup.begin(m.mesh, this.id, knock) ?? undefined;
         }
     }
 

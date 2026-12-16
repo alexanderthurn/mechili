@@ -1,4 +1,4 @@
-import { BatchedMesh, BufferAttribute, BufferGeometry, Matrix4, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Scene } from 'three';
+import { BatchedMesh, BufferAttribute, BufferGeometry, Matrix4, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Scene, type SkinnedMesh } from 'three';
 import { BATCHED_LAYER } from './batchedLayer';
 import { attachBuildingSnow } from './buildingSnow';
 import { gateIronMaterial } from './gateBuild';
@@ -174,6 +174,8 @@ export class WallBatches {
         const home = (mesh.userData.battleOrigMat as Material | undefined) ?? mesh.material;
         if (Array.isArray(home)) return null;
         const kind: Kind | null = home.userData.wallStone ? 'stone' : home.userData.wallWood ? 'wood' : home.userData.wallIron ? 'iron' : null;
+        // a fallen wall's pieces move by bones (buildingBreakup): they draw themselves
+        if ((mesh as Partial<SkinnedMesh>).isSkinnedMesh) return null;
         // (a mirrored piece would turn inside out in the batch: it draws itself)
         if (!kind || mesh.matrixWorld.determinant() < 0) return null;
         const { slot, instance } = this.batches[kind].add(shapeOf(mesh, kind));

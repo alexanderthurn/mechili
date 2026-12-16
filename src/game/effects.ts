@@ -51,6 +51,7 @@ import {
     getUnitVisualHeight,
 } from './unitModels';
 import { BATCHED_LAYER } from './batchedLayer';
+import type { BuildingBreakup } from './buildingBreakup';
 import { groundHeightAt, waterGroundAt, worldHeightAt } from './map';
 import { ICE_TOP_Y } from './moat';
 import { THEME } from '../theme';
@@ -1558,6 +1559,8 @@ type StuckSlot = {
     last: Matrix4 | null;
     /** afloat on open water: gone at this time (performance.now ms); undefined = it stays */
     goneAt?: number;
+    /** its building fell apart: {@link attach} is the piece it sticks in */
+    broken?: BuildingBreakup;
 };
 
 /** how long an arrow floats on open water before it is gone (ms) */
@@ -2399,6 +2402,7 @@ export class StuckBoltRenderer {
                 slot.local.multiplyMatrices(this.inv, this.matrix);
                 slot.attach = attach;
                 slot.root = root;
+                slot.broken = undefined;
                 (slot.last ??= new Matrix4()).copy(attach.matrixWorld);
                 // a fresh shaft wakes its unit up, settled or not
                 root.userData.stuckStill = 0;
@@ -2462,6 +2466,15 @@ export class StuckBoltRenderer {
                 }
             }
             if (ud.stuckSkip) continue;
+            const breakup = ud.breakup as BuildingBreakup | undefined;
+            if (breakup && slot.broken !== breakup) {
+                // the building itself doesn't move, its pieces do: on with the one it sticks in
+                slot.broken = breakup;
+                slot.local.premultiply(slot.attach.matrixWorld);
+                const piece = breakup.pieceAt(this.pos.setFromMatrixPosition(slot.local));
+                slot.local.premultiply(this.inv.makeTranslation(-piece.home.x, -piece.home.y, -piece.home.z));
+                slot.attach = piece.bone;
+            }
             const world = slot.attach.matrixWorld;
             if (slot.last?.equals(world)) continue;
             (slot.last ??= new Matrix4()).copy(world);
@@ -2485,6 +2498,7 @@ export class StuckBoltRenderer {
             slot.attach = null;
             slot.root = null;
             slot.last = null;
+            slot.broken = undefined;
         }
     }
 

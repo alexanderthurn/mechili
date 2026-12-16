@@ -25,7 +25,7 @@ export type BloodFxQuality = 'off' | 'low' | 'medium' | 'high' | 'ultra';
  * Buildings (visual only; the sim's are the same on every level):
  * - off: they sink into themselves when razed
  * - low: they fall apart in a few large pieces
- * - high: blasts and flames leave holes as well, more pieces
+ * - high: blasts and flames leave holes as well, more pieces; walls and gates fall apart too
  * - ultra: more holes and pieces
  */
 export type BuildingDamageQuality = 'off' | 'low' | 'high' | 'ultra';

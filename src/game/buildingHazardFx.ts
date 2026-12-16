@@ -118,7 +118,7 @@ export class BuildingHazardFx {
         }
 
         for (const t of this.targets ?? []) {
-            if (!t.breakable || t.fallen || t.actor.alive) continue;
+            if (t.fallen || t.actor.alive) continue;
             t.fallen = true;
             holesFallen(t.actor.index);
         }
@@ -134,7 +134,7 @@ export class BuildingHazardFx {
         if (flames) {
             // molten stone drips out of what is still glowing
             for (const h of holes) {
-                if (!h.melt || h.heat < 0.4 || Math.random() > 0.3 * h.heat) continue;
+                if (!h.melt || h.fallen || h.heat < 0.4 || Math.random() > 0.3 * h.heat) continue;
                 const a = (Math.random() * 2 - 1) * h.r * 0.5;
                 this.particles.burst(h.x - h.nz * a, h.y - h.r * 0.5, h.z + h.nx * a, { count: 1, color: 0xff8a30, speed: 0.8, life: 0.7, up: 0, spread: 0.6 });
             }
@@ -142,6 +142,8 @@ export class BuildingHazardFx {
         for (const s of splats) {
             if (s.live < 0.15) continue;
             const p = s.points[Math.floor(Math.random() * s.points.length)]!;
+            // the wall it was on lies in rubble: nothing burns up there any more
+            if (this.targets?.some((t) => t.fallen && t.box.containsPoint(_hit.set(p.x, p.y, p.z)))) continue;
             if (s.kind === 'fire' && flames) {
                 if (Math.random() > FLAME_CHANCE * s.live) continue;
                 this.fireFx.wallFlame(p.x + p.nx * 0.15, p.y + p.ny * 0.1, p.z + p.nz * 0.15, p.nx, p.nz, s.live);
