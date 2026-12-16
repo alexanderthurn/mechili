@@ -154,7 +154,12 @@
     "startMoney": "Startförråd",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "engångsförråd vid matchstart för båda lagen",
-    "hordeGrows": "en våg varje runda — det horden köper stannar, så den växer hela tiden"
+    "hordeGrows": "en våg varje runda — det horden köper stannar, så den växer hela tiden",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "båda sidor börjar med dessa HP (befälhavarkortets HP räknas inte)",
+    "flatIncome": "Fast inkomst",
+    "flatIncomeValue": "+{{amount}}/runda",
+    "flatIncomeNote": "läggs på varje rundas inkomst, påverkas inte av försörjningsfaktorn"
   },
   "mpHintSteam": "Endast Steam-lobbyer. Kräver att Steam körs vid lansering.",
   "mpHintMatchmaking": "Onlinerum via PeerJS + serverlista. Kräver internet.",
@@ -209,7 +214,8 @@
     "pause": "Pausmeny. I bioläge återställs först HUD:n.",
     "chat": "Skicka chatt",
     "fullscreen": "Helskärm (skrivbordsapp)",
-    "zoom": "Zooma in / ut mot pekaren"
+    "zoom": "Zooma in / ut mot pekaren",
+    "sellNew": "Sälj det du köpte den här rundan"
   },
   "controlsGamepad": {
     "head": "Gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Flytta ett Pack",
   "packPickupMode": {
     "fast": "Snabb (ett klick)",
-    "classic": "Klassisk (dubbelklick)"
+    "classic": "Klassisk (dubbelklick)",
+    "mixed": "Enheter med ett klick, byggnader med dubbelklick"
   }
 }

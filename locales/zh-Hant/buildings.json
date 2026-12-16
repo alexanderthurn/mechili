@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "向盟友送補給",
     "description": "贈予盟友 100 補給——於下一回合開始時送達。僅雙人模式。"
+  },
+  "rune_works": {
+    "name": "熔爐",
+    "description": "每回合免費製造一個你選擇的基礎符文。最多 {{slots}} 個欄位，每個一枚；第一個從開局即擁有，其餘售價為 {{costs}}。"
   }
 }

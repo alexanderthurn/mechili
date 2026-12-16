@@ -97,7 +97,7 @@
     "select": "Choose a {{commander}}"
   },
   "runes": {
-    "sub": "Fused onto a pack for good, lifting every mech in it {{sep}} most packs hold {{packLimit}}, the ballista {{ballistaLimit}}. Base runes are bought in the shop; mixed runes are forged from them; advanced specials are drafted from round cards only.",
+    "sub": "Fused onto a pack for good, lifting every mech in it {{sep}} most packs hold {{packLimit}}, the ballista {{ballistaLimit}}. The four base runes are forged at the Stronghold every round; the special ones come from round cards only.",
     "select": "Choose a {{item}}",
     "base": "Base",
     "mixed": "Mixed",

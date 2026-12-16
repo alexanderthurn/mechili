@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Skicka förnödenheter till allierad",
     "description": "Ge 100 förnödenheter till din allierade — anländer i början av nästa runda. Endast Duo-lägen."
+  },
+  "rune_works": {
+    "name": "Smedja",
+    "description": "Tillverkar gratis en valfri basruna varje runda. Upp till {{slots}} platser med en runa var; den första är din från början, de andra kostar {{costs}}."
   }
 }

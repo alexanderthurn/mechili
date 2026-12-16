@@ -97,7 +97,7 @@
     "select": "Wähle einen {{commander}}"
   },
   "runes": {
-    "sub": "Fest mit einem Pack verbunden, stärkt es jeden Mech darin {{sep}}. Die meisten Packs enthalten {{packLimit}}, die Balliste {{ballistaLimit}}. Die vier Basisrunen werden im Shop gekauft; die stärkeren kommen nur von Rundenkarten und werden nie verkauft.",
+    "sub": "Fest mit einem Pack verbunden, stärkt es jeden Mech darin {{sep}}. Die meisten Packs enthalten {{packLimit}}, die Balliste {{ballistaLimit}}. Die vier Basisrunen werden jede Runde in der Hochburg geschmiedet; die besonderen kommen nur von Rundenkarten.",
     "select": "Wähle eine {{item}}",
     "base": "Basis",
     "advanced": "Erweitert",

@@ -6,7 +6,7 @@
  * Hooked in by attachBuildingSnow, so every building material that takes snow takes this too
  * (a leaf module: imports only other leaves).
  */
-import { Vector4, type MeshStandardMaterial } from 'three';
+import { Vector3, Vector4, type MeshStandardMaterial } from 'three';
 import { FIRE_PATCH_TEX_GLSL, firePatchesGlsl, firePatchTexUniform, firePatchUltraUniform } from './firePatchGlsl';
 import { FROST_SUN_GLSL, frostSunUniform } from './frostSun';
 
@@ -49,6 +49,12 @@ let clock = 0;
 
 const uCount = { value: 0 };
 const uTime = { value: 0 };
+/** the box round all spots, as far as they can reach: walls outside it skip them */
+const uMin = { value: new Vector3() };
+const uMax = { value: new Vector3() };
+/** a spot's ragged rim reaches this far past its radius, and this far up or down (running acid, licking flames) */
+const REACH = 1.4;
+const REACH_Y = REACH / 0.3;
 const uPos = { value: Array.from({ length: MAX_SPLATS }, () => new Vector4()) };
 /** kind, live, mark, seed */
 const uData = { value: Array.from({ length: MAX_SPLATS }, () => new Vector4()) };
@@ -99,6 +105,8 @@ export function updateBuildingSplats(dt: number): readonly BuildingSplat[] {
     clock += dt;
     uTime.value = clock;
     let n = 0;
+    const lo = uMin.value.setScalar(Infinity);
+    const hi = uMax.value.setScalar(-Infinity);
     for (const s of splats) {
         const k = KINDS[s.kind];
         s.live = Math.min(1, Math.max(0, 1 - (clock - s.last - k.hold) / k.fade));
@@ -107,6 +115,8 @@ export function updateBuildingSplats(dt: number): readonly BuildingSplat[] {
         uPos.value[n]!.set(s.x, s.y, s.z, s.r * (0.35 + 0.65 * grown * (2 - grown)));
         uData.value[n]!.set(k.id, s.live, s.kind === 'heat' ? s.live * 0.4 : k.mark, s.seed);
         splats[n++] = s;
+        lo.set(Math.min(lo.x, s.x - s.r * REACH), Math.min(lo.y, s.y - s.r * REACH_Y), Math.min(lo.z, s.z - s.r * REACH));
+        hi.set(Math.max(hi.x, s.x + s.r * REACH), Math.max(hi.y, s.y + s.r * REACH_Y), Math.max(hi.z, s.z + s.r * REACH));
     }
     splats.length = n;
     uCount.value = n;
@@ -126,6 +136,8 @@ uniform float uFrostSun;
 ${FIRE_PATCH_TEX_GLSL}
 uniform int uBHCount;
 uniform float uBHTime;
+uniform vec3 uBHMin;
+uniform vec3 uBHMax;
 uniform vec4 uBHPos[${MAX_SPLATS}];
 uniform vec4 uBHData[${MAX_SPLATS}];
 varying vec3 vBHPos;
@@ -145,9 +157,9 @@ const FRAGMENT_COLOR = `
   float bhWet = 0.0;
   float bhIce = 0.0;
   vec3 bhGlow = vec3(0.0);
-  if (uBHCount > 0) {
-    // the way this surface faces, for laying the flat fire pattern on it
-    vec3 bhN = abs(cross(dFdx(vBHPos), dFdy(vBHPos)));
+  // the way this surface faces, for laying the flat fire pattern on it
+  vec3 bhN = abs(cross(dFdx(vBHPos), dFdy(vBHPos)));
+  if (uBHCount > 0 && all(greaterThan(vBHPos, uBHMin)) && all(lessThan(vBHPos, uBHMax))) {
     vec2 bhAt = bhN.y >= max(bhN.x, bhN.z) ? vBHPos.xz : bhN.x > bhN.z ? vBHPos.zy : vBHPos.xy;
     float bhEdge = bhNoise(vBHPos * 0.9) * 0.6 + bhNoise(vBHPos * 2.4) * 0.4 - 0.5;
     // the same from top to bottom: where acid runs down and flames lick up
@@ -157,8 +169,9 @@ const FRAGMENT_COLOR = `
     for (int i = 0; i < ${MAX_SPLATS}; i++) {
       if (i >= uBHCount) break;
       vec4 p = uBHPos[i];
-      vec4 s = uBHData[i];
       vec3 d = vBHPos - p.xyz;
+      if (dot(d.xz, d.xz) > p.w * p.w * ${(REACH * REACH).toFixed(2)}) continue;
+      vec4 s = uBHData[i];
       if (s.x < 0.5) d.y *= d.y < 0.0 ? mix(1.0, 0.3, bhRun) : 1.15;
       else if (s.x < 1.5) d.y *= d.y > 0.0 ? mix(0.95, 0.4, bhRun) : 1.1;
       float m = 1.0 - smoothstep(0.55, 1.0, length(d) / p.w + bhEdge * 0.75);
@@ -218,6 +231,8 @@ export function attachBuildingHazard(material: MeshStandardMaterial): void {
         prevCompile?.call(material, shader, renderer);
         shader.uniforms.uBHCount = uCount;
         shader.uniforms.uBHTime = uTime;
+        shader.uniforms.uBHMin = uMin;
+        shader.uniforms.uBHMax = uMax;
         shader.uniforms.uBHPos = uPos;
         shader.uniforms.uBHData = uData;
         shader.uniforms.uFrostSun = frostSunUniform;
@@ -247,7 +262,7 @@ vBHPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
                 .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += bhGlow;');
     };
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + '|building-hazard-v3';
+        return (prevKey ? prevKey.call(this) : '') + '|building-hazard-v4';
     };
     material.needsUpdate = true;
 }

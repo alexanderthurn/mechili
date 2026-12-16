@@ -97,7 +97,7 @@
     "select": "Escolha um {{commander}}"
   },
   "runes": {
-    "sub": "Fundida a um Pack para sempre, elevando todos os mechs nele contidos {{sep}} a maioria dos Packs comporta {{packLimit}}, a balista {{ballistaLimit}}. As quatro runas básicas são sorteadas de cartas redondas ou compradas na loja; as mais fortes são forjadas a partir delas na Fortaleza e nunca são vendidas.",
+    "sub": "Fundida a um Pack para sempre, elevando todos os mechs nele contidos {{sep}} a maioria dos Packs comporta {{packLimit}}, a balista {{ballistaLimit}}. As quatro runas básicas são forjadas em cada ronda na Fortaleza; as especiais só vêm das cartas de ronda.",
     "select": "Escolha um {{item}}",
     "base": "Base",
     "advanced": "Avançado",

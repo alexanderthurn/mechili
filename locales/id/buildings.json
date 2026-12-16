@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Kirim pasokan ke sekutu",
     "description": "Berikan 100 suplai kepada sekutu Anda — akan tiba di awal ronde berikutnya. Hanya untuk mode Duo."
+  },
+  "rune_works": {
+    "name": "Tempat tempa",
+    "description": "Membuat satu rune dasar pilihanmu setiap ronde, gratis. Hingga {{slots}} slot, satu rune per slot; yang pertama milikmu sejak awal, sisanya seharga {{costs}}."
   }
 }

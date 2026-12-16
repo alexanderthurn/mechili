@@ -97,7 +97,7 @@
     "select": "Wybierz {{commander}}"
   },
   "runes": {
-    "sub": "Połączone z Packem na dobre, podnosząc każdego mecha w nim zawartego – {{sep}}, większość Packów ma {{packLimit}}, a balistę {{ballistaLimit}}. Cztery podstawowe runy są dobierane z kart rund lub kupowane w sklepie; silniejsze runy są z nich wykuwane w Twierdzy i nigdy nie są sprzedawane.",
+    "sub": "Połączone z Packem na dobre, podnosząc każdego mecha w nim zawartego – {{sep}}, większość Packów ma {{packLimit}}, a balistę {{ballistaLimit}}. Cztery podstawowe runy są co rundę wykuwane w Twierdzy; specjalne pochodzą tylko z kart rund.",
     "select": "Wybierz {{item}}",
     "base": "Podstawowa",
     "advanced": "Zaawansowany",

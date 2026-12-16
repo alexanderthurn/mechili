@@ -154,7 +154,12 @@
     "startMoney": "Provizii inițiale",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "provizii unice la începutul meciului pentru ambele echipe",
-    "hordeGrows": "un val în fiecare rundă — ce cumpără hoarda rămâne, așa că tot crește"
+    "hordeGrows": "un val în fiecare rundă — ce cumpără hoarda rămâne, așa că tot crește",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "ambele tabere încep cu aceste PV (cele de pe cartea de comandant sunt ignorate)",
+    "flatIncome": "Venit fix",
+    "flatIncomeValue": "+{{amount}}/rundă",
+    "flatIncomeNote": "se adaugă la venitul fiecărei runde, fără a fi modificat de factorul de aprovizionare"
   },
   "mpHintSteam": "Doar pentru lobby-urile Steam. Necesită ca Steam să ruleze la lansare.",
   "mpHintMatchmaking": "Camere online prin PeerJS + listă de servere. Necesită internet.",
@@ -209,7 +214,8 @@
     "pause": "Meniu de pauză. În modul cinema, mai întâi restaurează HUD-ul.",
     "chat": "Trimite chat",
     "fullscreen": "Ecran complet (aplicație desktop)",
-    "zoom": "Mărește / micșorează spre cursor"
+    "zoom": "Mărește / micșorează spre cursor",
+    "sellNew": "Vinde ce ai cumpărat în această rundă"
   },
   "controlsGamepad": {
     "head": "Gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Mută un Pack",
   "packPickupMode": {
     "fast": "Rapid (un clic)",
-    "classic": "Clasic (dublu clic)"
+    "classic": "Clasic (dublu clic)",
+    "mixed": "Unități cu un clic, clădiri cu dublu clic"
   }
 }

@@ -62,6 +62,8 @@ export interface CapturedScene {
     scene: ScenarioDef['scene'];
     units: Unit[];
     buildings: Unit[];
+    /** the editor: the runes in the bag of the side being built (read by Game, not from the board) */
+    bagRunes?: string[];
 }
 
 /** a grid anchor for a gridless pack (horde), from its world position */

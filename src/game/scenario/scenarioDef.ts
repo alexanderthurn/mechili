@@ -62,6 +62,15 @@ export interface SceneInventory {
     runes: string[];
 }
 
+/** what a side has bought in its base buildings at the start, for the rest of the match (omitted = nothing) */
+export interface SceneUpgrades {
+    /** the Stronghold's forge: the rune each of its slots makes, one entry per slot it owns */
+    forge?: string[];
+    /** tiers of the army-wide damage / HP boost */
+    attackBoost?: number;
+    hpBoost?: number;
+}
+
 /**
  * A base building at its anchor: omitted = normal level 1; `false` = not on the
  * board. `garrison` = manned posts for a type with a `garrison` attribute.
@@ -144,6 +153,8 @@ export interface ScenarioDef {
         buildings: { player: SceneBuildings; enemy: SceneBuildings };
         /** spells and runes each side starts with in its bag (omit = none) */
         inventory?: { player: SceneInventory; enemy: SceneInventory };
+        /** forge slots and army boosts each side starts with (omit = none bought) */
+        upgrades?: { player: SceneUpgrades; enemy: SceneUpgrades };
         /** spells and tactics placed on the board at the start (omit = none) */
         placements?: ScenePlacement[];
     };

@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Stuur voorraden naar bondgenoot",
     "description": "Geef 100 voorraad aan je bondgenoot — komt aan bij de start van de volgende ronde. Alleen duomodi."
+  },
+  "rune_works": {
+    "name": "Smederij",
+    "description": "Maakt elke ronde gratis een basisrune naar keuze. Tot {{slots}} plekken met elk één rune; de eerste is vanaf het begin van jou, de andere kosten {{costs}}."
   }
 }

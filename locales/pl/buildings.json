@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Wyślij zaopatrzenie do sojusznika",
     "description": "Podaruj sojusznikowi 100 zapasów — otrzyma je na początku następnej rundy. Tylko tryby duo."
+  },
+  "rune_works": {
+    "name": "Kuźnia",
+    "description": "Co rundę tworzy za darmo wybraną runę podstawową. Do {{slots}} miejsc, po jednej runie; pierwsze masz od początku, pozostałe kosztują {{costs}}."
   }
 }

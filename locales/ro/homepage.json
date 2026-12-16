@@ -97,7 +97,7 @@
     "select": "Alege un {{commander}}"
   },
   "runes": {
-    "sub": "Fuzionate definitiv pe un Pack, ridicând fiecare robot din el {{sep}}, majoritatea Pack-urilor conțin {{packLimit}}, balista {{ballistaLimit}}. Cele patru rune de bază sunt extrase din cărți rotunde sau cumpărate din magazin; cele mai puternice sunt făurite din ele la Fortăreață și nu sunt niciodată vândute.",
+    "sub": "Fuzionate definitiv pe un Pack, ridicând fiecare robot din el {{sep}}, majoritatea Pack-urilor conțin {{packLimit}}, balista {{ballistaLimit}}. Cele patru rune de bază sunt forjate în fiecare rundă la Bastion; cele speciale vin doar din cărțile de rundă.",
     "select": "Alege un {{item}}",
     "base": "Baza",
     "advanced": "Avansat",

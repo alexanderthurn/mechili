@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Invia rifornimenti all'alleato",
     "description": "Regala 100 scorte al tuo alleato — arrivano all'inizio del round successivo. Solo modalità duo."
+  },
+  "rune_works": {
+    "name": "Fucina",
+    "description": "Produce gratis una runa base a tua scelta a ogni round. Fino a {{slots}} slot, una runa ciascuno; il primo è tuo dall’inizio, gli altri costano {{costs}}."
   }
 }

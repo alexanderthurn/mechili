@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Envoyer des approvisionnements à l'allié",
     "description": "Offre 100 de ravitaillement à ton allié — arrive au début du prochain tour. Modes duo uniquement."
+  },
+  "rune_works": {
+    "name": "Forge",
+    "description": "Fabrique gratuitement une rune de base de votre choix à chaque manche. Jusqu’à {{slots}} emplacements d’une rune ; le premier est à vous dès le début, les autres coûtent {{costs}}."
   }
 }

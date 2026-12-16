@@ -154,7 +154,12 @@
     "startMoney": "Startvoorraad",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "eenmalige voorraad bij aanvang van de match voor beide teams",
-    "hordeGrows": "elke ronde een golf — wat de horde koopt blijft, dus ze blijft groeien"
+    "hordeGrows": "elke ronde een golf — wat de horde koopt blijft, dus ze blijft groeien",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "beide kanten beginnen met deze HP (de HP van de commandantkaart telt niet)",
+    "flatIncome": "Vast inkomen",
+    "flatIncomeValue": "+{{amount}}/ronde",
+    "flatIncomeNote": "boven op het inkomen van elke ronde, niet beïnvloed door de voorraadfactor"
   },
   "mpHintSteam": "Alleen beschikbaar in Steam-lobby's. Steam moet bij het opstarten actief zijn.",
   "mpHintMatchmaking": "Online chatrooms via PeerJS + serverlijst. Internetverbinding vereist.",
@@ -209,7 +214,8 @@
     "pause": "Pauzemenu. In de bioscoopmodus wordt eerst de HUD hersteld.",
     "chat": "Chat verzenden",
     "fullscreen": "Volledig scherm (desktop-app)",
-    "zoom": "In- / uitzoomen naar de aanwijzer"
+    "zoom": "In- / uitzoomen naar de aanwijzer",
+    "sellNew": "Verkopen wat je deze ronde kocht"
   },
   "controlsGamepad": {
     "head": "Gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Een Pack verplaatsen",
   "packPickupMode": {
     "fast": "Snel (één klik)",
-    "classic": "Klassiek (dubbelklik)"
+    "classic": "Klassiek (dubbelklik)",
+    "mixed": "Eenheden met één klik, gebouwen met dubbelklik"
   }
 }

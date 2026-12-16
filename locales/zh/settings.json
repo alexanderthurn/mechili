@@ -154,7 +154,12 @@
     "startMoney": "初始补给",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "开局时给双方各一次性发放的补给",
-    "hordeGrows": "每回合一波 — 兽群买下的会留下，所以不断壮大"
+    "hordeGrows": "每回合一波 — 兽群买下的会留下，所以不断壮大",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "双方均以此生命值开始（忽略指挥官卡的生命值）",
+    "flatIncome": "固定收入",
+    "flatIncomeValue": "+{{amount}}/回合",
+    "flatIncomeNote": "在每回合收入之外额外获得，不受补给系数影响"
   },
   "mpHintSteam": "仅使用 Steam 大厅。启动时需要 Steam 正在运行。",
   "mpHintMatchmaking": "通过 PeerJS 与服务器列表进行在线联机。需要联网。",
@@ -209,7 +214,8 @@
     "pause": "暂停菜单。在影院模式下会先恢复 HUD。",
     "chat": "发送聊天",
     "fullscreen": "全屏（桌面版）",
-    "zoom": "朝指针方向放大 / 缩小"
+    "zoom": "朝指针方向放大 / 缩小",
+    "sellNew": "出售本回合购买的物品"
   },
   "controlsGamepad": {
     "head": "手柄",
@@ -332,6 +338,7 @@
   "packPickup": "移动编队",
   "packPickupMode": {
     "fast": "快速（单击）",
-    "classic": "经典（双击）"
+    "classic": "经典（双击）",
+    "mixed": "单位单击，建筑双击"
   }
 }

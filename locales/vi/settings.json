@@ -154,7 +154,12 @@
     "startMoney": "Tiếp tế ban đầu",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "tiếp tế một lần khi trận đấu bắt đầu cho cả hai đội",
-    "hordeGrows": "mỗi vòng một đợt — những gì bầy mua sẽ ở lại, nên nó không ngừng lớn"
+    "hordeGrows": "mỗi vòng một đợt — những gì bầy mua sẽ ở lại, nên nó không ngừng lớn",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "cả hai bên bắt đầu với lượng HP này (bỏ qua HP của thẻ chỉ huy)",
+    "flatIncome": "Thu nhập cố định",
+    "flatIncomeValue": "+{{amount}}/vòng",
+    "flatIncomeNote": "cộng thêm vào thu nhập mỗi vòng, không chịu ảnh hưởng của hệ số tiếp tế"
   },
   "mpHintSteam": "Chỉ có thể sử dụng sảnh chờ Steam. Cần Steam đang chạy khi khởi động.",
   "mpHintMatchmaking": "Phòng chat trực tuyến qua PeerJS + danh sách máy chủ. Cần có kết nối internet.",
@@ -209,7 +214,8 @@
     "pause": "Menu tạm dừng. Ở chế độ điện ảnh, thao tác này trước tiên khôi phục giao diện HUD.",
     "chat": "Gửi tin nhắn",
     "fullscreen": "Chế độ toàn màn hình (ứng dụng máy tính)",
-    "zoom": "Phóng to / thu nhỏ về phía con trỏ"
+    "zoom": "Phóng to / thu nhỏ về phía con trỏ",
+    "sellNew": "Bán những gì đã mua trong vòng này"
   },
   "controlsGamepad": {
     "head": "Tay cầm chơi game",
@@ -332,6 +338,7 @@
   "packPickup": "Di chuyển Pack",
   "packPickupMode": {
     "fast": "Nhanh (một cú nhấp)",
-    "classic": "Cổ điển (nhấp đúp)"
+    "classic": "Cổ điển (nhấp đúp)",
+    "mixed": "Đơn vị nhấp một lần, công trình nhấp đúp"
   }
 }

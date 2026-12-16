@@ -394,7 +394,8 @@ function runeCard(rune: HomepageRune, isFirst: boolean): string {
         rune.kind === 'base' ? '' : rune.kind === 'mixed' ? ' mixed' : ' forged';
     let costHtml = '';
     if (rune.kind === 'base') {
-        costHtml = `<div class="mh-tactic-cost" title="${esc(t('homepage:runes.shopTitle'))}" aria-label="${esc(t('homepage:runes.shopLabel'))}">${DEFAULT_SETTINGS.deploy.baseRuneCost}</div>`;
+        // (made in the Stronghold's forge for free; the shop sells none for now)
+        costHtml = `<p class="mh-tactic-meta">${esc(t('homepage:runes.mixForgeTitle', { defaultValue: 'Forged at the Stronghold' }))}</p>`;
     } else if (rune.kind === 'mixed') {
         const ings = (rune.mixElements ?? [])
             .map((el) => BASE_TYPES.rune(el)?.icon)

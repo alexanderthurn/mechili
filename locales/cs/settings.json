@@ -154,7 +154,12 @@
     "startMoney": "Počáteční zásoby",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "jednorázové zásoby na začátku zápasu pro oba týmy",
-    "hordeGrows": "vlna každé kolo — co horda koupí, zůstává, takže stále roste"
+    "hordeGrows": "vlna každé kolo — co horda koupí, zůstává, takže stále roste",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "obě strany začínají s těmito HP (HP z karty velitele se nepočítají)",
+    "flatIncome": "Pevný příjem",
+    "flatIncomeValue": "+{{amount}}/kolo",
+    "flatIncomeNote": "přičítá se k příjmu každého kola, násobič zásob ho neovlivňuje"
   },
   "mpHintSteam": "Pouze ve Steam lobby. Vyžaduje spuštění Steamu při spuštění.",
   "mpHintMatchmaking": "Online místnosti přes PeerJS + seznam serverů. Vyžaduje internet.",
@@ -209,7 +214,8 @@
     "pause": "Nabídka pozastavení. V režimu kina nejprve obnoví HUD.",
     "chat": "Odeslat chat",
     "fullscreen": "Celá obrazovka (aplikace pro stolní počítače)",
-    "zoom": "Přiblížit / oddálit k ukazateli"
+    "zoom": "Přiblížit / oddálit k ukazateli",
+    "sellNew": "Prodat, co jste v tomto kole koupili"
   },
   "controlsGamepad": {
     "head": "Gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Přesunout Pack",
   "packPickupMode": {
     "fast": "Rychle (jedno kliknutí)",
-    "classic": "Klasicky (dvojklik)"
+    "classic": "Klasicky (dvojklik)",
+    "mixed": "Jednotky jedním kliknutím, budovy dvojklikem"
   }
 }

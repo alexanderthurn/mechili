@@ -3915,14 +3915,13 @@ export class PlacementController {
         if (type.boat) {
             if (!this.inWater(cell) && !this.inAnyMoat(cell)) return false;
         } else if ((type.wall || !type.extra) && (this.inWater(cell) || this.inAnyMoat(cell))) return false;
-        const key = cellKey(cell);
-        const holder = this.occupied.get(key);
+        const holder = this.occupied.get(cellKey(cell));
         const mine = holder === undefined || holder === self || group.includes(holder);
         if (type.wall) return mine || !!holder!.type.structure;
-        if (isTower(type)) return mine && !this.extraCellKeys((t) => !t.wall, self, group).has(key);
+        if (isTower(type)) return mine && !this.extraOn(cell, (t) => !t.wall, self, group);
         if (!type.extra && !mine) return false;
-        if (this.extraCellKeys(isTower, self, group).has(key)) return false;
-        return !!type.extra || !!type.structure || !this.extraCellKeys((t) => !!t.wall, self, group).has(key);
+        if (this.extraOn(cell, isTower, self, group)) return false;
+        return !!type.extra || !!type.structure || !this.extraOn(cell, (t) => !!t.wall, self, group);
     }
 
     /**
@@ -4041,6 +4040,19 @@ export class PlacementController {
             for (const c of this.coveredCells(this.footprintOf(u.type, u.rotated), u.cell) ?? []) keys.add(cellKey(c));
         }
         return keys;
+    }
+
+    /** one of these board extras covers the tile — without listing all of them: the AI asks for thousands of tiles */
+    private extraOn(cell: Cell, which: (type: UnitType) => boolean, self: Unit | null, group: readonly Unit[]): boolean {
+        for (const u of this.units) {
+            if (!u.type.extra || !which(u.type) || u.destroyed || u === self) continue;
+            const { cols, rows } = u.type.footprint;
+            const w = u.rotated ? rows : cols;
+            const h = u.rotated ? cols : rows;
+            if (cell.col < u.cell.col || cell.row < u.cell.row || cell.col >= u.cell.col + w || cell.row >= u.cell.row + h) continue;
+            if (!group.includes(u)) return true;
+        }
+        return false;
     }
 
     private toLocal(e: PointerEvent): { x: number; y: number } {

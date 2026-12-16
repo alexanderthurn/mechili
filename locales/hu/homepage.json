@@ -97,7 +97,7 @@
     "select": "Válassz egy {{commander}}-t"
   },
   "runes": {
-    "sub": "Végleg egy Packra olvasztva, minden benne lévő mech-et felemelve {{sep}}, a legtöbb Pack {{packLimit}}-et, a ballistát {{ballistaLimit}}-t tartalmaz. A négy alaprúnát kerek kártyákból lehet húzni, vagy a boltban megvásárolni; az erősebbeket az Erődben kovácsolják belőlük, és soha nem adják el.",
+    "sub": "Végleg egy Packra olvasztva, minden benne lévő mech-et felemelve {{sep}}, a legtöbb Pack {{packLimit}}-et, a ballistát {{ballistaLimit}}-t tartalmaz. A négy alaprúnát minden körben az Erődben kovácsolják; a különlegesek csak körkártyákból származnak.",
     "select": "Válassz egy {{item}}-t",
     "base": "Bázis",
     "advanced": "Fejlett",

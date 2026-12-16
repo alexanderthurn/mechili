@@ -154,7 +154,12 @@
     "startMoney": "Zapasy początkowe",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "jednorazowe zapasy na starcie meczu dla obu drużyn",
-    "hordeGrows": "fala co rundę — to, co kupi horda, zostaje, więc ciągle rośnie"
+    "hordeGrows": "fala co rundę — to, co kupi horda, zostaje, więc ciągle rośnie",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "obie strony zaczynają z tą liczbą PŻ (PŻ z karty dowódcy są pomijane)",
+    "flatIncome": "Stały dochód",
+    "flatIncomeValue": "+{{amount}}/runda",
+    "flatIncomeNote": "dodawany do dochodu z każdej rundy, mnożnik zaopatrzenia na niego nie wpływa"
   },
   "mpHintSteam": "Tylko w lobby Steam. Wymaga uruchomienia Steama w momencie premiery.",
   "mpHintMatchmaking": "Pokoje online przez PeerJS + lista serwerów. Wymagany internet.",
@@ -209,7 +214,8 @@
     "pause": "Menu pauzy. W trybie kinowym najpierw przywraca HUD.",
     "chat": "Wyślij czat",
     "fullscreen": "Pełny ekran (aplikacja komputerowa)",
-    "zoom": "Przybliż / oddal w stronę kursora"
+    "zoom": "Przybliż / oddal w stronę kursora",
+    "sellNew": "Sprzedaj to, co kupiono w tej rundzie"
   },
   "controlsGamepad": {
     "head": "Gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Przenieś Pack",
   "packPickupMode": {
     "fast": "Szybko (jedno kliknięcie)",
-    "classic": "Klasycznie (dwuklik)"
+    "classic": "Klasycznie (dwuklik)",
+    "mixed": "Jednostki jednym kliknięciem, budynki podwójnym"
   }
 }

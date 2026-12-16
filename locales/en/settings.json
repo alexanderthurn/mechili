@@ -154,7 +154,12 @@
     "tier": "Tier {{n}}",
     "tierValue": "{{cost}} supply → +{{attack}} damage, +{{hp}} hp",
     "tierNote": "Vanguard — totals, not stacked on top of the previous tier",
-    "hordeGrows": "a wave every round — what the horde buys stays, so it keeps growing"
+    "hordeGrows": "a wave every round — what the horde buys stays, so it keeps growing",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "both sides start at this HP (commander card HP ignored)",
+    "flatIncome": "Flat income",
+    "flatIncomeValue": "+{{amount}}/round",
+    "flatIncomeNote": "on top of every round’s income, not scaled by the supply factor"
   },
   "mpHintSteam": "Steam lobbies only. Needs Steam running at launch.",
   "mpHintMatchmaking": "Online rooms via PeerJS + server list. Needs internet.",

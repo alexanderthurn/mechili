@@ -97,7 +97,7 @@
     "select": "Vælg en {{commander}}"
   },
   "runes": {
-    "sub": "Smeltet sammen med en pakke for altid, løfter hver eneste mech i den {{sep}} de fleste pakker indeholder {{packLimit}}, ballistaen {{ballistaLimit}}. De fire basisruner er udarbejdet fra runde kort eller købt i butikken; de stærkere er smedet fra dem i Fæstningen og sælges aldrig.",
+    "sub": "Smeltet sammen med en pakke for altid, løfter hver eneste mech i den {{sep}} de fleste pakker indeholder {{packLimit}}, ballistaen {{ballistaLimit}}. De fire basisruner smedes hver runde i Fæstningen; de særlige kommer kun fra rundekort.",
     "select": "Vælg en {{item}}",
     "base": "Grundlag",
     "advanced": "Fremskreden",

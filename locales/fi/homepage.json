@@ -97,7 +97,7 @@
     "select": "Valitse {{commander}}"
   },
   "runes": {
-    "sub": "Yhdistetty pysyvästi pakettiin, nostaen jokaisen siinä olevan mekan {{sep}}. Useimmissa pakeissa on {{packLimit}}, ballista {{ballistaLimit}}. Neljä perusriimua laaditaan pyöreistä korteista tai ostetaan kaupasta; vahvemmat taotaan niistä linnoituksessa, eikä niitä koskaan myydä.",
+    "sub": "Yhdistetty pysyvästi pakettiin, nostaen jokaisen siinä olevan mekan {{sep}}. Useimmissa pakeissa on {{packLimit}}, ballista {{ballistaLimit}}. Neljä perusriimua taotaan joka kierros Linnakkeessa; erikoisriimut tulevat vain kierroskorteista.",
     "select": "Valitse {{item}}",
     "base": "Pohja",
     "advanced": "Edistynyt",

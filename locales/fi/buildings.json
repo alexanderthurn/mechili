@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Lähetä tarvikkeita liittolaiselle",
     "description": "Lahjoita 100 tarviketta liittolaisellesi – saapuu seuraavan kierroksen alussa. Vain kaksinpelimuodoissa."
+  },
+  "rune_works": {
+    "name": "Ahjo",
+    "description": "Valmistaa joka kierros ilmaiseksi valitsemasi perusriimun. Enintään {{slots}} paikkaa, yksi riimu kussakin; ensimmäinen on sinun alusta asti, muut maksavat {{costs}}."
   }
 }

@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Enviar suprimentos para o aliado",
     "description": "Dê 100 de suprimentos ao seu aliado — chegam no início da próxima rodada. Somente modos duo."
+  },
+  "rune_works": {
+    "name": "Forja",
+    "description": "Produz grátis uma runa básica à tua escolha em cada ronda. Até {{slots}} espaços, uma runa em cada; o primeiro é teu desde o início, os outros custam {{costs}}."
   }
 }

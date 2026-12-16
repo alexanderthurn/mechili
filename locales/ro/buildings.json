@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Trimite provizii aliatului",
     "description": "Oferă 100 de provizii aliatului tău — ajung la începutul rundei următoare. Doar în modurile Duo."
+  },
+  "rune_works": {
+    "name": "Forja",
+    "description": "Face gratuit o rună de bază la alegere în fiecare rundă. Până la {{slots}} locuri, câte o rună fiecare; primul este al tău de la început, celelalte costă {{costs}}."
   }
 }

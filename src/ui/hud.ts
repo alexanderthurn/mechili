@@ -1758,7 +1758,7 @@ export class Hud {
             if (levelAll) {
                 this.touchLevelAllBtn.innerHTML =
                     `${iconHtml('ability-level-type', 'pb-ico mask-ico')}` +
-                    `<span class="pb-label">All ×${levelAll.count} ${moneyHtml(levelAll.cost)}</span>`;
+                    `<span class="pb-label">×${levelAll.count} ${moneyHtml(levelAll.cost)}</span>`;
                 this.touchLevelAllBtn.classList.toggle('disabled', !levelAll.affordable);
             }
             this.touchSellNewBtn.style.display = opts.sellNew != null ? 'flex' : 'none';
@@ -2321,7 +2321,7 @@ export class Hud {
                           defaultValue:
                               `Press and drag onto a pack (or click to pick up, then click a pack). ` +
                               `Free ${DISPLAY.item} slot required.`,
-                      }) + (next ? `\n${t('hud:invRuneFuse', { defaultValue: 'Drag it onto a rune of the same kind to fuse them: their levels add up.' })}\n${t('hud:invRuneRises', { next: itemDescription(next.id, next.description, next.mods), defaultValue: 'Kept in the bag, next round: {{next}}' })}` : '');
+                      }) + (next ? `\n${t('hud:invRuneFuse', { defaultValue: 'Drag it onto a rune of the same kind, or pick one and then the other, to fuse them: their levels add up.' })}\n${t('hud:invRuneRises', { next: itemDescription(next.id, next.description, next.mods), defaultValue: 'Kept in the bag, next round: {{next}}' })}` : '');
                       const tip =
                           def
                               ? ` data-spell-tip="1" data-rune-id="${escapeAttr(i.id)}" data-ttitle="${escapeAttr(itemName(i.id, def.name))}" ` +

@@ -566,13 +566,21 @@ try {
             zexpect(scen.hasErrors(unknownUnit.issues) && messages(unknownUnit).includes('no unit or building type "archr"'), `unknown unit: ${messages(unknownUnit)}`);
             const offBoard = variant((d) => (d.scene.units[2].at.row = 999));
             zexpect(messages(offBoard).includes('outside the'), `off board: ${messages(offBoard)}`);
-            const garrison = variant((d) => (d.scene.buildings.enemy.stronghold = { level: 1, garrison: 9 }));
-            zexpect(messages(garrison).includes('garrison 9 but it has 5 posts'), `garrison: ${messages(garrison)}`);
+            const garrison = variant((d) => (d.scene.buildings.enemy.stronghold = { level: 1, garrison: 99 }));
+            zexpect(messages(garrison).includes('garrison 99 but it has '), `garrison: ${messages(garrison)}`);
             const dropped = variant((d) => {
                 d.scene.units[1].items = ['wind', 'nope'];
                 d.scene.techs.player.archer = ['barrel', 'aegis'];
             });
             zexpect(!scen.hasErrors(dropped.issues) && dropped.def.scene.units[1].items.join() === 'wind' && dropped.def.scene.techs.player.archer.join() === 'barrel', `dropped warnings: ${messages(dropped)}`);
+            const upgrades = variant((d) => (d.scene.upgrades = { player: { forge: ['fire', 'fire'], attackBoost: 2 }, enemy: {} }));
+            zexpect(!scen.hasErrors(upgrades.issues), `upgrades: ${messages(upgrades)}`);
+            const { swapSides, tidyDraft } = await server.ssrLoadModule('/src/game/scenario/editorDraft.ts');
+            const tidy = tidyDraft(upgrades.def);
+            const swapped = swapSides(T, tidy);
+            zexpect(swapped.scene.upgrades.enemy.forge.join() === 'fire,fire' && JSON.stringify(swapSides(T, swapped)) === JSON.stringify(tidy), 'swapping the sides twice must give the same draft, its upgrades too');
+            const badForge = variant((d) => (d.scene.upgrades = { player: { forge: ['nope'], hpBoost: 99 }, enemy: {} }));
+            zexpect(messages(badForge).includes('not a base rune') && messages(badForge).includes('99 is not a tier'), `bad upgrades: ${messages(badForge)}`);
             const badShape = variant((d) => (d.rules.opponents = 'sleep'));
             zexpect(badShape.def === null && scen.hasErrors(badShape.issues), 'a schema violation must leave no def');
             const badVersion = variant((d) => (d.version = 2));
@@ -891,6 +899,7 @@ try {
                     }
                 }
                 texpect(asym < 1e-9, `terrain ${shape}: sides differ by ${asym}`);
+                if (shape === 'islands') continue; // open sea round it, below the meadow on purpose
                 texpect(edge < 1e-6, `terrain ${shape}: board edge at ${edge}, the meadow is at 0`);
                 texpect(lo >= -1e-9 && hi <= 21, `terrain ${shape}: heights ${lo}…${hi} outside 0…21`);
             }

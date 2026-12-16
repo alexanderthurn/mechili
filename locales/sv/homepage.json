@@ -97,7 +97,7 @@
     "select": "Välj en {{commander}}"
   },
   "runes": {
-    "sub": "Smält samman med en packe för gott, och lyfter varje mech i den {{sep}} rymmer de flesta packar {{packLimit}}, ballistan {{ballistaLimit}}. De fyra basrunorna är utarbetade från runda kort eller köpta i butiken; de starkare är smidda från dem i Fästet och säljs aldrig.",
+    "sub": "Smält samman med en packe för gott, och lyfter varje mech i den {{sep}} rymmer de flesta packar {{packLimit}}, ballistan {{ballistaLimit}}. De fyra basrunorna smids varje runda i Fästet; de speciella kommer bara från rundkort.",
     "select": "Välj en {{item}}",
     "base": "Bas",
     "advanced": "Avancerad",

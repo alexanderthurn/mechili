@@ -154,7 +154,12 @@
     "startMoney": "Bekalan permulaan",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "bekalan sekali sahaja pada permulaan perlawanan untuk kedua-dua pasukan",
-    "hordeGrows": "ombak setiap pusingan — apa yang dibeli gerombolan kekal, jadi ia terus membesar"
+    "hordeGrows": "ombak setiap pusingan — apa yang dibeli gerombolan kekal, jadi ia terus membesar",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "kedua-dua pihak bermula dengan HP ini (HP kad komander diabaikan)",
+    "flatIncome": "Pendapatan tetap",
+    "flatIncomeValue": "+{{amount}}/pusingan",
+    "flatIncomeNote": "ditambah kepada pendapatan setiap pusingan, tidak dipengaruhi faktor bekalan"
   },
   "mpHintSteam": "Lobi Steam sahaja. Memerlukan Steam berjalan semasa pelancaran.",
   "mpHintMatchmaking": "Bilik dalam talian melalui senarai pelayan PeerJS +. Memerlukan internet.",
@@ -209,7 +214,8 @@
     "pause": "Menu jeda. Dalam mod pawagam, mula-mula pulihkan HUD.",
     "chat": "Hantar sembang",
     "fullscreen": "Skrin penuh (aplikasi desktop)",
-    "zoom": "Zum masuk / keluar ke arah penuding"
+    "zoom": "Zum masuk / keluar ke arah penuding",
+    "sellNew": "Jual apa yang anda beli pusingan ini"
   },
   "controlsGamepad": {
     "head": "Pad permainan",
@@ -332,6 +338,7 @@
   "packPickup": "Alihkan Pack",
   "packPickupMode": {
     "fast": "Pantas (satu klik)",
-    "classic": "Klasik (klik dua kali)"
+    "classic": "Klasik (klik dua kali)",
+    "mixed": "Unit satu klik, bangunan dwiklik"
   }
 }

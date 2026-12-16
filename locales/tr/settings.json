@@ -154,7 +154,12 @@
     "startMoney": "Başlangıç tedariki",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "maç başında iki takıma da bir kerelik tedarik",
-    "hordeGrows": "her tur bir dalga — sürünün aldıkları kalır, böylece sürekli büyür"
+    "hordeGrows": "her tur bir dalga — sürünün aldıkları kalır, böylece sürekli büyür",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "iki taraf da bu canla başlar (komutan kartının canı sayılmaz)",
+    "flatIncome": "Sabit gelir",
+    "flatIncomeValue": "+{{amount}}/tur",
+    "flatIncomeNote": "her turun gelirine eklenir, erzak çarpanından etkilenmez"
   },
   "mpHintSteam": "Sadece Steam lobilerinde kullanılabilir. Oyun başlatıldığında Steam'in çalışır durumda olması gerekir.",
   "mpHintMatchmaking": "PeerJS + sunucu listesi üzerinden çevrimiçi odalar. İnternet bağlantısı gereklidir.",
@@ -209,7 +214,8 @@
     "pause": "Duraklatma menüsü. Sinema modunda, önce HUD'ı geri yükler.",
     "chat": "Sohbet gönder",
     "fullscreen": "Tam ekran (masaüstü uygulaması)",
-    "zoom": "İmlece doğru yakınlaştır / uzaklaştır"
+    "zoom": "İmlece doğru yakınlaştır / uzaklaştır",
+    "sellNew": "Bu tur aldığını sat"
   },
   "controlsGamepad": {
     "head": "Oyun kumandası",
@@ -332,6 +338,7 @@
   "packPickup": "Bir Pack'i taşı",
   "packPickupMode": {
     "fast": "Hızlı (tek tık)",
-    "classic": "Klasik (çift tık)"
+    "classic": "Klasik (çift tık)",
+    "mixed": "Birlikler tek tık, binalar çift tık"
   }
 }

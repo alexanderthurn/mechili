@@ -111,6 +111,23 @@
               "additionalProperties": false,
               "description": "spells and runes each side starts with in its bag (omit = none)"
             },
+            "upgrades": {
+              "type": "object",
+              "properties": {
+                "player": {
+                  "$ref": "#/definitions/SceneUpgrades"
+                },
+                "enemy": {
+                  "$ref": "#/definitions/SceneUpgrades"
+                }
+              },
+              "required": [
+                "player",
+                "enemy"
+              ],
+              "additionalProperties": false,
+              "description": "forge slots and army boosts each side starts with (omit = none bought)"
+            },
             "placements": {
               "type": "array",
               "items": {
@@ -666,6 +683,27 @@
       ],
       "additionalProperties": false,
       "description": "what a side starts with in its bag: spells (by tactic id) and runes (by rune id), one entry per copy"
+    },
+    "SceneUpgrades": {
+      "type": "object",
+      "properties": {
+        "forge": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the Stronghold's forge: the rune each of its slots makes, one entry per slot it owns"
+        },
+        "attackBoost": {
+          "type": "number",
+          "description": "tiers of the army-wide damage / HP boost"
+        },
+        "hpBoost": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "description": "what a side has bought in its base buildings at the start, for the rest of the match (omitted = nothing)"
     },
     "ScenePlacement": {
       "anyOf": [

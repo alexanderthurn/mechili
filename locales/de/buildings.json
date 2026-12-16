@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Nachschub an Verbündeten senden",
     "description": "Schenke deinem Verbündeten 100 Vorräte – diese treffen zu Beginn der nächsten Runde ein. Nur im Duo-Modus."
+  },
+  "rune_works": {
+    "name": "Schmiede",
+    "description": "Stellt jede Runde kostenlos eine Basisrune deiner Wahl her. Bis zu {{slots}} Plätze mit je einer Rune; der erste gehört dir von Anfang an, die anderen kosten {{costs}}."
   }
 }

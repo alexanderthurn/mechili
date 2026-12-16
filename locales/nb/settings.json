@@ -154,7 +154,12 @@
     "startMoney": "Startforsyninger",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "engangsforsyninger ved kampstart for begge lag",
-    "hordeGrows": "en bølge hver runde — det horden kjøper, blir, så den vokser hele tiden"
+    "hordeGrows": "en bølge hver runde — det horden kjøper, blir, så den vokser hele tiden",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "begge sider starter med disse HP (HP på kommandørkortet teller ikke)",
+    "flatIncome": "Fast inntekt",
+    "flatIncomeValue": "+{{amount}}/runde",
+    "flatIncomeNote": "kommer i tillegg til inntekten hver runde, ikke påvirket av forsyningsfaktoren"
   },
   "mpHintSteam": "Kun Steam-lobbyer. Krever at Steam kjører ved oppstart.",
   "mpHintMatchmaking": "Online rom via PeerJS + serverliste. Trenger internett.",
@@ -209,7 +214,8 @@
     "pause": "Pausemeny. Gjenoppretter først HUD-en i kinomodus.",
     "chat": "Send chat",
     "fullscreen": "Fullskjerm (skrivebordsapp)",
-    "zoom": "Zoom inn / ut mot pekeren"
+    "zoom": "Zoom inn / ut mot pekeren",
+    "sellNew": "Selg det du kjøpte denne runden"
   },
   "controlsGamepad": {
     "head": "Gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Flytt et Pack",
   "packPickupMode": {
     "fast": "Rask (ett klikk)",
-    "classic": "Klassisk (dobbeltklikk)"
+    "classic": "Klassisk (dobbeltklikk)",
+    "mixed": "Enheter med ett klikk, bygninger med dobbeltklikk"
   }
 }

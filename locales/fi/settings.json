@@ -154,7 +154,12 @@
     "startMoney": "Aloitustarvikkeet",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "kertaluonteiset tarvikkeet ottelun alussa molemmille joukkueille",
-    "hordeGrows": "aalto joka kierros — lauman ostokset jäävät, joten se kasvaa koko ajan"
+    "hordeGrows": "aalto joka kierros — lauman ostokset jäävät, joten se kasvaa koko ajan",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "molemmat puolet aloittavat näillä HP:illa (komentajakortin HP:ta ei huomioida)",
+    "flatIncome": "Kiinteä tulo",
+    "flatIncomeValue": "+{{amount}}/kierros",
+    "flatIncomeNote": "lisätään jokaisen kierroksen tuloihin, tarvikekerroin ei vaikuta siihen"
   },
   "mpHintSteam": "Vain Steam-aulat. Vaatii Steamin käynnissä käynnistyksen yhteydessä.",
   "mpHintMatchmaking": "Online-huoneet PeerJS:n + palvelinlistan kautta. Vaatii internetyhteyden.",
@@ -209,7 +214,8 @@
     "pause": "Taukovalikko. Elokuvatilassa palauttaa ensin HUDin.",
     "chat": "Lähetä keskustelu",
     "fullscreen": "Koko näyttö (työpöytäsovellus)",
-    "zoom": "Lähennä / loitonna osoitinta kohti"
+    "zoom": "Lähennä / loitonna osoitinta kohti",
+    "sellNew": "Myy tällä kierroksella ostamasi"
   },
   "controlsGamepad": {
     "head": "Peliohjain",
@@ -332,6 +338,7 @@
   "packPickup": "Siirrä Packia",
   "packPickupMode": {
     "fast": "Nopea (yksi napsautus)",
-    "classic": "Perinteinen (kaksoisnapsautus)"
+    "classic": "Perinteinen (kaksoisnapsautus)",
+    "mixed": "Yksiköt yhdellä, rakennukset kaksoisnapsautuksella"
   }
 }

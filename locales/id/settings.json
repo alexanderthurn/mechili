@@ -154,7 +154,12 @@
     "startMoney": "Persediaan awal",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "persediaan sekali di awal pertandingan untuk kedua tim",
-    "hordeGrows": "gelombang setiap ronde — yang dibeli gerombolan tetap ada, jadi terus bertambah"
+    "hordeGrows": "gelombang setiap ronde — yang dibeli gerombolan tetap ada, jadi terus bertambah",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "kedua pihak mulai dengan HP ini (HP kartu komandan diabaikan)",
+    "flatIncome": "Pendapatan tetap",
+    "flatIncomeValue": "+{{amount}}/putaran",
+    "flatIncomeNote": "ditambahkan ke pendapatan setiap ronde, tidak dipengaruhi faktor pasokan"
   },
   "mpHintSteam": "Hanya lobi Steam. Membutuhkan Steam yang berjalan saat peluncuran.",
   "mpHintMatchmaking": "Ruang obrolan online melalui PeerJS + daftar server. Membutuhkan koneksi internet.",
@@ -209,7 +214,8 @@
     "pause": "Menu jeda. Dalam mode bioskop, pertama-tama mengembalikan HUD.",
     "chat": "Kirim obrolan",
     "fullscreen": "Layar penuh (aplikasi desktop)",
-    "zoom": "Perbesar / perkecil ke arah penunjuk"
+    "zoom": "Perbesar / perkecil ke arah penunjuk",
+    "sellNew": "Jual yang kamu beli ronde ini"
   },
   "controlsGamepad": {
     "head": "Gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Pindahkan Pack",
   "packPickupMode": {
     "fast": "Cepat (satu klik)",
-    "classic": "Klasik (klik ganda)"
+    "classic": "Klasik (klik ganda)",
+    "mixed": "Unit satu klik, bangunan klik ganda"
   }
 }

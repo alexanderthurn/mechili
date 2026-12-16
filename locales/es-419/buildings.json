@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Enviar suministros al aliado",
     "description": "Regala 100 de suministro a tu aliado — llega al inicio de la siguiente ronda. Solo modos dúo."
+  },
+  "rune_works": {
+    "name": "Fragua",
+    "description": "Fabrica gratis una runa base a tu elección cada ronda. Hasta {{slots}} espacios, una runa en cada uno; el primero es tuyo desde el principio, los demás cuestan {{costs}}."
   }
 }

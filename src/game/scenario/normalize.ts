@@ -13,6 +13,7 @@ import { validateSchema, type JsonSchema } from '../content/schema';
 import scenarioSchemaJson from '../../../assets/data/schema/scenario.schema.json';
 import metaSchemaJson from '../../../assets/data/schema/meta.schema.json';
 import type { PackageMeta } from './packageMeta';
+import { DEFAULT_SETTINGS } from '../settings';
 import { SCENARIO_VERSION, type ScenarioDef, type SceneBuildings } from './scenarioDef';
 
 const SCENARIO_SCHEMA = scenarioSchemaJson as unknown as JsonSchema;
@@ -213,6 +214,22 @@ export function normalizeScenario(raw: unknown, types: TypeRegistry): Normalized
         for (const id of stock.runes) if (!types.rune(id)) warn(`scene.inventory.${side}: no rune "${id}" — dropped`);
         stock.spells = stock.spells.filter((id) => types.tactic(id) !== null);
         stock.runes = stock.runes.filter((id) => types.rune(id) !== null);
+    }
+
+    // ---- bought in the base buildings
+    for (const side of ['player', 'enemy'] as const) {
+        const bought = scene.upgrades?.[side];
+        if (!bought) continue;
+        const tiers = DEFAULT_SETTINGS.boosts.costs.length;
+        for (const boost of ['attackBoost', 'hpBoost'] as const) {
+            const n = bought[boost];
+            if (n !== undefined && (!Number.isInteger(n) || n < 0 || n > tiers)) error(`scene.upgrades.${side}.${boost}: ${n} is not a tier from 0 to ${tiers}`);
+        }
+        const slots = DEFAULT_SETTINGS.runeWorks.slotCosts.length;
+        if (bought.forge && bought.forge.length > slots) error(`scene.upgrades.${side}.forge: ${bought.forge.length} runes but the forge has ${slots} slots`);
+        for (const id of bought.forge ?? []) {
+            if (!types.baseRuneIds.includes(id)) error(`scene.upgrades.${side}.forge: "${id}" is not a base rune`);
+        }
     }
 
     // ---- placed spells and tactics

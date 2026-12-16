@@ -97,7 +97,7 @@
     "select": "Velg en {{commander}}"
   },
   "runes": {
-    "sub": "Smeltet sammen med en pakke for godt, og løfter hver mech i den {{sep}}, de fleste pakker rommer {{packLimit}}, ballistaen {{ballistaLimit}}. De fire basisrunene er utarbeidet fra runde kort eller kjøpt i butikken; de sterkere er smidd fra dem i Festningen, og selges aldri.",
+    "sub": "Smeltet sammen med en pakke for godt, og løfter hver mech i den {{sep}}, de fleste pakker rommer {{packLimit}}, ballistaen {{ballistaLimit}}. De fire basisrunene smis hver runde i Høyborgen; de spesielle kommer bare fra rundekort.",
     "select": "Velg en {{item}}",
     "base": "Base",
     "advanced": "Avansert",

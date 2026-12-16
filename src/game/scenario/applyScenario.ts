@@ -11,7 +11,7 @@ import type { PlacementController } from '../placement';
 import type { SeatId } from '../seats';
 import type { TechTree } from '../tech';
 import type { Team, Unit } from '../units';
-import type { ScenarioDef, ScenePlacement, SceneTeam } from './scenarioDef';
+import type { ScenarioDef, ScenePlacement, SceneTeam, SceneUpgrades } from './scenarioDef';
 
 /** the only surface of the match a scenario touches */
 export interface ScenarioHost {
@@ -23,6 +23,8 @@ export interface ScenarioHost {
     spawnBaseBuildings(want: (team: Team, typeId: string) => boolean): Unit[];
     /** put spells and runes into a seat's bag */
     grantInventory(seat: SeatId, spells: readonly string[], runes: readonly string[]): void;
+    /** set what a seat has bought in its base buildings (nothing: as a match starts) */
+    setUpgrades(seat: SeatId, upgrades: SceneUpgrades): void;
     /** put a spell / tactic placement on the board for a seat (a charge of its own is used) */
     place(seat: SeatId, placement: ScenePlacement): void;
 }
@@ -119,8 +121,9 @@ export function applyScenario(host: ScenarioHost, def: ScenarioDef): AppliedScen
             }
         }
     }
-    // 4. what each side starts with in its bag
+    // 4. what each side starts with: bought in its base buildings, and in its bag
     for (const team of ['player', 'enemy'] as const) {
+        host.setUpgrades(host.primarySeat(team), scene.upgrades?.[team] ?? {});
         const stock = scene.inventory?.[team];
         if (stock && (stock.spells.length > 0 || stock.runes.length > 0)) {
             host.grantInventory(host.primarySeat(team), stock.spells, stock.runes);

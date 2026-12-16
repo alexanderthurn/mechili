@@ -153,6 +153,8 @@ export function tidyDraft(def: ScenarioDef): ScenarioDef {
     }
     const inv = next.scene.inventory;
     if (inv && [inv.player, inv.enemy].every((s) => s.spells.length === 0 && s.runes.length === 0)) delete next.scene.inventory;
+    const bought = next.scene.upgrades;
+    if (bought && [bought.player, bought.enemy].every((s) => !s.forge && !s.attackBoost && !s.hpBoost)) delete next.scene.upgrades;
     if (next.scene.placements) {
         next.scene.placements = next.scene.placements
             .map((p, i) => ({ p, i }))
@@ -160,6 +162,17 @@ export function tidyDraft(def: ScenarioDef): ScenarioDef {
             .map(({ p }) => p);
         if (next.scene.placements.length === 0) delete next.scene.placements;
     }
+    // one order of the parts too: drafts are compared as text
+    const { units, techs, buildings, inventory, upgrades, placements, ...rest } = next.scene;
+    next.scene = {
+        units,
+        techs,
+        buildings,
+        ...(inventory ? { inventory } : {}),
+        ...(upgrades ? { upgrades } : {}),
+        ...(placements ? { placements } : {}),
+        ...rest,
+    };
     return next;
 }
 
@@ -209,6 +222,9 @@ export function swapSides(types: TypeRegistry, def: ScenarioDef): ScenarioDef {
     if (def.scene.inventory) {
         next.scene.inventory = { player: structuredClone(def.scene.inventory.enemy), enemy: structuredClone(def.scene.inventory.player) };
     }
+    if (def.scene.upgrades) {
+        next.scene.upgrades = { player: structuredClone(def.scene.upgrades.enemy), enemy: structuredClone(def.scene.upgrades.player) };
+    }
     if (def.scene.placements) {
         next.scene.placements = def.scene.placements.map((p) => rotatedPlacement(p, p.team === 'player' ? 'enemy' : 'player'));
     }
@@ -229,6 +245,7 @@ export function mirrorSide(types: TypeRegistry, def: ScenarioDef, from: 'player'
     next.scene.techs[to] = structuredClone(def.scene.techs[from]);
     next.scene.buildings[to] = structuredClone(def.scene.buildings[from]);
     if (def.scene.inventory) next.scene.inventory![to] = structuredClone(def.scene.inventory[from]);
+    if (def.scene.upgrades) next.scene.upgrades![to] = structuredClone(def.scene.upgrades[from]);
     if (def.scene.placements) {
         next.scene.placements = [
             ...def.scene.placements.filter((p) => p.team !== to),

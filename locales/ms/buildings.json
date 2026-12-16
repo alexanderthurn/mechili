@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Hantar bekalan kepada sekutu",
     "description": "Hadiahkan 100 bekalan kepada sekutu anda — tiba pada permulaan pusingan seterusnya. Mod duo sahaja."
+  },
+  "rune_works": {
+    "name": "Tempa",
+    "description": "Membuat satu rune asas pilihan anda setiap pusingan, percuma. Sehingga {{slots}} slot, satu rune setiap slot; yang pertama milik anda dari mula, yang lain berharga {{costs}}."
   }
 }

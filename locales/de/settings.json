@@ -154,7 +154,12 @@
     "startMoney": "Startvorrat",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "einmaliger Vorrat zu Matchbeginn für beide Teams",
-    "hordeGrows": "jede Runde eine Welle — was die Horde kauft, bleibt, also wächst sie stetig"
+    "hordeGrows": "jede Runde eine Welle — was die Horde kauft, bleibt, also wächst sie stetig",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "beide Seiten beginnen mit diesen LP (die LP der Kommandantenkarte zählen nicht)",
+    "flatIncome": "Festes Einkommen",
+    "flatIncomeValue": "+{{amount}}/Runde",
+    "flatIncomeNote": "zusätzlich zum Einkommen jeder Runde, nicht vom Vorratsfaktor beeinflusst"
   },
   "mpHintSteam": "Nur Steam-Lobbys. Steam muss beim Start ausgeführt werden.",
   "mpHintLan": "Nur lokales Netzwerk (Electron). Kein Internetanschluss erforderlich.",

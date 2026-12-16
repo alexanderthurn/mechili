@@ -97,7 +97,7 @@
     "select": "Choisissez un {{commander}}"
   },
   "runes": {
-    "sub": "Intégrés définitivement à un Pack, ils renforcent tous les méchas qu’il contient {{sep}} la plupart des Packs en tiennent {{packLimit}}, la baliste {{ballistaLimit}}. Les quatre runes de base viennent des cartes de manche ou de la boutique ; les plus puissantes sont forgées à partir de celles-ci au Bastion, et ne sont jamais vendues.",
+    "sub": "Intégrés définitivement à un Pack, ils renforcent tous les méchas qu’il contient {{sep}} la plupart des Packs en tiennent {{packLimit}}, la baliste {{ballistaLimit}}. Les quatre runes de base sont forgées à chaque manche au Bastion ; les runes spéciales viennent uniquement des cartes de manche.",
     "select": "Choisissez un {{item}}",
     "base": "Base",
     "advanced": "Avancé",

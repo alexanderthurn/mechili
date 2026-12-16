@@ -154,7 +154,12 @@
     "startMoney": "Scorte iniziali",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "scorte una tantum a inizio partita per entrambe le squadre",
-    "hordeGrows": "un'ondata ogni round — ciò che l'orda compra resta, quindi continua a crescere"
+    "hordeGrows": "un'ondata ogni round — ciò che l'orda compra resta, quindi continua a crescere",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "entrambe le parti iniziano con questi PV (quelli della carta comandante sono ignorati)",
+    "flatIncome": "Entrata fissa",
+    "flatIncomeValue": "+{{amount}}/round",
+    "flatIncomeNote": "si aggiunge alle entrate di ogni round, senza essere modificata dal fattore scorte"
   },
   "mpHintSteam": "Accesso consentito solo alle lobby di Steam. È necessario che Steam sia in esecuzione all'avvio.",
   "mpHintMatchmaking": "Stanze online tramite PeerJS + elenco server. Richiede connessione a Internet.",
@@ -209,7 +214,8 @@
     "pause": "Menu Pausa. In modalità cinema, ripristina prima l'HUD.",
     "chat": "Invia chat",
     "fullscreen": "Schermo intero (applicazione desktop)",
-    "zoom": "Zoom avanti / indietro verso il puntatore"
+    "zoom": "Zoom avanti / indietro verso il puntatore",
+    "sellNew": "Vendi ciò che hai comprato in questo round"
   },
   "controlsGamepad": {
     "head": "Gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Sposta un Pack",
   "packPickupMode": {
     "fast": "Veloce (un clic)",
-    "classic": "Classico (doppio clic)"
+    "classic": "Classico (doppio clic)",
+    "mixed": "Unità con un clic, edifici con doppio clic"
   }
 }

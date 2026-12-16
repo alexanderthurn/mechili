@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Send forsyning til alliert",
     "description": "Gi 100 forsyninger i gave til din allierte – ankommer i starten av neste runde. Kun i duo-moduser."
+  },
+  "rune_works": {
+    "name": "Smi",
+    "description": "Lager gratis en valgfri basisrune hver runde. Opptil {{slots}} plasser med én rune hver; den første er din fra starten, de andre koster {{costs}}."
   }
 }

@@ -97,7 +97,7 @@
     "select": "Scegli un {{commander}}"
   },
   "runes": {
-    "sub": "Fusa a un Pack per sempre, potenzia tutti i mech al suo interno {{sep}} la maggior parte dei Pack ne tiene {{packLimit}}, la balista {{ballistaLimit}}. Le quattro rune base si ottengono dalle carte del round o in negozio; le più forti si forgiano da queste nella Roccaforte e non si vendono mai.",
+    "sub": "Fusa a un Pack per sempre, potenzia tutti i mech al suo interno {{sep}} la maggior parte dei Pack ne tiene {{packLimit}}, la balista {{ballistaLimit}}. Le quattro rune base vengono forgiate a ogni round nella Roccaforte; quelle speciali arrivano solo dalle carte del round.",
     "select": "Scegli un {{item}}",
     "base": "Base",
     "advanced": "Avanzato",

@@ -97,7 +97,7 @@
     "select": "Vyberte {{commander}}"
   },
   "runes": {
-    "sub": "Navždy sloučeno s Packem a zvedá všechny mechy v něm {{sep}}. Většina Packů obsahuje {{packLimit}}, balistu {{ballistaLimit}}. Čtyři základní runy se draftují z kulatých karet nebo se kupují v obchodě; ty silnější se z nich ukují v pevnosti a nikdy se neprodávají.",
+    "sub": "Navždy sloučeno s Packem a zvedá všechny mechy v něm {{sep}}. Většina Packů obsahuje {{packLimit}}, balistu {{ballistaLimit}}. Čtyři základní runy se každé kolo kovají v Pevnosti; zvláštní pocházejí jen z karet kola.",
     "select": "Vyberte {{item}}",
     "base": "Báze",
     "advanced": "Moderní",

@@ -154,7 +154,12 @@
     "startMoney": "開始時の補給",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "試合開始時に両チームへ一度だけ入る補給",
-    "hordeGrows": "毎ラウンドに波 — 群れが買ったものは残り、成長し続ける"
+    "hordeGrows": "毎ラウンドに波 — 群れが買ったものは残り、成長し続ける",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "両陣営がこのHPで開始（指揮官カードのHPは無視）",
+    "flatIncome": "固定収入",
+    "flatIncomeValue": "+{{amount}}/ラウンド",
+    "flatIncomeNote": "毎ラウンドの収入に加算され、補給倍率の影響を受けない"
   },
   "mpHintSteam": "Steam ロビーのみ。起動時に Steam が必要。",
   "mpHintMatchmaking": "PeerJS + サーバーリスト経由のオンラインルーム。インターネットが必要。",
@@ -209,7 +214,8 @@
     "pause": "ポーズメニュー。シネマモードではまず HUD を復元。",
     "chat": "チャット送信",
     "fullscreen": "フルスクリーン（デスクトップアプリ）",
-    "zoom": "ポインターに向かってズームイン / アウト"
+    "zoom": "ポインターに向かってズームイン / アウト",
+    "sellNew": "このラウンドに買ったものを売却"
   },
   "controlsGamepad": {
     "head": "ゲームパッド",
@@ -332,6 +338,7 @@
   "packPickup": "パックを移動",
   "packPickupMode": {
     "fast": "高速（1クリック）",
-    "classic": "クラシック（ダブルクリック）"
+    "classic": "クラシック（ダブルクリック）",
+    "mixed": "部隊は1クリック、建物はダブルクリック"
   }
 }

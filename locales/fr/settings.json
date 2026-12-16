@@ -154,7 +154,12 @@
     "startMoney": "Ravitaillement de départ",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "ravitaillement unique au début du match pour les deux équipes",
-    "hordeGrows": "une vague à chaque manche — ce que la horde achète reste, elle ne cesse de grandir"
+    "hordeGrows": "une vague à chaque manche — ce que la horde achète reste, elle ne cesse de grandir",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "les deux camps commencent avec ces PV (ceux de la carte de commandant sont ignorés)",
+    "flatIncome": "Revenu fixe",
+    "flatIncomeValue": "+{{amount}}/tour",
+    "flatIncomeNote": "s’ajoute au revenu de chaque manche, sans être modifié par le facteur de ravitaillement"
   },
   "mpHintSteam": "Accès uniquement aux salons Steam. Steam doit être lancé au démarrage.",
   "mpHintMatchmaking": "Salles en ligne via PeerJS + liste de serveurs. Connexion internet requise.",
@@ -209,7 +214,8 @@
     "pause": "Menu Pause. En mode cinéma, restaure d'abord l'interface.",
     "chat": "Envoyer un chat",
     "fullscreen": "Plein écran (application de bureau)",
-    "zoom": "Zoomer / dézoomer vers le pointeur"
+    "zoom": "Zoomer / dézoomer vers le pointeur",
+    "sellNew": "Vendre ce que vous avez acheté cette manche"
   },
   "controlsGamepad": {
     "head": "Manette de jeu",
@@ -332,6 +338,7 @@
   "packPickup": "Déplacer un Pack",
   "packPickupMode": {
     "fast": "Rapide (un clic)",
-    "classic": "Classique (double clic)"
+    "classic": "Classique (double clic)",
+    "mixed": "Unités en un clic, bâtiments en double clic"
   }
 }

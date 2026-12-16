@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Poslat zásoby spojenci",
     "description": "Darujte 100 zásob svému spojenci – dorazí na začátku dalšího kola. Pouze v režimech Duo."
+  },
+  "rune_works": {
+    "name": "Kovárna",
+    "description": "Každé kolo zdarma vyrobí základní runu podle výběru. Až {{slots}} místa, každé na jednu runu; první je vaše od začátku, ostatní stojí {{costs}}."
   }
 }

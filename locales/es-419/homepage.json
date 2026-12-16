@@ -97,7 +97,7 @@
     "select": "Elige un {{commander}}"
   },
   "runes": {
-    "sub": "Fusionada a un Pack para siempre, refuerza a todos los mechs del Pack {{sep}} la mayoría de Packs caben {{packLimit}}, la balista {{ballistaLimit}}. Las cuatro runas base se obtienen de cartas de ronda o en la tienda; las más fuertes se forjan a partir de ellas en la Fortaleza y nunca se venden.",
+    "sub": "Fusionada a un Pack para siempre, refuerza a todos los mechs del Pack {{sep}} la mayoría de Packs caben {{packLimit}}, la balista {{ballistaLimit}}. Las cuatro runas base se forjan cada ronda en la Fortaleza; las especiales solo salen de las cartas de ronda.",
     "select": "Elige un {{item}}",
     "base": "Base",
     "advanced": "Avanzado",

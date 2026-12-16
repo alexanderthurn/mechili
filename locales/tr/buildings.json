@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Müttefikine erzak gönder",
     "description": "Müttefikinize 100 malzeme hediye edin — bir sonraki turun başında ulaşır. Sadece ikili modlarda geçerlidir."
+  },
+  "rune_works": {
+    "name": "Demirhane",
+    "description": "Her tur seçtiğin bir temel rünü ücretsiz üretir. Her biri tek rünlük en fazla {{slots}} yuva; ilki baştan senindir, diğerleri {{costs}} tutar."
   }
 }

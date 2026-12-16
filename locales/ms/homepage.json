@@ -97,7 +97,7 @@
     "select": "Pilih {{commander}}"
   },
   "runes": {
-    "sub": "Dicantumkan ke dalam Pack untuk selama-lamanya, mengangkat setiap jentera di dalamnya {{sep}} kebanyakan Pack memuatkan {{packLimit}}, ballista {{ballistaLimit}}. Empat rune asas didraf daripada kad bulat atau dibeli di kedai; yang lebih kuat ditempa daripadanya di Stronghold, dan tidak pernah dijual.",
+    "sub": "Dicantumkan ke dalam Pack untuk selama-lamanya, mengangkat setiap jentera di dalamnya {{sep}} kebanyakan Pack memuatkan {{packLimit}}, ballista {{ballistaLimit}}. Empat rune asas ditempa setiap pusingan di Kubu kuat; rune khas hanya datang daripada kad pusingan.",
     "select": "Pilih {{item}}",
     "base": "Pangkalan",
     "advanced": "Lanjutan",

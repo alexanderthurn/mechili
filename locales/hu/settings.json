@@ -154,7 +154,12 @@
     "startMoney": "Kezdő ellátmány",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "egyszeri ellátmány a meccs elején mindkét csapatnak",
-    "hordeGrows": "minden körben hullám — amit a horda vesz, megmarad, így folyamatosan nő"
+    "hordeGrows": "minden körben hullám — amit a horda vesz, megmarad, így folyamatosan nő",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "mindkét oldal ennyi HP-val kezd (a parancsnokkártya HP-ja nem számít)",
+    "flatIncome": "Fix bevétel",
+    "flatIncomeValue": "+{{amount}}/kör",
+    "flatIncomeNote": "minden kör bevételéhez hozzáadódik, az ellátmányszorzó nem módosítja"
   },
   "mpHintSteam": "Csak Steam lobbik. Indításkor Steam futtatása szükséges.",
   "mpHintMatchmaking": "Online szobák PeerJS-en + szerverlista. Internetkapcsolat szükséges.",
@@ -209,7 +214,8 @@
     "pause": "Szünet menü. Mozi módban először visszaállítja a HUD-ot.",
     "chat": "Csevegés küldése",
     "fullscreen": "Teljes képernyős (asztali alkalmazás)",
-    "zoom": "Nagyítás / kicsinyítés a mutató felé"
+    "zoom": "Nagyítás / kicsinyítés a mutató felé",
+    "sellNew": "Az ebben a körben vettek eladása"
   },
   "controlsGamepad": {
     "head": "Játékvezérlő",
@@ -332,6 +338,7 @@
   "packPickup": "Pack mozgatása",
   "packPickupMode": {
     "fast": "Gyors (egy kattintás)",
-    "classic": "Klasszikus (dupla kattintás)"
+    "classic": "Klasszikus (dupla kattintás)",
+    "mixed": "Egységek egy, épületek dupla kattintással"
   }
 }

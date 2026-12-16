@@ -154,7 +154,12 @@
     "startMoney": "Provisões iniciais",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "provisões únicas no início da partida para ambas as equipas",
-    "hordeGrows": "uma vaga a cada ronda — o que a horda compra fica, por isso não para de crescer"
+    "hordeGrows": "uma vaga a cada ronda — o que a horda compra fica, por isso não para de crescer",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "ambos os lados começam com estes PV (os da carta de comandante são ignorados)",
+    "flatIncome": "Rendimento fixo",
+    "flatIncomeValue": "+{{amount}}/rodada",
+    "flatIncomeNote": "soma-se ao rendimento de cada ronda, sem ser alterado pelo fator de fornecimento"
   },
   "mpHintSteam": "Apenas salas de espera do Steam. Requer que o Steam esteja aberto no momento da inicialização.",
   "mpHintMatchmaking": "Salas online via PeerJS + lista de servidores. Requer internet.",
@@ -209,7 +214,8 @@
     "pause": "Menu de pausa. No modo cinema, primeiro restaura o HUD.",
     "chat": "Enviar mensagem",
     "fullscreen": "Ecrã completo (aplicativo para desktop)",
-    "zoom": "Aproximar / afastar em direção ao cursor"
+    "zoom": "Aproximar / afastar em direção ao cursor",
+    "sellNew": "Vender o que compraste nesta ronda"
   },
   "controlsGamepad": {
     "head": "gamepad",
@@ -332,6 +338,7 @@
   "packPickup": "Mover um Pack",
   "packPickupMode": {
     "fast": "Rápido (um clique)",
-    "classic": "Clássico (clique duplo)"
+    "classic": "Clássico (clique duplo)",
+    "mixed": "Unidades com um clique, edifícios com duplo clique"
   }
 }

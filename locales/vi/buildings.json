@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Gửi tiếp tế cho đồng minh",
     "description": "Tặng 100 vật phẩm cho đồng minh của bạn — sẽ được gửi đến vào đầu vòng tiếp theo. Chỉ áp dụng cho chế độ chơi đôi."
+  },
+  "rune_works": {
+    "name": "Rèn",
+    "description": "Mỗi vòng chế tạo miễn phí một rune cơ bản do bạn chọn. Tối đa {{slots}} ô, mỗi ô một rune; ô đầu tiên là của bạn từ đầu, các ô khác có giá {{costs}}."
   }
 }

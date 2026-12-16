@@ -349,7 +349,7 @@ import { scenarioPackageFiles } from './scenario/package';
 import type { OverlayFile } from './assets';
 import { resolveMatchRules, stripOpen, type MatchRules } from './matchRules';
 import { hasErrors, normalizeScenario } from './scenario/normalize';
-import type { ScenarioDef, ScenePlacement } from './scenario/scenarioDef';
+import type { ScenarioDef, ScenePlacement, SceneUpgrades } from './scenario/scenarioDef';
 import { applyScenario, type AppliedScene, type ScenarioHost } from './scenario/applyScenario';
 import type { TestBattleSummary } from '../ui/scenarioEditor';
 import { getUnitInstanceRenderer } from './unitInstances';
@@ -972,7 +972,7 @@ export class Game {
     /** per-SEAT tactical order charges (rally routes, etc.) — separate from pack items, never shared */
     private readonly tacticInventory: string[][];
     /** per seat: what a scenario's bags put into its inventories (the editor takes it back on a rebuild) */
-    private scenarioGranted: ({ spells: string[]; runes: string[] } | undefined)[] = [];
+    private scenarioGranted: (string[] | undefined)[] = [];
     /** a lifeline collapse played this battle — hold the round-end beat for it */
     private collapseEndedRound = false;
     /** who paid to fire each oven — null = unlit, cleared when it resolves */
@@ -2401,12 +2401,9 @@ export class Game {
         this.forgeSpellOwned = this.seats.map(() => []);
         this.movePackOwned = this.seats.map(() => false);
         this.boostState = { attack: this.seats.map(() => 0), hp: this.seats.map(() => 0) };
-        const slotCosts = this.settings.runeWorks.slotCosts;
-        const paidFrom = slotCosts.findIndex((c) => c > 0);
         this.runeWorks = {
-            slots: this.seats.map(() => (paidFrom < 0 ? slotCosts.length : paidFrom)),
-            // a different element in each slot, until its owner picks
-            picks: this.seats.map(() => slotCosts.map((_, i) => this.types.baseRuneIds[i % this.types.baseRuneIds.length]!)),
+            slots: this.seats.map(() => this.freshRuneWorks().slots),
+            picks: this.seats.map(() => this.freshRuneWorks().picks),
         };
         this.roundBoosts = { range: this.seats.map(() => false), speed: this.seats.map(() => false) };
         this.unlockedUnits = this.seats.map(() => []);
@@ -4323,6 +4320,11 @@ export class Game {
                     );
                     const placements = this.captureScenePlacements();
                     if (placements.length > 0) captured.scene.placements = placements;
+                    captured.scene.upgrades = {
+                        player: this.boughtUpgrades(primarySeatOf(this.seats, 'player')),
+                        enemy: this.boughtUpgrades(primarySeatOf(this.seats, 'enemy')),
+                    };
+                    captured.bagRunes = this.draftRunes(this.humanSeat);
                     return captured;
                 },
                 issues: (def) => normalizeScenario(def, this.types).issues,
@@ -4385,7 +4387,7 @@ export class Game {
         this.baseBuildingUnits.clear();
         this.hpBars.clear();
         this.selectedActor = null;
-        this.sellNewScenarioGrants();
+        this.takeBackScenarioGrants();
         // what was placed with spells and tactics comes from the draft again
         this.spellStamps.length = 0;
         this.oilStamps.length = 0;
@@ -4436,12 +4438,55 @@ export class Game {
             grantInventory: (seat, spells, runes) => {
                 this.tacticInventory[seat]!.push(...spells);
                 this.itemInventory[seat]!.push(...runes);
-                const given = (this.scenarioGranted[seat] ??= { spells: [], runes: [] });
-                given.spells.push(...spells);
-                given.runes.push(...runes);
+                (this.scenarioGranted[seat] ??= []).push(...spells);
+            },
+            setUpgrades: (seat, bought) => {
+                const { slots, picks } = this.freshRuneWorks();
+                const forge = bought.forge ?? [];
+                this.runeWorks.slots[seat] = Math.min(picks.length, Math.max(slots, forge.length));
+                this.runeWorks.picks[seat] = picks.map((id, i) => forge[i] ?? id);
+                this.boostState.attack[seat] = bought.attackBoost ?? 0;
+                this.boostState.hp[seat] = bought.hpBoost ?? 0;
             },
             place: (seat, p) => this.placeFromScenario(seat, p),
         };
+    }
+
+    /** the forge as a match starts with it: the slots a seat owns, and a different element in each */
+    private freshRuneWorks(): { slots: number; picks: string[] } {
+        const costs = this.settings.runeWorks.slotCosts;
+        const paidFrom = costs.findIndex((c) => c > 0);
+        const runes = this.types.baseRuneIds;
+        return { slots: paidFrom < 0 ? costs.length : paidFrom, picks: costs.map((_, i) => runes[i % runes.length]!) };
+    }
+
+    /** the editor: what a seat has bought in its base buildings, for the draft (an untouched forge is left out) */
+    private boughtUpgrades(seat: SeatId): SceneUpgrades {
+        const fresh = this.freshRuneWorks();
+        const forge = this.runeWorks.picks[seat]!.slice(0, this.runeWorks.slots[seat]!);
+        const attackBoost = this.boostState.attack[seat]!;
+        const hpBoost = this.boostState.hp[seat]!;
+        return {
+            ...(forge.join() !== fresh.picks.slice(0, fresh.slots).join() ? { forge } : {}),
+            ...(attackBoost > 0 ? { attackBoost } : {}),
+            ...(hpBoost > 0 ? { hpBoost } : {}),
+        };
+    }
+
+    /** the runes a seat's commander brought: the match gives them again, they are none of the draft's */
+    private commanderRunes(seat: SeatId): string[] {
+        const card = this.starterCardOfSeat(seat);
+        return [...(card?.items ?? []), ...(card?.starterRunes ?? [])];
+    }
+
+    /** the editor: the runes in a seat's bag that belong to the draft */
+    private draftRunes(seat: SeatId): string[] {
+        const bag = [...this.itemInventory[seat]!];
+        for (const id of this.commanderRunes(seat)) {
+            const at = bag.indexOf(id);
+            if (at >= 0) bag.splice(at, 1);
+        }
+        return bag;
     }
 
     /**
@@ -4527,10 +4572,10 @@ export class Game {
 
     /**
      * The editor rebuilds the board: what the scenario's bags handed out last time goes out
-     * of them again (one copy each — what the match added on its own stays), so the new
-     * draft's bags are not added on top.
+     * of them again, so the new draft's bags are not added on top. Spells one copy each (what the
+     * match added on its own stays); of the runes only the commander's stay — all others are the draft's.
      */
-    private sellNewScenarioGrants(): void {
+    private takeBackScenarioGrants(): void {
         const takeOut = (bag: string[], ids: readonly string[]) => {
             for (const id of ids) {
                 const at = bag.lastIndexOf(id);
@@ -4539,10 +4584,10 @@ export class Game {
         };
         for (const [seat, given] of this.scenarioGranted.entries()) {
             if (!given) continue;
-            takeOut(this.tacticInventory[seat]!, given.spells);
-            takeOut(this.itemInventory[seat]!, given.runes);
+            takeOut(this.tacticInventory[seat]!, given);
         }
         this.scenarioGranted = [];
+        this.itemInventory.forEach((bag, seat) => bag.splice(0, bag.length, ...this.commanderRunes(seat)));
     }
 
     /**

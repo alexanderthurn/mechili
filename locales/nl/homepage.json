@@ -97,7 +97,7 @@
     "select": "Kies een {{commander}}"
   },
   "runes": {
-    "sub": "Vastgehecht aan een Pack, tilt elke mech erin op {{sep}} de meeste Packs bevatten {{packLimit}}, de ballista {{ballistaLimit}}. De vier basisrunen worden getrokken uit ronde kaarten of gekocht in de winkel; de sterkere worden daaruit gesmeed in het Bolwerk en worden nooit verkocht.",
+    "sub": "Vastgehecht aan een Pack, tilt elke mech erin op {{sep}} de meeste Packs bevatten {{packLimit}}, de ballista {{ballistaLimit}}. De vier basisrunen worden elke ronde in de Burcht gesmeed; de speciale komen alleen van rondekaarten.",
     "select": "Kies een {{item}}",
     "base": "Baseren",
     "advanced": "Geavanceerd",

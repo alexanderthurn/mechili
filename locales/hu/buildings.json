@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Küldj ellátmányt a szövetségesednek",
     "description": "Ajándékozz 100 ellátmányt a szövetségesednek – a következő kör elején érkezik. Csak Duo módban."
+  },
+  "rune_works": {
+    "name": "Kovácsműhely",
+    "description": "Minden körben ingyen készít egy választott alaprúnát. Legfeljebb {{slots}} hely, mindegyiken egy rúna; az első kezdettől a tiéd, a többi ára {{costs}}."
   }
 }

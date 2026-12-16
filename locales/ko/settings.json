@@ -154,7 +154,12 @@
     "startMoney": "시작 보급",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "경기 시작 시 양 팀에 한 번 지급되는 보급",
-    "hordeGrows": "매 라운드 파도 — 무리가 산 것은 남아서 계속 커집니다"
+    "hordeGrows": "매 라운드 파도 — 무리가 산 것은 남아서 계속 커집니다",
+    "commanderHpFixedValue": "{{hp}}",
+    "commanderHpFixedNote": "양측이 이 HP로 시작합니다 (지휘관 카드의 HP는 무시)",
+    "flatIncome": "고정 수입",
+    "flatIncomeValue": "+{{amount}}/라운드",
+    "flatIncomeNote": "매 라운드 수입에 더해지며 보급 배율의 영향을 받지 않습니다"
   },
   "mpHintSteam": "Steam 로비만. 실행 시 Steam이 켜져 있어야 합니다.",
   "mpHintMatchmaking": "PeerJS + 서버 목록으로 온라인 방. 인터넷 필요.",
@@ -209,7 +214,8 @@
     "pause": "일시정지 메뉴. 시네마 모드에서는 먼저 HUD를 복원.",
     "chat": "채팅 보내기",
     "fullscreen": "전체 화면 (데스크톱 앱)",
-    "zoom": "포인터 쪽으로 확대 / 축소"
+    "zoom": "포인터 쪽으로 확대 / 축소",
+    "sellNew": "이번 라운드에 산 것 판매"
   },
   "controlsGamepad": {
     "head": "게임패드",
@@ -332,6 +338,7 @@
   "packPickup": "편대 이동",
   "packPickupMode": {
     "fast": "빠르게 (한 번 클릭)",
-    "classic": "클래식 (더블 클릭)"
+    "classic": "클래식 (더블 클릭)",
+    "mixed": "유닛은 한 번 클릭, 건물은 더블 클릭"
   }
 }

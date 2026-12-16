@@ -54,5 +54,9 @@
   "send_supply_to_ally": {
     "name": "Send supply to ally",
     "description": "Gift 100 supply to your ally — arrives at the start of next round. Duo modes only."
+  },
+  "rune_works": {
+    "name": "Forge",
+    "description": "Makes a base rune of your choice every round, for free. Up to {{slots}} slots, one rune each; the first is yours from the start, the others cost {{costs}}."
   }
 }

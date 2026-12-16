@@ -418,10 +418,11 @@ export class ScenarioEditor {
         const captured = this.host.capture(new Set(this.applied.buildings));
         this.applied = { units: captured.units, buildings: captured.buildings };
         const nextView = structuredClone(this.view);
-        // the bags are the draft's own (the board can't tell what a scenario put into them)
-        const inventory = nextView.scene.inventory;
-        nextView.scene = captured.scene;
-        if (inventory) nextView.scene.inventory = inventory;
+        // the spells are the draft's own (the bag can't tell what a scenario put into it); the runes
+        // are what is left in the bag: bought, fused, socketed or taken off a pack again
+        const inventory = nextView.scene.inventory ?? { player: { spells: [], runes: [] }, enemy: { spells: [], runes: [] } };
+        if (captured.bagRunes) inventory.player.runes = captured.bagRunes;
+        nextView.scene = { ...captured.scene, inventory };
         if (this.push(this.toCanonical(nextView))) {
             this.host.autosave(this.draft);
             this.render();
@@ -565,7 +566,7 @@ export class ScenarioEditor {
         const { x, y } = this.local(e);
         if (Math.hypot(x - press.x, y - press.y) > DRAG_SLOP_PX) return;
         const hit = this.hit(x, y);
-        if (hit) this.erase(hit.selection);
+        if (hit) this.erase([hit.selection]);
     }
 
     private cancelPress(): void {
@@ -580,18 +581,42 @@ export class ScenarioEditor {
         return this.host.placement.footprintFree(type, entry.at, entry.at.rotated ?? false, moving);
     }
 
-    private erase(selection: Selection): void {
+    /** everything selected on the board: one piece or a whole group */
+    private selections(): Selection[] {
+        const { selectedUnit, selectionGroup } = this.host.placement;
+        const out = new Map<string, Selection>();
+        for (const unit of selectionGroup.length > 0 ? selectionGroup : [selectedUnit]) {
+            const sel = this.selectionOf(unit);
+            if (sel) out.set(JSON.stringify(sel), sel);
+        }
+        return [...out.values()];
+    }
+
+    private erase(selections: readonly Selection[]): void {
+        if (selections.length === 0) return;
         const next = structuredClone(this.view);
-        if (selection.kind === 'unit') next.scene.units.splice(selection.index, 1);
-        else next.scene.buildings[selection.team][selection.typeId] = false;
+        const gone = new Set<number>();
+        for (const selection of selections) {
+            if (selection.kind === 'unit') gone.add(selection.index);
+            else next.scene.buildings[selection.team][selection.typeId] = false;
+        }
+        next.scene.units = next.scene.units.filter((_, i) => !gone.has(i));
         this.host.placement.deselect();
         this.commitView(next);
     }
 
     private changeLevel(delta: number): void {
-        const sel = this.selectionOf(this.host.placement.selectedUnit);
-        if (!sel) return;
+        const selected = this.selections();
+        if (selected.length === 0) return;
         const next = structuredClone(this.view);
+        for (const sel of selected) this.changeLevelOf(next, sel, delta);
+        if (!this.push(this.toCanonical(next))) return;
+        this.apply(selected[0]);
+        // (the board was built anew: its units are other ones now)
+        if (selected.length > 1) this.host.placement.setSelectionGroup(selected.map((sel) => this.unitOf(sel)).filter((u) => u !== null));
+    }
+
+    private changeLevelOf(next: ScenarioDef, sel: Selection, delta: number): void {
         if (sel.kind === 'unit') {
             const entry = next.scene.units[sel.index];
             if (!entry) return;
@@ -604,7 +629,6 @@ export class ScenarioEditor {
             const wanted = Math.max(1, Math.min(this.host.maxBuildingLevel, level + delta));
             next.scene.buildings[sel.team][sel.typeId] = { ...(state || {}), level: wanted };
         }
-        if (this.push(this.toCanonical(next))) this.apply(sel);
     }
 
     private rotateSelected(): void {
@@ -639,8 +663,7 @@ export class ScenarioEditor {
         else if ((mod && key === 'z' && e.shiftKey) || (mod && key === 'y')) this.redo();
         else if (mod) handled = false;
         else if (key === 'delete' || key === 'backspace') {
-            const sel = this.selectionOf(this.host.placement.selectedUnit);
-            if (sel) this.erase(sel);
+            this.erase(this.selections());
         } else if (key === '[') this.changeLevel(-1);
         else if (key === ']') this.changeLevel(1);
         else if (key === 'r' && this.tool !== 'play' && this.tool !== 'terrain') this.rotateSelected();
@@ -721,8 +744,7 @@ export class ScenarioEditor {
         this.selectionEl.querySelector('.se-level-up')?.addEventListener('click', () => this.changeLevel(1));
         this.selectionEl.querySelector('.se-rotate')?.addEventListener('click', () => this.rotateSelected());
         this.selectionEl.querySelector('.se-delete')?.addEventListener('click', () => {
-            const current = this.selectionOf(this.host.placement.selectedUnit);
-            if (current) this.erase(current);
+            this.erase(this.selections());
         });
     }
 

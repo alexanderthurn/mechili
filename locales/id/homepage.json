@@ -97,7 +97,7 @@
     "select": "Pilih {{commander}}"
   },
   "runes": {
-    "sub": "Disatukan dengan sebuah Pack untuk selamanya, mengangkat setiap mech di dalamnya {{sep}} sebagian besar Pack memuat {{packLimit}}, ballista {{ballistaLimit}}. Empat rune dasar diambil dari kartu bulat atau dibeli di toko; rune yang lebih kuat ditempa dari rune tersebut di Benteng, dan tidak pernah dijual.",
+    "sub": "Disatukan dengan sebuah Pack untuk selamanya, mengangkat setiap mech di dalamnya {{sep}} sebagian besar Pack memuat {{packLimit}}, ballista {{ballistaLimit}}. Empat rune dasar ditempa setiap ronde di Kubu; rune khusus hanya berasal dari kartu ronde.",
     "select": "Pilih {{item}}",
     "base": "Basis",
     "advanced": "Canggih",
