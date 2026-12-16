@@ -40,7 +40,7 @@ class GiftsEveryRound extends RoundCardAlgorithm {
     readonly id = 'gifts';
     describe(): string {
         return t('settings:cardsGifts', {
-            defaultValue: 'Every round — a present from round 2 on: units, runes or spells, growing each round',
+            defaultValue: 'Every round — a present from round 2 on: units, runes or spells',
         });
     }
     shouldOffer(round: number): boolean {

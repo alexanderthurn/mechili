@@ -52,7 +52,7 @@
   "hordeHigh": "Wysoka — dochód +{{income}} co rundę",
   "hordeUltra": "Ultra — dochód +{{income}} co rundę",
   "cardsOff": "Wyłączone — brak kart między rundami",
-  "cardsGifts": "Co rundę — prezent od rundy 2: jednostki, runy lub zaklęcia, coraz cenniejszy",
+  "cardsGifts": "Co rundę — prezent od rundy 2: jednostki, runy lub zaklęcia",
   "cardsGiftsSpare": "Co drugą rundę — te same prezenty w rundach 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP na stronę",

@@ -52,7 +52,7 @@
   "hordeHigh": "Alto — entrate +{{income}} ogni round",
   "hordeUltra": "Ultra — entrate +{{income}} ogni round",
   "cardsOff": "Disattivato — nessuna carta tra i round",
-  "cardsGifts": "Ogni round — un dono dal round 2: unità, rune o incantesimi, più grande ogni round",
+  "cardsGifts": "Ogni round — un dono dal round 2: unità, rune o incantesimi",
   "cardsGiftsSpare": "Un round sì e uno no — gli stessi doni nei round 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP per lato",

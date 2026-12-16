@@ -52,7 +52,7 @@
   "hordeHigh": "Alto — renda +{{income}} a cada rodada",
   "hordeUltra": "Ultra — renda +{{income}} a cada rodada",
   "cardsOff": "Desligado — sem cartões entre as rodadas",
-  "cardsGifts": "A cada rodada — um presente a partir da rodada 2: unidades, runas ou feitiços, maior a cada rodada",
+  "cardsGifts": "A cada rodada — um presente a partir da rodada 2: unidades, runas ou feitiços",
   "cardsGiftsSpare": "Rodada sim, rodada não — os mesmos presentes nas rodadas 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP por lado",

@@ -9453,7 +9453,8 @@ export class Game {
         this.triggerExtraRoundCards();
         this.opponent.onRoundCards(this.drawRoundOffer());
         this.awaitingCards = true;
-        this.phaseRemaining = this.cardSeconds();
+        // the last round's winner flies in first, then the cards (see showRoundCards): that time is on top
+        this.phaseRemaining = this.cardSeconds() + this.hud.victorCelebrateLeftMs() / 1000;
         this.showRoundOffer(myOffer);
     }
 

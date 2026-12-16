@@ -52,7 +52,7 @@
   "hordeHigh": "Haut — revenu +{{income}} à chaque manche",
   "hordeUltra": "Ultra — revenu +{{income}} à chaque manche",
   "cardsOff": "Hors jeu — pas de cartes entre les tours",
-  "cardsGifts": "Chaque tour — un cadeau dès le tour 2 : unités, runes ou sorts, plus grand à chaque tour",
+  "cardsGifts": "Chaque tour — un cadeau dès le tour 2 : unités, runes ou sorts",
   "cardsGiftsSpare": "Un tour sur deux — les mêmes cadeaux aux tours 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP par camp",

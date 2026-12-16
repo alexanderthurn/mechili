@@ -52,7 +52,7 @@
   "hordeHigh": "High — income +{{income}} every round",
   "hordeUltra": "Ultra — income +{{income}} every round",
   "cardsOff": "Off — no between-round cards",
-  "cardsGifts": "Every round — a present from round 2 on: units, runes or spells, growing each round",
+  "cardsGifts": "Every round — a present from round 2 on: units, runes or spells",
   "cardsGiftsSpare": "Every other round — the same presents in rounds 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP each side",

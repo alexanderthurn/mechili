@@ -2535,6 +2535,10 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     from { opacity: 0; transform: translateY(14px) scale(0.94); }
     to { opacity: 1; transform: none; }
 }
+/* the round's winner flies in over the dimmed board: nothing to see or click yet;
+   when the class goes, title, cards and button rise in */
+.mechili-cards.behind-victor > * { visibility: hidden; animation: none; }
+.mechili-cards.after-victor > * { animation: mechili-card-reveal-in 0.35s ease-out backwards; }
 /* pick confirmed: other cards/title fade, chosen card lifts in place */
 .mechili-cards.picking .cards-title,
 .mechili-cards.picking .cards-note,

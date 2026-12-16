@@ -52,7 +52,7 @@
   "hordeHigh": "Magas — bevétel +{{income}} minden körben",
   "hordeUltra": "Ultra — bevétel +{{income}} minden körben",
   "cardsOff": "Ki — nincsenek körök közötti lapok",
-  "cardsGifts": "Minden körben — ajándék a 2. körtől: egységek, rúnák vagy varázslatok, körről körre értékesebb",
+  "cardsGifts": "Minden körben — ajándék a 2. körtől: egységek, rúnák vagy varázslatok",
   "cardsGiftsSpare": "Minden második körben — ugyanezek az ajándékok a 2., 4., 6. … körben",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP oldalanként",

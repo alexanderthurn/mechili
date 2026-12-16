@@ -52,7 +52,7 @@
   "hordeHigh": "Alto — ingreso +{{income}} cada ronda",
   "hordeUltra": "Ultra — ingreso +{{income}} cada ronda",
   "cardsOff": "Apagado — sin cartas entre rondas",
-  "cardsGifts": "Cada ronda — un regalo desde la ronda 2: unidades, runas o hechizos, mayor en cada ronda",
+  "cardsGifts": "Cada ronda — un regalo desde la ronda 2: unidades, runas o hechizos",
   "cardsGiftsSpare": "Cada dos rondas — los mismos regalos en las rondas 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP por bando",

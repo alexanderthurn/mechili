@@ -52,7 +52,7 @@
   "hordeHigh": "Yüksek — gelir her tur +{{income}}",
   "hordeUltra": "Ultra — gelir her tur +{{income}}",
   "cardsOff": "Kapalı — turlar arası kart yok",
-  "cardsGifts": "Her tur — 2. turdan itibaren bir hediye: birlikler, rünler veya büyüler, her tur daha değerli",
+  "cardsGifts": "Her tur — 2. turdan itibaren bir hediye: birlikler, rünler veya büyüler",
   "cardsGiftsSpare": "İki turda bir — 2, 4, 6, … turlarında aynı hediyeler",
   "sheet": {
     "commanderHpFixedOption": "Taraf başına {{hp}} HP",

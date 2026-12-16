@@ -52,7 +52,7 @@
   "hordeHigh": "高 — 每回合收入 +{{income}}",
   "hordeUltra": "極限 — 每回合收入 +{{income}}",
   "cardsOff": "關閉 — 無回合卡",
-  "cardsGifts": "每回合 — 從第 2 回合起贈送禮物：單位、符文或法術，逐回合更豐厚",
+  "cardsGifts": "每回合 — 從第 2 回合起贈送禮物：單位、符文或法術",
   "cardsGiftsSpare": "每隔一回合 — 第 2、4、6…回合贈送同樣的禮物",
   "sheet": {
     "commanderHpFixedOption": "每方 {{hp}} 生命值",

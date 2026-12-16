@@ -52,7 +52,7 @@
   "hordeHigh": "Tinggi — pendapatan +{{income}} setiap pusingan",
   "hordeUltra": "Ultra — pendapatan +{{income}} setiap pusingan",
   "cardsOff": "Mati — tiada kad antara pusingan",
-  "cardsGifts": "Setiap pusingan — hadiah dari pusingan 2: unit, rune atau jampi, makin besar setiap pusingan",
+  "cardsGifts": "Setiap pusingan — hadiah dari pusingan 2: unit, rune atau jampi",
   "cardsGiftsSpare": "Selang satu pusingan — hadiah yang sama pada pusingan 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP setiap pihak",

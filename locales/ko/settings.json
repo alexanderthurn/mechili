@@ -52,7 +52,7 @@
   "hordeHigh": "높음 — 수입 매 라운드 +{{income}}",
   "hordeUltra": "울트라 — 수입 매 라운드 +{{income}}",
   "cardsOff": "끔 — 라운드 사이 카드 없음",
-  "cardsGifts": "매 라운드 — 2라운드부터 선물: 유닛, 룬 또는 주문, 라운드마다 커집니다",
+  "cardsGifts": "매 라운드 — 2라운드부터 선물: 유닛, 룬 또는 주문",
   "cardsGiftsSpare": "격 라운드 — 2, 4, 6… 라운드에 같은 선물",
   "sheet": {
     "commanderHpFixedOption": "양측 체력 {{hp}}",

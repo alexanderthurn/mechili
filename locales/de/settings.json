@@ -52,7 +52,7 @@
   "hordeHigh": "Hoch — Einkommen +{{income}} jede Runde",
   "hordeUltra": "Ultra — Einkommen +{{income}} jede Runde",
   "cardsOff": "Aus — keine Karten zwischen den Runden",
-  "cardsGifts": "Jede Runde — ab Runde 2 ein Geschenk: Einheiten, Runen oder Zauber, jede Runde wertvoller",
+  "cardsGifts": "Jede Runde — ab Runde 2 ein Geschenk: Einheiten, Runen oder Zauber",
   "cardsGiftsSpare": "Jede zweite Runde — dieselben Geschenke in Runde 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP pro Seite",

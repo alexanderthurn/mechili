@@ -567,6 +567,8 @@ export class Hud {
     private commanderChips: CommanderChip[] = [];
     private victorCelebrateEl: HTMLDivElement | null = null;
     private readonly victorCelebrateTimers: number[] = [];
+    /** when the winner's portrait starts to fade (performance.now) */
+    private victorLeavesAt = 0;
     private playerSpecEl: HTMLSpanElement | null = null;
     private enemySpecEl: HTMLSpanElement | null = null;
     private humanSeat = 0;
@@ -4714,16 +4716,23 @@ export class Hud {
                 onSpeak?.();
             }, SPEAK_MS),
         );
+        const leaveMs = Math.max(SPEAK_MS + 200, TOTAL_MS - FADE_MS);
+        this.victorLeavesAt = performance.now() + leaveMs;
         this.victorCelebrateTimers.push(
             window.setTimeout(() => {
                 root.classList.remove('speaking');
                 root.classList.add('leaving');
                 root.style.transform = `translate(${tx}px, ${ty}px) scale(${scale * 0.82})`;
-            }, Math.max(SPEAK_MS + 200, TOTAL_MS - FADE_MS)),
+            }, leaveMs),
         );
         this.victorCelebrateTimers.push(
             window.setTimeout(() => this.clearVictorCelebrate(), TOTAL_MS),
         );
+    }
+
+    /** how long the winner's portrait still fills the middle of the screen, ms (0: not there) */
+    victorCelebrateLeftMs(): number {
+        return this.victorCelebrateEl ? Math.max(0, this.victorLeavesAt - performance.now()) : 0;
     }
 
     private clearVictorCelebrate(): void {
@@ -5297,6 +5306,12 @@ export class Hud {
             const cardId = button.dataset.card;
             this.dismissPickOverlay(button, 'lift', () => onPick(cardId));
         });
+        // the winner's portrait has the middle of the screen: the cards come in as it leaves
+        const wait = this.victorCelebrateLeftMs();
+        if (wait > 0) {
+            overlay.classList.add('behind-victor');
+            window.setTimeout(() => overlay.classList.replace('behind-victor', 'after-victor'), wait);
+        }
         this.showCardOverlay(overlay);
     }
 

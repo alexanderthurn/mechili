@@ -52,7 +52,7 @@
   "hordeHigh": "Høy — inntekt +{{income}} hver runde",
   "hordeUltra": "Ultra — inntekt +{{income}} hver runde",
   "cardsOff": "Av — ingen kort mellom rundene",
-  "cardsGifts": "Hver runde — en gave fra runde 2: enheter, runer eller trollformler, større for hver runde",
+  "cardsGifts": "Hver runde — en gave fra runde 2: enheter, runer eller trollformler",
   "cardsGiftsSpare": "Annenhver runde — de samme gavene i runde 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP per side",

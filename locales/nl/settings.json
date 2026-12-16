@@ -52,7 +52,7 @@
   "hordeHigh": "Hoog — inkomen +{{income}} elke ronde",
   "hordeUltra": "Ultra — inkomen +{{income}} elke ronde",
   "cardsOff": "Uitgeschakeld — geen kaarten tussen de rondes",
-  "cardsGifts": "Elke ronde — vanaf ronde 2 een geschenk: eenheden, runen of spreuken, elke ronde groter",
+  "cardsGifts": "Elke ronde — vanaf ronde 2 een geschenk: eenheden, runen of spreuken",
   "cardsGiftsSpare": "Om de ronde — dezelfde geschenken in ronde 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP per kant",

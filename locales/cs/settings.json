@@ -52,7 +52,7 @@
   "hordeHigh": "Vysoká — příjem +{{income}} každé kolo",
   "hordeUltra": "Ultra — příjem +{{income}} každé kolo",
   "cardsOff": "Vypnuto — žádné karty mezi koly",
-  "cardsGifts": "Každé kolo — od 2. kola dar: jednotky, runy nebo kouzla, každé kolo cennější",
+  "cardsGifts": "Každé kolo — od 2. kola dar: jednotky, runy nebo kouzla",
   "cardsGiftsSpare": "Každé druhé kolo — stejné dary v kolech 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP pro každou stranu",

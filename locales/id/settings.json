@@ -52,7 +52,7 @@
   "hordeHigh": "Tinggi — pendapatan +{{income}} setiap ronde",
   "hordeUltra": "Ultra — pendapatan +{{income}} setiap ronde",
   "cardsOff": "Off — tidak ada kartu jeda antar ronde",
-  "cardsGifts": "Setiap ronde — hadiah mulai ronde 2: unit, rune, atau mantra, makin besar tiap ronde",
+  "cardsGifts": "Setiap ronde — hadiah mulai ronde 2: unit, rune, atau mantra",
   "cardsGiftsSpare": "Setiap dua ronde — hadiah yang sama di ronde 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP tiap sisi",

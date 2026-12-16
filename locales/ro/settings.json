@@ -52,7 +52,7 @@
   "hordeHigh": "Sus — venit +{{income}} în fiecare rundă",
   "hordeUltra": "Ultra — venit +{{income}} în fiecare rundă",
   "cardsOff": "Off — fără cărți între runde",
-  "cardsGifts": "În fiecare rundă — un dar din runda 2: unități, rune sau vrăji, tot mai mare",
+  "cardsGifts": "În fiecare rundă — un dar din runda 2: unități, rune sau vrăji",
   "cardsGiftsSpare": "O dată la două runde — aceleași daruri în rundele 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP pe fiecare parte",

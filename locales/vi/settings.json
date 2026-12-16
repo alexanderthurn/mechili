@@ -52,7 +52,7 @@
   "hordeHigh": "Cao — thu nhập +{{income}} mỗi vòng",
   "hordeUltra": "Siêu cấp — thu nhập +{{income}} mỗi vòng",
   "cardsOff": "Tắt — không có thẻ giữa các vòng",
-  "cardsGifts": "Mỗi vòng — một món quà từ vòng 2: đơn vị, rune hoặc phép thuật, lớn dần mỗi vòng",
+  "cardsGifts": "Mỗi vòng — một món quà từ vòng 2: đơn vị, rune hoặc phép thuật",
   "cardsGiftsSpare": "Cách một vòng — những món quà đó ở các vòng 2, 4, 6, …",
   "sheet": {
     "commanderHpFixedOption": "{{hp}} HP mỗi bên",
