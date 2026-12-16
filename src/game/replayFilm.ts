@@ -222,7 +222,7 @@ export function showPreviewPlayer(
         `<button type="button" data-act="play">Pause</button>` +
         `<button type="button" data-act="all">Whole battle</button>` +
         `<button type="button" data-act="mix" data-part="sfx" class="fp-mix is-on" title="The battle's sounds in the film's sound (a film also has them as a track of their own) — the preview is silent">🔊 SFX</button>` +
-        `<button type="button" data-act="mix" data-part="music" class="fp-mix is-on" title="The match's music in the film's sound (a film also has it as a track of its own) — the preview is silent">♪ Music</button>` +
+        `<button type="button" data-act="mix" data-part="music" class="fp-mix" title="The match's music in the film's sound (a film also has it as a track of its own) — the preview is silent">♪ Music</button>` +
         `<span class="fp-gap"></span>` +
         `<button type="button" data-act="close">Close</button>` +
         `<button type="button" class="primary" data-act="film"></button>` +
@@ -245,7 +245,7 @@ export function showPreviewPlayer(
     // a frame per format (Wide, Short, 2K), each moved and sized on its own; a film reopened keeps its own
     const areas: Record<FilmFormat, ShortArea> = { film: { ...FULL_AREA }, short: { ...FULL_AREA }, '2k': { ...FULL_AREA } };
     if (initial?.area) areas[initial.format] = { ...initial.area };
-    const mix: FilmSound = initial ? { ...initial.mix } : { sfx: true, music: true };
+    const mix: FilmSound = initial ? { ...initial.mix } : { sfx: true, music: false };
     overlay.querySelectorAll<HTMLButtonElement>('.fp-mix').forEach((b) => b.classList.toggle('is-on', mix[b.dataset.part as keyof FilmSound]));
 
     // the sound: both parts played along with the video in a context of the player's own — heard
