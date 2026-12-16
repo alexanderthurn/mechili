@@ -1,6 +1,7 @@
 import { BASE_TYPES, breathElement } from './units';
 import {
     AdditiveBlending,
+    AnimationMixer,
     CanvasTexture,
     CylinderGeometry,
     DoubleSide,
@@ -15,30 +16,25 @@ import {
     Vector3,
     type MeshStandardMaterial,
     type Scene,
+    type SkinnedMesh,
     type Texture,
 } from 'three';
 import { groundHeightAt, CELL } from './map';
-import { ensureSpellTemplate } from './spellAssets';
-import {
-    cloneSpellInstance,
-    disposeObject,
-    setSpellOpacity,
-} from './spellMeshes';
-import {
-    attachDragonWingFlap,
-} from './crowWingFlap';
+import { setSpellOpacity } from './spellMeshes';
 import { prefs, type FireVfxQuality, type SceneryQuality } from './prefs';
 import type { BreathTongueSample } from './flameRenderer';
 import { FlamePuffs } from './flamePuffs';
 import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius, STATIC_MOUTH_AHEAD } from './flameShape';
 import { instancedSkinAttackWorld, instancedSkinTurretYaw } from './instancedSkin';
-import { instancedSkinOf } from './unitModels';
+import { cloneUnitModel, getUnitVisualHalfWidth, instancedSkinOf } from './unitModels';
 import type { Actor } from './sim';
 import { DRAGON_APPROACH_SEC, DRAGON_POUR_DURATION_SEC, DRAGON_ID } from './tactics';
 import { audio } from './audio';
 
-/** authored empty in dragon.glb — fire tube origin in the mouth */
-const MOUTH_SPAWN_NAME = 'MouthFireSpawn';
+/** the spell flies the Dragon unit's model (assets/data/models/dragon.jsonc) */
+const DRAGON_MODEL_ID = 'dragon';
+/** authored empty on its head — the fire leaves from here */
+const MOUTH_NODE_NAME = 'AttackNode';
 
 /** re-export — also the spit wind-up (charge clears when spit begins) */
 export { DRAGON_APPROACH_SEC };
@@ -67,7 +63,19 @@ const AIM_AHEAD_MIN = 14;
 const AIM_AHEAD_MAX = 36;
 const AIM_AHEAD_HEIGHT_FRAC = 0.72;
 
-const MESH_SCALE = 36;
+/** wing tip to wing tip, world units — the father of the dragons: about twice the unit's */
+const DRAGON_SPAN = 72;
+/** its mouth is this share of the span ahead of its middle … */
+const MOUTH_AHEAD_FRAC = 0.31;
+/** … and flies this far ahead of the flight point whatever the span (the body hangs back), so the fire keeps its angle */
+const MOUTH_AHEAD = 6;
+/** wing beats per second against the model's flying clip */
+const DRAGON_BEAT_RATE = 0.8;
+/** the nose follows this share of the climb / dive, eased over this many seconds of flight either way */
+const PITCH_SHARE = 0.7;
+const PITCH_EASE_SEC = 0.3;
+/** and dips this much more (rad) while it flies low, toward the fire */
+const PITCH_BREATH = 0.2;
 /** Match dragon ground-fire disc (~tactic radius), visually ~75%. */
 /** size of the dragon effect preset — tuned to the base game's Dragon Attack path radius */
 const DRAGON_FIRE_R = BASE_TYPES.tactic(DRAGON_ID)?.radius ?? 5 * CELL;
@@ -85,11 +93,11 @@ const BREATH_TONGUE_STEP = 0.4;
 const BREATH_TONGUE_MAX = 360;
 
 /** the breath starts this far in front of the mouth, along the way to the ground (clear of the head) */
-const DRAGON_MOUTH_AHEAD = 3;
+const DRAGON_MOUTH_AHEAD = 5;
 /** how fast its puffs fly from the mouth (they fall from high up, so a bit faster than a unit's) */
 const DRAGON_PUFF_SPEED = 160;
-/** the stream in the air: how far its puffs scatter around the point they aim at (a narrow jet) */
-const DRAGON_STREAM_R = 3;
+/** the stream fans out on its way down: this far to either side where it lands (from there it races on out, see the spread) */
+const DRAGON_STREAM_R = 9;
 /** how far a landed one splashes out at once (small: the spread comes from sliding, below) */
 const DRAGON_PUFF_SPLASH = 3;
 /** on the ground they roll out left and right across the path up to about this far (a bit past the spell's radius) */
@@ -101,11 +109,11 @@ const DRAGON_SPREAD_FORWARD = 0.25;
 /** how long one burns on the ground (× 0.7…1.3) */
 const DRAGON_GROUND_SEC = 0.6;
 /** its puffs vs the bull's: bigger, so fewer make a full stream */
-const DRAGON_PUFF_SCALE = 1.5;
+const DRAGON_PUFF_SCALE = 2;
 /** their size where they come down (and on the ground, growing a little) */
-const DRAGON_PUFF_END = 11;
+const DRAGON_PUFF_END = 16;
 /** and right where it hits: hardly wider than in flight, or the round sprites stack into a ball over the grass */
-const DRAGON_PUFF_WIDE = 12;
+const DRAGON_PUFF_WIDE = 16.5;
 /** what a landed one opens out to as it rolls out: a disc of flame lying on the ground (see the flat puffs below) */
 const DRAGON_PUFF_GROUND = 17;
 /** unit flamethrowers (UnitType.flame): the tongues burn this high above the ground where they come down */
@@ -211,7 +219,11 @@ type Active = {
     cue: DragonCue;
     root: Group;
     materials: MeshStandardMaterial[];
-    /** MouthFireSpawn marker, or null if the model has none */
+    /** its flying clip, set to the battle clock each frame (null: no model) */
+    wings: AnimationMixer | null;
+    /** where in the wing beat it starts, s */
+    wingPhase: number;
+    /** the mouth marker, or null if the model has none */
     mouthSpawn: Object3D | null;
     /** Single bright breath tube (former “core” look) */
     tube: Mesh;
@@ -241,16 +253,14 @@ const _spark = new Vector3();
 
 /**
  * Constant-speed flight along the capsule axis. Fire tube aims from
- * MouthFireSpawn (or a forward fallback) to the ground hit ahead.
+ * the mouth marker (or a forward fallback) to the ground hit ahead.
  */
 export class DragonFx {
     private readonly group = new Group();
-    private template: Group | null = null;
     private readonly tubeGeo = makeUnitPipe(TUBE_RADIUS_GROUND, TUBE_RADIUS_SKY, 14);
     private readonly flameTex = makeFlameTexture();
     private readonly tubeMat = makeBreathMaterial(this.flameTex, 0.95);
     private readonly active: Active[] = [];
-    private readonly loadPromise: Promise<void>;
     /** Flame-tongue anchors for FireFx / FlameRenderer this frame. */
     private readonly breathSamples: BreathTongueSample[] = [];
     /** breath tubes for unit flamethrowers — same geometry, material and tongue budget as the dragon's */
@@ -273,7 +283,6 @@ export class DragonFx {
         // a light added to a running scene recompiles every lit material: made up front on ultra
         if (JET_TIER[prefs().fireVfx]?.light) this.ensureJetLight();
         scene.add(this.group);
-        this.loadPromise = this.load();
     }
 
     /** World samples along active breath tubes (empty when none / not HQ). */
@@ -294,14 +303,13 @@ export class DragonFx {
     schedule(cues: readonly DragonCue[]): void {
         this.clear();
         for (const cue of cues) this.spawn(cue);
-        void this.loadPromise;
     }
 
     clear(): void {
         for (const a of this.active) {
             this.group.remove(a.root);
             this.group.remove(a.tube);
-            disposeObject(a.root);
+            disposeDragon(a.root);
         }
         this.active.length = 0;
         this.breathSamples.length = 0;
@@ -357,7 +365,7 @@ export class DragonFx {
             if (simElapsed >= tDone) {
                 this.group.remove(a.root);
                 this.group.remove(a.tube);
-                disposeObject(a.root);
+                disposeDragon(a.root);
                 a.done = true;
                 this.active.splice(i, 1);
                 continue;
@@ -400,26 +408,29 @@ export class DragonFx {
             }
 
             a.root.visible = true;
-            a.root.position.set(dx, skyY, dz);
-            a.root.rotation.order = 'YZX';
-            a.root.rotation.y = Math.atan2(-a.ux, -a.uz);
-            a.root.rotation.x = 0;
+            const back = DRAGON_SPAN * MOUTH_AHEAD_FRAC - MOUTH_AHEAD;
+            a.root.position.set(dx - a.ux * back, skyY, dz - a.uz * back);
             const low = MathUtils.clamp(
                 1 - (height - HEIGHT_BREATH) / Math.max(HEIGHT_FAR - HEIGHT_BREATH, 1),
                 0,
                 1,
             );
-            a.root.rotation.z = -0.12 - low * 0.2;
-            a.root.scale.setScalar(MESH_SCALE);
+            const ease = Math.max(speed * PITCH_EASE_SEC, 1e-3);
+            const slope =
+                (heightForDist(dragonDist + ease, a.len, speed, tPath0) - heightForDist(dragonDist - ease, a.len, speed, tPath0)) / (2 * ease);
+            // head along −Z: nose up is a positive turn about X
+            a.root.rotation.order = 'YXZ';
+            a.root.rotation.set(Math.atan(slope) * PITCH_SHARE - low * PITCH_BREATH, Math.atan2(-a.ux, -a.uz), 0);
+            a.wings?.setTime(Math.max(0, simElapsed) * DRAGON_BEAT_RATE + a.wingPhase);
             a.root.updateMatrixWorld(true);
 
             if (a.mouthSpawn) {
                 a.mouthSpawn.getWorldPosition(_mouth);
             } else {
                 _fallbackMouth.set(
-                    dx + a.ux * MESH_SCALE * 0.28,
+                    dx + a.ux * MOUTH_AHEAD,
                     skyY - height * 0.06,
-                    dz + a.uz * MESH_SCALE * 0.28,
+                    dz + a.uz * MOUTH_AHEAD,
                 );
                 _mouth.copy(_fallbackMouth);
             }
@@ -505,7 +516,7 @@ export class DragonFx {
         if (!Number.isFinite(a.prevMouth.x) || a.prevMouth.distanceToSquared(_mouth) > 400) a.prevMouth.copy(_mouth);
         if (mode === 'spit' || mode === 'full') {
             const flight = Math.max(0.15, _mouth.distanceTo(_hit) / DRAGON_PUFF_SPEED);
-            // a narrow stream onto where the path's fire will be when they land (not past its end);
+            // a fanning stream onto where the path's fire will be when they land (not past its end);
             // it spreads over the fire's width on the ground (stepJet)
             // the fire's patch runs a radius past both ends of the path: the stream sweeps all of it,
             // from its near edge (the first flames hit where the patch begins) to its far one
@@ -722,7 +733,6 @@ export class DragonFx {
         this.tubeMat.dispose();
         this.flameTex.dispose();
         this.group.removeFromParent();
-        this.template = null;
     }
 
     private spawn(cue: DragonCue): void {
@@ -732,19 +742,21 @@ export class DragonFx {
         const ux = dx / len;
         const uz = dz / len;
 
-        let root: Group;
-        let materials: MeshStandardMaterial[];
-        if (this.template) {
-            const inst = cloneSpellInstance(this.template);
-            root = inst.root;
-            materials = inst.materials;
-            attachDragonWingFlap(root);
-        } else {
-            root = new Group();
-            materials = [];
-        }
+        // no model (still loading, or it failed): the fire comes without a dragon
+        const root = cloneUnitModel(DRAGON_MODEL_ID) ?? new Group();
+        const halfWidth = getUnitVisualHalfWidth(DRAGON_MODEL_ID);
+        if (halfWidth > 0) root.scale.setScalar(DRAGON_SPAN / (2 * halfWidth));
         root.visible = false;
-        const mouthSpawn = root.getObjectByName(MOUTH_SPAWN_NAME) ?? null;
+        const materials: MeshStandardMaterial[] = [];
+        root.traverse((o) => {
+            const mesh = o as Mesh;
+            if (!mesh.isMesh) return;
+            materials.push(...((Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as MeshStandardMaterial[]));
+            mesh.frustumCulled = false; // its bounds are the resting pose's
+        });
+        const fly = instancedSkinOf(DRAGON_MODEL_ID)?.clips.walk;
+        const wings = fly ? new AnimationMixer(root) : null;
+        if (fly) wings!.clipAction(fly.clip).play();
 
         const tube = new Mesh(this.tubeGeo, this.tubeMat);
         tube.visible = false;
@@ -757,7 +769,9 @@ export class DragonFx {
             cue,
             root,
             materials,
-            mouthSpawn,
+            wings,
+            wingPhase: fly ? Math.random() * fly.clip.duration : 0,
+            mouthSpawn: root.getObjectByName(MOUTH_NODE_NAME) ?? null,
             tube,
             len,
             ux,
@@ -767,23 +781,16 @@ export class DragonFx {
             prevMouth: new Vector3(-Infinity, 0, 0),
         });
     }
+}
 
-    private async load(): Promise<void> {
-        this.template = await ensureSpellTemplate('dragon');
-        if (!this.template) return;
-        console.info('[dragonFx] template ready');
-        for (const a of this.active) {
-            if (a.materials.length > 0) continue;
-            const { root, materials } = cloneSpellInstance(this.template);
-            attachDragonWingFlap(root);
-            root.visible = false;
-            this.group.remove(a.root);
-            this.group.add(root);
-            a.root = root;
-            a.materials = materials;
-            a.mouthSpawn = root.getObjectByName(MOUTH_SPAWN_NAME) ?? null;
-        }
-    }
+/** Frees what each dragon has of its own; geometry and textures belong to the unit model. */
+function disposeDragon(root: Group): void {
+    root.traverse((o) => {
+        const mesh = o as SkinnedMesh;
+        if (!mesh.isMesh) return;
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) m.dispose();
+        if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
+    });
 }
 
 function makeBreathMaterial(map: Texture, opacity: number): MeshBasicMaterial {
@@ -1058,8 +1065,9 @@ function jetSlot(jet: Jet): number {
 function emitJetTongue(jet: Jet, mouth: Vector3, land: Vector3, sx: number, sz: number, landR: number, splashR: number, ago = 0, speed3d = 0): void {
     const o = jetSlot(jet);
     // around the jet's line (a triangle distribution: most close to it)
-    const side = (Math.random() - Math.random()) * landR * JET_AIM_SPREAD;
-    const along = (Math.random() - Math.random()) * landR * 0.3;
+    // — the dragon's (speed3d) evenly over its whole fan
+    const side = speed3d > 0 ? (Math.random() * 2 - 1) * landR : (Math.random() - Math.random()) * landR * JET_AIM_SPREAD;
+    const along = (Math.random() - Math.random()) * landR * (speed3d > 0 ? 0.1 : 0.3);
     const tx = land.x + sx * along - sz * side;
     const tz = land.z + sz * along + sx * side;
     // a unit's: by the ground it covers; the dragon's (speed3d): by the whole way down from the sky
@@ -1151,8 +1159,9 @@ function stepJet(jet: Jet, dt: number): void {
                         landings.push({ x: p[o + J_X]!, z: p[o + J_Z]!, leanX: vx * k, leanZ: vz * k, dragon: jet.dragon });
                     }
                     if (jet.dragon) {
-                        // off to the left or right across the path (spread evenly over its width), a little on along it
-                        const side = (Math.random() * 2 - 1) * DRAGON_SPREAD * DRAGON_SPREAD_DRAG;
+                        // on out to the side it came down on (the fan, evenly, becomes the path's whole width), a little on along it
+                        const off = (p[o + J_VZ]! * jet.dirX - p[o + J_VX]! * jet.dirZ) * p[o + J_FLIGHT]!;
+                        const side = off * (DRAGON_SPREAD / DRAGON_STREAM_R - 1) * DRAGON_SPREAD_DRAG;
                         const fwd = Math.random() * DRAGON_SPREAD * DRAGON_SPREAD_FORWARD * DRAGON_SPREAD_DRAG;
                         p[o + J_VX] = -jet.dirZ * side + jet.dirX * fwd;
                         p[o + J_VZ] = jet.dirX * side + jet.dirZ * fwd;
@@ -1246,8 +1255,8 @@ function drawDragonPuffs(puffs: FlamePuffs, jet: Jet, t: number): void {
     if (jet.mouthOn) {
         // the flame in its mouth: where the stream leaves, a bright core and its glow
         const fl = 0.85 + 0.15 * Math.sin(t * 23);
-        puffs.fire(jet.mouthX, jet.mouthY, jet.mouthZ, 6.5 * fl, 0.18, 0.95, t * 3.1);
-        puffs.glow(jet.mouthX, jet.mouthY, jet.mouthZ, 7 * fl, 1, 0.62, 0.22, 0.7, t * 2.3);
+        puffs.fire(jet.mouthX, jet.mouthY, jet.mouthZ, 9 * fl, 0.18, 0.95, t * 3.1);
+        puffs.glow(jet.mouthX, jet.mouthY, jet.mouthZ, 10 * fl, 1, 0.62, 0.22, 0.7, t * 2.3);
     }
     const q = jet.s;
     for (let r = 0; r < jet.sn; r++) {

@@ -54,7 +54,7 @@ const WING_RATE = 'aWingRate';
 const WING_REST = 'aWingRest';
 const WING_BODY_ROLL = 'aWingBodyRoll';
 
-/** Wings along ±X → flap with local Z rotation (crow). Wings along ±Z → X rotation (dragon, +X forward). */
+/** Wings along ±X → flap with local Z rotation (crow). Wings along ±Z → X rotation. */
 export type WingFlapAxis = 'z' | 'x';
 
 export interface WingParams {
@@ -122,25 +122,6 @@ export interface WingFlapAttachOpts {
     /** Override measured / default stroke params. */
     params?: Partial<WingParams>;
 }
-
-/** Dragon spell: baked to crow orientation (−Z forward, wings ±X) then same Z-flap. */
-export const DRAGON_WING_FLAP: WingFlapAttachOpts = {
-    mode: 'mesh',
-    flapAxis: 'z',
-    params: {
-        flapAmp: 0.85,
-        flapSpeed: 7.5,
-        flapBias: -0.35,
-        tipFloor: 0.22,
-        tipPower: 1.05,
-        innerRFrac: 0.14,
-        // Glide pose: tips sit at bbox Y extremes — keep the full height band.
-        minYFrac: 0,
-        maxYCutFrac: 0,
-        outerRScale: 1.06,
-        softYFrac: 0.02,
-    },
-};
 
 /** Attach options for a model's data stroke: instanced battle pools or a single showcase mesh. */
 function wingFlapOpts(data: WingFlapData, mode: 'instanced' | 'mesh'): WingFlapAttachOpts {
@@ -246,7 +227,7 @@ export function preserveCrowWingFlap(src: MeshStandardMaterial, dst: MeshStandar
 /**
  * Inject a vertex-shader wing flap into MeshStandardMaterial. Uses radial
  * distance + height to mask wing verts in baked model space.
- * Winged units: {@link attachInstancedWingFlap}. Dragon spell: {@link DRAGON_WING_FLAP}.
+ * Winged units: {@link attachInstancedWingFlap}.
  */
 export function attachWingFlap(
     material: MeshStandardMaterial,
@@ -300,7 +281,7 @@ export function attachWingFlap(
             : `vec3 bentAlive = vec3(cz0 * rel.x - sz0 * rel.y, sz0 * rel.x + cz0 * rel.y, rel.z);`;
     const deadBend =
         flapAxis === 'x'
-            ? `// Mesh dragons don't tip-over; keep living flap pose when rest is set.
+            ? `// no tip-over on this axis; keep living flap pose when rest is set.
   vec3 bentDead = bentAlive;`
             : `float rollN = clamp(-${rollExpr} / 1.2, -1.0, 1.0);
   float spanZ = rollN * 1.5707963;
@@ -367,7 +348,7 @@ uniform float uTipPower;
             `#include <begin_vertex>
 ${wrapBegin}  vec2 xz = transformed.xz - vec2(uWingCx, uWingCz);
   float dist = length(xz);
-  // Soft fades OUTSIDE [minY, maxY] so verts at bbox extremes (dragon tips) stay full-strength.
+  // Soft fades OUTSIDE [minY, maxY] so verts at bbox extremes (wing tips) stay full-strength.
   float wingMask =
     smoothstep(uWingInnerR, uWingInnerR + uWingSoftR, dist) *
     smoothstep(uWingMinY - uWingSoftY, uWingMinY, transformed.y) *
@@ -410,7 +391,7 @@ export function attachInstancedWingFlap(
     attachWingFlap(material, geometry, wingFlapOpts(data, 'instanced'));
 }
 
-/** Drive non-instanced flap (dragon). No-op if material was not attached in mesh mode. */
+/** Drive a non-instanced flap (showcase). No-op if material was not attached in mesh mode. */
 export function setMeshWingFlap(
     material: MeshStandardMaterial,
     opts: { phase?: number; rate?: number; rest?: number; bodyRoll?: number },
@@ -421,20 +402,6 @@ export function setMeshWingFlap(
     if (opts.rate != null) u.uWingRate.value = opts.rate;
     if (opts.rest != null && u.uWingRest) u.uWingRest.value = opts.rest;
     if (opts.bodyRoll != null && u.uWingBodyRoll) u.uWingBodyRoll.value = opts.bodyRoll;
-}
-
-/** Attach dragon-style wing flap to every mesh under a spell root. */
-export function attachDragonWingFlap(root: Group, phase = randomWingPhase()): void {
-    root.traverse((o) => {
-        const mesh = o as Mesh;
-        if (!mesh.isMesh || !mesh.geometry) return;
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        for (const m of mats) {
-            if (!(m instanceof MeshStandardMaterial)) continue;
-            attachWingFlap(m, mesh.geometry, DRAGON_WING_FLAP);
-            setMeshWingFlap(m, { phase, rate: 1, rest: 0 });
-        }
-    });
 }
 
 /** Non-instanced winged model (model viewer / showcase) with its own stroke, at fly rate. */

@@ -18,7 +18,7 @@ beyond emoji.
 | # | Asset | Spells | Notes | Priority | Status |
 |---|---|---|---|---|---|
 | 1 | `hammer-of-gods.glb` | Hammer of the Gods | Huge divine warhammer, vertical stamp silhouette, stone+metal. Static mesh; stamp anim in engine. | P0 | **done** `d2968c11…` (3.2M) |
-| 2 | `dragon.glb` | Dragon Attack | Western fantasy dragon, wings open / glide pose. Flyover path is engine cinematic. | P0 | **done** `5feca8a4…` (2.9M) |
+| 2 | `units/dragon.glb` | Dragon Attack | The Dragon unit's rigged model (`scripts/glb-rig-dragon.mjs`), its flying clip. Flyover path is engine cinematic. | P0 | **done** |
 | 3 | `meteor-great.glb` | Great Meteor | Single large flaming rock / iron meteor, glowing cracks. Trail + impact = particles. | P0 | **done** `6e4dfbbf…` (3.7M) |
 | 4 | `meteor-shard.glb` | Meteor Shower | Smaller sibling of #3. Instanced for many impacts. | P0 | **done** `50ac2b4b…` (3.1M) |
 | 5 | `storm-cloud.glb` | Storm Call | Low-poly thunderhead. Lightning bolts stay procedural. | P1 | **done** `142a3c63…` (1.0M) |
@@ -51,7 +51,7 @@ Raw Tripo downloads (pbr + preview + json) kept in matching subfolders under
 ## C. Checklist
 
 - [x] `hammer-of-gods.glb`
-- [x] `dragon.glb`
+- [x] Dragon (the unit's model)
 - [x] `meteor-great.glb`
 - [x] `meteor-shard.glb`
 - [x] `storm-cloud.glb`

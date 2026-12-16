@@ -69,7 +69,7 @@
   "spell": {
     "dragon": {
       "name": "Atak smoka",
-      "blurb": "Ziejący ogniem oddech. Klapy skrzydeł wykorzystują tę samą ścieżkę shaderów co Crow Rider (tryb siatki)."
+      "blurb": "Ziejący ogniem oddech."
     },
     "hammer": {
       "name": "Młot Bogów",

@@ -69,7 +69,7 @@
   "spell": {
     "dragon": {
       "name": "Ataque do Dragão",
-      "blurb": "Ataque de bafo de fogo em rasante. O bater de asas usa o mesmo caminho de sombreamento que o Cavaleiro Corvo (modo malha)."
+      "blurb": "Ataque de bafo de fogo em rasante."
     },
     "hammer": {
       "name": "Martelo dos Deuses",

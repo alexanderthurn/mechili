@@ -69,7 +69,7 @@
   "spell": {
     "dragon": {
       "name": "Dragon Attack",
-      "blurb": "Strafing fire breath. Wing flap uses the same shader path as Crow Rider (mesh mode)."
+      "blurb": "Strafing fire breath."
     },
     "hammer": {
       "name": "Hammer of the Gods",

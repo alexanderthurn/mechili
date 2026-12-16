@@ -26,7 +26,6 @@ import {
 } from '../game/unitModels';
 import type { InstancedSkinData, SkinRole } from '../game/instancedSkin';
 import {
-    attachDragonWingFlap,
     attachShowcaseWingFlap,
     createShowcaseWingedModel,
     updateCrowWingFlap,
@@ -140,8 +139,6 @@ function torsoLookAt(root: Object3D, box: Box3, out: Vector3): void {
 
 /** Spell GLBs use different rest forwards than army units (−Z). */
 function spellShowcaseYaw(id: SpellAssetId): number {
-    // Dragon is baked to −Z forward (see spellAssets) — same flip as units.
-    if (id === 'dragon') return Math.PI;
     if (id === 'hammer') return 0;
     return -Math.PI / 2;
 }
@@ -455,9 +452,7 @@ export function createShowcaseViewer(canvas: HTMLCanvasElement): ShowcaseViewer 
             const tpl = await ensureSpellTemplate(spellId);
             if (disposed || gen !== spellLoadGen || !tpl) return;
             const { root } = cloneSpellInstance(tpl);
-            const flap = spellId === 'dragon';
-            if (flap) attachDragonWingFlap(root);
-            present(root, { yaw: spellShowcaseYaw(spellId), wingFlap: flap, spell: true });
+            present(root, { yaw: spellShowcaseYaw(spellId), wingFlap: false, spell: true });
         },
         dispose() {
             if (disposed) return;

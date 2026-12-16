@@ -69,7 +69,7 @@
   "spell": {
     "dragon": {
       "name": "Sárkánytámadás",
-      "blurb": "Tűzlehelet rángatása. A szárnyfékkar ugyanazt az árnyékoló útvonalat használja, mint a Varjúlovas (hálós mód)."
+      "blurb": "Tűzlehelet rángatása."
     },
     "hammer": {
       "name": "Az istenek kalapácsa",

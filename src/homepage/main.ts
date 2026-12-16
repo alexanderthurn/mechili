@@ -126,8 +126,9 @@ const BUILDINGS = SHOWCASE_UNITS.filter((t) => t.structure);
 const UNITS = SHOWCASE_UNITS.filter((t) => !t.structure && isPlayerBuyable(t));
 const HORDE_UNITS = SHOWCASE_UNITS.filter((t) => isHordeShowcaseUnit(t));
 
-/** Spell GLBs for the 3D showcase (not army units — preview-only). */
-const SHOWCASE_SPELL_IDS: SpellAssetId[] = [
+/** a spell of the 3D showcase: its own GLB, or the Dragon unit's model (Dragon Attack flies it) */
+type ShowcaseSpellId = SpellAssetId | 'dragon';
+const SHOWCASE_SPELL_IDS: ShowcaseSpellId[] = [
     'dragon',
     'hammer',
     'meteor-great',
@@ -136,7 +137,7 @@ const SHOWCASE_SPELL_IDS: SpellAssetId[] = [
     'poison',
 ];
 
-const SHOWCASE_SPELLS: { id: SpellAssetId; name: string; blurb: string }[] = SHOWCASE_SPELL_IDS.map(
+const SHOWCASE_SPELLS: { id: ShowcaseSpellId; name: string; blurb: string }[] = SHOWCASE_SPELL_IDS.map(
     (id) => ({
         id,
         name: t(`homepage:spell.${id}.name`),
@@ -1218,7 +1219,7 @@ void preloadUnitVisuals().then(() => {
 
     viewer.onClick = () => {
         const activeSpell = app!.querySelector<HTMLButtonElement>('.mh-pick.active[data-spell-id]');
-        const spellId = activeSpell?.dataset.spellId as SpellAssetId | undefined;
+        const spellId = activeSpell?.dataset.spellId as ShowcaseSpellId | undefined;
         if (spellId) {
             audio.unlock();
             audio.playSpellShowcase(spellId);
@@ -1231,20 +1232,21 @@ void preloadUnitVisuals().then(() => {
         if (type) playShowcaseUnitAudio(type);
     };
 
-    function selectSpell(id: SpellAssetId): void {
+    function selectSpell(id: ShowcaseSpellId): void {
         const spell = SHOWCASE_SPELLS.find((s) => s.id === id);
         if (!spell) return;
         setActivePick({ spellId: id });
         if (unitSelect) unitSelect.value = `spell:${id}`;
         statsEl.innerHTML = spellStatsHtml(spell);
-        void viewer.showSpell(id);
+        if (id === 'dragon') viewer.show('dragon', BASE_TYPES.require('dragon').meshScale);
+        else void viewer.showSpell(id);
         audio.unlock();
         audio.playSpellShowcase(id);
     }
 
     for (const btn of picks) {
         btn.addEventListener('click', () => {
-            const spellId = btn.dataset.spellId as SpellAssetId | undefined;
+            const spellId = btn.dataset.spellId as ShowcaseSpellId | undefined;
             if (spellId) {
                 selectSpell(spellId);
                 return;
@@ -1256,7 +1258,7 @@ void preloadUnitVisuals().then(() => {
     unitSelect?.addEventListener('change', () => {
         const v = unitSelect.value;
         if (v.startsWith('spell:')) {
-            selectSpell(v.slice('spell:'.length) as SpellAssetId);
+            selectSpell(v.slice('spell:'.length) as ShowcaseSpellId);
             return;
         }
         selectUnit(v);

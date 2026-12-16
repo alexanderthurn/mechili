@@ -69,7 +69,7 @@
   "spell": {
     "dragon": {
       "name": "Ataque del dragón",
-      "blurb": "Aliento de fuego en picado. El aleteo utiliza la misma ruta de sombreado que Crow Rider (modo malla)."
+      "blurb": "Aliento de fuego en picado."
     },
     "hammer": {
       "name": "Martillo de los Dioses",

@@ -69,7 +69,7 @@
   "spell": {
     "dragon": {
       "name": "Drachenangriff",
-      "blurb": "Feueratem im Vorbeiflug. Flügelschlag nutzt denselben Shader-Pfad wie beim Krähenreiter (Mesh-Modus)."
+      "blurb": "Feueratem im Vorbeiflug."
     },
     "hammer": {
       "name": "Hammer der Götter",

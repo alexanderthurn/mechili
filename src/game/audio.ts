@@ -153,7 +153,7 @@ const BUILDING_SELECT_CUE: Record<string, string> = {
 };
 
 /**
- * Homepage 3D spell showcase (`SpellAssetId`) → one characteristic combat sting.
+ * Homepage 3D spell showcase (`ShowcaseSpellId`) → one characteristic combat sting.
  * Played as UI (non-spatial) so the marketing page hears it without a listener.
  */
 const SPELL_SHOWCASE_CUE: Record<string, string> = {

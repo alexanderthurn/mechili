@@ -3244,7 +3244,6 @@ const RAW = import.meta.glob(
         '../../assets/models/scenery/bush-tall.glb',
         '../../assets/models/scenery/tree-oak.glb',
         '../../assets/models/scenery/tree-pine.glb',
-        '../../assets/models/spells/dragon.glb',
         '../../assets/models/spells/hammer-of-gods.glb',
         '../../assets/models/spells/meteor-great.glb',
         '../../assets/models/spells/meteor-shard.glb',

@@ -437,7 +437,7 @@
         "z",
         "x"
       ],
-      "description": "Wings along ±X → flap with local Z rotation (crow). Wings along ±Z → X rotation (dragon, +X forward)."
+      "description": "Wings along ±X → flap with local Z rotation (crow). Wings along ±Z → X rotation."
     },
     "WallBuildSpec": {
       "type": "object",

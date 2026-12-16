@@ -122,13 +122,13 @@ def main() -> None:
             bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
             mat.node_tree.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
 
-    # only the low-poly file's objects go out — the high-poly's empties (a dragon's MouthFireSpawn)
+    # only the low-poly file's objects go out — the high-poly's empties (markers)
     # would otherwise ride along twice
     for o in high_all:
         if o.name in bpy.data.objects:
             bpy.data.objects.remove(o, do_unlink=True)
     # the low-poly's objects came in second and got Blender's ".001" suffix — give them their
-    # own names back (the game finds markers like MouthFireSpawn by name)
+    # own names back (the game finds markers by name)
     import re
     for o in list(bpy.data.objects):
         base = re.sub(r"\.\d{3}$", "", o.name)

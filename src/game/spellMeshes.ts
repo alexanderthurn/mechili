@@ -21,8 +21,7 @@ export async function loadSpellTemplate(
 
 /**
  * Clone meshes into a holder, bake world transforms, normalize longest axis to 1,
- * sit the bottom on y=0, center XZ. Named leaf empties (e.g. MouthFireSpawn) are
- * kept as Object3D markers in the same baked space.
+ * sit the bottom on y=0, center XZ.
  */
 export function prepareSpellTemplate(
     scene: Object3D,
@@ -41,8 +40,6 @@ export function prepareSpellTemplate(
     stage.updateMatrixWorld(true);
 
     const holder = new Group();
-    const markers: { name: string; position: Vector3 }[] = [];
-    const _wp = new Vector3();
     model.traverse((o) => {
         const mesh = o as Mesh;
         if (mesh.isMesh && mesh.geometry) {
@@ -52,12 +49,6 @@ export function prepareSpellTemplate(
             baked.castShadow = true;
             baked.receiveShadow = true;
             holder.add(baked);
-            return;
-        }
-        // leaf empties — sockets like MouthFireSpawn (added after normalize)
-        if (o.name && o.children.length === 0 && !(o as Mesh).isMesh) {
-            o.getWorldPosition(_wp);
-            markers.push({ name: o.name, position: _wp.clone() });
         }
     });
 
@@ -72,13 +63,6 @@ export function prepareSpellTemplate(
     holder.position.z -= center.z;
     holder.position.y -= box.min.y;
 
-    // same baked stage space as mesh vertices; holder scale/position applies
-    for (const m of markers) {
-        const marker = new Object3D();
-        marker.name = m.name;
-        marker.position.copy(m.position);
-        holder.add(marker);
-    }
     return holder;
 }
 
