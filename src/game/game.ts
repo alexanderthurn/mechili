@@ -140,6 +140,7 @@ import { ConversionFx } from './conversionFx';
 import { IceBlocks } from './iceBlocks';
 import { DragonFx } from './dragonFx';
 import { setBreakupDust, warmBuildingBreakup } from './buildingBreakup';
+import { buildingColorsOf, rubbleSourceAt, setRubbleSource, type RubbleSource } from './buildingColors';
 import { BuildingHazardFx } from './buildingHazardFx';
 import { updateFrostSun } from './frostSun';
 import { HammerFx, HAMMER_SWING_SEC } from './hammerFx';
@@ -2207,9 +2208,11 @@ export class Game {
         this.cloudFx = new CloudFx(this.scene);
         this.dragonFx = new DragonFx(this.scene);
         this.buildingHazardFx = new BuildingHazardFx(this.particles, this.fireFx, this.stoneChips);
+        setRubbleSource((x, z) => this.rubbleSource(x, z));
         setBreakupDust((x, y, z, size) => {
-            this.particles.burst(x, y, z, { count: Math.round(3 + size * 2), color: 0x9a938a, speed: 3 + size, life: 1.4, up: 2.5, blood: true });
-            this.particles.burst(x, y + 0.5, z, { count: Math.round(2 + size), color: 0x6a655c, speed: 2 + size * 0.6, life: 1.8, up: 3.5, blood: true });
+            const own = rubbleSourceAt(x, z);
+            this.particles.burst(x, y, z, { count: Math.round(3 + size * 2), color: own?.dust ?? 0x9a938a, speed: 3 + size, life: 1.4, up: 2.5, blood: true });
+            this.particles.burst(x, y + 0.5, z, { count: Math.round(2 + size), color: own?.dustDark ?? 0x6a655c, speed: 2 + size * 0.6, life: 1.8, up: 3.5, blood: true });
         });
         this.conversionFx = new ConversionFx(this.scene);
         this.iceBlocks = new IceBlocks(this.scene);
@@ -4098,6 +4101,7 @@ export class Game {
         this.buildingHazardFx.clear();
         this.buildingHazardFx.mend();
         setBreakupDust(null);
+        setRubbleSource(null);
         // quitting from the pause menu must not leave the menu's SFX frozen
         audio.setTimeScale(1);
         this.conversionFx.dispose();
@@ -11289,6 +11293,8 @@ export class Game {
         this.buildingHazardFx.mend();
         if (!this.hydrating) {
             const keeps = this.placement.allUnits().filter((u) => u.type.structure).flatMap((u) => u.members.map((m) => m.mesh));
+            // (their colours too: read off the models once)
+            for (const u of this.placement.allUnits()) if (u.type.structure && u.members[0]) buildingColorsOf(u.shownModelId, u.members[0].mesh);
             warmBuildingBreakup(keeps, this.renderer, this.rig.camera, this.scene);
         }
         this.collapseEndedRound = false;
@@ -12300,6 +12306,31 @@ export class Game {
                 }
             }
         }
+    }
+
+    /** the building standing (or lying) nearest to (x, z), for the colour of what flies off it */
+    private rubbleSource(x: number, z: number): RubbleSource | null {
+        let best: Unit | null = null;
+        let bestD = Infinity;
+        for (const u of this.placement.allUnits()) {
+            if (!u.type.structure) continue;
+            let dx = Math.abs(x - u.world.x);
+            let dz = Math.abs(z - u.world.z);
+            const wall = u.type.wall;
+            if (wall) {
+                // long, not round
+                if (u.rotated) dz = Math.max(0, dz - wall.halfLength);
+                else dx = Math.max(0, dx - wall.halfLength);
+            }
+            const d = Math.hypot(dx, dz) - (wall ? wall.halfDepth : u.type.collisionRadius);
+            if (d >= bestD) continue;
+            best = u;
+            bestD = d;
+        }
+        const mesh = best?.members[0]?.mesh;
+        const colors = best && mesh ? buildingColorsOf(best.shownModelId, mesh) : null;
+        if (!colors) return null;
+        return { ...colors, inPieces: !!mesh!.userData.breakup && prefs().buildingDamage !== 'low' };
     }
 
     private hasPendingDeathVisuals(): boolean {

@@ -52,6 +52,7 @@ import {
 } from './unitModels';
 import { BATCHED_LAYER } from './batchedLayer';
 import type { BuildingBreakup } from './buildingBreakup';
+import { meanColorOf, rubbleSourceAt, type BuildingColors } from './buildingColors';
 import { groundHeightAt, waterGroundAt, worldHeightAt } from './map';
 import { ICE_TOP_Y } from './moat';
 import { THEME } from '../theme';
@@ -844,9 +845,10 @@ export class Particles {
                             ox /= olen;
                             oz /= olen;
                             const out = { x: ox, y: -0.5, z: oz };
+                            const own = rubbleSourceAt(e.cx ?? e.x, e.cz ?? e.z);
                             this.burst(e.x + ox * 0.2, e.y, e.z + oz * 0.2, {
                                 count: 10,
-                                color: THEME.scenery.masonry,
+                                color: own?.dust ?? THEME.scenery.masonry,
                                 speed: 5,
                                 life: 0.55,
                                 up: 0.8,
@@ -855,7 +857,7 @@ export class Particles {
                             });
                             this.burst(e.x + ox * 0.2, e.y, e.z + oz * 0.2, {
                                 count: 7,
-                                color: 0x6a705c,
+                                color: own?.dustDark ?? 0x6a705c,
                                 speed: 3,
                                 life: 0.7,
                                 up: 0.3,
@@ -1022,13 +1024,14 @@ export class Particles {
                             // so the dust goes flat and far down the same line.
                             const push = e.fling ?? 1;
                             const swept = push > 1 && e.dx !== undefined;
+                            const own = rubbleSourceAt(e.x, e.z);
                             const along = swept
                                 ? { x: e.dx!, y: 0.2, z: e.dz ?? 0 }
                                 : undefined;
                             // tower-stone dust — solid masonry rain is StoneChipRenderer
                             this.burst(e.x, e.y, e.z, {
                                 count: swept ? 60 : 40,
-                                color: THEME.scenery.masonry,
+                                color: own?.dust ?? THEME.scenery.masonry,
                                 speed: swept ? 12 * push : 12,
                                 life: swept ? 1.8 : 1.1,
                                 up: swept ? 2 : 6,
@@ -1037,7 +1040,7 @@ export class Particles {
                             });
                             this.burst(e.x, e.y + 1.0, e.z, {
                                 count: swept ? 40 : 28,
-                                color: 0x6a705c,
+                                color: own?.dustDark ?? 0x6a705c,
                                 speed: swept ? 7 * push : 7,
                                 life: swept ? 2.0 : 1.3,
                                 up: swept ? 3 : 8,
@@ -1880,10 +1883,17 @@ type StoneChip = {
     groundLinger: number;
     /** Stable tint 0..1 — not derived from array index (avoids color pop on evict). */
     shade: number;
+    /** its building's colour, × what the brick's own texture needs to show it (null: the brick as it is) */
+    tint: Color | null;
 };
 
 /** Untinted white — brick.glb albedo carries color; instance shade adds variety. */
 const BRICK_COLOR = 0xffffff;
+
+/** what to multiply a texture of mean `has` with so that it shows `want` (a channel, linear) */
+function tintOf(want: number, has: number): number {
+    return Math.min(4, want / Math.max(0.02, has));
+}
 
 export class StoneChipRenderer {
     private readonly roundMesh: InstancedMesh;
@@ -1901,6 +1911,7 @@ export class StoneChipRenderer {
     private groundAt: ((x: number, z: number) => number) | null = null;
     private readonly tmpColor = new Color();
     private readonly roundBaseColor: number;
+    private brickColor: Color | null | undefined;
 
     constructor(scene: Scene) {
         const mkMat = (hex: number, flat: boolean) =>
@@ -1958,7 +1969,7 @@ export class StoneChipRenderer {
         }
     }
 
-    /** Facade chips kicked off a single hit — small gray bricks. */
+    /** Facade chips kicked off a single hit — small bricks in the building's colours. */
     private spawnHitChips(
         e: Extract<SimEvent, { kind: 'impact' }>,
         groundHeightAt: (x: number, z: number) => number,
@@ -1984,6 +1995,7 @@ export class StoneChipRenderer {
         const sx0 = e.x + ox * 0.35;
         const sy0 = e.y;
         const sz0 = e.z + oz * 0.35;
+        const own = rubbleSourceAt(e.cx ?? e.x, e.cz ?? e.z);
         const n = Math.round((3 + ((Math.abs(Math.sin(e.x * 12.9898 + e.z * 78.233)) * 2) | 0)) * (e.bricks ?? 1));
         for (let i = 0; i < n; i++) {
             const side = (Math.random() * 2 - 1) * 0.55;
@@ -2006,12 +2018,12 @@ export class StoneChipRenderer {
                 sz: s * (0.85 + Math.random() * 0.45),
                 groundY: groundHeightAt(px, pz),
                 groundLinger: HIT_GROUND_LINGER * (0.85 + Math.random() * 0.3),
-            });
+            }, own);
         }
     }
 
-    /** Chunks blown out of a building's wall at (x, y, z), (nx, ny, nz) = the way out; `size` = the hole's radius. */
-    spawnChunks(x: number, y: number, z: number, nx: number, ny: number, nz: number, size: number): void {
+    /** Chunks blown out of a building's wall at (x, y, z), (nx, ny, nz) = the way out; `size` = the hole's radius, `own`: that building's colours. */
+    spawnChunks(x: number, y: number, z: number, nx: number, ny: number, nz: number, size: number, own: BuildingColors | null): void {
         const n = Math.round(5 + size * 5);
         for (let i = 0; i < n; i++) {
             const out = 4 + Math.random() * 9;
@@ -2032,7 +2044,7 @@ export class StoneChipRenderer {
                 sz: s * (0.8 + Math.random() * 0.5),
                 groundY: this.groundAt?.(px, pz) ?? 0,
                 groundLinger: HIT_GROUND_LINGER * (1.5 + Math.random()),
-            });
+            }, own);
         }
     }
 
@@ -2063,7 +2075,7 @@ export class StoneChipRenderer {
         });
     }
 
-    /** Collapse rubble — gray rectangular masonry blocks. */
+    /** Collapse rubble — masonry blocks; only the crumbs where the building itself lies there in pieces. */
     private spawnCollapseChips(
         e: Extract<SimEvent, { kind: 'death' }>,
         groundHeightAt: (x: number, z: number) => number,
@@ -2077,7 +2089,9 @@ export class StoneChipRenderer {
         const swept = push > 1 && e.dx !== undefined;
         const sweepX = swept ? e.dx! : 0;
         const sweepZ = swept ? (e.dz ?? 0) : 0;
-        const n = (swept ? 74 : 52) + Math.min(28, Math.round(height * 2.5));
+        const own = rubbleSourceAt(e.x, e.z);
+        const crumbs = !!own?.inPieces;
+        const n = Math.round(((swept ? 74 : 52) + Math.min(28, Math.round(height * 2.5))) * (crumbs ? 0.5 : 1));
         for (let i = 0; i < n; i++) {
             const ang = Math.random() * Math.PI * 2;
             const r = Math.sqrt(Math.random()) * radius * 0.95;
@@ -2087,7 +2101,7 @@ export class StoneChipRenderer {
             const py = terrain + height * (0.2 + Math.random() * 0.85);
             const out = 1.5 + Math.random() * 5.5;
             const carry = swept ? out * push * (0.7 + Math.random() * 1.1) : 0;
-            const s = 0.7 + Math.random() * 1.1;
+            const s = (0.7 + Math.random() * 1.1) * (crumbs ? 0.6 : 1);
             this.pushChip({
                 shape: 'brick',
                 x: px,
@@ -2101,7 +2115,7 @@ export class StoneChipRenderer {
                 sz: s * (0.8 + Math.random() * 0.5),
                 groundY: terrain,
                 groundLinger: collapseGroundLinger() * (0.85 + Math.random() * 0.3),
-            });
+            }, own);
         }
     }
 
@@ -2118,13 +2132,22 @@ export class StoneChipRenderer {
         sz: number;
         groundY: number;
         groundLinger: number;
-    }): void {
+    }, own: BuildingColors | null = null): void {
         if (this.chips.length >= MAX_STONE_CHIPS) this.evictOneChip();
+        const bit = own ? own.bits[Math.floor(Math.random() * own.bits.length)]! : null;
+        const brick = bit ? this.brickMean() : null;
+        if (bit?.wood) {
+            // a splinter: long and slim
+            partial.sx *= 1.9;
+            partial.sy *= 0.35;
+            partial.sz *= 0.35;
+        }
         this.chips.push({
             ...partial,
             life: partial.groundLinger,
             landed: false,
             settled: false,
+            tint: bit && brick ? new Color(tintOf(bit.color.r, brick.r), tintOf(bit.color.g, brick.g), tintOf(bit.color.b, brick.b)) : null,
             shade: partial.shape === 'brick' ? 0.78 + Math.random() * 0.22 : 0.42 + Math.random() * 0.38,
             rx: Math.random() * Math.PI,
             ry: Math.random() * Math.PI,
@@ -2133,6 +2156,15 @@ export class StoneChipRenderer {
             spinY: (Math.random() * 2 - 1) * 7,
             spinZ: (Math.random() * 2 - 1) * 10,
         });
+    }
+
+    /** the brick's own colour on average, to take it out of the tint; null: can't be told */
+    private brickMean(): Color | null {
+        if (this.brickColor === undefined) {
+            const m = this.brickMesh.material;
+            this.brickColor = m instanceof MeshStandardMaterial ? meanColorOf(this.brickMesh.geometry, m) : Array.isArray(m) ? null : (m as MeshLambertMaterial).color;
+        }
+        return this.brickColor;
     }
 
     /** Prefer dropping timed chips so high-setting rubble piles survive. */
@@ -2217,7 +2249,9 @@ export class StoneChipRenderer {
             this.matrix.compose(this.pos, this.quat, this.scale);
             if (c.shape === 'brick') {
                 this.brickMesh.setMatrixAt(bi, this.matrix);
-                this.tmpColor.setHex(BRICK_COLOR).multiplyScalar(c.shade);
+                if (c.tint) this.tmpColor.copy(c.tint);
+                else this.tmpColor.setHex(BRICK_COLOR);
+                this.tmpColor.multiplyScalar(c.shade);
                 this.brickMesh.setColorAt(bi, this.tmpColor);
                 bi++;
             } else {

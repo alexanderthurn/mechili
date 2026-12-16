@@ -31,14 +31,18 @@ const CHUNKS: Record<BuildingDamageQuality, number> = { off: 0, low: 24, high: 6
 const WALL_CHUNKS: Record<BuildingDamageQuality, number> = { off: 0, low: 0, high: 36, ultra: 64 };
 /** at most this many of them lie in pieces at a time; the next are squashed */
 const WALL_WRECKS: Record<BuildingDamageQuality, number> = { off: 0, low: 0, high: 12, ultra: 40 };
-/** a gate (everyone walks through there): so many times the pieces, thrown so much farther, and they end up lying flat */
-const GATE_PIECES = 1.5;
-const GATE_SPREAD = 1.9;
-/** …how fast a piece tips over onto its broad side once it is down (rad / s), and how far it sinks in */
-const GATE_LAY = 5;
-const GATE_SINK = 0.15;
+/** the rubble lies flat and wide, units walk through it: how much farther than they would the pieces are thrown */
+const SPREAD = { gate: 1.9, wall: 1.7, building: 1.7 };
+/** …what share of a piece's height below its middle stays above the ground */
+const SINK = { gate: 0.15, wall: 0.2, building: 0.25 };
+/** …and how fast it tips over onto its broad side once it is down (rad / s) */
+const LAY = 5;
+/** a wall breaks into so many times the pieces (smaller ones lie lower) */
+const WALL_FINER = 1.5;
+/** what comes down from high up bursts outward where it hits (units / s, for the Stronghold) */
+const BURST = 5;
 /** a wall's heap rises to this share of its height */
-const WALL_HEAP_MAX = 0.15;
+const WALL_HEAP_MAX = 0.06;
 /** the speeds and widths here are made for a building this high (the Stronghold); a smaller one's are less */
 const FULL_HEIGHT = 19;
 /** it shudders and cracks this long before anything falls (s) */
@@ -457,7 +461,7 @@ function makeWallWrecks(root: Group, parts: Map<WallKind, Mesh[]>): Wreck[] {
     root.updateWorldMatrix(true, true);
     const whole = [...parts].map(([kind, meshes]) => ({ kind, ...merged(root, meshes) }));
     const area = whole.reduce((s, w) => s + w.area, 0) || 1;
-    const pieces = WALL_CHUNKS[prefs().buildingDamage] * (isGate(root) ? GATE_PIECES : 1);
+    const pieces = WALL_CHUNKS[prefs().buildingDamage] * WALL_FINER;
     return whole.map((w) => {
         const src = new Mesh(w.geometry, wallMaterial(w.kind));
         src.castShadow = src.receiveShadow = true;
@@ -512,6 +516,8 @@ interface Chunk {
     release: number;
     /** down, and tipping over onto its broad side */
     laying: boolean;
+    /** …this high on the heap */
+    floor: number;
     stump: boolean;
     rest: boolean;
     hit: boolean;
@@ -550,8 +556,10 @@ export class BuildingBreakup {
     private readonly height: number;
     private readonly cell: number;
 
-    private readonly gate: boolean;
-    /** how far a piece's lowest corner sinks into the rubble */
+    private readonly kind: keyof typeof SPREAD;
+    /** × the Stronghold's speeds */
+    private readonly small: number;
+    /** see SINK */
     private readonly sink: number;
 
     /** `parts`: the meshes it takes the place of, and the wrecks with what they hang under */
@@ -575,7 +583,7 @@ export class BuildingBreakup {
                 all.union(_box.setFromCenterAndSize(home, _c.copy(half).multiplyScalar(2)));
                 this.chunks.push({
                     bone, seed: seeds[i]!, home, half, size: half.length(), at: home.clone(), v: new Vector3(), q: new Quaternion(), w: new Vector3(),
-                    release: 0, laying: false, stump: false, rest: false, hit: false,
+                    release: 0, laying: false, floor: 0, stump: false, rest: false, hit: false,
                 });
             });
         }
@@ -587,8 +595,9 @@ export class BuildingBreakup {
         const small = Math.min(1, Math.max(0.4, this.height / FULL_HEIGHT));
         this.cell = HEAP_CELL * small;
         // (few large ones would pile up too high)
-        this.gate = wall && isGate(root);
-        this.sink = this.gate ? GATE_SINK : !wall && this.chunks.length < 40 ? 0.25 : 0.45;
+        this.small = small;
+        this.kind = !wall ? 'building' : isGate(root) ? 'gate' : 'wall';
+        this.sink = SINK[this.kind] * (!wall && this.chunks.length < 40 ? 0.6 : 1);
         root.userData.breakup = this;
         // (wakes up the shafts sticking in it: StuckBoltRenderer)
         root.userData.stuckStill = 0;
@@ -621,7 +630,7 @@ export class BuildingBreakup {
                 c.v.x += (rng() - 0.5) * 0.8;
                 c.v.z += (rng() - 0.5) * 0.8;
             } else {
-                const out = (0.6 + rng() * 3 + Math.max(0, facing) * 1.5) * small;
+                const out = (0.6 + rng() * 3 + Math.max(0, facing) * 1.5) * small * SPREAD.building;
                 c.v.set((dx / d) * out, rng() * 1.2, (dz / d) * out);
                 c.w.set((rng() - 0.5) * 2.4 + (dz / d) * 0.8, (rng() - 0.5) * 1.5, (rng() - 0.5) * 2.4 - (dx / d) * 0.8);
             }
@@ -637,11 +646,12 @@ export class BuildingBreakup {
         const nx = alongX ? 0 : sign;
         const nz = alongX ? sign : 0;
         const breach = (rng() - 0.5) * 0.5 * long;
+        const gate = this.kind === 'gate';
         for (const c of this.chunks) {
             const along = alongX ? c.home.x - this.cx : c.home.z - this.cz;
             const up = Math.min(1, Math.max(0, c.home.y - worldHeightAt(c.home.x, c.home.z)) / this.height);
             // (no stumps in a gate's way, only at its towers)
-            c.stump = up < (this.gate ? 0.15 : 0.3) && rng() < 0.5 && !(this.gate && Math.abs(along) < long * 0.36);
+            c.stump = up < (gate ? 0.15 : 0.22) && rng() < 0.5 && !(gate && Math.abs(along) < long * 0.36);
             c.release = SHUDDER * 0.5 + (0.6 * Math.abs(along - breach)) / long + 0.12 * up + rng() * 0.08;
             if (c.stump) {
                 const lean = 0.2 + rng() * 0.6;
@@ -649,8 +659,8 @@ export class BuildingBreakup {
                 continue;
             }
             // some of the foot goes the other way
-            const way = (this.gate ? rng() < 0.4 : up < 0.5 && rng() < 0.25) ? -0.7 : 1;
-            const out = (0.5 + 2.4 * up + rng() * 0.9) * way * (this.gate ? GATE_SPREAD : 1);
+            const way = rng() < (gate ? 0.4 : 0.3) ? -0.7 : 1;
+            const out = (0.5 + 2.4 * up + rng() * 0.9) * way * SPREAD[this.kind];
             const aside = (rng() - 0.5) * 1.4;
             c.v.set(nx * out + nz * aside, rng() * 0.8, nz * out + nx * aside);
             const over = (0.7 + 1.8 * up) * way;
@@ -735,13 +745,21 @@ export class BuildingBreakup {
             c.w.multiplyScalar(0.6);
             c.w.x += Math.sin(c.home.x * 12.9 + c.home.y * 7.1) * 1.3;
             c.w.z += Math.sin(c.home.z * 12.9 + c.home.y * 9.7) * 1.3;
+            if (!this.wall) {
+                // and burst outward, each its own way
+                const dx = c.at.x - this.cx + Math.sin(c.home.x * 7.7 + c.home.z * 3.1) * 2;
+                const dz = c.at.z - this.cz + Math.sin(c.home.z * 7.7 + c.home.y * 3.1) * 2;
+                const d = Math.hypot(dx, dz) || 1;
+                const burst = BURST * this.small * (0.6 + 0.8 * Math.abs(Math.sin(c.home.y * 5.3 + c.home.x)));
+                c.v.x += (dx / d) * burst;
+                c.v.z += (dz / d) * burst;
+                c.v.y *= 1.6;
+            }
             return;
         }
-        if (this.gate) {
-            c.laying = true;
-            return;
-        }
-        c.rest = true;
+        c.laying = true;
+        c.floor = floor - worldHeightAt(c.at.x, c.at.z);
+        if (this.kind === 'gate') return;
         for (let ix = -1; ix <= 1; ix++) {
             for (let iz = -1; iz <= 1; iz++) {
                 const key = `${kx + ix},${kz + iz}`;
@@ -758,9 +776,9 @@ export class BuildingBreakup {
         if (_slim.y < 0) _slim.negate();
         const left = Math.acos(Math.min(1, _slim.y));
         // (not quite flat: a little of its own slant stays)
-        const by = Math.min(left, GATE_LAY * STEP);
+        const by = Math.min(left, LAY * STEP);
         if (by > 1e-3) c.q.premultiply(_dq.setFromAxisAngle(_slim.cross(_up).normalize(), by)).normalize();
-        c.at.y = worldHeightAt(c.at.x, c.at.z) + lowest(c) * this.sink;
+        c.at.y = worldHeightAt(c.at.x, c.at.z) + c.floor + lowest(c) * this.sink;
         if (left - by < 0.1) c.rest = true;
     }
 

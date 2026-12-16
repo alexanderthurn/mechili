@@ -6,6 +6,7 @@
  */
 import { Box3, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Intersection } from 'three';
 import { BATCHED_LAYER } from './batchedLayer';
+import { buildingColorsOf } from './buildingColors';
 import { addBuildingSplat, clearBuildingSplats, updateBuildingSplats, type BuildingHazardKind } from './buildingHazard';
 import type { BreathStream } from './dragonFx';
 import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, holesFallen, holeSlots, MAX_R, THIN_MODELS, updateBuildingHoles } from './buildingDamage';
@@ -186,9 +187,10 @@ export class BuildingHazardFx {
             if (!hit) continue;
             if (!this.hole(t, false, r, e.meteor || e.fire || e.rocket ? 0.8 : 0)) continue;
             const { x, y, z } = hit;
-            this.stoneChips.spawnChunks(x, y, z, _near.x, _near.y, _near.z, r);
+            const own = buildingColorsOf(t.actor.unit.shownModelId, t.actor.mesh);
+            this.stoneChips.spawnChunks(x, y, z, _near.x, _near.y, _near.z, r, own);
             this.particles.burst(x + _near.x * 0.4, y + _near.y * 0.4, z + _near.z * 0.4, {
-                count: Math.round(10 + r * 8), color: this.hitWood ? 0x8a5a30 : 0x9a938a, speed: 6 + r * 2, life: 0.9, up: 2, dir: { x: _near.x, y: _near.y, z: _near.z }, blood: true,
+                count: Math.round(10 + r * 8), color: this.hitWood ? 0x8a5a30 : (own?.dust ?? 0x9a938a), speed: 6 + r * 2, life: 0.9, up: 2, dir: { x: _near.x, y: _near.y, z: _near.z }, blood: true,
             });
         }
     }
