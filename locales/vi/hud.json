@@ -22,7 +22,6 @@
   "waitingOpponent": "Đang chờ đối thủ",
   "round": "Vòng {{n}}",
   "climbRoundShort": "Vòng {{n}}/{{total}}",
-  "climbRound": "Vòng {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Bên tấn công",
   "yearDefender": "Bên phòng thủ",
   "yearFinalStand": "Trận quyết chiến",

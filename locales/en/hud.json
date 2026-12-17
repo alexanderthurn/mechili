@@ -22,7 +22,6 @@
   "waitingOpponent": "Waiting for opponent",
   "round": "Round {{n}}",
   "climbRoundShort": "Round {{n}}/{{total}}",
-  "climbRound": "Round {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Attacker",
   "yearDefender": "Defender",
   "yearFinalStand": "Final stand",

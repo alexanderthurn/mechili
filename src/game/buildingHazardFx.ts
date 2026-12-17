@@ -1,12 +1,13 @@
 /**
  * Finds where acid, fire and frost hit a building and puts them there (buildingHazard.ts draws the
  * spots): a flamethrower's or a dragon's stream by a ray from its mouth, everything that falls or
- * lies on the ground by rays down onto the roofs. Blasts and flames also leave holes (buildingDamage.ts). On the buildings' real meshes, render-only —
- * the sim knows nothing of it (so Math.random is fine).
+ * lies on the ground by rays down onto the roofs. Blasts and flames also leave holes
+ * (buildingDamage.ts). On the buildings' real meshes, render-only — the sim knows nothing of it
+ * (so Math.random is fine).
  */
 import { Box3, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Intersection } from 'three';
 import { BATCHED_LAYER } from './batchedLayer';
-import { buildingColorsOf } from './buildingColors';
+import { buildingColorsOf, isWoodTexel } from './buildingColors';
 import { addBuildingSplat, clearBuildingSplats, updateBuildingSplats, type BuildingHazardKind } from './buildingHazard';
 import type { BreathStream } from './dragonFx';
 import { addBuildingHole, BREAKABLE_MODELS, clearBuildingHoles, holesFallen, holeSlots, MAX_R, meltMerlons, THIN_MODELS, updateBuildingHoles } from './buildingDamage';
@@ -378,7 +379,7 @@ function clampRadius(r: number): number {
 
 let pixel: CanvasRenderingContext2D | null = null;
 
-/** whether a ray hit wood: the model's colour there, brown rather than grey (stone) or green (moss) — as buildingDamage's shader tells it */
+/** whether a ray hit wood, by the model's colour there */
 function woodAt(h: Intersection): boolean {
     const mat = (h.object as Mesh).material;
     const map = ((Array.isArray(mat) ? mat[h.face?.materialIndex ?? 0] : mat) as MeshStandardMaterial | undefined)?.map;
@@ -393,6 +394,5 @@ function woodAt(h: Intersection): boolean {
     const at = (v: number, n: number) => Math.min(n - 1, Math.floor((v - Math.floor(v)) * n));
     pixel.drawImage(image, at(h.uv.x, image.width), at(h.uv.y, image.height), 1, 1, 0, 0, 1, 1);
     const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data as unknown as [number, number, number];
-    const lin = (c: number) => (c / 255) ** 2.2;
-    return lin(r) - lin(b) > 0.5 * lin(r) && lin(g) < 0.85 * lin(r);
+    return isWoodTexel(r, g, b);
 }

@@ -28,7 +28,7 @@ const DUST_PALE = 0.28;
 const N = 256;
 
 /** a texture's texels, small and linear; null while it loads, or if it can't be read */
-function texelsOf(map: Texture): Uint8ClampedArray | null {
+export function texelsOf(map: Texture): Uint8ClampedArray | null {
     const image = map.image as (CanvasImageSource & { width: number }) | undefined;
     if (!image?.width) return null;
     const canvas = document.createElement('canvas');
@@ -37,6 +37,17 @@ function texelsOf(map: Texture): Uint8ClampedArray | null {
     if (!ctx) return null;
     ctx.drawImage(image, 0, 0, N, N);
     return ctx.getImageData(0, 0, N, N).data;
+}
+
+/** where the texel at (u, v) starts in {@link texelsOf} */
+export function texelAt(u: number, v: number): number {
+    return (Math.min(N - 1, Math.floor((v - Math.floor(v)) * N)) * N + Math.min(N - 1, Math.floor((u - Math.floor(u)) * N))) * 4;
+}
+
+/** whether a picture's colour (0…255 each) is wood: brown rather than grey (stone) or green (moss), as buildingDamage's shader tells it */
+export function isWoodTexel(r: number, g: number, b: number): boolean {
+    const lin = (c: number) => (c / 255) ** 2.2;
+    return lin(r) - lin(b) > 0.5 * lin(r) && lin(g) < 0.85 * lin(r);
 }
 
 /** `looks` places spread evenly over a mesh, each its colour (linear, unlit); null: not loaded yet */
@@ -74,8 +85,7 @@ function look(geometry: BufferGeometry, material: MeshStandardMaterial, looks: n
         if (texels) {
             const u = at((k) => uv!.getX(k));
             const v = at((k) => uv!.getY(k));
-            const row = material.map!.flipY ? 1 - v : v;
-            const j = (Math.min(N - 1, Math.floor((row - Math.floor(row)) * N)) * N + Math.min(N - 1, Math.floor((u - Math.floor(u)) * N))) * 4;
+            const j = texelAt(u, material.map!.flipY ? 1 - v : v);
             color.setRGB(texels[j]! / 255, texels[j + 1]! / 255, texels[j + 2]! / 255, 'srgb');
         }
         color.multiply(material.color);

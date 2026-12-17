@@ -22,7 +22,6 @@
   "waitingOpponent": "Wachten op tegenstander",
   "round": "Ronde {{n}}",
   "climbRoundShort": "Ronde {{n}}/{{total}}",
-  "climbRound": "Ronde {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Aanvaller",
   "yearDefender": "Verdediger",
   "yearFinalStand": "Laatste gevecht",

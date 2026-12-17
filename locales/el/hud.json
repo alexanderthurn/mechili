@@ -22,7 +22,6 @@
   "waitingOpponent": "Αναμονή αντιπάλου",
   "round": "Γύρος {{n}}",
   "climbRoundShort": "Γύρος {{n}}/{{total}}",
-  "climbRound": "Γύρος {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Επιτιθέμενος",
   "yearDefender": "Αμυνόμενος",
   "yearFinalStand": "Τελική μάχη",

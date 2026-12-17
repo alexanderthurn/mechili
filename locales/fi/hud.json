@@ -22,7 +22,6 @@
   "waitingOpponent": "Vastustajaa odotellessa",
   "round": "Kierros {{n}}",
   "climbRoundShort": "Kierros {{n}}/{{total}}",
-  "climbRound": "Kierros {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Hyökkääjä",
   "yearDefender": "Puolustaja",
   "yearFinalStand": "Viimeinen taisto",

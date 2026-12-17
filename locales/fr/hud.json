@@ -22,7 +22,6 @@
   "waitingOpponent": "En attente de l'adversaire",
   "round": "Manche {{n}}",
   "climbRoundShort": "Manche {{n}}/{{total}}",
-  "climbRound": "Manche {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Attaquant",
   "yearDefender": "Défenseur",
   "yearFinalStand": "Dernier carré",

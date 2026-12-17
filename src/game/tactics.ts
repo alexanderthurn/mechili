@@ -15,7 +15,6 @@ export const METEOR_GREAT_FALL_SEC = 1.1;
 export const POISON_CLOUD_ID = 'poisonCloud';
 export const ACID_ID = 'acidSpill';
 export const FIRE_SPILL_ID = 'fireSpill';
-export const FROST_SPILL_ID = 'frostSpill';
 export const DRAGON_ID = 'dragonAttack';
 /**
  * Charge marker clears this many seconds before breath/pour (`at`), when the

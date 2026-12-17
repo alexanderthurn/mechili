@@ -22,7 +22,6 @@
   "waitingOpponent": "في انتظار الخصم",
   "round": "الجولة {{n}}",
   "climbRoundShort": "الجولة {{n}}/{{total}}",
-  "climbRound": "الجولة {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "المهاجم",
   "yearDefender": "المدافع",
   "yearFinalStand": "المعركة الأخيرة",

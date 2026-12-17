@@ -22,7 +22,6 @@
   "waitingOpponent": "Venter på modstanderen",
   "round": "Runde {{n}}",
   "climbRoundShort": "Runde {{n}}/{{total}}",
-  "climbRound": "Runde {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Angriber",
   "yearDefender": "Forsvarer",
   "yearFinalStand": "Sidste kamp",

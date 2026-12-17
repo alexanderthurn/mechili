@@ -22,7 +22,6 @@
   "waitingOpponent": "等待对手",
   "round": "第 {{n}} 回合",
   "climbRoundShort": "第 {{n}}/{{total}} 回合",
-  "climbRound": "第 {{n}} 回合 · {{wins}}/{{total}}",
   "yearAttacker": "进攻方",
   "yearDefender": "防守方",
   "yearFinalStand": "最终决战",

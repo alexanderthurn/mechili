@@ -22,7 +22,6 @@
   "waitingOpponent": "Așteptând adversarul",
   "round": "Runda {{n}}",
   "climbRoundShort": "Runda {{n}}/{{total}}",
-  "climbRound": "Runda {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Atacator",
   "yearDefender": "Apărător",
   "yearFinalStand": "Ultima bătălie",

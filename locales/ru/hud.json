@@ -22,7 +22,6 @@
   "waitingOpponent": "Ожидание соперника",
   "round": "Раунд {{n}}",
   "climbRoundShort": "Раунд {{n}}/{{total}}",
-  "climbRound": "Раунд {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Атакующий",
   "yearDefender": "Защитник",
   "yearFinalStand": "Последний бой",

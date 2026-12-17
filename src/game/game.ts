@@ -139,7 +139,8 @@ import { CloudFx, type CloudCue } from './cloudFx';
 import { ConversionFx } from './conversionFx';
 import { IceBlocks } from './iceBlocks';
 import { DragonFx } from './dragonFx';
-import { setBreakupDust, warmBuildingBreakup } from './buildingBreakup';
+import { endBuildingBreakup, setBreakupDust, warmBuildingBreakup } from './buildingBreakup';
+import { endBuildingDamage } from './buildingDamage';
 import { buildingColorsOf, rubbleSourceAt, setRubbleSource, type RubbleSource } from './buildingColors';
 import { BuildingHazardFx } from './buildingHazardFx';
 import { updateFrostSun } from './frostSun';
@@ -4108,7 +4109,8 @@ export class Game {
         this.cloudFx.dispose();
         this.dragonFx.dispose();
         this.buildingHazardFx.clear();
-        this.buildingHazardFx.mend();
+        endBuildingBreakup();
+        endBuildingDamage();
         setBreakupDust(null);
         setRubbleSource(null);
         // quitting from the pause menu must not leave the menu's SFX frozen

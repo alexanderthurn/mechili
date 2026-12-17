@@ -22,7 +22,6 @@
   "waitingOpponent": "Rakibi bekliyor",
   "round": "Tur {{n}}",
   "climbRoundShort": "Tur {{n}}/{{total}}",
-  "climbRound": "Tur {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Saldıran",
   "yearDefender": "Savunan",
   "yearFinalStand": "Son savaş",

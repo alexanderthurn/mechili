@@ -92,6 +92,17 @@ const uDir = vec4s();
 /** melted, heat, in wood, how far the centre stands off the wall's face */
 const uData = vec4s();
 
+/** where another hole may go: the end of the list, or (full) the place of one nobody misses; null: no room */
+function spareSlot(): number | null {
+    if (holes.length < holeSlots()) return holes.length;
+    // only one that lies wholly inside a bigger one, or on a heap of rubble, may go — no hole ever closes before one's eyes
+    let i = holes.findIndex((h) =>
+        !h.top && holes.some((g) => g !== h && !g.top && g.flat === h.flat && g.r > h.target && Math.hypot(g.x - h.x, g.y - h.y, g.z - h.z) + h.target < g.r * 0.9),
+    );
+    if (i < 0) i = holes.findIndex((h) => h.fallen);
+    return i < 0 ? null : i;
+}
+
 /** whether a flame may open another hole in this building (`top`: in its merlons) */
 function meltRoom(owner: number, top: boolean): boolean {
     const slots = holeSlots();
@@ -103,7 +114,7 @@ function meltRoom(owner: number, top: boolean): boolean {
         all++;
         if (h.owner === owner) own++;
     }
-    return holes.length < slots && all < most && own < Math.max(1, Math.round(most * MELT_OWN));
+    return spareSlot() !== null && all < most && own < Math.max(1, Math.round(most * MELT_OWN));
 }
 
 /**
@@ -144,18 +155,10 @@ export function addBuildingHole(
         near.melt ||= melt && r > before * 0.5;
         return near.target > before + 0.15;
     }
-    const slots = holeSlots();
-    if (slots === 0) return false;
-    if (melt && !meltRoom(owner, false)) return false;
-    if (holes.length >= slots) {
-        // full: only one that lies wholly inside a bigger one, or on a heap of rubble, may go — no hole ever closes before one's eyes
-        let inner = holes.findIndex((h) =>
-            !h.top && holes.some((g) => g !== h && !g.top && g.flat === h.flat && g.r > h.target && Math.hypot(g.x - h.x, g.y - h.y, g.z - h.z) + h.target < g.r * 0.9),
-        );
-        if (inner < 0) inner = holes.findIndex((h) => h.fallen);
-        if (inner < 0) return false;
-        holes.splice(inner, 1);
-    }
+    if (holeSlots() === 0 || (melt && !meltRoom(owner, false))) return false;
+    const slot = spareSlot();
+    if (slot === null) return false;
+    holes.splice(slot, 1);
     // the centre a little off the surface: a bowl, not a ball; on a floor only a shallow dish
     const off = r * (flat ? 0.65 : 0.25);
     const cy = y + ny * off;
@@ -179,8 +182,7 @@ const TOP_MAX = 4.6;
  * `top` where they stand. `by` = how much this hit adds, `size` × the Stronghold's.
  */
 export function meltMerlons(owner: number, x: number, floorY: number, z: number, top: NonNullable<BuildingHole['top']>, by: number, size: number): boolean {
-    const slots = holeSlots();
-    if (slots === 0) return false;
+    if (holeSlots() === 0) return false;
     const max = TOP_MAX * size;
     let near: BuildingHole | null = null;
     const room = meltRoom(owner, true);
@@ -198,8 +200,10 @@ export function meltMerlons(owner: number, x: number, floorY: number, z: number,
         near.cooling = 0;
         return true;
     }
-    if (!room) return false;
+    const slot = spareSlot();
+    if (!room || slot === null) return false;
     const r = TOP_START * size;
+    holes.splice(slot, 1);
     holes.push({ melt: true, wood: false, owner, x, y: floorY, z, nx: 0, ny: 1, nz: 0, flat: true, top, fallen: false, off: 0, r: r * 0.3, target: r, heat: 1, cooling: 0 });
     return true;
 }
@@ -538,6 +542,12 @@ export function damageDepthMaterial(): MeshDepthMaterial {
         depth.customProgramCacheKey = () => `building-damage-depth-v1:${holeSlots()}`;
     }
     return depth;
+}
+
+/** the match is over: the shared material lets go of its renderer (it is built anew in the next one) */
+export function endBuildingDamage(): void {
+    clearBuildingHoles();
+    depth?.dispose();
 }
 
 const attached = new WeakSet<MeshStandardMaterial>();

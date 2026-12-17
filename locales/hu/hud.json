@@ -22,7 +22,6 @@
   "waitingOpponent": "Ellenfélre várva",
   "round": "Kör {{n}}",
   "climbRoundShort": "{{n}}/{{total}}. kör",
-  "climbRound": "{{n}}. kör · {{wins}}/{{total}}",
   "yearAttacker": "Támadó",
   "yearDefender": "Védő",
   "yearFinalStand": "Végső ütközet",

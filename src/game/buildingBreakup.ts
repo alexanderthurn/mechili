@@ -18,6 +18,7 @@ import {
     Bone, Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3,
     type Camera, type Group, type Object3D, type Scene, type WebGLRenderer,
 } from 'three';
+import { isWoodTexel, texelAt, texelsOf } from './buildingColors';
 import { damageSide } from './buildingDamage';
 import { attachBuildingSnow, preserveBuildingSnow } from './buildingSnow';
 import { GATE_LEAVES, gateIronMaterial } from './gateBuild';
@@ -79,8 +80,8 @@ interface Split {
     boxes: Box3[];
     seeds: Vector3[];
 }
-/** by model and number of pieces */
 const _a = new Vector3();
+/** by model and number of pieces */
 const splits = new WeakMap<BufferGeometry, Map<number, Split>>();
 const wreckMaterials = new WeakMap<MeshStandardMaterial, MeshStandardMaterial>();
 
@@ -94,22 +95,13 @@ function rngOf(seed: number): () => number {
     };
 }
 
-/** Which texels of a model are wood (brown, as buildingDamage's shader tells it), looked up by uv; null: no picture to look at. */
+/** Which texels of a model are wood, looked up by uv; null: no picture to look at. */
 function woodMap(material: MeshStandardMaterial): ((u: number, v: number) => boolean) | null {
-    const image = material.map?.image as (CanvasImageSource & { width: number }) | undefined;
-    if (!image?.width) return null;
-    const N = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = N;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(image, 0, 0, N, N);
-    const px = ctx.getImageData(0, 0, N, N).data;
-    const lin = (c: number) => (c / 255) ** 2.2;
+    const px = material.map && texelsOf(material.map);
+    if (!px) return null;
     return (u, v) => {
-        const i = (Math.min(N - 1, Math.floor((v - Math.floor(v)) * N)) * N + Math.min(N - 1, Math.floor((u - Math.floor(u)) * N))) * 4;
-        const r = lin(px[i]!);
-        return r - lin(px[i + 2]!) > 0.5 * r && lin(px[i + 1]!) < 0.85 * r;
+        const i = texelAt(u, v);
+        return isWoodTexel(px[i]!, px[i + 1]!, px[i + 2]!);
     };
 }
 
@@ -831,6 +823,12 @@ function lowest(c: Chunk): number {
 export function clearBuildingBreakup(root: Group): void {
     (root.userData.breakup as BuildingBreakup | undefined)?.dispose();
     delete root.userData.breakup;
+}
+
+/** The match is over: nothing of it is held on to (its walls in pieces, its renderer by the shared materials). */
+export function endBuildingBreakup(): void {
+    for (const b of fallenWalls) b.dispose();
+    for (const m of wallMaterials.values()) m.dispose();
 }
 
 /** what walls' wrecks are compiled already */

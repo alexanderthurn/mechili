@@ -22,7 +22,6 @@
   "waitingOpponent": "Čekání na soupeře",
   "round": "Kolo {{n}}",
   "climbRoundShort": "Kolo {{n}}/{{total}}",
-  "climbRound": "Kolo {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Útočník",
   "yearDefender": "Obránce",
   "yearFinalStand": "Poslední bitva",

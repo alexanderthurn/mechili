@@ -22,7 +22,6 @@
   "waitingOpponent": "Menunggu lawan",
   "round": "Pusingan {{n}}",
   "climbRoundShort": "Pusingan {{n}}/{{total}}",
-  "climbRound": "Pusingan {{n}} · {{wins}}/{{total}}",
   "yearAttacker": "Penyerang",
   "yearDefender": "Pertahanan",
   "yearFinalStand": "Pertempuran terakhir",

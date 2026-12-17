@@ -47,8 +47,7 @@ export function roundCardText(card: RoundCard, types: TypeRegistry): RoundCardTe
     return {
         title: parts.map((p) => p.name).join(' + '),
         subtitle: '',
-        // two or three spells at once: their names say enough on one card
-        description: card.tactics && parts.length > 1 ? '' : parts.map((p) => p.text).join(' '),
+        description: parts.map((p) => p.text).join(' '),
         parts,
     };
 }

@@ -997,16 +997,6 @@ ${selector} {
 }`;
 }
 
-/** CSS for the pre-game main menu (exists before the HUD does). */
-export interface BarAssets {
-    /** glass tube overlay sprite URL (9-slice, sits on top) */
-    barGlass: string;
-    /** red/blood liquid fill sprite URL (9-slice, HP fill) */
-    barFillRed: string;
-    /** blue liquid fill sprite URL (9-slice, loading/player fill) */
-    barFillBlue: string;
-}
-
 import { EXO2_LANGUAGE_IDS, LANGUAGE_IDS, type LanguageId } from './i18n/languages';
 import { assetUrl } from './game/assets';
 

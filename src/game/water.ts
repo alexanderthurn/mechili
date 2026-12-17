@@ -25,8 +25,6 @@ export function depthStep(depth: number): number {
     while (step < WADE_STEPS.length && depth > WADE_STEPS[step]!) step++;
     return step;
 }
-/** a tile whose ground lies this low on average is water; above it a ford */
-export const WATER_GROUND_Y = WATER_TABLE_Y - WADE_STEPS[0];
 /** water at the board's edge goes on this far outside: nobody walks round its end there */
 const BEYOND = 400;
 
