@@ -1713,7 +1713,7 @@ class AudioBus {
                     break;
                 }
                 case 'convert':
-                    this.play('convert', e.x, e.z);
+                    this.play(e.holy ? 'convert_holy' : 'convert', e.x, e.z);
                     break;
                 case 'groundFire':
                     this.play('ground_fire', e.x, e.z);

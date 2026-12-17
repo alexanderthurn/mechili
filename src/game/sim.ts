@@ -10163,6 +10163,7 @@ export class BattleSim {
             y: target.footY + 1.2,
             z: target.z,
             team,
+            holy: caster.unit.type.convertRay?.look === 'holy',
         });
     }
 

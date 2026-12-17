@@ -867,7 +867,8 @@ export type SimEvent =
     /** storm lightning bolt cue (render-only) — `y` is hit height when known */
     | { kind: 'spellLightning'; x: number; z: number; y?: number }
     /** wizard convert finished — flash + mesh recolor hook */
-    | { kind: 'convert'; index: number; x: number; y: number; z: number; team: BattleTeam }
+    /** `holy`: turned by a monk (convertRay.look) — his own moment and bell */
+    | { kind: 'convert'; index: number; x: number; y: number; z: number; team: BattleTeam; holy?: boolean }
     /** command tower / research center destroyed — seat debuff starts/extends */
     | {
           kind: 'towerDebuff';

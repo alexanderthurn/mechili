@@ -13179,7 +13179,7 @@ export class Game {
                 this.scenery.setIceTiles(this.sim.waterSource, this.sim.waterNow, this.sim.waterWinter, this.sim.iceRevision);
                 this.particles.spawnFromEvents(battleEvents);
                 this.healFx.spawnFromEvents(battleEvents);
-                this.conversionFx.addBolts(battleEvents, this.sim.renderElapsed);
+                this.conversionFx.spawnFromEvents(battleEvents, this.sim.actors, this.sim.renderElapsed);
                 audio.spawnFromEvents(battleEvents);
                 audio.syncBeamLoops(this.sim.actors);
                 this.stuckBolts.spawnFromEvents(battleEvents, (i) => {

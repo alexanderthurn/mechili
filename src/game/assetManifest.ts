@@ -154,6 +154,7 @@ const RAW = import.meta.glob(
         '../../assets/audio/convert_1.ogg',
         '../../assets/audio/convert_2.ogg',
         '../../assets/audio/convert_beam_1.ogg',
+        '../../assets/audio/convert_holy_1.ogg',
         '../../assets/audio/de/commander_addi.ogg',
         '../../assets/audio/de/commander_addi_2.ogg',
         '../../assets/audio/de/commander_addi_3.ogg',

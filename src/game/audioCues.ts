@@ -2184,6 +2184,17 @@ export const CUES: Record<string, CueDef> = {
         rolloff: SPATIAL_ROLLOFF,
         gain: 0.55,
     },
+    /** a monk's conversion: one soft church bell */
+    convert_holy: {
+        paths: ['audio/convert_holy_1.ogg'],
+        group: 'sfx',
+        maxVoices: 3,
+        spatial: true,
+        refDistance: SPATIAL_REF,
+        maxDistance: SPATIAL_MAX,
+        rolloff: SPATIAL_ROLLOFF,
+        gain: 0.55,
+    },
     convert_beam: {
         paths: [
             'audio/convert_beam_1.ogg',
@@ -3715,6 +3726,7 @@ void [
     assetUrl('audio/convert_1.ogg'),
     assetUrl('audio/convert_2.ogg'),
     assetUrl('audio/convert_beam_1.ogg'),
+    assetUrl('audio/convert_holy_1.ogg'),
     assetUrl('audio/death_command_tower_1.ogg'),
     assetUrl('audio/death_research_center_1.ogg'),
     assetUrl('audio/death_shield_1.ogg'),
