@@ -300,6 +300,10 @@ export class ScenarioEditor {
         this.host.placement.editorPlate = null;
     }
 
+    setUiHidden(hidden: boolean): void {
+        this.root.classList.toggle('mechili-cinema-hide', hidden);
+    }
+
     get canUndo(): boolean {
         return this.history.canUndo || !!this.host.terrain?.canUndo;
     }
@@ -1169,6 +1173,10 @@ export class TestBattleBar {
             line('horde', t('editor:teamHorde', { defaultValue: 'Horde' })) +
             (earlier ? `<div class="tb-earlier-head">${t('editor:earlierTests', { defaultValue: 'Earlier tests' })}</div>${earlier}` : '');
         this.root.classList.add('done');
+    }
+
+    setUiHidden(hidden: boolean): void {
+        this.root.classList.toggle('mechili-cinema-hide', hidden);
     }
 
     remove(): void {

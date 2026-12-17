@@ -241,6 +241,13 @@ export class EditorSession {
         this.editor?.syncFromBoard();
     }
 
+    /** Shift+C: the editor's windows go and come back with the rest of the HUD */
+    setUiHidden(hidden: boolean): void {
+        this.editor?.setUiHidden(hidden);
+        this.testBar?.setUiHidden(hidden);
+        this.panel?.el.classList.toggle('mechili-cinema-hide', hidden);
+    }
+
     /** test mode: the battle ended — show the result a moment, then back to the editor on its own */
     showTestResult(summary: TestBattleSummary): void {
         this.testBar?.showResult(summary);

@@ -1433,6 +1433,7 @@ export class Game {
     private toggleUiHidden(): void {
         const hide = !this.hud.isUiHidden;
         this.hud.setUiHidden(hide);
+        this.editorSession?.setUiHidden(hide);
         this.hpBars.view.visible = !hide;
         this.hordeMarkers.edgeView.style.display = hide ? 'none' : '';
         this.debug.el.style.visibility = hide ? 'hidden' : '';
@@ -1705,6 +1706,8 @@ export class Game {
      */
     private enterMatchEndCinema(): void {
         this.hud.setUiHidden(true, { hint: false });
+        // the test battle's strip carries the result
+        this.editorSession?.setUiHidden(false);
         this.hpBars.view.visible = false;
         this.hordeMarkers.edgeView.style.display = 'none';
         this.debug.el.style.visibility = 'hidden';
