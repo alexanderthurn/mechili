@@ -90,6 +90,13 @@
           },
           "description": "GPU-skinned: the bones a ballista bolt may stick in — the body, not the limbs. Absent = picked by thickness (a leg is thin, a torso thick); set it where that picks wrong, e.g. a stocky biped whose thighs are as thick as its chest."
         },
+        "beamBones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "GPU-skinned: the drawn beam starts midway between these bones' joints (a ray from between two hands) instead of at the AttackNode. Visual only — the sim keeps the AttackNode."
+        },
         "turret": {
           "type": "object",
           "properties": {

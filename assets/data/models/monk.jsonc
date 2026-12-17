@@ -11,6 +11,8 @@
     "file": "models/units/monk.glb",
     "yawDeg": 90,
     "instancedSkin": true,
+    // the ray is drawn from midway between the two hands (the sim keeps the AttackNode)
+    "beamBones": ["mixamorigLeftHandMiddle1", "mixamorigRightHandMiddle1"],
     "animation": {
         "walk": { "clip": "walk" },
         "idle": { "clip": "idle" },

@@ -103,6 +103,11 @@ export interface ModelSpec {
      */
     stickBones?: string[];
     /**
+     * GPU-skinned: the drawn beam starts midway between these bones' joints (a ray from between
+     * two hands) instead of at the AttackNode. Visual only — the sim keeps the AttackNode.
+     */
+    beamBones?: string[];
+    /**
      * GPU-skinned vehicles: bones turned per instance on top of the clips, about the first one's
      * joint — a tank's turret with its cannon, MG and crew. The sim aims it (UnitType.vehicle).
      */
@@ -989,7 +994,7 @@ async function loadUnitModelsNow(
             if (!spec.skinned) {
                 const skinned =
                     spec.instancedSkin && spec.animation
-                        ? bakeInstancedSkin(root, gltf.animations ?? [], spec.animation, spec.hoofprints, spec.stickBones, spec.turret)
+                        ? bakeInstancedSkin(root, gltf.animations ?? [], spec.animation, spec.hoofprints, spec.stickBones, spec.turret, spec.beamBones)
                         : null;
                 const baked: InstanceAsset = skinned ? { parts: [skinned] } : bakeInstanceAsset(root);
                 if (isStructureModel(id)) {

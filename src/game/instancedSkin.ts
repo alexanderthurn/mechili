@@ -83,6 +83,8 @@ export interface InstancedSkinData {
     geometry: BufferGeometry;
     /** AttackNode riding a bone: which bone, and the point in bind (geometry) space — live beam starts */
     attack?: { bone: number; point: Vector3 };
+    /** ModelSpec.beamBones: live beams start midway between these joints instead of at `attack` */
+    beamJoints?: { bone: number; point: Vector3 }[];
     /** chimneys: nodes named `Smoke…` riding a bone (the bull's pipes) — smoke puffs from there (ForgeFx) */
     smokes?: { bone: number; point: Vector3 }[];
     /**
@@ -284,6 +286,8 @@ export function bakeInstancedSkin(
     stickBones?: readonly string[],
     /** ModelSpec.turret: bones turned per instance about the first one's joint */
     turretSpec?: { bones: readonly string[] },
+    /** ModelSpec.beamBones: live beams start midway between these joints */
+    beamBones?: readonly string[],
 ): { geometry: BufferGeometry; material: MeshStandardMaterial; skin: InstancedSkinData } | null {
     let sm: SkinnedMesh | undefined;
     root.traverse((o) => {
@@ -396,6 +400,14 @@ export function bakeInstancedSkin(
     if (attackNode && attackBone >= 0) {
         const point = attackNode.getWorldPosition(new Vector3()).applyMatrix4(mesh.matrixWorld.clone().invert());
         out.attack = { bone: attackBone, point };
+    }
+    if (beamBones?.length) {
+        const ids = beamBones.map((name) => mesh.skeleton.bones.findIndex((b) => b.name === name));
+        if (ids.some((i) => i < 0)) console.warn('[instancedSkin] beam bones not found:', beamBones);
+        else {
+            const meshInv = mesh.matrixWorld.clone().invert();
+            out.beamJoints = ids.map((bone) => ({ bone, point: mesh.skeleton.bones[bone]!.getWorldPosition(new Vector3()).applyMatrix4(meshInv) }));
+        }
     }
     // feet: the sole of each named bone's own geometry — the lowest vertices it moves;
     // wheels (track): the bone's own centre, the one point a spin doesn't move
@@ -1146,6 +1158,7 @@ export function instancedSkinBoneAt(
 }
 
 const _attack = new Matrix4();
+const _joint = new Vector3();
 const _turretT = new Matrix4();
 const _turretR = new Matrix4();
 const _turretM = new Matrix4();
@@ -1167,11 +1180,22 @@ export function instancedSkinTurretYaw(proxy: Object3D): number {
 /**
  * Where a GPU-skinned mech's AttackNode is right now (world) — follows the bone
  * through its clips, e.g. the wizard's staff tip while he twirls. Render-only:
- * the sim keeps its fixed, measured muzzle. Null when the model has none.
+ * the sim keeps its fixed, measured muzzle. With ModelSpec.beamBones: midway between
+ * those joints (the monk's two hands). Null when the model has neither.
  */
 export function instancedSkinAttackWorld(proxy: Object3D, skin: InstancedSkinData, out: Vector3): Vector3 | null {
-    if (!skin.attack || !proxy.userData.instancedSkin) return null;
+    if (!proxy.userData.instancedSkin) return null;
     const s = stateOf(proxy);
+    if (skin.beamJoints) {
+        out.set(0, 0, 0);
+        for (const joint of skin.beamJoints) {
+            boneNow(skin, s, joint.bone, _attack);
+            out.add(_joint.copy(joint.point).applyMatrix4(_attack));
+        }
+        proxy.updateWorldMatrix(true, false);
+        return out.divideScalar(skin.beamJoints.length).applyMatrix4(proxy.matrixWorld);
+    }
+    if (!skin.attack) return null;
     boneNow(skin, s, skin.attack.bone, _attack);
     // riding a turret (the bull's head): turned with it, as the shader turns its vertices
     if (skin.turret && s.turret !== 0 && ((skin.turret.mask >> skin.attack.bone) & 1) === 1) {
