@@ -1,7 +1,7 @@
 /**
  * The monk's conversion (convertRay.look 'holy'), drawn by {@link ConversionFx}:
  * - bands of light winding round each other from his hands to the victim, tighter as it turns,
- *   with crosses and old letters drifting along them
+ *   with crosses and old letters drifting along them, all of it flowing in to the monk
  * - light falling on the victim from above and a halo over it, both growing with its progress
  * - a wreath of rays behind his head
  * - the moment it turns: the halo sinks over it, a burst of light, feathers and sparks rising
@@ -74,7 +74,8 @@ const BAND_VERT = /* glsl */ `
         if (aBand.z > 2.5) return p;
         // out from the hands, wide, then drawn together toward the victim — and tighter as it turns
         float r = mix(0.85, 0.2, t) * mix(1.0, 0.5, iState.x) * smoothstep(0.0, 1.8, t * len);
-        float a = t * len * mix(0.5, 0.8, iState.x) - uTime * 2.6 + aBand.z * 2.0943951 + iState.z;
+        // the winding runs back to the monk: he draws the victim in
+        float a = t * len * mix(0.5, 0.8, iState.x) + uTime * 2.6 + aBand.z * 2.0943951 + iState.z;
         return p + (side * cos(a) + up * sin(a)) * r;
     }
     void main() {
@@ -109,8 +110,8 @@ const BAND_FRAG = /* glsl */ `
         float line = 1.0 - abs(vSide);
         line *= line;
         float m = vAlong * vLen;
-        // a slow shimmer running out to the victim, never a flicker
-        float shimmer = 0.78 + 0.22 * sin(m * 1.3 - uTime * 5.0 + vState.z);
+        // a slow shimmer running in to the monk, never a flicker
+        float shimmer = 0.78 + 0.22 * sin(m * 1.3 + uTime * 5.0 + vState.z);
         float ends = smoothstep(0.0, 0.5, m) * smoothstep(0.0, 0.5, vLen - m);
         float a = line * ends * vState.y * mix(0.85 * shimmer, 0.2 + 0.14 * vState.x, vGlow);
         if (a < 0.008) discard;
@@ -127,9 +128,9 @@ const GLYPH_VERT = /* glsl */ `
     varying float vAlpha;
     void main() {
         float len = length(iTo - iFrom);
-        // out from the hands to the victim, over and over, another letter each time
+        // from the victim in to the monk's hands, over and over, another letter each time
         float run = fract(aCorner.z * 0.618 + iState.z) + uTime * 0.2;
-        float t = fract(run);
+        float t = 1.0 - fract(run);
         float pick = floor(fract(sin((floor(run) * 7.0 + aCorner.z + iState.z) * 12.9898) * 43758.5453) * 8.0);
         vec3 c = beamMiddle(t, len);
         c.y += 0.22 * sin(uTime * 1.7 + aCorner.z * 2.1);
