@@ -748,6 +748,7 @@ export function watchLiveness(
     onDead: () => void,
 ): { markSeen: () => void; stop: () => void } {
     let lastSeenAt = Date.now();
+    let lastCheckAt = lastSeenAt;
     let dead = false;
     const pingTimer = setInterval(() => {
         try {
@@ -760,7 +761,12 @@ export function watchLiveness(
     }, LIVENESS_PING_MS);
     const checkTimer = setInterval(() => {
         if (dead) return;
-        if (Date.now() - lastSeenAt > LIVENESS_TIMEOUT_MS) {
+        const now = Date.now();
+        // our own timers ran late (this tab froze or was throttled): the messages that came in
+        // meanwhile may still wait behind this callback, so the silence says nothing about the peer
+        if (now - lastCheckAt > LIVENESS_PING_MS * 3) lastSeenAt = Math.max(lastSeenAt, now);
+        lastCheckAt = now;
+        if (now - lastSeenAt > LIVENESS_TIMEOUT_MS) {
             dead = true;
             clearInterval(pingTimer);
             clearInterval(checkTimer);

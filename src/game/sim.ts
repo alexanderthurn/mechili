@@ -4209,7 +4209,15 @@ export class BattleSim {
      */
     private static readonly MAX_STEPS_PER_UPDATE = 400;
 
-    update(dtSeconds: number): void {
+    /**
+     * `budgetMs`: stop stepping once this much real time went by in this call (at least one
+     * step). The rest stays in the accumulator, so it changes only WHEN steps run, never how
+     * many: a machine too slow for the battle's pace falls behind and catches up later instead
+     * of freezing for seconds in one frame (400 heavy steps) — which also starved the network
+     * pings, so the peers took it for a dropped player.
+     */
+    update(dtSeconds: number, budgetMs = Infinity): void {
+        const started = budgetMs < Infinity ? performance.now() : 0;
         const profiling = this.profileEnabled;
         if (profiling) {
             this.lastProfile = {};
@@ -4237,6 +4245,7 @@ export class BattleSim {
             // worth of steps would let peers diverge on the survivors
             if (this.finished) break;
             this.step(BattleSim.STEP);
+            if (budgetMs < Infinity && performance.now() - started >= budgetMs) break;
         }
         if (profiling) this.lastProfileSteps = steps;
     }
@@ -8914,9 +8923,13 @@ export class BattleSim {
         return { x: target.x + a.approachOx, z: target.z + a.approachOz };
     }
 
-    /** leftover fraction of a step not yet simulated — the interpolation weight */
+    /**
+     * leftover fraction of a step not yet simulated — the interpolation weight. At most one
+     * step: a machine lagging behind (update's budget) shows the last step, it doesn't
+     * extrapolate the meshes past it.
+     */
     get alpha(): number {
-        return this.accumulator / BattleSim.STEP;
+        return Math.min(1, this.accumulator / BattleSim.STEP);
     }
 
     /**
@@ -8925,7 +8938,7 @@ export class BattleSim {
      * so motion stays smooth at low {@link SIM_HZ}.
      */
     get renderElapsed(): number {
-        return this.elapsed + this.accumulator;
+        return this.elapsed + Math.min(this.accumulator, BattleSim.STEP);
     }
 
     /**

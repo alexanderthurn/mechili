@@ -572,6 +572,9 @@ const PAD_VIEWS: readonly { key: string; label: string; heading: number; pitchDe
     { key: 'gpViewTop', label: 'From above', heading: 0, pitchDeg: 85, zoom: 'max', centre: true },
 ];
 
+/** real time a frame may spend stepping the battle (see BattleSim.update): a slow machine lags, it doesn't freeze */
+const BATTLE_STEP_BUDGET_MS = 50;
+
 export class Game {
     private readonly map: BattleMap;
     private readonly economy: Economy;
@@ -13168,7 +13171,8 @@ export class Game {
                     this.sim.profileEnabled = true;
                     cpu.begin();
                 }
-                this.sim.update(trueGameDt);
+                // a film renders on its own fixed step: every step of it in its frame
+                this.sim.update(trueGameDt, this.filmDt !== null ? Infinity : BATTLE_STEP_BUDGET_MS);
                 if (profile) {
                     cpu.end('sim');
                     simSteps = this.sim.lastProfileSteps;
