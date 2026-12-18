@@ -13149,7 +13149,11 @@ export class Game {
             const waitingForDeployPeer =
                 this.phase === 'build' && !!this.seatReady[this.humanSeat];
             if (!waitingForStarterPeer) {
-                this.phaseRemaining -= gameDt;
+                // multiplayer: the real time gone by, so every player's clock runs alike — gameDt
+                // is cut at 100 ms a frame, a machine under 10 fps (or one that hitched) counted
+                // slower and kept the others waiting at 0:00. A window back from the background
+                // finds its time used up, as the others' was.
+                this.phaseRemaining -= this.star && !this.watching ? trueGameDt : gameDt;
                 if (waitingForDeployPeer) this.phaseRemaining = Math.max(0, this.phaseRemaining);
             }
             // Deployment last-5s beeps (visual is HUD `.timer.urgent`). Skip once
