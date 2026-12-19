@@ -42,7 +42,7 @@ export async function mountStoryComic(into: HTMLElement, lang: string, exits: re
         return (
             `<div class="cm-panel${bare ? ' cm-bare' : ''}" data-n="${n}">` +
             (url ? `<img class="cm-img" src="${esc(url)}" alt="" loading="lazy" decoding="async" draggable="false">` : `<div class="cm-blank"></div>`) +
-            `<svg class="cm-tails" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>` +
+            `<svg class="cm-tails" viewBox="0 0 100 100"></svg>` +
             p.captions
                 .map((c) => {
                     const w = c.w ?? (c.at === 'top' || c.at === 'bottom' ? undefined : 46);
@@ -78,31 +78,48 @@ export async function mountStoryComic(into: HTMLElement, lang: string, exits: re
         `<p class="cm-source">${say(COMIC_SOURCE_KEY)}</p>`;
 
     /** a panel's bubble tails: a wedge from the bubble's edge nearest the speaker to the speaker's mouth */
+    // Worked in pixels: the bubble's rounded corners and its border are px, so a tail placed in
+    // percent can land in a corner (beside the bubble, its base showing) on a small panel.
     const drawTails = (panel: HTMLElement): void => {
         const p = KOMTUR_COMIC[Number(panel.dataset.n)]!;
         const svg = panel.querySelector<SVGSVGElement>('.cm-tails')!;
         svg.replaceChildren();
         const box = panel.getBoundingClientRect();
         if (box.width === 0) return;
+        svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
         for (const [i, b] of (p.bubbles ?? []).entries()) {
             const el = panel.querySelector<HTMLElement>(`.cm-bubble[data-b="${i}"]`);
             if (!el) continue;
             const r = el.getBoundingClientRect();
-            const x0 = ((r.left - box.left) / box.width) * 100;
-            const x1 = ((r.right - box.left) / box.width) * 100;
-            const y0 = ((r.top - box.top) / box.height) * 100;
-            const y1 = ((r.bottom - box.top) / box.height) * 100;
-            const [tx, ty] = b.to;
-            const half = Math.min(3, (x1 - x0) / 6);
+            const x0 = r.left - box.left;
+            const x1 = r.right - box.left;
+            const y0 = r.top - box.top;
+            const y1 = r.bottom - box.top;
+            const tx = (b.to[0] / 100) * box.width;
+            const ty = (b.to[1] / 100) * box.height;
+            const style = getComputedStyle(el);
+            const radius = parseFloat(style.borderTopLeftRadius) || 0;
+            // the base sits a little inside the bubble, under its border, so no seam shows
+            const inset = (parseFloat(style.borderTopWidth) || 0) + 1;
+            const half = Math.min(box.width * 0.03, (x1 - x0) / 6, (y1 - y0) / 4);
+            // keep the base on the straight part of an edge, clear of the rounded corners
+            const along = (v: number, lo: number, hi: number): number => {
+                const a = lo + radius + half;
+                const z = hi - radius - half;
+                return a > z ? (lo + hi) / 2 : Math.min(Math.max(v, a), z);
+            };
             let pts: string;
             if (ty > y1) {
                 // from the bottom edge, as near above the mouth as the bubble reaches
-                const cx = Math.min(Math.max(tx, x0 + 6), x1 - 6);
-                pts = `${cx - half},${y1 - 0.5} ${cx + half},${y1 - 0.5} ${tx},${ty}`;
+                const cx = along(tx, x0, x1);
+                pts = `${cx - half},${y1 - inset} ${cx + half},${y1 - inset} ${tx},${ty}`;
+            } else if (ty < y0) {
+                const cx = along(tx, x0, x1);
+                pts = `${cx - half},${y0 + inset} ${cx + half},${y0 + inset} ${tx},${ty}`;
             } else {
                 // level with the bubble: from its side
-                const cy = Math.min(Math.max(ty, y0 + 3), y1 - 3);
-                const ex = tx < x0 ? x0 + 0.5 : x1 - 0.5;
+                const cy = along(ty, y0, y1);
+                const ex = tx < x0 ? x0 + inset : x1 - inset;
                 pts = `${ex},${cy - half} ${ex},${cy + half} ${tx},${ty}`;
             }
             const poly = document.createElementNS(SVG_NS, 'polygon');
@@ -119,12 +136,20 @@ export async function mountStoryComic(into: HTMLElement, lang: string, exits: re
         exit.onClick();
     });
 
-    // tails follow each panel's size (the grid reflows with the window)
+    // tails follow each panel's size (the grid reflows with the window) and each bubble's (its
+    // words rewrap when the web font arrives, which leaves the panel as it was)
     const resize = new ResizeObserver((entries) => {
-        for (const e of entries) drawTails(e.target as HTMLElement);
+        const panels = new Set<HTMLElement>();
+        for (const e of entries) {
+            const panel = (e.target as HTMLElement).closest<HTMLElement>('.cm-panel');
+            if (panel) panels.add(panel);
+        }
+        for (const panel of panels) drawTails(panel);
     });
     for (const panel of into.querySelectorAll<HTMLElement>('.cm-panel')) {
-        if (KOMTUR_COMIC[Number(panel.dataset.n)]!.bubbles?.length) resize.observe(panel);
+        if (!KOMTUR_COMIC[Number(panel.dataset.n)]!.bubbles?.length) continue;
+        resize.observe(panel);
+        for (const bubble of panel.querySelectorAll<HTMLElement>('.cm-bubble')) resize.observe(bubble);
     }
     return () => resize.disconnect();
 }

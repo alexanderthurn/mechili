@@ -25,6 +25,7 @@ import {
 import { MODEL_SPECS } from '../game/unitModels';
 import { type SpellAssetId } from '../game/spellAssets';
 import { initI18n, t, setLanguage, LANGUAGE_IDS, LANGUAGE_NATIVE_NAMES, type LanguageId } from '../i18n';
+import { isLanguageId } from '../i18n/languages';
 import {
     commanderTitle,
     itemDescription,
@@ -55,7 +56,9 @@ import { escapeHtml as esc } from '../ui/escapeHtml';
  * below this line reads copy through t() while the module body runs, so this
  * has to stay ahead of any string lookups.
  */
-const language = await initI18n(await applySteamLanguageDefault());
+// ?lang=de picks the page's language for this visit (a shared link), without touching the prefs
+const urlLanguage = new URLSearchParams(location.search).get('lang');
+const language = await initI18n(isLanguageId(urlLanguage) ? urlLanguage : await applySteamLanguageDefault());
 await applyLanguageFont(language);
 
 const logoUrl = new URL('../../assets/ui/logo.webp', import.meta.url).href;
@@ -745,7 +748,12 @@ app.querySelectorAll<HTMLSelectElement>('.mh-lang-select').forEach((sel) => {
         void (async () => {
             await setLanguage(next);
             await applyLanguageFont(next);
-            location.reload();
+            // a ?lang in the address would win over the pick on reload: it follows the pick
+            const url = new URL(location.href);
+            if (url.searchParams.has('lang')) {
+                url.searchParams.set('lang', next);
+                location.replace(url.href);
+            } else location.reload();
         })();
     });
 });

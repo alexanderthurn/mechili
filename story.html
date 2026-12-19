@@ -23,9 +23,12 @@
       src/story/main.ts picks the language and wires the music.
     -->
     <header class="st-head">
-        <a href="./web.html" class="st-back">← melodan.com</a>
         <h1 class="st-title">The Komtur</h1>
-        <button type="button" class="st-music" aria-pressed="false"><span class="st-note" aria-hidden="true">♪</span> Music</button>
+        <button type="button" class="st-music" aria-pressed="false" aria-label="Music"><span class="st-note" aria-hidden="true">♪</span><span class="st-music-word"> Music</span></button>
+        <label class="st-lang-wrap">
+            <span class="st-lang-flag" aria-hidden="true"></span>
+            <select class="st-lang" aria-label="Language"></select>
+        </label>
     </header>
     <main class="st-main">
         <div id="st-comic"></div>

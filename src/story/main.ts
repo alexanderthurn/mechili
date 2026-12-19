@@ -7,7 +7,8 @@
  */
 import './story.css';
 import { detectDeviceLanguage } from '../i18n/detect';
-import { isLanguageId } from '../i18n/languages';
+import { isLanguageId, LANGUAGE_IDS, LANGUAGE_NATIVE_NAMES, type LanguageId } from '../i18n/languages';
+import { languageFlag } from '../i18n/flags';
 import { mountStoryComic } from '../ui/storyComic';
 import musicOgg from '../../assets/audio/music_story_1.ogg?url';
 import musicM4a from '../../assets/lore/komtur/music.m4a?url';
@@ -16,7 +17,7 @@ import steamLogoUrl from '../../assets/marketing/steam-logo-small.png?url';
 /** the shared prefs key of the game and the homepage (src/game/prefs.ts) */
 const PREFS_KEY = 'mechili-prefs';
 
-function pageLanguage(): string {
+function pageLanguage(): LanguageId {
     const asked = new URLSearchParams(location.search).get('lang');
     if (isLanguageId(asked)) return asked;
     try {
@@ -48,8 +49,24 @@ function wireMusic(): void {
     });
 }
 
+/** the header's language picker: flag + name (a phone shows the flag alone, see story.css);
+ *  a pick reloads with ?lang=… */
+function wireLanguage(lang: LanguageId): void {
+    const sel = document.querySelector<HTMLSelectElement>('.st-lang');
+    if (!sel) return;
+    for (const id of LANGUAGE_IDS) sel.add(new Option(`${languageFlag(id)} ${LANGUAGE_NATIVE_NAMES[id]}`, id, false, id === lang));
+    const flag = document.querySelector<HTMLElement>('.st-lang-flag');
+    if (flag) flag.textContent = languageFlag(lang);
+    sel.addEventListener('change', () => {
+        const url = new URL(location.href);
+        url.searchParams.set('lang', sel.value);
+        location.href = url.href;
+    });
+}
+
 const lang = pageLanguage();
 document.documentElement.lang = lang;
+wireLanguage(lang);
 wireMusic();
 // after the last panel: on to the game, on Steam
-void mountStoryComic(document.getElementById('st-comic')!, lang, [{ key: 'play', href: 'https://steam.melodan.com', icon: steamLogoUrl }]);
+void mountStoryComic(document.getElementById('st-comic')!, lang, [{ key: 'wishlist', href: 'https://steam.melodan.com', icon: steamLogoUrl }]);
