@@ -72,8 +72,8 @@ const BAND_VERT = /* glsl */ `
     vec3 bandAt(float t, float len, vec3 side, vec3 up) {
         vec3 p = beamMiddle(t, len);
         if (aBand.z > 2.5) return p;
-        // out from the hands, wide, then drawn together toward the victim — and tighter as it turns
-        float r = mix(0.85, 0.2, t) * mix(1.0, 0.5, iState.x) * smoothstep(0.0, 1.8, t * len);
+        // wide around the victim, drawn together into the monk's hands — and tighter as it turns
+        float r = mix(0.15, 1.1, t * t * (3.0 - 2.0 * t)) * mix(1.0, 0.5, iState.x) * smoothstep(0.0, 1.8, t * len);
         // the winding runs back to the monk: he draws the victim in
         float a = t * len * mix(0.5, 0.8, iState.x) + uTime * 2.6 + aBand.z * 2.0943951 + iState.z;
         return p + (side * cos(a) + up * sin(a)) * r;
