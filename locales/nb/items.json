@@ -40,7 +40,6 @@
     "description": "Skjold: hver enhet får en andre helsepool som tilsvarer HP-en. Avstandstreff tapper skjoldet først; nærkamp, ild og syre ignorerer det."
   },
   "mix": {
-    "forged": "Smidd blanding av {{elements}}.",
     "attackHp": "{{pct}} angrep og HP",
     "attack": "{{pct}} angrep",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Stige",
     "description": "Packet setter en stige mot en fiendtlig mur opptil nivå 3. Små bakkeenheter fra din side klatrer over den. Bare små enheter kan bære den."
+  },
+  "element": {
+    "fire": "Brann: {{units}}",
+    "water": "Frys: {{units}}",
+    "earth": "Etsing: {{units}}",
+    "wind": "Forhekselse: {{units}}"
   }
 }

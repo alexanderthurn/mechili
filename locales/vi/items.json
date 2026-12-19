@@ -40,7 +40,6 @@
     "description": "Khiên: Mỗi đơn vị nhận thêm một lượng máu thứ hai bằng với lượng máu hiện có. Các đòn tấn công tầm xa sẽ làm giảm khiên trước; các đòn tấn công cận chiến, lửa và axit sẽ bỏ qua hiệu ứng này."
   },
   "mix": {
-    "forged": "Rune pha trộn được rèn từ {{elements}}.",
     "attackHp": "{{pct}} tấn công và HP",
     "attack": "{{pct}} tấn công",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Thang",
     "description": "Pack dựng một cái thang vào tường địch đến cấp 3. Các đơn vị mặt đất nhỏ phe bạn trèo qua nó. Chỉ đơn vị nhỏ mới mang được."
+  },
+  "element": {
+    "fire": "Thiêu đốt: {{units}}",
+    "water": "Đóng băng: {{units}}",
+    "earth": "Ăn mòn: {{units}}",
+    "wind": "Nguyền rủa: {{units}}"
   }
 }

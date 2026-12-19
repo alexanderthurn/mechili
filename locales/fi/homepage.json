@@ -105,9 +105,7 @@
     "shopLabel": "Kauppahinta",
     "forgeTitle": "Nostettu kierroskortista",
     "forgeLabel": "Forgen hinta",
-    "mixForgeLabel": "Takomishinta",
-    "mixForgeTitle": "Taottu Linnakkeessa",
-    "mixed": "Sekoitettu"
+    "mixForgeTitle": "Taottu Linnakkeessa"
   },
   "tactics": {
     "sub": "Nämä ovat {{tactics}}-nauhallasi {{sep}} olevat taidot: kokoontumiset, leviämiset, kutsumiset ja taistelulahjaukset, kuten lohikäärmeen tulenhenkäys. Taisteluloitsuja ostetaan linnoituksestasi, kerran kukin, ja vain ne kolme, jotka komentajasi osaa. Kuvakkeet vastaavat pelissä näkemääsi.",

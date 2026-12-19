@@ -40,7 +40,6 @@
     "description": "Štít: každá jednotka získává druhý objem zdraví odpovídající jejím HP. Zásahy na dálku nejprve vysávají štít; útoky zblízka, oheň a kyselina jej ignorují."
   },
   "mix": {
-    "forged": "Vykovaná směs {{elements}}.",
     "attackHp": "{{pct}} útoku a HP",
     "attack": "{{pct}} útoku",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Žebřík",
     "description": "Pack opře žebřík o nepřátelskou zeď až do úrovně 3. Malé pozemní jednotky tvé strany po něm přelezou. Nést ho mohou jen malé jednotky."
+  },
+  "element": {
+    "fire": "Hoření: {{units}}",
+    "water": "Zmrazení: {{units}}",
+    "earth": "Leptání: {{units}}",
+    "wind": "Zaklínání: {{units}}"
   }
 }

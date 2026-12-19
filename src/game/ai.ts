@@ -15,7 +15,7 @@ import {
 } from './tactics';
 import type { TechTree } from './tech';
 import type { Loadout } from './techCatalog';
-import { formationHeadcount, hasAbility, hpWithdrawOf, type BuildingAbilityId, type Team, type Unit, type UnitType } from './units';
+import { breathOf, formationHeadcount, hasAbility, hpWithdrawOf, type BuildingAbilityId, type Team, type Unit, type UnitType } from './units';
 import type { TypeRegistry } from './content/typeRegistry';
 import type { SeatId } from './seats';
 import { itemSlotLimit } from './items';
@@ -1161,8 +1161,13 @@ export class AiOpponent implements Opponent, ThinkingAi {
         const team = this.team;
         const bag = [...items[this.seat]!];
         if (bag.length === 0) return;
-        // fill emptier packs first so items spread across the army
+        // fill emptier packs first so items spread across the army — but a rune that gives an
+        // element (UnitType.breath: catapult, archer, ballista, bull, dragon) goes first to such a
+        // pack that has none yet
         while (bag.length > 0) {
+            const i = Math.floor(rng() * bag.length);
+            const itemId = bag[i]!;
+            const lacksElement = (u: Unit): boolean => !!breathOf(u.type, [itemId]) && !breathOf(u.type, u.items);
             const packs = placement
                 .allUnits()
                 .filter(
@@ -1172,11 +1177,10 @@ export class AiOpponent implements Opponent, ThinkingAi {
                         !u.type.extra &&
                         u.items.length < itemSlotLimit(u.type),
                 )
-                .sort((a, b) => a.items.length - b.items.length);
+                .sort((a, b) => Number(lacksElement(b)) - Number(lacksElement(a)) || a.items.length - b.items.length);
             if (packs.length === 0) break;
             const unit = packs[0]!;
-            const i = Math.floor(rng() * bag.length);
-            const itemId = bag.splice(i, 1)[0]!;
+            bag.splice(i, 1);
             if (!dispatch({ kind: 'applyItem', team, seat: this.seat, unitId: unit.id, itemId })) {
                 bag.push(itemId);
                 break;

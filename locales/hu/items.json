@@ -40,7 +40,6 @@
     "description": "Pajzs: minden egység kap egy második életerő-készletet, amely megegyezik az életerejének értékével. A távolsági találatok először a pajzsot merítik le; a közelharci, tűz és sav esetén ez nem számít."
   },
   "mix": {
-    "forged": "Kovácsolt keverék: {{elements}}.",
     "attackHp": "{{pct}} sebzés és HP",
     "attack": "{{pct}} sebzés",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Létra",
     "description": "A Pack létrát támaszt egy legfeljebb 3. szintű ellenséges falhoz. Az oldalad kis földi egységei átmásznak rajta. Csak kis egységek vihetik."
+  },
+  "element": {
+    "fire": "Égetés: {{units}}",
+    "water": "Fagyasztás: {{units}}",
+    "earth": "Maró: {{units}}",
+    "wind": "Átok: {{units}}"
   }
 }

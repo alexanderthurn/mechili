@@ -105,9 +105,7 @@
     "shopLabel": "Preço de tabela",
     "forgeTitle": "Obtido de uma carta de ronda",
     "forgeLabel": "Preço da forja",
-    "mixForgeLabel": "Preço de forja",
-    "mixForgeTitle": "Forjada na Fortaleza",
-    "mixed": "Mista"
+    "mixForgeTitle": "Forjada na Fortaleza"
   },
   "tactics": {
     "sub": "Essas são as habilidades da sua faixa {{tactics}}, que incluem ataques, derramamentos, invocações e feitiços de batalha, como o sopro de fogo do dragão. Os feitiços de batalha são comprados na sua Fortaleza, uma vez cada, e apenas os três que seu comandante conhece. Os ícones correspondem ao que você vê no jogo. {{sep}}",

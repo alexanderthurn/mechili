@@ -40,7 +40,6 @@
     "description": "Escudo: cada unidad obtiene una segunda reserva de salud igual a sus puntos de vida. Los ataques a distancia agotan primero el escudo; los ataques cuerpo a cuerpo, de fuego y de ácido lo ignoran."
   },
   "mix": {
-    "forged": "Mezcla forjada de {{elements}}.",
     "attackHp": "{{pct}} ataque y PV",
     "attack": "{{pct}} ataque",
     "hp": "{{pct}} PV",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Escalera",
     "description": "El Pack coloca una escalera en un muro enemigo de hasta nivel 3. Las unidades terrestres pequeñas de tu bando trepan por ella. Solo las unidades pequeñas pueden llevarla."
+  },
+  "element": {
+    "fire": "Quemadura: {{units}}",
+    "water": "Congelación: {{units}}",
+    "earth": "Corrosión: {{units}}",
+    "wind": "Hechizo: {{units}}"
   }
 }

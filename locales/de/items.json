@@ -44,12 +44,17 @@
     "description": "Der Trupp stellt eine Leiter an eine gegnerische Mauer bis Stufe 3. Kleine Bodeneinheiten deiner Seite klettern darüber. Nur kleine Einheiten können sie tragen."
   },
   "mix": {
-    "forged": "Geschmiedete Mischung aus {{elements}}.",
     "attackHp": "{{pct}} Angriff und HP",
     "attack": "{{pct}} Angriff",
     "hp": "{{pct}} HP",
     "range": "{{pct}} Reichweite",
     "speed": "{{pct}} Tempo",
     "interval": "{{pct}} Angriffsintervall"
+  },
+  "element": {
+    "fire": "Brennen: {{units}}",
+    "water": "Einfrieren: {{units}}",
+    "earth": "Verätzen: {{units}}",
+    "wind": "Verhexen: {{units}}"
   }
 }

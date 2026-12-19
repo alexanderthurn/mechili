@@ -40,7 +40,6 @@
     "description": "护盾：每个单位获得等于其生命值的第二层生命。远程攻击先消耗护盾；近战、火焰与酸液无视护盾。"
   },
   "mix": {
-    "forged": "由 {{elements}} 锻造的混合符文。",
     "attackHp": "攻击与生命值 {{pct}}",
     "attack": "攻击 {{pct}}",
     "hp": "生命值 {{pct}}",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "梯子",
     "description": "该编队在等级 3 及以下的敌方城墙上架起梯子。己方小型地面单位可借此翻越。只有小型单位能搬运它。"
+  },
+  "element": {
+    "fire": "燃烧：{{units}}",
+    "water": "冰冻：{{units}}",
+    "earth": "腐蚀：{{units}}",
+    "wind": "诅咒：{{units}}"
   }
 }

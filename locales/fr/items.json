@@ -40,7 +40,6 @@
     "description": "Bouclier : chaque unité gagne une seconde réserve de points de vie égale à ses PV. Les attaques à distance vident le bouclier en premier ; les attaques de mêlée, de feu et d’acide l’ignorent."
   },
   "mix": {
-    "forged": "Mélange forgé de {{elements}}.",
     "attackHp": "{{pct}} attaque et PV",
     "attack": "{{pct}} attaque",
     "hp": "{{pct}} PV",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Échelle",
     "description": "Le Pack pose une échelle contre un mur ennemi jusqu’au niveau 3. Les petites unités terrestres de ton camp l’escaladent. Seules les petites unités peuvent la porter."
+  },
+  "element": {
+    "fire": "Brûlure : {{units}}",
+    "water": "Gel : {{units}}",
+    "earth": "Corrosion : {{units}}",
+    "wind": "Malédiction : {{units}}"
   }
 }

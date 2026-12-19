@@ -105,9 +105,7 @@
     "shopLabel": "Mağaza fiyatı",
     "forgeTitle": "Tur kartından çekildi",
     "forgeLabel": "Dövme fiyatı",
-    "mixForgeLabel": "Dövme fiyatı",
-    "mixForgeTitle": "Kalede dövüldü",
-    "mixed": "Karışık"
+    "mixForgeTitle": "Kalede dövüldü"
   },
   "tactics": {
     "sub": "Bunlar {{tactics}} şeridindeki beceriler {{sep}} toplanmalar, birikintiler, çağırmalar ve ejderhanın ateş nefesi gibi savaş büyüleri. Savaş büyüleri Kalenden birer kez alınır ve yalnızca komutanının bildiği üç tanedir. Simgeler oyundakiyle aynıdır.",

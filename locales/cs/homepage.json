@@ -105,9 +105,7 @@
     "shopLabel": "Cena v obchodě",
     "forgeTitle": "Získáno z karty kola",
     "forgeLabel": "Cena kovárny",
-    "mixForgeLabel": "Cena kování",
-    "mixForgeTitle": "Vykováno v Pevnosti",
-    "mixed": "Smíšené"
+    "mixForgeTitle": "Vykováno v Pevnosti"
   },
   "tactics": {
     "sub": "Toto jsou dovednosti na vašem {{tactics}} pásu {{sep}}: shromáždění, rozlití, přivolání a seslání kouzla v boji, jako je ohnivý dech draka. Bojová kouzla se kupují ve vaší pevnosti, každé jednou, a zná je pouze váš velitel. Ikony odpovídají tomu, co vidíte ve hře.",

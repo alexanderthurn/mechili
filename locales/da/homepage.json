@@ -105,9 +105,7 @@
     "shopLabel": "Butikspris",
     "forgeTitle": "Trukket fra et rundekort",
     "forgeLabel": "Smedjepris",
-    "mixForgeLabel": "Smedepris",
-    "mixForgeTitle": "Smedet i Fæstningen",
-    "mixed": "Blandet"
+    "mixForgeTitle": "Smedet i Fæstningen"
   },
   "tactics": {
     "sub": "Disse er færdighederne på din {{tactics}} stribe {{sep}} samlinger, spild, indkaldelser og kampkast som dragens ildånde. Kampbesværgelser købes i din Fæstning, én gang hver, og kun de tre, din kommandør kender. Ikonerne matcher det, du ser i spillet.",

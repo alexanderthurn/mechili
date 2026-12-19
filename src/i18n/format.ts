@@ -97,18 +97,36 @@ export type RuneMods = Partial<{
     attackInterval: number;
 }>;
 
+/**
+ * The unit types that take an element from these runes (UnitType.breath), set once the content
+ * is loaded (units.ts) — a rune's tooltip names them.
+ */
+let elementCarrierIds: readonly string[] = [];
+export function setElementCarriers(ids: readonly string[]): void {
+    elementCarrierIds = ids;
+}
+
 export function itemDescription(id: string, fallback?: string, mods?: RuneMods): string {
     const mix = elementalRune(id);
     if (mix) {
         const parts: string[] = [];
-        if (mix.elements.length > 1) {
-            const names = mix.elements.map((e) => t(`items:${e}.name`, { defaultValue: e })).join(' ');
-            parts.push(t('items:mix.forged', { elements: names, defaultValue: `Forged mix of ${names}.` }));
-        }
         if (mods) {
             const stats = elementalModText(mods);
             if (stats) parts.push(stats);
         }
+        // (no mods given: its authored stat line)
+        if (parts.length === 0) {
+            const own = t(`items:${id}.description`, { defaultValue: fallback ?? '' });
+            if (own) parts.push(own);
+        }
+        // on a line of its own, its effect and the units that carry it: "Freeze: Catapult, …"
+        const el = mix.elements[0];
+        let effect = '';
+        if (el && elementCarrierIds.length > 0) {
+            const units = elementCarrierIds.map((u) => unitName(u)).join(', ');
+            effect = t(`items:element.${el}`, { units, defaultValue: '' });
+        }
+        if (effect) return parts.length > 0 ? `${parts.join(' ')}\n${effect}` : effect;
         if (parts.length > 0) return parts.join(' ');
     }
     return t(`items:${id}.description`, { defaultValue: fallback ?? '' });

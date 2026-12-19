@@ -5,14 +5,6 @@ import { DISPLAY } from '../game/displayNames';
 import { DEFAULT_SETTINGS, describeGameSettings, type SettingGroup } from '../game/settings';
 import { itemSlotLimit, type ItemDef } from '../game/items';
 import {
-    mixDescription,
-    mixDisplayName,
-    mixIconId,
-    mixId,
-    mixedElementMixes,
-    type RuneElement,
-} from '../game/runeMix';
-import {
     MOVE_UNIT_ID,
     RALLY_ROUTE_ID,
     SELL_UNIT_ID,
@@ -346,7 +338,7 @@ function runeRecipeIcons(runeId: string): string[] {
         .filter((ico): ico is string => !!ico);
 }
 
-type RuneKind = 'base' | 'mixed' | 'advanced';
+type RuneKind = 'base' | 'advanced';
 
 type HomepageRune = {
     id: string;
@@ -355,7 +347,6 @@ type HomepageRune = {
     icon: string;
     kind: RuneKind;
     /** Element icons that make up a mix (for the cost band). */
-    mixElements?: RuneElement[];
     forgeCost?: number;
     cardCost?: number;
 };
@@ -372,39 +363,18 @@ function homepageRuneFromDef(item: ItemDef, kind: 'base' | 'advanced'): Homepage
     };
 }
 
-function homepageRuneFromMix(elements: RuneElement[]): HomepageRune {
-    const id = mixId(elements)!;
-    return {
-        id,
-        name: mixDisplayName(elements),
-        description: mixDescription(elements),
-        icon: mixIconId(elements)!,
-        kind: 'mixed',
-        mixElements: elements,
-    };
-}
-
 function runeKindTag(kind: RuneKind): string {
     if (kind === 'base') return t('homepage:runes.base', { defaultValue: 'Base' });
-    if (kind === 'mixed') return t('homepage:runes.mixed', { defaultValue: 'Mixed' });
     return t('homepage:runes.advanced', { defaultValue: 'Advanced' });
 }
 
 function runeCard(rune: HomepageRune, isFirst: boolean): string {
     const tagClass =
-        rune.kind === 'base' ? '' : rune.kind === 'mixed' ? ' mixed' : ' forged';
+        rune.kind === 'base' ? '' : ' forged';
     let costHtml = '';
     if (rune.kind === 'base') {
         // (made in the Stronghold's forge for free; the shop sells none for now)
         costHtml = `<p class="mh-tactic-meta">${esc(t('homepage:runes.mixForgeTitle', { defaultValue: 'Forged at the Stronghold' }))}</p>`;
-    } else if (rune.kind === 'mixed') {
-        const ings = (rune.mixElements ?? [])
-            .map((el) => BASE_TYPES.rune(el)?.icon)
-            .filter((ico): ico is string => !!ico)
-            .map((ico) => iconHtml(ico, 'mh-cost-rune'))
-            .join('');
-        const fee = 50;
-        costHtml = `<div class="mh-tactic-cost" title="${esc(t('homepage:runes.mixForgeTitle', { defaultValue: 'Forged at the Stronghold' }))}" aria-label="${esc(t('homepage:runes.mixForgeLabel', { defaultValue: 'Forge price' }))}">${ings}<span class="mh-cost-plus">+</span>${fee}</div>`;
     } else {
         const recipe = runeRecipeIcons(rune.id);
         const fee = rune.cardCost ?? 50;
@@ -485,13 +455,9 @@ function settingsGroupHtml(g: SettingGroup): string {
 </div>`;
 }
 
-/** mixed runes came from fusing in the old forge, hidden for now (game.ts FUSING_FORGE) */
-const SHOW_MIXED_RUNES: boolean = false;
-
-/** Base → mixed forge plates → advanced card specials. */
+/** Base → advanced card specials. */
 const ALL_RUNES: HomepageRune[] = [
     ...BASE_TYPES.baseRuneIds.map((id) => homepageRuneFromDef(BASE_TYPES.rune(id)!, 'base')),
-    ...(SHOW_MIXED_RUNES ? mixedElementMixes().map(homepageRuneFromMix) : []),
     ...BASE_TYPES.advancedRuneIds.map((id) => homepageRuneFromDef(BASE_TYPES.rune(id)!, 'advanced')),
 ];
 

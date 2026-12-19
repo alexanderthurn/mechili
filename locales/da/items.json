@@ -40,7 +40,6 @@
     "description": "Skjold: Hver enhed får en anden livspulje svarende til dens HP. Fjernangreb dræner skjoldet først; nærkamp, ild og syre ignorerer det."
   },
   "mix": {
-    "forged": "Smedet blanding af {{elements}}.",
     "attackHp": "{{pct}} angreb og HP",
     "attack": "{{pct}} angreb",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Stige",
     "description": "Packet stiller en stige op ad en fjendtlig mur op til niveau 3. Små jordenheder fra din side klatrer over den. Kun små enheder kan bære den."
+  },
+  "element": {
+    "fire": "Brand: {{units}}",
+    "water": "Frys: {{units}}",
+    "earth": "Ætsning: {{units}}",
+    "wind": "Forheksning: {{units}}"
   }
 }

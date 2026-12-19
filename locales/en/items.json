@@ -44,12 +44,17 @@
     "description": "The pack sets up a ladder at an enemy wall up to level 3. Small ground units of your side climb over it. Only small units can carry it."
   },
   "mix": {
-    "forged": "Forged mix of {{elements}}.",
     "attackHp": "{{pct}} attack and HP",
     "attack": "{{pct}} attack",
     "hp": "{{pct}} HP",
     "range": "{{pct}} range",
     "speed": "{{pct}} speed",
     "interval": "{{pct}} attack interval"
+  },
+  "element": {
+    "fire": "Burn: {{units}}",
+    "water": "Freeze: {{units}}",
+    "earth": "Corrode: {{units}}",
+    "wind": "Hex: {{units}}"
   }
 }

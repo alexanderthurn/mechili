@@ -40,7 +40,6 @@
     "description": "Kalkan: Her birim, HP'sine eşit ikinci bir sağlık havuzu kazanır. Menzilli saldırılar kalkanı önce tüketir; yakın dövüş, ateş ve asit saldırıları kalkanı görmezden gelir."
   },
   "mix": {
-    "forged": "{{elements}} karışımından dövülmüş.",
     "attackHp": "{{pct}} saldırı ve CP",
     "attack": "{{pct}} saldırı",
     "hp": "{{pct}} CP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Merdiven",
     "description": "Pack, 3. seviyeye kadar bir düşman duvarına merdiven dayar. Senin tarafının küçük kara birlikleri onun üzerinden tırmanır. Yalnızca küçük birlikler taşıyabilir."
+  },
+  "element": {
+    "fire": "Yakma: {{units}}",
+    "water": "Dondurma: {{units}}",
+    "earth": "Aşındırma: {{units}}",
+    "wind": "Lanet: {{units}}"
   }
 }

@@ -105,9 +105,7 @@
     "shopLabel": "Winkelprijs",
     "forgeTitle": "Getrokken van een rondekaart",
     "forgeLabel": "Smeedprijs",
-    "mixForgeLabel": "Smeedprijs",
-    "mixForgeTitle": "Gesmeed in de Burcht",
-    "mixed": "Gemengd"
+    "mixForgeTitle": "Gesmeed in de Burcht"
   },
   "tactics": {
     "sub": "Dit zijn de vaardigheden op je {{tactics}}-strip: {{sep}}-oproepen, spreuken, summons en gevechtsspreuken zoals de vuuradem van de draak. Gevechtsspreuken worden in je vesting gekocht, één keer per stuk, en alleen de drie die je commandant kent. De pictogrammen komen overeen met wat je in het spel ziet.",

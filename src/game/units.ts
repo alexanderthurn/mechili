@@ -16,7 +16,7 @@ import {
     Vector3,
     type Object3D,
 } from 'three';
-import { techBlurb, techName, unitName, t } from '../i18n';
+import { setElementCarriers, techBlurb, techName, unitName, t } from '../i18n';
 import { THEME } from '../theme';
 import { BASE_PACK } from './content/basePack';
 import { TypeRegistry } from './content/typeRegistry';
@@ -943,11 +943,6 @@ export interface UnitType {
      */
     projectileCount?: number;
     /**
-     * Soft VFX ribbon behind flying shots. `cloud` = misty smoke puffs
-     * (mortar / Stormcaller stones).
-     */
-    projectileTrail?: 'cloud';
-    /**
      * A cannon's blast: a short, strong jet of smoke out of the muzzle along the shot on
      * every launch (render-only; the mortar's soft smoke, thrown forward).
      */
@@ -1753,6 +1748,8 @@ function buildProcedural(type: UnitType, parts: PartFactory): void {
  * homepage, icons, model preload, the player's loadout profile.
  */
 export const BASE_TYPES = new TypeRegistry(BASE_PACK);
+// rune tooltips name the units that take an element from them
+setElementCarriers(BASE_TYPES.roster.filter((t) => t.breath).map((t) => t.id));
 
 {
     const bad = [...BASE_TYPES.all()].filter((t) => !isProceduralModelId(t.proceduralModel));
@@ -2904,7 +2901,9 @@ export function breathOf(type: UnitType, items: readonly string[]): NonNullable<
     const breath = type.breath;
     if (!breath) return null;
     for (let i = items.length - 1; i >= 0; i--) {
-        const b = breath[items[i]!];
+        // a fused rune (`fire:3`) carries its element as the plain one does
+        const id = items[i]!;
+        const b = breath[id] ?? breath[id.split(':')[0]!];
         if (b) return b;
     }
     return null;

@@ -100,12 +100,10 @@
     "sub": "Fused onto a pack for good, lifting every mech in it {{sep}} most packs hold {{packLimit}}, the ballista {{ballistaLimit}}. The four base runes are forged at the Stronghold every round; the special ones come from round cards only.",
     "select": "Choose a {{item}}",
     "base": "Base",
-    "mixed": "Mixed",
     "advanced": "Advanced",
     "shopTitle": "Bought in the shop",
     "shopLabel": "Shop price",
     "mixForgeTitle": "Forged at the Stronghold",
-    "mixForgeLabel": "Forge price",
     "forgeTitle": "Drafted from a round card",
     "forgeLabel": "Card price"
   },

@@ -40,7 +40,6 @@
     "description": "Scut: fiecare unitate primește o a doua rezervă de viață egală cu HP-ul său. Loviturile la distanță drenează mai întâi scutul; atacurile corp la corp, focul și acidul îl ignoră."
   },
   "mix": {
-    "forged": "Amestec forjat din {{elements}}.",
     "attackHp": "{{pct}} atac și PV",
     "attack": "{{pct}} atac",
     "hp": "{{pct}} PV",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Scară",
     "description": "Pack-ul sprijină o scară de un zid inamic de până la nivelul 3. Unitățile terestre mici din tabăra ta se cațără peste ea. Doar unitățile mici o pot purta."
+  },
+  "element": {
+    "fire": "Ardere: {{units}}",
+    "water": "Înghețare: {{units}}",
+    "earth": "Coroziune: {{units}}",
+    "wind": "Blestem: {{units}}"
   }
 }

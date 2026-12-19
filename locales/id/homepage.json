@@ -105,9 +105,7 @@
     "shopLabel": "Harga toko",
     "forgeTitle": "Diambil dari kartu ronde",
     "forgeLabel": "Harga tempa",
-    "mixForgeLabel": "Harga tempa",
-    "mixForgeTitle": "Ditempa di Kubu",
-    "mixed": "Campuran"
+    "mixForgeTitle": "Ditempa di Kubu"
   },
   "tactics": {
     "sub": "Ini adalah kemampuan pada strip {{tactics}} Anda. {{sep}} melakukan serangan, melancarkan mantra, memanggil, dan melancarkan serangan tempur seperti semburan api naga. Mantra tempur dibeli di Benteng Anda, masing-masing satu kali, dan hanya tiga yang diketahui oleh komandan Anda. Ikon sesuai dengan yang Anda lihat di dalam game.",

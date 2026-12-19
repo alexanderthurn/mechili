@@ -590,11 +590,6 @@
           "type": "number",
           "description": "How many projectiles leave the muzzle per attack (Stormcaller volley). Omit / 1 = single shot. Each shot deals full damage and uses aimSpread (or a default fan when count > 1)."
         },
-        "projectileTrail": {
-          "type": "string",
-          "const": "cloud",
-          "description": "Soft VFX ribbon behind flying shots. `cloud` = misty smoke puffs (mortar / Stormcaller stones)."
-        },
         "muzzleBlast": {
           "type": "boolean",
           "description": "A cannon's blast: a short, strong jet of smoke out of the muzzle along the shot on every launch (render-only; the mortar's soft smoke, thrown forward)."

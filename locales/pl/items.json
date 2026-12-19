@@ -40,7 +40,6 @@
     "description": "Tarcza: każda jednostka zyskuje drugą pulę zdrowia równą jej HP. Ciosy dystansowe najpierw wyczerpują tarczę; walka wręcz, ogień i kwas ją ignorują."
   },
   "mix": {
-    "forged": "Wykuta mieszanka {{elements}}.",
     "attackHp": "{{pct}} ataku i PŻ",
     "attack": "{{pct}} ataku",
     "hp": "{{pct}} PŻ",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Drabina",
     "description": "Pack przystawia drabinę do wrogiego muru do poziomu 3. Małe jednostki naziemne twojej strony wspinają się po niej. Nosić ją mogą tylko małe jednostki."
+  },
+  "element": {
+    "fire": "Podpalenie: {{units}}",
+    "water": "Zamrożenie: {{units}}",
+    "earth": "Korozja: {{units}}",
+    "wind": "Klątwa: {{units}}"
   }
 }

@@ -634,8 +634,6 @@ export interface Projectile {
     /** aim xz when {@link scaleEnd} is set */
     tx?: number;
     tz?: number;
-    /** Soft trail ribbon (render-only) — see {@link UnitType.projectileTrail}. */
-    trail?: 'cloud';
     /** sideways pull while in the air (UnitType.turnFling: let go while turning), per s² */
     drift?: { x: number; z: number };
     /** gravity (world units/s²) for lobbed shots — absent = straight flight */

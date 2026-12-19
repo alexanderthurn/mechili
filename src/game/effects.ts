@@ -2610,7 +2610,7 @@ export class ProjectileRenderer {
     private readonly sharedRockGeo: BufferGeometry | null;
     private readonly sharedRockMat: MeshStandardMaterial | null;
     /**
-     * Misty cloud ribbon behind mortar / Stormcaller stones. Built on first use
+     * Soft particles behind shots (a frost shot's mist, a rolling stone's dust). Built on first use
      * and only above the `low` fire tier, so a machine that asked for cheap VFX
      * never allocates the pool at all.
      */
@@ -2805,7 +2805,7 @@ export class ProjectileRenderer {
             orb: 0,
         };
         const elemCounts = { arrow: 0, largeArrow: 0 };
-        // Emit trail puffs on a short cadence so 20+ mortar stones stay readable
+        // Emit trail puffs on a short cadence so 20+ stones stay readable
         const trailTier = this.trailTier();
         this.trailEmitAcc += dt;
         const emitTrail = trailTier !== null && this.trailEmitAcc >= trailTier.every;
@@ -2927,14 +2927,14 @@ export class ProjectileRenderer {
             }
             }
             let clear = true;
-            // a stone carrying frost or acid (its runes) trails it: icy mist, or green vapour that drips
+            // a shot carrying frost by its runes trails a breath of cold mist (its crystals, acid
+            // fumes and hex bolts are drawn elsewhere: IceTrailFx, AcidFx, CloudFx)
             const elementTrail = !!p.element && !p.stone?.landed;
-            if ((p.trail === 'cloud' || elementTrail) && !p.stone?.landed) {
-                // no smoke out of the bucket: the trail starts once the stone is in the air,
-                // a few metres from where it was first drawn
+            if (elementTrail) {
+                // nothing out of the bucket / bow: it starts a little way from where it was first drawn
                 let from = this.trailFrom.get(p);
                 if (!from) this.trailFrom.set(p, (from = { x: this.pos.x, y: this.pos.y, z: this.pos.z }));
-                clear = Math.hypot(this.pos.x - from.x, this.pos.y - from.y, this.pos.z - from.z) > (p.trail === 'cloud' ? 6 : elementTrailClear(p));
+                clear = Math.hypot(this.pos.x - from.x, this.pos.y - from.y, this.pos.z - from.z) > elementTrailClear(p);
             }
             const bigStone = typeof p.scale === 'number' && p.scale > 0.5;
             if (emitTrail && trailTier && elementTrail && clear) {
@@ -2956,30 +2956,6 @@ export class ProjectileRenderer {
                         // (its fumes are the ground acid's own sprites: AcidFx.syncProjectileTrails)
                     }
                 }
-            } else if (emitTrail && trailTier && p.trail === 'cloud' && !p.stone?.landed && clear && !(bigStone && (this.trailTick & 1) === 1)) {
-                // a big stone (the catapult's ball) drags a wider, longer trail than the small
-                // ones (grapeshot, the old mortar's 0.5): × its size over 0.5, 1..3
-                const big = Math.min(3, Math.max(1, (typeof p.scale === 'number' ? p.scale : 0.5) / 0.5));
-                // puff slightly behind the stone so the head stays readable
-                const bx = this.pos.x - this.dir.x * 0.55 * big;
-                const by = this.pos.y - this.dir.y * 0.55 * big;
-                const bz = this.pos.z - this.dir.z * 0.55 * big;
-                // a burning stone drags fire turning to dark smoke, a cold one
-                // the usual dust cloud
-                // (a big one: thinner — fewer puffs than its size asks — but they hang on in the
-                // air where they were left, barely drifting, a long trail behind it)
-                this.ensureTrail(trailTier.pool).burst(bx, by, bz, {
-                    count: Math.max(1, Math.round(trailTier.puffs * (big > 1 ? 0.5 : 1))),
-                    // burning: the ground fire's red, cooling to dark smoke
-                    color: p.lit ? 0xd42a08 : 0xd8dee8,
-                    colorEnd: p.lit ? 0x483a36 : 0x9aa6b8,
-                    speed: big > 1 ? 0.2 : 0.55,
-                    sizeMul: 1 + (big - 1) * 0.8,
-                    life: (p.lit ? 1.05 : 0.85) * (1 + (big - 1) * 2.4),
-                    up: p.lit ? 0.6 : 0.35,
-                    spread: 0.7,
-                    dir: { x: -this.dir.x, y: -this.dir.y * 0.4, z: -this.dir.z },
-                });
             } else if (emitTrail && trailTier && p.stone?.rolling && Math.hypot(p.vx, p.vz) > 1.5) {
                 // a rolling stone kicks up low brown dust where it touches the ground
                 this.ensureTrail(trailTier.pool).burst(this.pos.x, this.pos.y - p.stone.radius * 0.7, this.pos.z, {

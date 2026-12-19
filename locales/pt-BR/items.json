@@ -40,7 +40,6 @@
     "description": "Escudo: cada unidade ganha uma segunda reserva de vida igual ao seu HP. Ataques à distância drenam o escudo primeiro; corpo a corpo, fogo e ácido o ignoram."
   },
   "mix": {
-    "forged": "Mistura forjada de {{elements}}.",
     "attackHp": "{{pct}} ataque e PV",
     "attack": "{{pct}} ataque",
     "hp": "{{pct}} PV",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Escada",
     "description": "O Pack apoia uma escada numa muralha inimiga de até nível 3. Unidades terrestres pequenas do seu lado sobem por ela. Só unidades pequenas podem carregá-la."
+  },
+  "element": {
+    "fire": "Queimadura: {{units}}",
+    "water": "Congelamento: {{units}}",
+    "earth": "Corrosão: {{units}}",
+    "wind": "Feitiço: {{units}}"
   }
 }

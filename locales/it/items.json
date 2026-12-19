@@ -40,7 +40,6 @@
     "description": "Scudo: ogni unità ottiene una seconda riserva di salute pari ai suoi HP. I colpi a distanza consumano prima lo scudo; mischia, fuoco e acido lo ignorano."
   },
   "mix": {
-    "forged": "Miscela forgiata di {{elements}}.",
     "attackHp": "{{pct}} attacco e PS",
     "attack": "{{pct}} attacco",
     "hp": "{{pct}} PS",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Scala",
     "description": "Il Pack appoggia una scala a un muro nemico fino al livello 3. Le piccole unità di terra della tua parte ci si arrampicano. Solo le unità piccole possono portarla."
+  },
+  "element": {
+    "fire": "Ustione: {{units}}",
+    "water": "Congelamento: {{units}}",
+    "earth": "Corrosione: {{units}}",
+    "wind": "Maledizione: {{units}}"
   }
 }

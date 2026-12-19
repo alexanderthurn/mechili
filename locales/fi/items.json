@@ -40,7 +40,6 @@
     "description": "Kilpi: jokainen yksikkö saa toisen terveysvarannon, joka vastaa sen HP:tä. Kauko-osumat kuluttavat kilven ensin; lähitaistelu, tuli ja happo jättävät sen huomiotta."
   },
   "mix": {
-    "forged": "Taottu seos: {{elements}}.",
     "attackHp": "{{pct}} hyökkäystä ja HP",
     "attack": "{{pct}} hyökkäystä",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Tikkaat",
     "description": "Pack nostaa tikkaat vihollisen muuria vasten tasolle 3 asti. Oman puolesi pienet maayksiköt kiipeävät niitä pitkin. Vain pienet yksiköt voivat kantaa niitä."
+  },
+  "element": {
+    "fire": "Palo: {{units}}",
+    "water": "Jäädytys: {{units}}",
+    "earth": "Syövytys: {{units}}",
+    "wind": "Kirous: {{units}}"
   }
 }

@@ -40,7 +40,6 @@
     "description": "Sköld: varje enhet får en andra hälsopool som motsvarar dess HP. Avståndsträffar dränerar skölden först; närstrid, eld och syra ignorerar det."
   },
   "mix": {
-    "forged": "Smidd blandning av {{elements}}.",
     "attackHp": "{{pct}} attack och HP",
     "attack": "{{pct}} attack",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Stege",
     "description": "Packet ställer en stege mot en fientlig mur upp till nivå 3. Små markenheter från din sida klättrar över den. Bara små enheter kan bära den."
+  },
+  "element": {
+    "fire": "Brand: {{units}}",
+    "water": "Frysning: {{units}}",
+    "earth": "Frätning: {{units}}",
+    "wind": "Förhäxning: {{units}}"
   }
 }

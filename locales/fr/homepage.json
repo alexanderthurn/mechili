@@ -105,9 +105,7 @@
     "shopLabel": "Prix en magasin",
     "forgeTitle": "Tiré d’une carte de manche",
     "forgeLabel": "Prix de la forge",
-    "mixForgeLabel": "Prix de forge",
-    "mixForgeTitle": "Forgé au Bastion",
-    "mixed": "Mixte"
+    "mixForgeTitle": "Forgé au Bastion"
   },
   "tactics": {
     "sub": "Voici les compétences de ta barre {{tactics}} {{sep}} ralliements, nappes, invocations et sorts de combat, comme le souffle de feu du dragon. Les sorts de combat s’achètent à ton Bastion, une fois chacun, et seulement les trois que ton commandant connaît. Les icônes correspondent à celles du jeu.",

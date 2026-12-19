@@ -1,14 +1,12 @@
 /**
- * Elemental mix identity for forgeable runes: a non-empty subset of the four
- * bases at a shared level 1–9. Shown as one pre-made atlas icon; level is a
- * HUD digit (not art).
+ * Elemental runes: one of the four bases at a level 1–9. Runes of different elements are not
+ * mixed (any more); a rune fused with its own kind adds the levels. Shown as the base's atlas
+ * icon; the level is a HUD digit (not art).
  *
- * Catalog ids: pure L1 keeps `earth` / `fire` / …; higher levels use
- * `earth:3`; mixes use `earth-fire` / `earth-fire:2` (elements sorted
- * earth < fire < water < wind). 15 mixes × 9 levels = 135 defs, generated
- * at registry load from the four base ItemDefs.
+ * Catalog ids: L1 keeps `earth` / `fire` / …; higher levels use `fire:3`. 4 elements × 9
+ * levels = 36 defs, generated at registry load from the four base ItemDefs.
  *
- * Atlas ids: `item-earth`, `item-fire`, … and mixes `item-earth-fire`, …
+ * Atlas ids: `item-earth`, `item-fire`, `item-water`, `item-wind`.
  */
 import type { ItemDef } from './items';
 
@@ -43,47 +41,30 @@ export function normalizeMix(elements: readonly string[]): RuneElement[] {
     return RUNE_ELEMENTS.filter((e) => set.has(e));
 }
 
-/** Stable catalog-style id for a mix (`earth`, `earth-fire`, …). */
+/** Catalog-style id for an element (`earth`, `fire`, …). */
 export function mixId(elements: readonly string[]): string | null {
     const mix = normalizeMix(elements);
     if (mix.length === 0) return null;
     return mix.join('-');
 }
 
-/** Atlas icon id for a mix — one plate per combination, no level in the art. */
+/** Atlas icon id for an element — no level in the art. */
 export function mixIconId(elements: readonly string[]): string | null {
     const id = mixId(elements);
     return id ? `item-${id}` : null;
 }
 
-/** Every non-empty elemental mix (15), pure first then by size. */
+/**
+ * The elements a rune can be (4): one each — runes of different elements are not mixed (only
+ * a rune fused with its own kind, which adds the levels: {@link fusedRuneId}).
+ */
 export function allElementMixes(): RuneElement[][] {
-    const out: RuneElement[][] = [];
-    const n = RUNE_ELEMENTS.length;
-    for (let mask = 1; mask < 1 << n; mask++) {
-        const parts: RuneElement[] = [];
-        for (let i = 0; i < n; i++) {
-            if (mask & (1 << i)) parts.push(RUNE_ELEMENTS[i]!);
-        }
-        out.push(parts);
-    }
-    return out.sort((a, b) => a.length - b.length || a.join('-').localeCompare(b.join('-')));
-}
-
-/** Multi-element mixes only (11) — homepage / forge products beyond the shop bases. */
-export function mixedElementMixes(): RuneElement[][] {
-    return allElementMixes().filter((m) => m.length >= 2);
+    return RUNE_ELEMENTS.map((e) => [e]);
 }
 
 export function mixDisplayName(elements: readonly string[]): string {
     const mix = normalizeMix(elements);
     return mix.map((e) => ELEMENT_LABEL[e]).join(' ');
-}
-
-export function mixDescription(elements: readonly string[]): string {
-    const mix = normalizeMix(elements);
-    if (mix.length < 2) return '';
-    return `Forged mix of ${mixDisplayName(mix)}.`;
 }
 
 export interface ElementalRuneRef {
@@ -92,15 +73,16 @@ export interface ElementalRuneRef {
 }
 
 /**
- * Parse an elemental catalog id (`earth`, `earth:3`, `earth-fire`,
- * `earth-fire:2`). Returns null for advanced / unknown ids.
+ * Parse an elemental catalog id (`earth`, `earth:3`). Returns null for advanced / unknown ids
+ * (and an old mix such as `earth-fire`).
  */
 export function parseElementalId(id: string): ElementalRuneRef | null {
     const m = /^([a-z]+(?:-[a-z]+)*)(?::([1-9]))?$/.exec(id);
     if (!m) return null;
     const raw = m[1]!;
     const elements = normalizeMix(raw.split('-'));
-    if (elements.length === 0 || elements.join('-') !== raw) return null;
+    // one element only: mixes of different runes are gone (an old saved one reads as unknown)
+    if (elements.length !== 1 || elements.join('-') !== raw) return null;
     const level = m[2] ? Number(m[2]) : 1;
     if (level < 1 || level > RUNE_MAX_LEVEL) return null;
     return { elements, level };
@@ -115,7 +97,7 @@ export function encodeElementalId(elements: readonly string[], level: number): s
     return lv === 1 ? base : `${base}:${lv}`;
 }
 
-/** True when `id` is one of the 135 elemental catalog entries. */
+/** True when `id` is one of the 36 elemental catalog entries. */
 export function isElementalRuneId(id: string): boolean {
     return parseElementalId(id) !== null;
 }
@@ -143,11 +125,8 @@ export function fusedRuneId(a: string, b: string): string | null {
 }
 
 /**
- * Merge 2+ elemental oven runes:
- * 1. Same-mix inputs add levels first (cap {@link RUNE_MAX_LEVEL})
- * 2. Different mix groups → union of elements, level = min of those group totals
- *
- * e.g. fire:3 + fire:2 + earth:8 → fire group 5 + earth 8 → earth-fire:5
+ * Merge 2+ elemental oven runes of the same element: their levels add (cap
+ * {@link RUNE_MAX_LEVEL}), e.g. fire:3 + fire:2 → fire:5. Different elements don't mix: null.
  */
 export function mergeElementalIds(ids: readonly string[]): string | null {
     if (ids.length < 2) return null;
@@ -170,14 +149,9 @@ export function mergeElementalIds(ids: readonly string[]): string | null {
         );
     }
 
-    if (groupLevels.size === 1) {
-        const [key, level] = [...groupLevels.entries()][0]!;
-        return encodeElementalId(groupMix.get(key)!, level);
-    }
-
-    const union = normalizeMix([...groupMix.values()].flat());
-    const level = Math.min(...groupLevels.values());
-    return encodeElementalId(union, level);
+    if (groupLevels.size !== 1) return null;
+    const [key, level] = [...groupLevels.entries()][0]!;
+    return encodeElementalId(groupMix.get(key)!, level);
 }
 
 function scaleMods(
@@ -218,7 +192,7 @@ function formatModDescription(mods: ItemDef['mods']): string {
 }
 
 /**
- * Build all 135 elemental ItemDefs from the four pure L1 bases in `bases`.
+ * Build all 36 elemental ItemDefs from the four pure L1 bases in `bases`.
  * Pure L1 entries keep their authored id/name/description; everything else
  * is synthesized. Caller should keep shop buyable ids as the original four.
  */
@@ -248,7 +222,6 @@ export function generateElementalRunes(bases: readonly ItemDef[]): ItemDef[] {
             const name =
                 level > 1 ? `${mixDisplayName(mix)} ${level}` : mixDisplayName(mix);
             const descParts: string[] = [];
-            if (mix.length >= 2) descParts.push(mixDescription(mix));
             const modDesc = formatModDescription(mods);
             if (modDesc) descParts.push(modDesc);
             out.push({

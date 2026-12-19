@@ -40,7 +40,6 @@
     "description": "Perisai: setiap unit mendapatkan tambahan poin kesehatan kedua yang setara dengan HP-nya. Serangan jarak jauh akan mengurangi perisai terlebih dahulu; serangan jarak dekat, api, dan asam mengabaikannya."
   },
   "mix": {
-    "forged": "Campuran tempaan dari {{elements}}.",
     "attackHp": "{{pct}} serangan dan HP",
     "attack": "{{pct}} serangan",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Tangga",
     "description": "Pack menyandarkan tangga ke tembok musuh hingga level 3. Unit darat kecil di pihakmu memanjatnya. Hanya unit kecil yang bisa membawanya."
+  },
+  "element": {
+    "fire": "Bakar: {{units}}",
+    "water": "Beku: {{units}}",
+    "earth": "Korosi: {{units}}",
+    "wind": "Kutukan: {{units}}"
   }
 }

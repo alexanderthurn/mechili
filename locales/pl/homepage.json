@@ -105,9 +105,7 @@
     "shopLabel": "Cena sklepowa",
     "forgeTitle": "Wylosowane z karty rundy",
     "forgeLabel": "Cena kuźni",
-    "mixForgeLabel": "Cena kucia",
-    "mixForgeTitle": "Wykute w Twierdzy",
-    "mixed": "Mieszane"
+    "mixForgeTitle": "Wykute w Twierdzy"
   },
   "tactics": {
     "sub": "To umiejętności z twojego paska {{tactics}} {{sep}} zbiórki, kałuże, przywołania i zaklęcia bojowe jak oddech smoka. Zaklęcia bojowe kupujesz w Fortecy, każde raz, i tylko te trzy, które zna twój dowódca. Ikony odpowiadają tym w grze.",

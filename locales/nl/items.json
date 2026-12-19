@@ -40,7 +40,6 @@
     "description": "Schild: elke eenheid krijgt een tweede levensbalk gelijk aan zijn HP. Aanvallen van afstand putten het schild eerst uit; mêlee-aanvallen, vuur en zuur negeren het."
   },
   "mix": {
-    "forged": "Gesmede mix van {{elements}}.",
     "attackHp": "{{pct}} aanval en HP",
     "attack": "{{pct}} aanval",
     "hp": "{{pct}} HP",
@@ -51,5 +50,11 @@
   "ladder": {
     "name": "Ladder",
     "description": "Het Pack zet een ladder tegen een vijandelijke muur tot niveau 3. Kleine grondeenheden van jouw kant klimmen erover. Alleen kleine eenheden kunnen hem dragen."
+  },
+  "element": {
+    "fire": "Brand: {{units}}",
+    "water": "Bevriezen: {{units}}",
+    "earth": "Bijten: {{units}}",
+    "wind": "Vervloeking: {{units}}"
   }
 }

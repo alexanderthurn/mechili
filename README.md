@@ -26,7 +26,7 @@ for the desktop / Steam client.
 ## How it plays
 
 - **Commanders** — before round one, each player picks a commander. It sets your starting army, HP pool, and a permanent speciality for the rest of the match.
-- **Deployment** — buy packs, level them with banked XP, buy talents and building upgrades, equip runes, place wards and fire bolts; position everything on your side of the grid (flanks unlock after round 1), hidden from the enemy until the fight starts.
+- **Deployment** — buy packs, level them with banked XP, buy talents and building upgrades, equip runes (a rune fuses only with its own kind — Fire with Fire — their levels add), place wards and fire bolts; position everything on your side of the grid (flanks unlock after round 1), hidden from the enemy until the fight starts.
 - **Round cards** — from round two onward there is a chance to draft from a random offer. Cards grant packs, runes, or spell charges.
 - **Battle** — fully automatic: units march, fight, and cast. Survivors damage the enemy commander by their remaining value; losing a command tower debuffs your army for a while. First to 0 HP loses.
 - **Spells** — rallies, spills, summons, and battle casts like the dragon’s fire breath. Some arrive as round cards; others come from buildings or specialities.

@@ -6438,7 +6438,6 @@ export class BattleSim {
             typeof shotScale === 'number'
                 ? { scaleEnd: at.projectileScaleEnd, ox: mx, oz: mz, tx: aimX, tz: aimZ }
                 : {}),
-            ...(at.projectileTrail ? { trail: at.projectileTrail } : {}),
             lit: (() => {
                 const style = at.projectileStyle ?? 'bolt';
                 // arrows / bolts carry a tip flame, a stone burns as a whole

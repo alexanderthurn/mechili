@@ -105,9 +105,7 @@
     "shopLabel": "Harga kedai",
     "forgeTitle": "Diambil daripada kad pusingan",
     "forgeLabel": "Harga tempa",
-    "mixForgeLabel": "Harga tempaan",
-    "mixForgeTitle": "Ditempa di Kubu",
-    "mixed": "Campuran"
+    "mixForgeTitle": "Ditempa di Kubu"
   },
   "tactics": {
     "sub": "Ini adalah kemahiran pada jalur {{tactics}} {{sep}} anda, rali, tumpahan, saman dan lontaran pertempuran seperti nafas api naga. Jampi pertempuran dibeli di Kubu kuat anda, sekali setiap satu, dan hanya tiga komander anda yang tahu. Ikon sepadan dengan apa yang anda lihat dalam permainan.",
