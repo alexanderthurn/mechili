@@ -89,6 +89,8 @@ export interface InstancedSkinData {
     smokes?: { bone: number; point: Vector3 }[];
     /** ModelSpec.goreBone: where an impaled kill rides — that bone and its tip in bind space */
     gore?: { bone: number; points: Vector3[] };
+    /** ModelSpec.clutchBones: the claws a carried kill hangs from — each bone and its sole in bind space */
+    clutch?: { bone: number; point: Vector3 }[];
     /**
      * A turret turned per instance on top of the clips (ModelSpec.turret, a vehicle's): its bones
      * as a bit mask, the bone it turns about, and that bone's joint in bind (geometry) space.
@@ -299,6 +301,8 @@ export function bakeInstancedSkin(
     altSpec?: { base: readonly string[]; alt: readonly string[] },
     /** ModelSpec.goreBone: impaled kills ride the foremost tip of this bone's geometry */
     goreBone?: string,
+    /** ModelSpec.clutchBones: carried kills hang from the soles of these bones */
+    clutchBones?: readonly string[],
 ): { geometry: BufferGeometry; material: MeshStandardMaterial; skin: InstancedSkinData } | null {
     let sm: SkinnedMesh | undefined;
     root.traverse((o) => {
@@ -457,6 +461,32 @@ export function bakeInstancedSkin(
         }
         if (points.length) out.gore = { bone: b, points };
         else console.warn(`[instancedSkin] gore bone '${goreBone}' gives no tusk points`);
+    }
+    // clutch: the sole of each claw bone's own geometry (like a foot's, below)
+    if (clutchBones?.length) {
+        const pos = mesh.geometry.getAttribute('position');
+        const idx = mesh.geometry.getAttribute('skinIndex');
+        const wts = mesh.geometry.getAttribute('skinWeight');
+        const clutch: { bone: number; point: Vector3 }[] = [];
+        for (const name of clutchBones) {
+            const b = mesh.skeleton.bones.findIndex((bone) => bone.name === name);
+            const own: Vector3[] = [];
+            if (b >= 0 && pos && idx && wts) {
+                for (let i = 0; i < pos.count; i++) {
+                    let top = 0;
+                    for (let k = 1; k < 4; k++) if (wts.getComponent(i, k) > wts.getComponent(i, top)) top = k;
+                    if (idx.getComponent(i, top) === b) own.push(new Vector3().fromBufferAttribute(pos, i));
+                }
+            }
+            if (!own.length) {
+                console.warn(`[instancedSkin] clutch bone '${name}' moves no vertices`);
+                continue;
+            }
+            own.sort((p, q) => p.y - q.y);
+            const sole = own.slice(0, Math.max(1, Math.ceil(own.length / 5)));
+            clutch.push({ bone: b, point: sole.reduce((c, v) => c.add(v), new Vector3()).divideScalar(sole.length) });
+        }
+        if (clutch.length) out.clutch = clutch;
     }
     // feet: the sole of each named bone's own geometry — the lowest vertices it moves;
     // wheels (track): the bone's own centre, the one point a spin doesn't move
@@ -1321,6 +1351,21 @@ export function instancedSkinGoreWorld(proxy: Object3D, skin: InstancedSkinData,
     boneNow(skin, stateOf(proxy), skin.gore.bone, _attack);
     proxy.updateWorldMatrix(true, false);
     return out.copy(skin.gore.points[i % skin.gore.points.length]!).applyMatrix4(_attack).applyMatrix4(proxy.matrixWorld);
+}
+
+const _claw = new Vector3();
+
+/** Where a carried kill hangs right now (InstancedSkinData.clutch: between the claws), world. Render-only. */
+export function instancedSkinClutchWorld(proxy: Object3D, skin: InstancedSkinData, out: Vector3): Vector3 | null {
+    if (!skin.clutch || !proxy.userData.instancedSkin) return null;
+    const s = stateOf(proxy);
+    out.set(0, 0, 0);
+    for (const c of skin.clutch) {
+        boneNow(skin, s, c.bone, _attack);
+        out.add(_claw.copy(c.point).applyMatrix4(_attack));
+    }
+    proxy.updateWorldMatrix(true, false);
+    return out.divideScalar(skin.clutch.length).applyMatrix4(proxy.matrixWorld);
 }
 
 /** the turret's current turn relative to the hull (rad; see setInstancedSkinTurret) */

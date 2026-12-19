@@ -3,6 +3,8 @@
 {
     "file": "models/units/dragon.glb",
     "instancedSkin": true,
+    // what it carries off (units/dragonWhelp.jsonc carryKills) hangs from its hind claws
+    "clutchBones": ["HL_Leg", "HR_Leg"],
     "animation": {
         "walk": { "clip": "walk", "speed": 2.5 },
         "idle": { "clip": "idle", "speed": 2.2 },

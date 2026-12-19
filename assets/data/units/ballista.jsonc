@@ -36,7 +36,10 @@
     "minRange": 30, // siege dead zone — can't hit foes that close in
     "attackInterval": 3.8,
     "speed": 2.2,
-    "turnRate": 1.2,
+    "turnRate": 0.45, // a heavy frame: ≈ 26°/s, a half turn in 7 s
+    // shoots only when facing its target within 2° — then straight ahead (at 84 that is at most
+    // ≈ 2.9 off, inside the splash), like the catapult
+    "fireConeDeg": 2,
     "turnMove": "pivot",
     "proceduralModel": "ballista",
     // fat talent list for UI testing — siege-fitting first, then other useful mods

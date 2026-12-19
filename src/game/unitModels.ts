@@ -113,6 +113,11 @@ export interface ModelSpec {
      */
     goreBone?: string;
     /**
+     * GPU-skinned: a carried kill (UnitType.carryKills — the whelps') hangs from the claws of these
+     * bones: the middle of the lowest vertices each moves. Visual only.
+     */
+    clutchBones?: string[];
+    /**
      * GPU-skinned vehicles: bones turned per instance on top of the clips, about the first one's
      * joint — a tank's turret with its cannon, MG and crew. The sim aims it (UnitType.vehicle).
      */
@@ -1024,7 +1029,7 @@ async function loadUnitModelsNow(
             if (!spec.skinned) {
                 const skinned =
                     spec.instancedSkin && spec.animation
-                        ? bakeInstancedSkin(root, gltf.animations ?? [], spec.animation, spec.hoofprints, spec.stickBones, spec.turret, spec.beamBones, spec.altLoad, spec.goreBone)
+                        ? bakeInstancedSkin(root, gltf.animations ?? [], spec.animation, spec.hoofprints, spec.stickBones, spec.turret, spec.beamBones, spec.altLoad, spec.goreBone, spec.clutchBones)
                         : null;
                 const baked: InstanceAsset = skinned ? { parts: [skinned] } : bakeInstanceAsset(root);
                 if (isStructureModel(id)) {

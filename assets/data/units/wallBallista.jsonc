@@ -33,7 +33,9 @@
     "range": 45,
     "attackInterval": 2,
     "speed": 0,
-    "turnRate": 2.5,
+    "turnRate": 0.6, // ≈ 34°/s on its post, a half turn in 5 s
+    // shoots only when facing its target within 2° (at 45 at most ≈ 1.6 off, its splash)
+    "fireConeDeg": 2,
     "proceduralModel": "ballista",
     "talentSlots": 0, // a post has no upgrades but its level
     "itemSlots": 0, // no runes on a post

@@ -82,7 +82,7 @@ import { computeCrowWingRate, crowWingDeathSplay, setCrowWingDeathSplay, setCrow
 import { MAX_GAIT_RATIO } from './gait';
 import { hasUnitDeathAnim, playUnitDeathAnim, playUnitFireAnim, unitDeathFallLocal } from './unitAnimated';
 import { altLoadTechOf, turretPitchOf, attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHalfWidth, getUnitVisualHeight, groundConformOf, instancedSkinOf, usesWingFlapModel } from './unitModels';
-import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, iceInstancedSkin, instancedSkinAttackWorld, instancedSkinGoreWorld, setInstancedSkinEmber, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinAlt, setInstancedSkinTurret, setInstancedSkinTurretPitch, skinWalkRate } from './instancedSkin';
+import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, iceInstancedSkin, instancedSkinAttackWorld, instancedSkinGoreWorld, instancedSkinClutchWorld, setInstancedSkinEmber, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinAlt, setInstancedSkinTurret, setInstancedSkinTurretPitch, skinWalkRate } from './instancedSkin';
 import {
     beginDeathClip,
     beginDeathFall,
@@ -1359,7 +1359,7 @@ export class BattleSim {
             }
             if (host.type.mount && a.unit.strongholdArcherSlot !== null) {
                 const carrier = this.actors.find((b) => b.unit === host);
-                if (carrier) a.ride = { host: carrier, slot: a.unit.strongholdArcherSlot };
+                if (carrier) a.ride = { host: carrier, slot: a.unit.strongholdArcherSlot, hostFacing: carrier.facing };
             }
         }
         this.carryRiders();
@@ -5372,21 +5372,24 @@ export class BattleSim {
                 } else if (carrier) {
                     const ck = carrier.unit.type.carryKills!;
                     const h = getUnitVisualHeight(t.modelId ?? t.id) * target.unit.visualHeightScale();
+                    const ct = carrier.unit.type;
+                    const skin = carrier.mesh.userData.instancedSkin ? instancedSkinOf(ct.modelId ?? ct.id) : null;
+                    const claw = new Vector3();
+                    // gripped round its shoulders by the claws (ModelSpec.clutchBones), else under the body
+                    const clawed = !!skin?.clutch;
                     fall.carry = {
                         seconds: ck.seconds,
                         distance: ck.distance,
                         height: ck.height,
-                        hang: h * 0.9 + 1,
-                        at: () =>
-                            carrier.alive
-                                ? {
-                                      x: carrier.unit.world.x + carrier.mesh.position.x,
-                                      y: carrier.mesh.position.y,
-                                      z: carrier.unit.world.z + carrier.mesh.position.z,
-                                      dx: -Math.sin(carrier.facing),
-                                      dz: -Math.cos(carrier.facing),
-                                  }
-                                : null,
+                        hang: clawed ? h * 0.8 : h * 0.9 + 1,
+                        at: () => {
+                            if (!carrier.alive) return null;
+                            const dx = -Math.sin(carrier.facing);
+                            const dz = -Math.cos(carrier.facing);
+                            if (skin && instancedSkinClutchWorld(carrier.mesh, skin, claw)) return { x: claw.x, y: claw.y, z: claw.z, dx, dz };
+                            carrier.mesh.getWorldPosition(claw);
+                            return { x: claw.x, y: claw.y, z: claw.z, dx, dz };
+                        },
                     };
                 }
                 // rigged flyers go limp on the way down instead of flapping through the crash
@@ -5865,6 +5868,13 @@ export class BattleSim {
             a.x = spot.x;
             a.z = spot.z;
             a.altitude = spot.y;
+            // the host turns it along (the oliphant's basket): its own turn (turnRate) comes on top
+            const turn = wrapPi(h.facing - ride.hostFacing);
+            ride.hostFacing = h.facing;
+            if (turn !== 0) {
+                a.facing = wrapPi(a.facing + turn);
+                a.mesh.rotation.y = a.facing;
+            }
         }
     }
 

@@ -101,6 +101,13 @@
           "type": "string",
           "description": "GPU-skinned: a kill impaled on this bone's geometry (UnitType.impaleKills — the oliphant's tusks on its Head) rides one of its two foremost (+Z) prongs, a little behind the tip. Visual only."
         },
+        "clutchBones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "GPU-skinned: a carried kill (UnitType.carryKills — the whelps') hangs from the claws of these bones: the middle of the lowest vertices each moves. Visual only."
+        },
         "turret": {
           "type": "object",
           "properties": {
