@@ -5,6 +5,8 @@
 // turret), ArmL / ArmR (the bow arms, swung at their inner ends), Nock (the string's middle: the
 // strings run from the arm tips to it), Bolt (shown while loaded).
 //   idle / walk — loaded and drawn, still
+//   death — the string snaps, the left arm breaks off and hangs, the cradle falls off its pivot
+//           tail first onto the ground and rolls on its side, the trestle sags
 //   fire  — the string slips at HIT: the nock snaps forward, the arms whip forward and shiver, the
 //           bolt is gone (the projectile flies); then the nock is winched back, the arms bend with
 //           it, and a new bolt lies in the groove
@@ -205,13 +207,13 @@ for (const a of root.listAccessors()) if (a.listParents().length <= 1) a.dispose
 
 // 6. clips
 const FPS = 30;
-const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
+const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 const rot = (axis, a) => new Quaternion().setFromAxisAngle(axis, a);
 const smooth = (a, b, u) => {
     const x = Math.min(1, Math.max(0, (u - a) / (b - a)));
     return x * x * (3 - 2 * x);
 };
-const local = (name, world) => world.clone().sub(def(def(name)[1])[2]).toArray();
+const local = (name, world) => (def(name)[1] ? world.clone().sub(def(def(name)[1])[2]) : world).toArray();
 // fully loaded the arms are bent back this far; the slip throws them forward by it
 const ARM_SWING = 0.32;
 // the nock's travel: back at the winch → forward on the line between the arm tips
@@ -265,6 +267,36 @@ clip('fire', FIRE, (t) => {
     // the bolt is gone with the slip; the next is laid in once the string is back
     const bolt = t < HIT || t >= 1.42 ? 1 : 0;
     return pose(drawn, shiver, bolt, t > HIT ? kick : 0);
+});
+
+// broken: the string snaps (the arms whip forward, the bolt is gone), the left arm breaks off at
+// its housing and swings down, the cradle comes off its pivot — the tail down on the ground, the
+// nose up, rolled onto its side — with a small bounce, and the trestle sags crooked under it
+const DEATH = 1.4;
+clip('death', DEATH, (t) => {
+    const snap = smooth(0, 0.08, t);
+    const after = Math.max(0, t - 0.08);
+    const shiver = 0.08 * Math.exp(-after * 8) * Math.sin(after * 50);
+    // a fall: slow, then fast, a short bounce where it lands (0.75 s)
+    const fall = (a, b) => {
+        const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
+        return u * u;
+    };
+    const land = fall(0.25, 0.75);
+    const bounce = t > 0.75 ? 0.12 * Math.exp(-(t - 0.75) * 9) * Math.sin((t - 0.75) * 22) : 0;
+    const drop = land - bounce;
+    // the left arm breaks a moment after the snap and hangs down, swinging out
+    const armDown = fall(0.12, 0.55);
+    const armSwing = t > 0.55 ? 0.15 * Math.exp(-(t - 0.55) * 6) * Math.sin((t - 0.55) * 16) : 0;
+    const cradleR = rot(X, -0.22 * drop).multiply(rot(Z, -0.35 * drop));
+    return new Map([
+        ['Root', { r: rot(Z, 0.07 * land).multiply(rot(X, -0.04 * land)) }],
+        ['Cradle', { r: cradleR, t: local('Cradle', cradleAt.clone().add(new Vector3(0.05 * drop, -0.03 * drop, 0))) }],
+        ['ArmL', { r: rot(Y, ARM_SWING * snap + shiver).premultiply(rot(Z, 1.15 * armDown + armSwing)) }],
+        ['ArmR', { r: rot(Y, -ARM_SWING * snap - shiver) }],
+        ['Nock', { t: local('Nock', nockAt.clone().addScaledVector(NOCK_FWD, snap)) }],
+        ['Bolt', { s: t < 0.05 ? 1 : 0 }],
+    ]);
 });
 
 await io.write(outFile, doc);

@@ -1171,11 +1171,9 @@ try {
                 console.error(`FAIL campaign ${c.id}/meta.jsonc: ${JSON.stringify(meta.issues)}${meta.def && meta.def.id !== c.id ? ` (id "${meta.def.id}" ≠ folder name)` : ''}`);
             }
         }
-        if (list.length === 0) {
-            ck = false;
-            console.error('FAIL no bundled campaign under assets/campaign/');
-        }
+        // none bundled is fine for now (the shipped levels were taken out until campaigns get their own chapter)
         if (!ck) failed = true;
+        else if (list.length === 0) console.log('ok   campaigns: none bundled');
         else console.log(`ok   campaigns: ${list.map((c) => `${c.id} (${camp.campaignSummary(c).scenarios.length} levels)`).join(', ')}`);
     }
     // the AI's counter table, worked out from the unit data: printed so the rules can be judged

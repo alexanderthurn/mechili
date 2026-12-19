@@ -13,5 +13,7 @@
         "idle": { "clip": "idle" },
         // the string slips at 0.1 s (arms whip forward, the bolt is gone), then it is winched back
         "fire": { "clip": "fire", "hitAt": 0.1 },
+        // broken: the string snaps, the left arm breaks off, the cradle falls tail first off its pivot
+        "death": { "clip": "death", "turn": false },
     },
 }

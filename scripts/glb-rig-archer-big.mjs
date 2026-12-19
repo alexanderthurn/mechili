@@ -501,6 +501,8 @@ const bowPoints = (P) => {
     const tb = norm(sub(HOLD_BACK, scale3(HOLD_UP, HOLD_UP[0] * HOLD_BACK[0] + HOLD_UP[1] * HOLD_BACK[1] + HOLD_UP[2] * HOLD_BACK[2])));
     return { palm, string: add3(palm, scale3(tb, BOW_STRING_OFF)) };
 };
+/** the fingertips this far in front of the string's middle (+Z, toward the viewer) at rest */
+const STRING_TOUCH = 0.008;
 /** the T-rig's stance at rest: bow in front of the left hip, the right hand's fingers on the string */
 const readyPose = (P, w = 1) => {
     if (measuringDraw) return;
@@ -508,9 +510,22 @@ const readyPose = (P, w = 1) => {
     P.reach('LeftArm', 'LeftForeArm', 'LeftHand', add3(hips, [0.13, 0.0, 0.14]), [0.6, -1, -0.3], w, true);
     holdBowUpright(P, w);
     const { string } = bowPoints(P);
-    // the hand a little behind and right of the string, so the fingers lie on it
-    P.reach('RightArm', 'RightForeArm', 'RightHand', add3(string, [-0.03, 0.03, -0.05]), [-1, -0.5, -0.4], w, true);
-    for (const f of ['Index', 'Middle', 'Ring']) for (const k of [1, 2, 3]) P.turn(`RightHand${f}${k}`, [0, 0, 25 * w]);
+    // the hand in front of the string (the string behind it), only the fingertips on it: aim the
+    // hand, see where the tips land, move it by what they miss — a few times, on a copy of the pose
+    const rightHand = (Q, target) => {
+        Q.reach('RightArm', 'RightForeArm', 'RightHand', target, [-1, -0.5, -0.4], w, true);
+        for (const f of ['Index', 'Middle', 'Ring']) for (const k of [1, 2, 3]) Q.turn(`RightHand${f}${k}`, [0, 0, 25 * w]);
+    };
+    const tips = (Q) => lerp3(Q.pos('RightHandIndex4'), Q.pos('RightHandMiddle4'), 0.5);
+    const want = add3(string, [0, 0, STRING_TOUCH]);
+    let target = add3(string, [-0.03, 0.03, 0.05]);
+    for (let i = 0; i < 4; i++) {
+        const Q = new Pose();
+        for (const [k, v] of P.d) Q.d.set(k, v);
+        rightHand(Q, target);
+        target = add3(target, sub(want, tips(Q)));
+    }
+    rightHand(P, target);
     for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (const k of [1, 2, 3]) P.turn(`LeftHand${f}${k}`, [0, 0, -60 * w]);
 };
 const IN_DEG = 7; // feet in toward the middle from the wide rest stance (deg)
