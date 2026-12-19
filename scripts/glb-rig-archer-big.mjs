@@ -435,6 +435,8 @@ const CARRY_TIP = 30; // … and the bow tipped forward, not upright: its top le
 // A T-posed rig (the wall archer) stands with its bow upright at his side instead — its string
 // back, a touch forward at the top: the hand turned so, from where the bow sits in it at full draw
 const T_RIG = Math.abs(ARM_DROP.Left) >= 1;
+// With a bow (both archers): standing ready, the draw starting from there, the arrow on the string
+const READY = T_RIG || !!bowFile;
 // standing ready: the bow upright in front of his left hip, its top leaning out a little, the
 // string toward his right hand, which rests on it
 const HOLD_UP = norm([0.2, 1, 0.15]);
@@ -589,7 +591,7 @@ clip('idle', IDLE, (t) => {
         P.turn(`${side}ForeArm`, [-16, 0, 0]);
     }
     P.turnTipped('LeftHand', CARRY, CARRY_TIP);
-    if (T_RIG) readyPose(P);
+    if (READY) readyPose(P);
     // weight a touch onto the right leg
     P.turn('Hips', [0, 0, -1.5]);
     P.turn('LeftUpLeg', [0, 0, 1.5]);
@@ -621,8 +623,8 @@ function firePose(t) {
     const up = keys([[0, 0], [0.25, 1], [1.0, 1], [1.3, 0]], t);
     const push = keys([[0, 0], [0.25, 0], [0.6, 1], [1.0, 1], [1.3, 0]], t);
     const aimDir = norm([0.02, 0.06, 1]);
-    // a T-posed rig: both arms start from (and come back to) the idle's hang, not the rest pose
-    const fromHang = Math.abs(ARM_DROP.Left) >= 1;
+    // standing ready (READY): both arms start from (and come back to) the idle's stance, not the rest pose
+    const fromHang = READY;
     if (fromHang) {
         for (const [s2, s] of [['Left', 1], ['Right', -1]]) {
             P.turn(`${s2}Arm`, [0, 0, -s * (s2 === 'Left' ? 24 : 32)]);
@@ -943,10 +945,10 @@ if (bowFile) {
     const output = doc.createAccessor().setType('VEC3').setArray(out).setBuffer(buffer);
     const sampler = doc.createAnimationSampler().setInput(input).setOutput(output).setInterpolation('LINEAR');
     anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(stringNode).setTargetPath('translation').setSampler(sampler));
-    // An arrow (the T-rig only): on its own joint under the bow hand, its nock on the string's
+    // An arrow (READY): on its own joint under the bow hand, its nock on the string's
     // middle, its shaft through the grip — shown from the nock (the draw hand at the grip) to the
     // loose, hidden (scaled to nothing) everywhere else; the projectile takes over from there
-    if (T_RIG) {
+    if (READY) {
         const ARROW_ON = 0.22;
         const nockAt = (pose, t) => {
             const hr = handRot(pose, 'LeftHand');

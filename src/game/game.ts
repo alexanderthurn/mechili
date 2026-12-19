@@ -35,7 +35,7 @@ import { focusablesIn, GamepadCursor } from '../engine/gamepadCursor';
 import { openPadKeyboard } from '../engine/padKeyboard';
 import { GamepadHints } from '../ui/gamepadHints';
 import { disposeScene } from '../engine/disposeScene';
-import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, postSize, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type RuneWorksState, type TacticIdSource } from './actions';
+import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, postSize, postedLoad, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type RuneWorksState, type TacticIdSource } from './actions';
 import {
     emptyForgeSlots,
     forgeSeatCanInsert,
@@ -11232,7 +11232,9 @@ export class Game {
             packReady: (u) => this.canLevel(u),
             newSaleValue: (u) => this.newSaleValue(u),
             levelCost: (u) => levelCost(u.type, this.settings.leveling),
-            postCost: (type) => postPrice(this.types, type, this.settings.postedUnits),
+            postCost: (type, postedTypeId) => postPrice(this.types, type, this.settings.postedUnits, postedTypeId),
+            postedLoad: (u) => postedLoad(this.placement, u),
+            postAlternatives: (type) => this.types.postAlternatives(type),
             postTakesBuy: postedUnitsRules(this.settings.postedUnits).takesBuy,
         });
     }
@@ -11256,6 +11258,7 @@ export class Game {
                 const buys = buysLeft >= step.buys;
                 return {
                     id: step.id,
+                    ...(step.typeId ? { typeId: step.typeId } : {}),
                     count: step.count,
                     cost: step.cost,
                     affordable: money && buys,

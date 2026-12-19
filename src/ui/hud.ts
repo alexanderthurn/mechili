@@ -128,7 +128,9 @@ const RUNE_NEWS_MS = 2400;
 
 /** one step the group panel offers (see groupActions.ts): count pieces, the whole price */
 export interface GroupTileInfo {
-    id: 'level' | 'gate' | 'archers' | 'walkway' | 'sellNew';
+    id: 'level' | 'gate' | 'archers' | 'postAlt' | 'walkway' | 'sellNew';
+    /** 'postAlt': the type bought onto the posts instead of an archer (the wall ballista) */
+    typeId?: string;
     count: number;
     cost: number;
     /** all of it can be paid now (supply, and buys for archers) */
@@ -1875,9 +1877,23 @@ export class Hud {
                         icon: 'spec-archer',
                         title: t('hud:groupArchers', { n: g.count, defaultValue: 'Wall archers ({{n}})' }),
                         desc: t('hud:groupArchersDesc', {
-                            defaultValue: 'One archer onto each selected walkway with a free post.',
+                            defaultValue: 'One archer onto each selected walkway or oliphant with a free post.',
                         }),
                     };
+                case 'postAlt': {
+                    const type = g.typeId ? this.types.byId(g.typeId) : undefined;
+                    const name = type ? unitName(type.id, type.name) : '';
+                    return {
+                        ...base,
+                        icon: 'spec-archer',
+                        ...(g.typeId && this.unitIcons.get(g.typeId) ? { art: this.unitIcons.get(g.typeId) } : {}),
+                        title: `${name} (${g.count})`,
+                        desc: t('hud:groupPostAltDesc', {
+                            name,
+                            defaultValue: 'One {{name}} onto each selected walkway or oliphant with room for it.',
+                        }),
+                    };
+                }
                 case 'gate':
                     return {
                         ...base,

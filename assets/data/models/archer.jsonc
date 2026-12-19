@@ -2,8 +2,9 @@
 // mesh, clips authored by scripts/glb-rig-archer-big.mjs from misc/model-viewer/raw/archer-big.glb +
 // bow.glb: quiver rebound to the chest, beard freed from the shoulders, bow in the left hand, its
 // string on a joint of its own that the draw hand pulls; walk / idle / draw-and-loose / death keyed
-// on the rest pose. Atlas 1024×1280 WebP, Draco. Faces +Z in the GLB (yawDeg 90). GPU-skinned in
-// the instance pools. The wall archers (wallArcher, on posts) keep the old model.
+// on the rest pose. Standing, the bow is held upright with the fingertips on the string; the draw
+// starts from there and puts a real arrow on the string. Atlas 1024×1280 WebP, Draco. Faces +Z in
+// the GLB (yawDeg 90). GPU-skinned in the instance pools.
 {
     "file": "models/units/archer.glb",
     "yawDeg": 90,
