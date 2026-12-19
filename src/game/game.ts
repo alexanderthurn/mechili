@@ -5577,8 +5577,19 @@ export class Game {
             const bought = added.length === 1 ? added[0]! : null;
             if (bought && !bought.type.wall && stamped.batch === undefined) this.placement.selectUnit(bought);
         }
-        // the sandbox deployment: whatever the game UI changed goes into the draft
-        if (this.editorSession && this.round >= 1) this.editorSession.syncFromBoard();
+        // the sandbox deployment: whatever the game UI changed goes into the draft — a batch (a
+        // group upgrade, a dragged wall line) once, after its last action: one read of the board,
+        // one autosave and one Undo step for all of it, not one per wall
+        if (this.editorSession && this.round >= 1) {
+            if (stamped.batch === undefined) this.editorSession.syncFromBoard();
+            else if (!this.editorSyncQueued) {
+                this.editorSyncQueued = true;
+                queueMicrotask(() => {
+                    this.editorSyncQueued = false;
+                    if (this.editorSession && this.round >= 1 && !this.disposed) this.editorSession.syncFromBoard();
+                });
+            }
+        }
         if (stamped.kind === 'buyTech' || stamped.kind === 'sellTech' || stamped.kind === 'buy') this.refreshFlightAlts();
         // classic 1v1's starter pick (round 0) goes out via a dedicated
         // 'starter' message instead — this gate stays as-is for it. Star
@@ -11206,6 +11217,8 @@ export class Game {
      * running build phase — click repeatedly to peel back further. Enemy
      * actions and earlier rounds are never touched.
      */
+    /** a batch's editor sync is waiting for its last action (dispatchPlayer) */
+    private editorSyncQueued = false;
     /** the batch whose sound already played (dispatchPlayer) */
     private soundedBatch: number | undefined;
 
