@@ -1,6 +1,7 @@
 /**
- * About — a window of its own over the menu (the version link, bottom left):
- * who makes Melodan, the credits, and the studio's Imprint / Data privacy shown
+ * About — a window of its own over the menu (its button in the main menu), two
+ * pages: the Komtur's story (src/lore/komturStory.ts, loaded only when shown)
+ * and the studio's — who makes Melodan, the credits, and the studio's Imprint / Data privacy shown
  * inline. Those pages live on feuerware.com (they cover Melodan) and load into
  * a sandboxed frame only when a player opens one — until then the game asks
  * feuerware.com for nothing. The site sends no CORS header (a fetch would be
@@ -26,7 +27,10 @@ type LegalDoc = keyof typeof LEGAL_DOCS;
 /** the team and the community, by the names they go by — names only */
 const CREDITS: readonly string[] = ['mangoo', 'sardonicus83', 'TNT', 'hONK'];
 
-export function openAbout(parent: HTMLElement): void {
+/** the window's pages: the Komtur's story (src/lore/komturStory.ts), the studio's own, and the two legal ones */
+type AboutPage = 'komtur' | 'studio' | LegalDoc;
+
+export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void {
     if (document.querySelector('.mechili-about')) return;
 
     const overlay = withDialogFade(document.createElement('div'));
@@ -36,9 +40,18 @@ export function openAbout(parent: HTMLElement): void {
         `<div class="ab-box m-frame">` +
         `<div class="ab-head">` +
         `<div class="ab-title">${esc(t('settings:about.tab'))}</div>` +
+        `<div class="ab-tabs">` +
+        `<button type="button" class="ab-tab" data-page="komtur">Story</button>` +
+        `<button type="button" class="ab-tab" data-page="studio">Team</button>` +
+        (Object.keys(LEGAL_DOCS) as LegalDoc[])
+            .map((d) => `<button type="button" class="ab-tab" data-page="${d}">${esc(t(`settings:about.${d}`))}</button>`)
+            .join('') +
+        `</div>` +
         `<button type="button" class="m-btn-bronze primary" data-act="close">${esc(t('common:close'))}</button>` +
         `</div>` +
-        `<div class="ab-body">` +
+        // the story: built on its first showing, from a module of its own (loaded then)
+        `<div class="ab-body ab-story" data-pane="komtur" hidden></div>` +
+        `<div class="ab-body" data-pane="studio" hidden>` +
         `<section class="ab-section">` +
         `<h2>© 2026 Feuerware</h2>` +
         `<p class="ab-text">${esc(t('settings:about.studio'))}</p>` +
@@ -73,21 +86,18 @@ export function openAbout(parent: HTMLElement): void {
         `<h2>${esc(t('settings:about.ai'))}</h2>` +
         `<p class="ab-text">${esc(t('settings:about.tools'))}</p>` +
         `</section>` +
-        `<section class="ab-section ab-legal">` +
-        `<h2>${esc(t('settings:about.legal'))}</h2>` +
-        `<div class="ab-docs">` +
-        (Object.keys(LEGAL_DOCS) as LegalDoc[])
-            .map((d) => `<button type="button" class="ab-doc-btn" data-doc="${d}">${esc(t(`settings:about.${d}`))}</button>`)
-            .join('') +
         `</div>` +
-        // inline when feuerware.com lets the game read the page (CORS), else the framed page
+        // Imprint / Data privacy: one page for both, inline when feuerware.com lets the game
+        // read the page (CORS), else the framed page
+        `<div class="ab-body" data-pane="legal" hidden>` +
+        `<section class="ab-section ab-legal">` +
         `<div class="ab-doc" hidden></div>` +
         `<iframe class="ab-frame" hidden sandbox="" referrerpolicy="no-referrer"></iframe>` +
         `</section>` +
         `</div>` +
         `</div>`;
 
-    // Imprint / Data privacy: loads on the first click; the open one's button closes it again.
+    // Imprint / Data privacy: loads when its tab is first opened.
     // Inline (the window's own text, one scrollbar) when the page can be read; the
     // framed page otherwise — the same content either way
     const docEl = overlay.querySelector<HTMLElement>('.ab-doc')!;
@@ -112,9 +122,6 @@ export function openAbout(parent: HTMLElement): void {
     };
     const showDoc = (doc: LegalDoc | null): void => {
         shown = doc;
-        for (const b of overlay.querySelectorAll<HTMLButtonElement>('.ab-doc-btn[data-doc]')) {
-            b.classList.toggle('active', b.dataset.doc === doc);
-        }
         if (!doc) {
             docEl.hidden = true;
             frame.hidden = true;
@@ -138,12 +145,24 @@ export function openAbout(parent: HTMLElement): void {
         e.preventDefault();
         docEl.querySelector(`[data-anchor="${CSS.escape(link.dataset.anchorLink ?? '')}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
-    for (const b of overlay.querySelectorAll<HTMLButtonElement>('.ab-doc-btn[data-doc]')) {
-        b.addEventListener('click', () => {
-            const doc = b.dataset.doc as LegalDoc;
-            showDoc(shown === doc ? null : doc);
-        });
+
+    // the pages; the story loads (text and pictures) only when first shown, a legal page likewise
+    const story = overlay.querySelector<HTMLElement>('[data-pane="komtur"]')!;
+    let storyLoaded = false;
+    const showPage = (p: AboutPage): void => {
+        const pane = p in LEGAL_DOCS ? 'legal' : p;
+        for (const el of overlay.querySelectorAll<HTMLElement>('[data-pane]')) el.hidden = el.dataset.pane !== pane;
+        if (p in LEGAL_DOCS) showDoc(p as LegalDoc);
+        for (const b of overlay.querySelectorAll<HTMLButtonElement>('.ab-tab')) b.classList.toggle('active', b.dataset.page === p);
+        if (p === 'komtur' && !storyLoaded) {
+            storyLoaded = true;
+            void renderStory(story);
+        }
+    };
+    for (const b of overlay.querySelectorAll<HTMLButtonElement>('.ab-tab')) {
+        b.addEventListener('click', () => showPage(b.dataset.page as AboutPage));
     }
+    showPage(page);
 
     const close = (): void => {
         removeWithDialogFade(overlay, () => overlay.remove());
@@ -168,6 +187,28 @@ export function openAbout(parent: HTMLElement): void {
     });
     window.addEventListener('keydown', onKey, true);
     parent.appendChild(overlay);
+}
+
+/** the Komtur's story into `into`: its module (text, picture URLs) is fetched now, each picture as it scrolls near */
+async function renderStory(into: HTMLElement): Promise<void> {
+    const { KOMTUR_STORY, pictureUrl } = await import('../lore/komturStory');
+    // *text* → italics; everything else escaped
+    // the same type as the Team page: its section heading and text
+    const para = (text: string): string => `<p class="ab-text">${esc(text).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</p>`;
+    into.innerHTML =
+        `<section class="ab-section"><h2>${esc(KOMTUR_STORY.title)}</h2>${para(`*${KOMTUR_STORY.subtitle}*`)}</section>` +
+        KOMTUR_STORY.chapters
+            .map((c) => {
+                const url = pictureUrl(c);
+                return (
+                    `<section class="ab-section ab-chapter">` +
+                    (url ? `<img class="ab-picture" src="${esc(url)}" alt="" loading="lazy" decoding="async">` : '') +
+                    `<h2>${esc(c.title)}</h2>` +
+                    c.text.map(para).join('') +
+                    `</section>`
+                );
+            })
+            .join('');
 }
 
 /** the markup a legal page may keep: structure and text, never anything that runs or styles */

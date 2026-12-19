@@ -454,15 +454,13 @@ menuChromeEl.className = 'mechili-menu-chrome';
 menuChromeEl.style.display = 'none';
 wrapper.appendChild(menuChromeEl);
 
-// bottom left of the menu: the version, one link with "About" — opens the About window
-const aboutEl = document.createElement('button');
-aboutEl.type = 'button';
-aboutEl.className = 'mechili-version link';
+// bottom left of the menu: the version (About is a button of the main menu)
+const aboutEl = document.createElement('div');
+aboutEl.className = 'mechili-version';
 aboutEl.style.zIndex = '30';
 const paintAboutLabel = (): void => {
-    aboutEl.textContent = `v${__APP_VERSION__} · ${t('settings:about.tab', { defaultValue: 'About' })}`;
+    aboutEl.textContent = `v${__APP_VERSION__}`;
 };
-aboutEl.addEventListener('click', () => openAbout(wrapper));
 menuChromeEl.appendChild(aboutEl);
 
 /** PLAYTEST wordmark under the logo. HTML rather than a Pixi Text so it can sit
@@ -969,6 +967,7 @@ menu.innerHTML = `
         <button class="m-btn" data-mode="tutorial">${iconHtml('ui-unit', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:tutorial"></span></button>
         <button class="m-btn" data-mode="single">${iconHtml('ui-unit', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:singlePlayer"></span></button>
         <button class="m-btn" data-mode="multiplayer">${iconHtml('ui-invite', 'm-ico mask-ico')}<span class="m-label" data-i18n="settings:multiplayer"></span><span class="m-mp-count" hidden></span></button>
+        <button class="m-btn" data-mode="about">${iconHtml('ui-menu', 'm-ico mask-ico')}<span class="m-label" data-i18n="settings:about.tab"></span></button>
     </div>
     <div class="m-view m-main m-mp" data-view="mp">
         <div class="m-spmode-title" data-i18n="settings:multiplayer"></div>
@@ -5282,6 +5281,9 @@ menu.addEventListener('click', (e) => {
     switch (mode) {
         case 'tutorial':
             showMenuView('tutorial');
+            break;
+        case 'about':
+            openAbout(wrapper);
             break;
         case 'tutorial-back':
             showMenuView('main');

@@ -3152,6 +3152,35 @@ ${hpTubeVal('.mechili-loading .hp-val', '16px', 'letter-spacing: 1px;')}
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 .mechili-about .ab-head button { padding: 6px 14px; font-size: 13px; }
+.mechili-about .ab-tabs { display: flex; gap: 6px; margin-inline-end: auto; }
+.mechili-about .ab-head .ab-tab {
+    padding: 6px 14px;
+    border: 1px solid ${u.frameLo};
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.25);
+    color: ${u.textMuted};
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.12s ease, border-color 0.12s ease;
+}
+.mechili-about .ab-head .ab-tab:hover { color: ${u.cream}; border-color: ${u.bronzeLight}; }
+.mechili-about .ab-head .ab-tab.active { color: ${u.bronzeLight}; border-color: ${u.bronze}; }
+.mechili-about .ab-body[hidden] { display: none; }
+/* the Komtur's story: the Team page's type (ab-section / ab-text), a picture over each chapter */
+.mechili-about .ab-chapter { max-width: 62ch; }
+.mechili-about .ab-picture {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border: 1px solid ${u.frameLo};
+    border-radius: 4px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    margin-bottom: 4px;
+}
 .mechili-about .ab-body {
     flex: 1;
     min-height: 0;
@@ -3208,23 +3237,24 @@ ${hpTubeVal('.mechili-loading .hp-val', '16px', 'letter-spacing: 1px;')}
 }
 .mechili-about .ab-doc[hidden] { display: none; }
 .mechili-about .ab-doc {
-    max-width: 72ch;
-    padding-top: 6px;
-    border-top: 1px solid rgba(90, 55, 20, 0.3);
-    font-size: 13px;
+    /* the Team page's type: its section headings (ab-section h2) and text (ab-text) */
+    max-width: 62ch;
+    font-size: 14px;
     line-height: 1.5;
     color: ${u.cream};
     overflow-wrap: anywhere;
 }
 .mechili-about .ab-doc :is(h1, h2, h3, h4) {
-    margin: 16px 0 6px;
+    margin: 18px 0 8px;
     font-family: var(--font-ui);
-    line-height: 1.25;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    line-height: 1.3;
     color: ${u.bronzeLight};
 }
-.mechili-about .ab-doc h1 { font-size: 17px; }
-.mechili-about .ab-doc h2 { font-size: 15px; }
-.mechili-about .ab-doc :is(h3, h4) { font-size: 13.5px; }
+.mechili-about .ab-doc > :first-child { margin-top: 0; }
 .mechili-about .ab-doc p { margin: 0 0 8px; }
 .mechili-about .ab-doc :is(ul, ol) { margin: 0 0 8px; padding-left: 20px; }
 .mechili-about .ab-doc a {
