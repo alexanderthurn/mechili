@@ -27,6 +27,8 @@ export interface ComicExit {
     onClick?: () => void;
     /** the quieter second button */
     alt?: boolean;
+    /** a small icon before the words (the Steam logo) */
+    icon?: string;
 }
 
 export async function mountStoryComic(into: HTMLElement, lang: string, exits: readonly ComicExit[] = []): Promise<() => void> {
@@ -64,7 +66,7 @@ export async function mountStoryComic(into: HTMLElement, lang: string, exits: re
               exits
                   .map((x, i) =>
                       x.href
-                          ? `<a class="cm-outro-btn${x.alt ? ' alt' : ''}" href="${esc(x.href)}" data-exit="${i}"${/^https?:/.test(x.href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${say(x.key)}</a>`
+                          ? `<a class="cm-outro-btn${x.alt ? ' alt' : ''}" href="${esc(x.href)}" data-exit="${i}"${/^https?:/.test(x.href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${x.icon ? `<img class="cm-outro-icon" src="${esc(x.icon)}" alt="" draggable="false">` : ''}${say(x.key)}</a>`
                           : `<button type="button" class="cm-outro-btn${x.alt ? ' alt' : ''}" data-exit="${i}">${say(x.key)}</button>`,
                   )
                   .join('') +

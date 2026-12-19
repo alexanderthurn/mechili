@@ -11,6 +11,7 @@ import { isLanguageId } from '../i18n/languages';
 import { mountStoryComic } from '../ui/storyComic';
 import musicOgg from '../../assets/audio/music_story_1.ogg?url';
 import musicM4a from '../../assets/lore/komtur/music.m4a?url';
+import steamLogoUrl from '../../assets/marketing/steam-logo-small.png?url';
 
 /** the shared prefs key of the game and the homepage (src/game/prefs.ts) */
 const PREFS_KEY = 'mechili-prefs';
@@ -50,8 +51,5 @@ function wireMusic(): void {
 const lang = pageLanguage();
 document.documentElement.lang = lang;
 wireMusic();
-// after the last panel: on to the game
-void mountStoryComic(document.getElementById('st-comic')!, lang, [
-    { key: 'play', href: 'https://play.melodan.com/' },
-    { key: 'steam', href: 'https://steam.melodan.com', alt: true },
-]);
+// after the last panel: on to the game, on Steam
+void mountStoryComic(document.getElementById('st-comic')!, lang, [{ key: 'play', href: 'https://steam.melodan.com', icon: steamLogoUrl }]);

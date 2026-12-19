@@ -141,6 +141,8 @@
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
     transition: transform 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
+.cm-root a.cm-outro-btn { display: flex; align-items: center; justify-content: center; gap: 0.6em; }
+.cm-root .cm-outro-icon { width: 1.5em; height: 1.5em; flex-shrink: 0; }
 .cm-root .cm-outro-btn:hover { transform: translateY(-1px); border-color: #d4b878; color: #fff; }
 .cm-root .cm-outro-btn.alt { background: rgba(0, 0, 0, 0.35); border-color: #3a2e24; font-weight: 600; }
 /* under the comic: where the story comes from */

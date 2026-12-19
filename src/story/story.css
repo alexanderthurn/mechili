@@ -70,17 +70,20 @@ a:hover { color: var(--cream); }
 }
 .st-music:hover { color: var(--cream); border-color: var(--brass); }
 .st-music.on { color: var(--brass-light); border-color: var(--brass); }
-
-.st-main { max-width: 1200px; margin: 0 auto; padding: 0 16px 24px; }
-
-.st-foot {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 22px;
-    padding: 20px 16px 36px;
-    font-size: 14px;
+/* off (as it starts): the note struck through */
+.st-note { position: relative; display: inline-block; }
+.st-music:not(.on) .st-note::after {
+    content: '';
+    position: absolute;
+    left: -3px;
+    right: -3px;
+    top: 50%;
+    height: 2px;
+    background: currentColor;
+    transform: rotate(-45deg);
 }
+
+.st-main { max-width: 1200px; margin: 0 auto; padding: 0 16px 36px; }
 
 @media (max-width: 560px) {
     .st-head { gap: 10px; padding: 10px 12px; }
