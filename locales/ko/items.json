@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "대지"
+    "name": "산성"
   },
   "fire": {
     "name": "화염"
   },
   "water": {
-    "name": "물"
+    "name": "얼음"
   },
   "wind": {
-    "name": "바람"
+    "name": "폭풍"
   },
   "addi": {
     "name": "용맹",

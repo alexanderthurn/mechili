@@ -1,10 +1,11 @@
-// Weak elemental rune — round-card pool + always-on shop.
+// Weak elemental rune — round-card pool + always-on shop. Shown as "Acid" (the id stays `earth`
+// for saves and scenarios): speed, and on a unit with UnitType.breath its attacks corrode.
 {
     "id": "earth",
-    "name": "Earth",
+    "name": "Acid",
     "tier": "base",
     "icon": "item-earth",
-    "mods": { "hp": 1.3 },
+    "mods": { "speed": 1.1 },
     "cardCost": 0, // base runes are free on round cards
-    "description": "+30% HP.",
+    "description": "+10% speed.",
 }

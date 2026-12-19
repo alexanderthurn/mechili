@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "Earth"
+    "name": "Acid"
   },
   "fire": {
     "name": "Fire"
   },
   "water": {
-    "name": "Water"
+    "name": "Ice"
   },
   "wind": {
-    "name": "Wind"
+    "name": "Storm"
   },
   "addi": {
     "name": "Valor",

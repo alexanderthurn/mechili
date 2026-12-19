@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "大地"
+    "name": "酸"
   },
   "fire": {
     "name": "炎"
   },
   "water": {
-    "name": "水"
+    "name": "氷"
   },
   "wind": {
-    "name": "風"
+    "name": "嵐"
   },
   "addi": {
     "name": "勇気",

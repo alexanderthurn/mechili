@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "Föld"
+    "name": "Sav"
   },
   "fire": {
     "name": "Tűz"
   },
   "water": {
-    "name": "Víz"
+    "name": "Jég"
   },
   "wind": {
-    "name": "Szél"
+    "name": "Vihar"
   },
   "addi": {
     "name": "Bátorság",

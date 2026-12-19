@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "Země"
+    "name": "Kyselina"
   },
   "fire": {
     "name": "Oheň"
   },
   "water": {
-    "name": "Voda"
+    "name": "Led"
   },
   "wind": {
-    "name": "Vítr"
+    "name": "Bouře"
   },
   "addi": {
     "name": "Chrabrost",

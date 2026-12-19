@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "Maa"
+    "name": "Happo"
   },
   "fire": {
     "name": "Palo"
   },
   "water": {
-    "name": "Vesi"
+    "name": "Jää"
   },
   "wind": {
-    "name": "Tuuli"
+    "name": "Myrsky"
   },
   "addi": {
     "name": "Rohkeus",

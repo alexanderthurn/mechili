@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "Terra"
+    "name": "Acido"
   },
   "fire": {
     "name": "Fuoco"
   },
   "water": {
-    "name": "Acqua"
+    "name": "Ghiaccio"
   },
   "wind": {
-    "name": "Vento"
+    "name": "Tempesta"
   },
   "addi": {
     "name": "Valore",

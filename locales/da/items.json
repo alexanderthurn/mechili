@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "Jord"
+    "name": "Syre"
   },
   "fire": {
     "name": "Brand"
   },
   "water": {
-    "name": "Vand"
+    "name": "Is"
   },
   "wind": {
-    "name": "Vind"
+    "name": "Storm"
   },
   "addi": {
     "name": "Tapperhed",

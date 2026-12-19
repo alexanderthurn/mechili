@@ -1,15 +1,15 @@
 {
   "earth": {
-    "name": "Pământ"
+    "name": "Acid"
   },
   "fire": {
     "name": "Foc"
   },
   "water": {
-    "name": "Apă"
+    "name": "Gheață"
   },
   "wind": {
-    "name": "Vânt"
+    "name": "Furtună"
   },
   "addi": {
     "name": "Curaj",

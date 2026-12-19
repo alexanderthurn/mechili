@@ -20,11 +20,12 @@ export const RUNE_MAX_LEVEL = 9;
 
 const ELEMENT_SET = new Set<string>(RUNE_ELEMENTS);
 
+/** what the player reads (the ids stay earth / water / wind for saves and scenarios) */
 const ELEMENT_LABEL: Record<RuneElement, string> = {
-    earth: 'Earth',
+    earth: 'Acid',
     fire: 'Fire',
-    water: 'Water',
-    wind: 'Wind',
+    water: 'Ice',
+    wind: 'Storm',
 };
 
 const MOD_KEYS = ['hp', 'damage', 'range', 'speed', 'attackInterval'] as const;

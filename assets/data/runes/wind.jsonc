@@ -1,7 +1,8 @@
-// Weak elemental rune — round-card pool + always-on shop.
+// Weak elemental rune — round-card pool + always-on shop. Shown as "Storm" (the id stays `wind`
+// for saves and scenarios): range, and on a unit with UnitType.breath its attacks hex.
 {
     "id": "wind",
-    "name": "Wind",
+    "name": "Storm",
     "tier": "base",
     "icon": "item-wind",
     "mods": { "range": 1.15 },

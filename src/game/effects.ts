@@ -2892,10 +2892,6 @@ export class ProjectileRenderer {
                         pool.burst(bx, by, bz, { count: 1, color: 0xe8f6ff, colorEnd: 0x92bde2, speed: 0.25, sizeMul: 0.4 + 0.5 * size, life: 0.6, up: 0.1, spread: 0.6, dir: back });
                     } else {
                         // (its fumes are the ground acid's own sprites: AcidFx.syncProjectileTrails)
-                        // a drop now and then falling away below
-                        if (Math.random() < 0.5) {
-                            pool.burst(this.pos.x, this.pos.y - 0.5 * size, this.pos.z, { count: 1, color: 0x7dff2a, colorEnd: 0x4f9a1c, speed: 0.1, sizeMul: 0.3 * Math.max(0.6, size), life: 0.9, up: -7, spread: 0.3, dir: { x: 0, y: -1, z: 0 } });
-                        }
                     }
                 }
             } else if (emitTrail && trailTier && p.trail === 'cloud' && !p.stone?.landed && clear && !(bigStone && (this.trailTick & 1) === 1)) {
