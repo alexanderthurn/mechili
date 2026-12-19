@@ -76,6 +76,7 @@ export default defineConfig({
                 main: resolve('index.html'),
                 web: resolve('web.html'),
                 press: resolve('press.html'),
+                story: resolve('story.html'),
             },
         },
     },

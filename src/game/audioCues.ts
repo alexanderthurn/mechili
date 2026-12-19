@@ -2745,6 +2745,12 @@ export const CUES: Record<string, CueDef> = {
         group: 'music',
         gain: 0.42,
     },
+    /** About → Story (the Komtur's comic) — an Alpine tavern strain; loads only when the page opens. */
+    music_story: {
+        paths: ['audio/music_story_1.ogg'],
+        group: 'music',
+        gain: 0.42,
+    },
     /** The Year beat 1 — Spring morning, deployment. */
     music_spring_morning_deploy: {
         paths: ['audio/music_spring_morning_deploy_1.ogg'],
@@ -3827,6 +3833,7 @@ void [
     assetUrl('audio/music_spring_morning_deploy_1.ogg'),
     assetUrl('audio/music_spring_rain_battle_1.ogg'),
     assetUrl('audio/music_spring_rain_deploy_1.ogg'),
+    assetUrl('audio/music_story_1.ogg'),
     assetUrl('audio/music_summer_golden_battle_1.ogg'),
     assetUrl('audio/music_summer_golden_deploy_1.ogg'),
     assetUrl('audio/music_summer_night_battle_1.ogg'),

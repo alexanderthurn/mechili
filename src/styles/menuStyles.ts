@@ -2206,14 +2206,26 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
     user-select: none;
     z-index: 40;
 }
-.mechili-version.link {
+/* the About window's pages beside the version: quiet links (a touch screen: the menu's button) */
+.mechili-version { display: flex; align-items: baseline; gap: 14px; }
+.mechili-version .mv-link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
     pointer-events: auto;
     cursor: pointer;
-    font-family: inherit;
-    transition: color 0.12s ease, opacity 0.12s ease;
+    transition: color 0.12s ease;
 }
-.mechili-version.link:hover { color: ${u.brassLight}; opacity: 1; }
-.mechili-version.link:focus-visible { outline: none; color: ${u.brassLight}; opacity: 1; }
+.mechili-version .mv-link:hover,
+.mechili-version .mv-link:focus-visible { outline: none; color: ${u.brassLight}; }
+.m-main .m-btn.m-about-touch { display: none; }
+@media (pointer: coarse) {
+    .mechili-version .mv-link { display: none; }
+    .m-main .m-btn.m-about-touch { display: flex; }
+}
 
 /* boot loading — same track/fill look as fightbar HP bars (tune together) */
 .mechili-loading {
@@ -3152,35 +3164,34 @@ ${hpTubeVal('.mechili-loading .hp-val', '16px', 'letter-spacing: 1px;')}
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 .mechili-about .ab-head button { padding: 6px 14px; font-size: 13px; }
-.mechili-about .ab-tabs { display: flex; gap: 6px; margin-inline-end: auto; }
+.mechili-about .ab-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-end: auto; }
+/* the window's pages: clear buttons, the open one filled bronze */
 .mechili-about .ab-head .ab-tab {
-    padding: 6px 14px;
-    border: 1px solid ${u.frameLo};
+    padding: 9px 18px;
+    border: 1px solid ${u.bronze};
     border-radius: 4px;
-    background: rgba(0, 0, 0, 0.25);
-    color: ${u.textMuted};
+    background: rgba(0, 0, 0, 0.35);
+    color: ${u.cream};
     font-family: var(--font-ui);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     cursor: pointer;
-    transition: color 0.12s ease, border-color 0.12s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease, transform 0.12s ease;
 }
-.mechili-about .ab-head .ab-tab:hover { color: ${u.cream}; border-color: ${u.bronzeLight}; }
-.mechili-about .ab-head .ab-tab.active { color: ${u.bronzeLight}; border-color: ${u.bronze}; }
+.mechili-about .ab-head .ab-tab:hover { border-color: ${u.bronzeLight}; background: rgba(184, 146, 74, 0.18); transform: translateY(-1px); }
+.mechili-about .ab-head .ab-tab.active {
+    background: linear-gradient(${u.bronzeLight}, ${u.bronze});
+    border-color: ${u.bronzeLight};
+    color: #1d130b;
+    text-shadow: none;
+}
 .mechili-about .ab-body[hidden] { display: none; }
-/* the Komtur's story: the Team page's type (ab-section / ab-text), a picture over each chapter */
-.mechili-about .ab-chapter { max-width: 62ch; }
-.mechili-about .ab-picture {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    border: 1px solid ${u.frameLo};
-    border-radius: 4px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-    margin-bottom: 4px;
-}
+/* the Story page: the comic (its own styles: src/ui/storyComic.css, loaded with it) */
+.mechili-about .ab-comic { padding: 10px 2px 16px; }
+.mechili-about.is-story .ab-box { width: min(1200px, 100%); }
 .mechili-about .ab-body {
     flex: 1;
     min-height: 0;

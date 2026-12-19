@@ -1,0 +1,57 @@
+/**
+ * The website's story page (story.html): the Komtur's comic, apart from the game —
+ * this bundle holds the comic and nothing of the game's own. Language: ?lang=…, else
+ * the language the player chose in the game / on the homepage (the shared prefs key),
+ * else the device's. The music plays only when asked for (a browser won't start sound
+ * unasked anyway), and only then loads.
+ */
+import './story.css';
+import { detectDeviceLanguage } from '../i18n/detect';
+import { isLanguageId } from '../i18n/languages';
+import { mountStoryComic } from '../ui/storyComic';
+import musicOgg from '../../assets/audio/music_story_1.ogg?url';
+import musicM4a from '../../assets/lore/komtur/music.m4a?url';
+
+/** the shared prefs key of the game and the homepage (src/game/prefs.ts) */
+const PREFS_KEY = 'mechili-prefs';
+
+function pageLanguage(): string {
+    const asked = new URLSearchParams(location.search).get('lang');
+    if (isLanguageId(asked)) return asked;
+    try {
+        const stored = (JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null') as { language?: unknown } | null)?.language;
+        if (isLanguageId(stored)) return stored;
+    } catch {
+        /* no prefs */
+    }
+    return detectDeviceLanguage();
+}
+
+function wireMusic(): void {
+    const btn = document.querySelector<HTMLButtonElement>('.st-music');
+    if (!btn) return;
+    let audio: HTMLAudioElement | null = null;
+    btn.addEventListener('click', () => {
+        if (!audio) {
+            // Ogg Opus where the browser plays it, AAC (Safari) otherwise — the file loads now
+            audio = new Audio();
+            audio.loop = true;
+            audio.volume = 0.6;
+            audio.src = audio.canPlayType('audio/ogg; codecs=opus') ? musicOgg : musicM4a;
+        }
+        const on = audio.paused;
+        if (on) void audio.play().catch(() => undefined);
+        else audio.pause();
+        btn.setAttribute('aria-pressed', String(on));
+        btn.classList.toggle('on', on);
+    });
+}
+
+const lang = pageLanguage();
+document.documentElement.lang = lang;
+wireMusic();
+// after the last panel: on to the game
+void mountStoryComic(document.getElementById('st-comic')!, lang, [
+    { key: 'play', href: 'https://play.melodan.com/' },
+    { key: 'steam', href: 'https://steam.melodan.com', alt: true },
+]);

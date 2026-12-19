@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="The Komtur — the legend of the Black Spider of Sumiswald, the story behind Melodan, as a comic." />
+    <meta name="theme-color" content="#14110e" />
+    <link rel="canonical" href="https://melodan.com/story.html" />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="./favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
+    <title>Melodan – The Komtur</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Melodan – The Komtur" />
+    <meta property="og:description" content="The legend of the Black Spider of Sumiswald, the story behind Melodan, as a comic." />
+    <meta property="og:image" content="https://melodan.com/marketing/og-image.webp" />
+</head>
+<body>
+    <!--
+      The Komtur's story as a comic, apart from the game (its own small bundle):
+      the panels, words and pictures are the game's own (src/lore/komturStory.ts,
+      locales/<lang>/story.json, assets/lore/komtur/), drawn by src/ui/storyComic.ts.
+      src/story/main.ts picks the language and wires the music.
+    -->
+    <header class="st-head">
+        <a href="./web.html" class="st-back">← melodan.com</a>
+        <h1 class="st-title">The Komtur</h1>
+        <button type="button" class="st-music" aria-pressed="false">♪ Music</button>
+    </header>
+    <main class="st-main">
+        <div id="st-comic"></div>
+    </main>
+    <footer class="st-foot">
+        <a href="./web.html">melodan.com</a>
+        <a href="https://steam.melodan.com" target="_blank" rel="noopener noreferrer">Steam</a>
+        <a href="https://play.melodan.com" target="_blank" rel="noopener noreferrer">Play in the browser</a>
+    </footer>
+    <script type="module" src="./src/story/main.ts"></script>
+</body>
+</html>

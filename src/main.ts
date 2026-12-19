@@ -123,6 +123,7 @@ import { cameraPathFor, cameraPathPlayer, setCameraPathUse } from './game/camera
 import { decodeTerrainText, draftTerrainText, setDraftTerrain } from './game/scenario/scenarioTerrain';
 import { openSettings } from './ui/settings';
 import { openAbout } from './ui/about';
+import { escapeHtml } from './ui/escapeHtml';
 import { mountFeedbackDock, openSuggest } from './suggest';
 import { cssUrl, iconHtml } from './ui/iconAtlas';
 import {
@@ -454,13 +455,27 @@ menuChromeEl.className = 'mechili-menu-chrome';
 menuChromeEl.style.display = 'none';
 wrapper.appendChild(menuChromeEl);
 
-// bottom left of the menu: the version (About is a button of the main menu)
+// bottom left of the menu: the version, and the About window's pages as plain links
+// (a touch screen has the About button in the main menu instead — see .m-about-touch)
 const aboutEl = document.createElement('div');
 aboutEl.className = 'mechili-version';
 aboutEl.style.zIndex = '30';
+const ABOUT_LINKS = ['komtur', 'studio', 'imprint', 'privacy'] as const;
 const paintAboutLabel = (): void => {
-    aboutEl.textContent = `v${__APP_VERSION__}`;
+    const label: Record<(typeof ABOUT_LINKS)[number], string> = {
+        komtur: 'Story',
+        studio: 'Team',
+        imprint: t('settings:about.imprint'),
+        privacy: t('settings:about.privacy'),
+    };
+    aboutEl.innerHTML =
+        `<span class="mv-version">v${__APP_VERSION__}</span>` +
+        ABOUT_LINKS.map((p) => `<button type="button" class="mv-link" data-about="${p}">${escapeHtml(label[p])}</button>`).join('');
 };
+aboutEl.addEventListener('click', (e) => {
+    const page = (e.target as HTMLElement).closest<HTMLElement>('[data-about]')?.dataset.about;
+    if (page) openAbout(wrapper, page as (typeof ABOUT_LINKS)[number]);
+});
 menuChromeEl.appendChild(aboutEl);
 
 /** PLAYTEST wordmark under the logo. HTML rather than a Pixi Text so it can sit
@@ -967,7 +982,7 @@ menu.innerHTML = `
         <button class="m-btn" data-mode="tutorial">${iconHtml('ui-unit', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:tutorial"></span></button>
         <button class="m-btn" data-mode="single">${iconHtml('ui-unit', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:singlePlayer"></span></button>
         <button class="m-btn" data-mode="multiplayer">${iconHtml('ui-invite', 'm-ico mask-ico')}<span class="m-label" data-i18n="settings:multiplayer"></span><span class="m-mp-count" hidden></span></button>
-        <button class="m-btn" data-mode="about">${iconHtml('ui-menu', 'm-ico mask-ico')}<span class="m-label" data-i18n="settings:about.tab"></span></button>
+        <button class="m-btn m-about-touch" data-mode="about">${iconHtml('ui-menu', 'm-ico mask-ico')}<span class="m-label" data-i18n="settings:about.tab"></span></button>
     </div>
     <div class="m-view m-main m-mp" data-view="mp">
         <div class="m-spmode-title" data-i18n="settings:multiplayer"></div>

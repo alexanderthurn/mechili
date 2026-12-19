@@ -9,7 +9,8 @@
  * so the frame stays transparent and they read on the window's own parchment.
  */
 import { openUrl } from 'steam-electron-build/native';
-import { t } from '../i18n';
+import { audio, playMenuMusic } from '../game/audio';
+import { getLanguage, t } from '../i18n';
 import { removeWithDialogFade, withDialogFade } from './dialogFade';
 import { escapeHtml as esc } from './escapeHtml';
 
@@ -28,7 +29,7 @@ type LegalDoc = keyof typeof LEGAL_DOCS;
 const CREDITS: readonly string[] = ['mangoo', 'sardonicus83', 'TNT', 'hONK'];
 
 /** the window's pages: the Komtur's story (src/lore/komturStory.ts), the studio's own, and the two legal ones */
-type AboutPage = 'komtur' | 'studio' | LegalDoc;
+export type AboutPage = 'komtur' | 'studio' | LegalDoc;
 
 export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void {
     if (document.querySelector('.mechili-about')) return;
@@ -39,7 +40,7 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
     overlay.innerHTML =
         `<div class="ab-box m-frame">` +
         `<div class="ab-head">` +
-        `<div class="ab-title">${esc(t('settings:about.tab'))}</div>` +
+        // (no "About" title for now: the tabs head the window)
         `<div class="ab-tabs">` +
         `<button type="button" class="ab-tab" data-page="komtur">Story</button>` +
         `<button type="button" class="ab-tab" data-page="studio">Team</button>` +
@@ -50,7 +51,7 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
         `<button type="button" class="m-btn-bronze primary" data-act="close">${esc(t('common:close'))}</button>` +
         `</div>` +
         // the story: built on its first showing, from a module of its own (loaded then)
-        `<div class="ab-body ab-story" data-pane="komtur" hidden></div>` +
+        `<div class="ab-body ab-comic" data-pane="komtur" hidden></div>` +
         `<div class="ab-body" data-pane="studio" hidden>` +
         `<section class="ab-section">` +
         `<h2>© 2026 Feuerware</h2>` +
@@ -149,14 +150,27 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
     // the pages; the story loads (text and pictures) only when first shown, a legal page likewise
     const story = overlay.querySelector<HTMLElement>('[data-pane="komtur"]')!;
     let storyLoaded = false;
+    let disposeStory: (() => void) | null = null;
     const showPage = (p: AboutPage): void => {
         const pane = p in LEGAL_DOCS ? 'legal' : p;
         for (const el of overlay.querySelectorAll<HTMLElement>('[data-pane]')) el.hidden = el.dataset.pane !== pane;
+        // the comic takes (almost) the whole width
+        overlay.classList.toggle('is-story', p === 'komtur');
+        // the Story page has a tune of its own (loaded on its first play); the menu's comes back after
+        if (p === 'komtur') audio.playMusic('music_story');
+        else if (overlay.classList.contains('was-story')) playMenuMusic();
+        overlay.classList.toggle('was-story', p === 'komtur');
         if (p in LEGAL_DOCS) showDoc(p as LegalDoc);
         for (const b of overlay.querySelectorAll<HTMLButtonElement>('.ab-tab')) b.classList.toggle('active', b.dataset.page === p);
         if (p === 'komtur' && !storyLoaded) {
             storyLoaded = true;
-            void renderStory(story);
+            // the comic and its words: a module of their own, fetched now
+            void import('./storyComic').then(async ({ mountStoryComic }) => {
+                // after the last panel: back to the main menu (this window closes)
+                const dispose = await mountStoryComic(story, getLanguage(), [{ key: 'toMenu', onClick: () => close() }]);
+                if (overlay.isConnected) disposeStory = dispose;
+                else dispose();
+            });
         }
     };
     for (const b of overlay.querySelectorAll<HTMLButtonElement>('.ab-tab')) {
@@ -165,6 +179,8 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
     showPage(page);
 
     const close = (): void => {
+        disposeStory?.();
+        if (overlay.classList.contains('is-story')) playMenuMusic();
         removeWithDialogFade(overlay, () => overlay.remove());
         window.removeEventListener('keydown', onKey, true);
     };
@@ -187,28 +203,6 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
     });
     window.addEventListener('keydown', onKey, true);
     parent.appendChild(overlay);
-}
-
-/** the Komtur's story into `into`: its module (text, picture URLs) is fetched now, each picture as it scrolls near */
-async function renderStory(into: HTMLElement): Promise<void> {
-    const { KOMTUR_STORY, pictureUrl } = await import('../lore/komturStory');
-    // *text* → italics; everything else escaped
-    // the same type as the Team page: its section heading and text
-    const para = (text: string): string => `<p class="ab-text">${esc(text).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</p>`;
-    into.innerHTML =
-        `<section class="ab-section"><h2>${esc(KOMTUR_STORY.title)}</h2>${para(`*${KOMTUR_STORY.subtitle}*`)}</section>` +
-        KOMTUR_STORY.chapters
-            .map((c) => {
-                const url = pictureUrl(c);
-                return (
-                    `<section class="ab-section ab-chapter">` +
-                    (url ? `<img class="ab-picture" src="${esc(url)}" alt="" loading="lazy" decoding="async">` : '') +
-                    `<h2>${esc(c.title)}</h2>` +
-                    c.text.map(para).join('') +
-                    `</section>`
-                );
-            })
-            .join('');
 }
 
 /** the markup a legal page may keep: structure and text, never anything that runs or styles */

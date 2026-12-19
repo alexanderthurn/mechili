@@ -1,6 +1,6 @@
 # The Komtur's story — pictures
 
-One picture per chapter of `src/lore/komturStory.ts`, named after the chapter's `image`
-(`01-christening.webp` … `13-oaks.webp`; jpg/png work too). 16:9, about 1600×900, WebP.
-A chapter without its picture is shown without one. Pictures load only when a player opens
-About → The Komtur and scrolls to them.
+One picture per comic page of `src/lore/komturStory.ts`, named after the page's `image`
+(`01-christening.webp` … `11-released.webp`). Square, about 1024 px, WebP q80, cropped to the
+painted area (no paper margin). A chapter without its picture is shown without one. Pictures
+load only when a player opens About → Story: each as its page is shown, the next one just before.

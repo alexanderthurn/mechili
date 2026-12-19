@@ -1,0 +1,89 @@
+/* The website's story page (story.html) — brand colors and fonts as the press kit */
+@font-face {
+    font-family: 'Marcellus';
+    src: url('../../assets/fonts/Marcellus-Regular.ttf') format('truetype');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Exo 2';
+    src: url('../../assets/fonts/Exo2-Variable.ttf') format('truetype');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    --bg: #14110e;
+    --cream: #f0ecd8;
+    --muted: #b9b29c;
+    --brass: #b8924a;
+    --brass-light: #d4b878;
+    --border: #3a3226;
+    /* the comic's boxes and bubbles (src/ui/storyComic.css) */
+    --font-ui: 'Exo 2', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--cream);
+    font: 400 16px/1.6 'Exo 2', system-ui, sans-serif;
+}
+
+a { color: var(--brass-light); text-decoration: none; }
+a:hover { color: var(--cream); }
+
+.st-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 14px 16px;
+    background: linear-gradient(var(--bg) 70%, rgba(20, 17, 14, 0));
+}
+.st-back { font-size: 14px; white-space: nowrap; }
+.st-title {
+    flex: 1;
+    margin: 0;
+    text-align: center;
+    font-family: 'Marcellus', Georgia, serif;
+    font-weight: 400;
+    font-size: clamp(24px, 4vw, 40px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--brass-light);
+}
+.st-music {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--muted);
+    font: 600 14px 'Exo 2', system-ui, sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.st-music:hover { color: var(--cream); border-color: var(--brass); }
+.st-music.on { color: var(--brass-light); border-color: var(--brass); }
+
+.st-main { max-width: 1200px; margin: 0 auto; padding: 0 16px 24px; }
+
+.st-foot {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 22px;
+    padding: 20px 16px 36px;
+    font-size: 14px;
+}
+
+@media (max-width: 560px) {
+    .st-head { gap: 10px; padding: 10px 12px; }
+    .st-back { font-size: 13px; }
+    .st-main { padding: 0 6px 20px; }
+}

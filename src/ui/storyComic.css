@@ -1,0 +1,153 @@
+/* The Komtur's comic (src/ui/storyComic.ts) — shared by the game's About → Story page and
+   the website's story.html: square panels side by side in a grid with black rules between
+   them, boxes and bubbles over the pictures, scaled with their panel (cqw). The font comes
+   from the host page's --font-ui. */
+.cm-root .cm-sheet {
+    display: grid;
+    /* two panels a row at most, one when the room is narrow */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, calc((100% - 10px) / 2))), 1fr));
+    gap: 10px;
+    padding: 10px;
+    background: #0d0906;
+    border: 1px solid #3a2e24;
+    border-radius: 3px;
+}
+.cm-root .cm-panel {
+    position: relative;
+    aspect-ratio: 1;
+    container-type: inline-size;
+    overflow: hidden;
+    border: 3px solid #000;
+    box-shadow: 0 0 0 1px rgba(255, 230, 190, 0.12);
+    user-select: none;
+    -webkit-user-select: none;
+}
+.cm-root .cm-img,
+.cm-root .cm-blank {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+    box-sizing: border-box;
+}
+.cm-root .cm-blank { background: radial-gradient(circle at 50% 42%, #2b1d13, #0b0805 75%); }
+.cm-root .cm-tails {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+.cm-root .cm-tails polygon {
+    fill: #fbf6ea;
+    stroke: #2a1a0e;
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+}
+.cm-root .cm-cap,
+.cm-root .cm-bubble {
+    position: absolute;
+    box-sizing: border-box;
+    font-family: var(--font-ui);
+    font-size: clamp(11px, 3cqw, 21px);
+    line-height: 1.35;
+}
+/* narration: a parchment box with a dark rule, as in a printed comic */
+.cm-root .cm-cap {
+    padding: 0.45em 0.75em;
+    background: rgba(237, 224, 190, 0.95);
+    color: #2a1a0e;
+    font-weight: 600;
+    border: 2px solid #3a2414;
+    border-radius: 2px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+.cm-root .cm-top { top: 2.5%; left: 2.5%; right: 2.5%; }
+.cm-root .cm-bottom { bottom: 2.5%; left: 2.5%; right: 2.5%; }
+.cm-root .cm-top-left { top: 2.5%; left: 2.5%; }
+.cm-root .cm-top-right { top: 2.5%; right: 2.5%; }
+.cm-root .cm-bottom-left { bottom: 2.5%; left: 2.5%; }
+.cm-root .cm-bottom-right { bottom: 2.5%; right: 2.5%; }
+/* speech: a white rounded balloon, its tail drawn under it (cm-tails) */
+.cm-root .cm-bubble {
+    padding: 0.55em 0.9em;
+    background: #fbf6ea;
+    color: #1d130b;
+    font-weight: 700;
+    text-align: center;
+    border: 2px solid #2a1a0e;
+    border-radius: 1.4em;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+/* the ending: words on the dark page */
+.cm-root .cm-cap.cm-text {
+    background: none;
+    border: none;
+    box-shadow: none;
+    text-align: center;
+    color: #f0e8d8;
+}
+.cm-root .cm-cap.cm-text.cm-top {
+    top: 36%;
+    font-size: clamp(16px, 5.4cqw, 38px);
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+.cm-root .cm-cap.cm-text.cm-bottom {
+    font-size: clamp(10px, 2.4cqw, 15px);
+    font-weight: 400;
+    font-style: italic;
+    color: #d4b878;
+}
+/* after the last panel: the way out — back to the game's menu, or on the website to the game */
+.cm-root .cm-outro {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 8%;
+    border: 3px solid #000;
+    background: radial-gradient(circle at 50% 40%, #2b1d13, #0b0805 75%);
+    box-shadow: 0 0 0 1px rgba(255, 230, 190, 0.12);
+    container-type: inline-size;
+}
+.cm-root .cm-outro-logo {
+    width: 70%;
+    height: auto;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.75));
+}
+.cm-root .cm-outro-btns { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: min(80%, 320px); }
+.cm-root .cm-outro-btn {
+    display: block;
+    padding: 0.7em 1.2em;
+    border: 2px solid #b8924a;
+    border-radius: 4px;
+    background: linear-gradient(#5a3e1c, #3a2812);
+    color: #f0e8d8;
+    font-family: var(--font-ui);
+    font-size: clamp(14px, 4.2cqw, 20px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    transition: transform 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.cm-root .cm-outro-btn:hover { transform: translateY(-1px); border-color: #d4b878; color: #fff; }
+.cm-root .cm-outro-btn.alt { background: rgba(0, 0, 0, 0.35); border-color: #3a2e24; font-weight: 600; }
+/* under the comic: where the story comes from */
+.cm-root .cm-source {
+    margin: 10px 4px 0;
+    font-size: 13px;
+    font-style: italic;
+    text-align: center;
+    color: #b8a890;
+}

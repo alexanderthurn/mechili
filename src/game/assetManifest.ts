@@ -1387,6 +1387,7 @@ const RAW = import.meta.glob(
         '../../assets/audio/music_spring_morning_deploy_1.ogg',
         '../../assets/audio/music_spring_rain_battle_1.ogg',
         '../../assets/audio/music_spring_rain_deploy_1.ogg',
+        '../../assets/audio/music_story_1.ogg',
         '../../assets/audio/music_summer_golden_battle_1.ogg',
         '../../assets/audio/music_summer_golden_deploy_1.ogg',
         '../../assets/audio/music_summer_night_battle_1.ogg',
