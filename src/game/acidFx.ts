@@ -92,6 +92,51 @@ const VAPOR_FRAG = /* glsl */ `
     }
 `;
 
+/** an acid stone's trail (AcidFx.syncProjectileTrails): the same fume sprites, one-shot instead of looping */
+const TRAIL_POOL = 512;
+/** puffs a full-size acid ball leaves per second (a grapeshot pebble: by its size) */
+const TRAIL_PER_S = 22;
+/** a trail puff's life (s) */
+const TRAIL_LIFE = 0.6; // as long as the burning stone's flames last (fireFx STONE_TRAIL_FLAME_LIFE × groundFlames life ≈ 0.4–0.8 s)
+/** how far above the stone's path a trail puff starts (m) */
+const TRAIL_LIFT = 1.5;
+/** no fumes out of the bucket: the trail starts this far from where the stone was first drawn */
+const TRAIL_CLEAR = 6;
+
+const TRAIL_VERT = /* glsl */ `
+    attribute float aBorn;
+    attribute float aVariant;
+    attribute float aSpeed;
+    uniform float uTime;
+    varying vec2 vUv;
+    varying float vLife;
+    varying float vVariant;
+    void main() {
+        vUv = uv;
+        vVariant = aVariant;
+        float life = (uTime - aBorn) / ${TRAIL_LIFE.toFixed(2)};
+        vLife = life;
+        if (life < 0.0 || life >= 1.0) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            return;
+        }
+        vec4 origin = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float sx = length(vec3(instanceMatrix[0]));
+        float sy = length(vec3(instanceMatrix[1]));
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        // the ground fumes' motion: drifting up, swaying, growing as they thin out
+        float rise = life * 2.6 * aSpeed;
+        float sway = sin(uTime * 0.65 + aBorn * 6.2832) * life * 0.55;
+        float grow = mix(0.7, 1.5, life);
+        vec3 world = origin.xyz
+            + camRight * (position.x * sx * grow + sway)
+            + camUp * ((position.y - 0.5) * sy * grow)
+            + vec3(0.0, rise + ${TRAIL_LIFT.toFixed(2)}, 0.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+    }
+`;
+
 function acidRim(field: HazardField, x: number, z: number): { rim: boolean; nx: number; nz: number } {
     const s = field.cellSize;
     let nx = 0;
@@ -136,6 +181,15 @@ export class AcidFx {
     private tier: VaporTier = TIER.medium;
     private lastKey = '';
     private atlas: Texture | null = null;
+    /** an acid stone's trail: one-shot fume puffs (syncProjectileTrails) */
+    private readonly trailMesh: InstancedMesh;
+    private readonly trailMaterial: ShaderMaterial;
+    private readonly trailBorn: InstancedBufferAttribute;
+    private readonly trailVariant: InstancedBufferAttribute;
+    private readonly trailSpeed: InstancedBufferAttribute;
+    private trailNext = 0;
+    private trailUsed = 0;
+    private readonly trailFrom = new WeakMap<object, { x: number; y: number; z: number; acc: number }>();
 
     constructor(scene: Scene) {
         const geometry = new PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0);
@@ -175,6 +229,32 @@ export class AcidFx {
         this.mesh.userData.gtaoSkip = true;
         scene.add(this.mesh);
 
+        {
+            const g = new PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0);
+            this.trailBorn = new InstancedBufferAttribute(new Float32Array(TRAIL_POOL).fill(-1e6), 1);
+            this.trailVariant = new InstancedBufferAttribute(new Float32Array(TRAIL_POOL), 1);
+            this.trailSpeed = new InstancedBufferAttribute(new Float32Array(TRAIL_POOL), 1);
+            g.setAttribute('aBorn', this.trailBorn);
+            g.setAttribute('aVariant', this.trailVariant);
+            g.setAttribute('aSpeed', this.trailSpeed);
+            this.trailMaterial = new ShaderMaterial({
+                uniforms: { uTime: this.material.uniforms.uTime!, uAtlas: this.material.uniforms.uAtlas! },
+                transparent: true,
+                depthWrite: false,
+                depthTest: true,
+                fog: false,
+                toneMapped: false,
+                vertexShader: TRAIL_VERT,
+                fragmentShader: VAPOR_FRAG,
+            });
+            this.trailMesh = new InstancedMesh(g, this.trailMaterial, TRAIL_POOL);
+            this.trailMesh.frustumCulled = false;
+            this.trailMesh.count = 0;
+            this.trailMesh.renderOrder = 2;
+            this.trailMesh.userData.gtaoSkip = true;
+            scene.add(this.trailMesh);
+        }
+
         const url = assetUrl('textures/vfx/acid-smell-atlas.png');
         new TextureLoader().load(url, (tex) => {
             tex.wrapS = ClampToEdgeWrapping;
@@ -198,11 +278,61 @@ export class AcidFx {
             this.mesh.count = 0;
             this.lastKey = '';
         }
+        this.trailMesh.visible = this.mesh.visible;
     }
 
     clear(): void {
         this.mesh.count = 0;
         this.lastKey = '';
+        this.trailBorn.array.fill(-1e6);
+        this.trailBorn.needsUpdate = true;
+        this.trailMesh.count = 0;
+        this.trailNext = 0;
+        this.trailUsed = 0;
+    }
+
+    /**
+     * A stone carrying acid (Projectile.element, the catapult's Earth rune) leaves the ground's
+     * fumes behind it in the air: one-shot puffs where it passed, drifting up and thinning out.
+     * Call each frame after update() (its clock). Render-only.
+     */
+    syncProjectileTrails(projectiles: readonly { element?: 'frost' | 'acid' | 'hex'; scale?: number | object; stone?: { landed: boolean }; px: number; py: number; pz: number; x: number; y: number; z: number }[], alpha: number, dt: number): void {
+        if (!this.mesh.visible || dt <= 0) return;
+        let wrote = false;
+        for (const p of projectiles) {
+            if (p.element !== 'acid' || p.stone?.landed) continue;
+            const x = p.px + (p.x - p.px) * alpha;
+            const y = p.py + (p.y - p.py) * alpha;
+            const z = p.pz + (p.z - p.pz) * alpha;
+            let from = this.trailFrom.get(p);
+            if (!from) this.trailFrom.set(p, (from = { x, y, z, acc: 0 }));
+            if (Math.hypot(x - from.x, y - from.y, z - from.z) < TRAIL_CLEAR) continue;
+            const size = typeof p.scale === 'number' ? p.scale : 1;
+            from.acc += TRAIL_PER_S * Math.min(1, size) * dt;
+            while (from.acc >= 1) {
+                from.acc -= 1;
+                const i = this.trailNext;
+                this.trailNext = (i + 1) % TRAIL_POOL;
+                this.trailUsed = Math.max(this.trailUsed, this.trailNext === 0 ? TRAIL_POOL : this.trailNext);
+                const h = Math.random();
+                const s = (1.1 + h * 0.8) * this.tier.sizeScale * Math.max(0.5, size);
+                this.dummy.position.set(x + (Math.random() - 0.5) * 0.6, y, z + (Math.random() - 0.5) * 0.6);
+                this.dummy.scale.set(s, s * 1.6, 1);
+                this.dummy.updateMatrix();
+                this.trailMesh.setMatrixAt(i, this.dummy.matrix);
+                this.trailBorn.setX(i, this.time - Math.random() * dt);
+                this.trailVariant.setX(i, Math.floor(h * 3) % 3);
+                this.trailSpeed.setX(i, 0.7 + 0.6 * Math.random());
+                wrote = true;
+            }
+        }
+        if (wrote) {
+            this.trailMesh.count = this.trailUsed;
+            this.trailMesh.instanceMatrix.needsUpdate = true;
+            this.trailBorn.needsUpdate = true;
+            this.trailVariant.needsUpdate = true;
+            this.trailSpeed.needsUpdate = true;
+        }
     }
 
     /** One dummy puff so WebGL compiles this shader at boot / match start. */
@@ -339,6 +469,9 @@ export class AcidFx {
     }
 
     dispose(): void {
+        this.trailMesh.removeFromParent();
+        this.trailMesh.geometry.dispose();
+        this.trailMaterial.dispose();
         this.mesh.removeFromParent();
         this.mesh.geometry.dispose();
         this.material.dispose();

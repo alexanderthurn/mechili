@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Investida sem fim",
     "description": "O impulso não para mais no máximo: quanto mais ele galopa, mais forte é o próximo golpe."
+  },
+  "grapeshot": {
+    "name": "Metralha",
+    "description": "Lança 20 pedras pequenas em vez de uma grande bola: forte contra tropas, fraca contra muralhas e edifícios."
   }
 }

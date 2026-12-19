@@ -41,6 +41,14 @@ const STONE_FLAME_SIZE = 2.6;
 const STONE_FLAME_MIN = 1.2;
 /** How far behind the rock (× its scale) the flame is anchored. */
 const STONE_FLAME_LAG = 0.5;
+/** new fire (groundFlames): flames a burning stone in its bucket starts per second, their height and life (× a ground flame's) */
+const BUCKET_FLAMES_PER_S = 5;
+const BUCKET_FLAME_H = 1.5;
+const BUCKET_FLAME_LIFE = 0.35;
+/** …and behind a flying one (a full-size ball; a pebble fewer, smaller) */
+const STONE_TRAIL_FLAMES_PER_S = 24;
+const STONE_TRAIL_FLAME_H = 2;
+const STONE_TRAIL_FLAME_LIFE = 0.25;
 
 const ORANGE_EMBER = 0xff6a18;
 const ORANGE_CORE = 0xffd040;
@@ -289,7 +297,18 @@ export class FireFx {
      * leaves on the ground believable). Cleared when the projectile hits or
      * expires (TTL ≈ 3s).
      */
-    syncProjectileTips(projectiles: readonly Projectile[], alpha: number): void {
+    /** flashClock at the last syncProjectileTips (paces the stones' new flames) */
+    private tipSyncAt = 0;
+    private readonly stoneSeeds = new WeakMap<Projectile, number>();
+    /** a flying stone's own steady flicker phase (render-only) */
+    private stoneSeed(p: Projectile): number {
+        let s = this.stoneSeeds.get(p);
+        if (s === undefined) this.stoneSeeds.set(p, (s = Math.random()));
+        return s;
+    }
+
+    /** `loaded`: the first `loadedCount` are burning stones still in their buckets (BattleSim.loadedFireSpots) */
+    syncProjectileTips(projectiles: readonly Projectile[], alpha: number, loaded: readonly { x: number; y: number; z: number }[] = [], loadedCount = 0): void {
         this.tipScratch.length = 0;
         if (!usesTongues(this.quality)) {
             this.flames.setProjectileTips(this.tipScratch);
@@ -310,8 +329,34 @@ export class FireFx {
             const scale = f.scale * Math.max(0.05, k);
             this.tipScratch.push(f.d ? { x: f.x, y: f.y, z: f.z, scale, dx: f.d.x, dy: f.d.y, dz: f.d.z } : { x: f.x, y: f.y, z: f.z, scale });
         }
+        // the new fire (high / ultra: the ground's flames) for stones: short flames that lick up and
+        // go out, a few at a time in the bucket, a trail of them left behind a flying stone.
+        // Below that, the old tongue on the tip.
+        const dt = Math.max(0, now - this.tipSyncAt);
+        this.tipSyncAt = now;
+        const newFire = this.groundFlames.active;
+        // a loaded stone burns in its bucket
+        for (let i = 0; i < loadedCount; i++) {
+            const l = loaded[i]!;
+            if (newFire) {
+                if (Math.random() < BUCKET_FLAMES_PER_S * dt) this.groundFlames.airborne(l.x + (Math.random() - 0.5) * 0.6, l.y - 0.3, l.z + (Math.random() - 0.5) * 0.6, BUCKET_FLAME_H, BUCKET_FLAME_LIFE);
+            } else this.tipScratch.push({ x: l.x, y: l.y, z: l.z, scale: STONE_FLAME_MIN * 1.3, lean: 0, seed: (i * 0.618) % 1 });
+        }
         for (const p of projectiles) {
             if (!p.lit) continue;
+            if (newFire && p.style === 'stone' && p.scaleEnd == null && !p.stone?.landed) {
+                const size = typeof p.scale === 'number' ? p.scale : 1;
+                // more flames for a big ball than a grapeshot pebble (twenty of those fly at once)
+                if (Math.random() < STONE_TRAIL_FLAMES_PER_S * Math.min(1, size) * dt) {
+                    const x = p.px + (p.x - p.px) * alpha;
+                    const y = p.py + (p.y - p.py) * alpha;
+                    const z = p.pz + (p.z - p.pz) * alpha;
+                    const h = Math.hypot(p.vx, p.vz) || 1;
+                    // a lick that trails off backwards (the way it came), as it is left behind
+                    this.groundFlames.airborne(x, y - 0.3 * size, z, STONE_TRAIL_FLAME_H * Math.max(0.45, size), STONE_TRAIL_FLAME_LIFE, (-p.vx / h) * 0.5, (-p.vz / h) * 0.5);
+                }
+                continue;
+            }
             const bolt = p.style === 'arrow' || p.style === 'largeArrow';
             // a landed stone has spent its fire on the ground, and the
             // hammerer's swelling blast disc (scaleEnd) is flame already
@@ -344,10 +389,12 @@ export class FireFx {
                     : p.style === 'largeArrow'
                       ? 2
                       : 1,
-                // −velocity → tip lean mixes this with world-up (~45° back)
+                // −velocity → tip lean mixes this with world-up (~45° back), stones too: straight
+                // back it hid in the stone's own trail
                 dx: -vx,
                 dy: -vy,
                 dz: -vz,
+                ...(stone ? { seed: this.stoneSeed(p) } : {}),
             });
         }
         this.flames.setProjectileTips(this.tipScratch);

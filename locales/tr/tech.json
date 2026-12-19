@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Sonsuz hücum",
     "description": "İvme artık dolunca durmuyor: ne kadar uzun dörtnala giderse sonraki darbesi o kadar sert olur."
+  },
+  "grapeshot": {
+    "name": "Saçma",
+    "description": "Tek büyük gülle yerine 20 küçük taş fırlatır: birliklere karşı güçlü, surlara ve binalara karşı zayıf."
   }
 }

@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Serbuan tanpa henti",
     "description": "Momentum tidak lagi berhenti apabila penuh: semakin lama ia menderap, semakin kuat pukulan seterusnya."
+  },
+  "grapeshot": {
+    "name": "Peluru Serak",
+    "description": "Melontar 20 batu kecil dan bukan satu bola besar: kuat menentang tentera, lemah menentang tembok dan bangunan."
   }
 }

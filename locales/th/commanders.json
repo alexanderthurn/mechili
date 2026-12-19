@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "ได้ชาร์จอุกกาบาต 2 ในรอบ 2",
-    "unitsLabel": "3× ก็อบลิน · 1× ปืนครก"
+    "unitsLabel": "3× ก็อบลิน · 1× เครื่องยิงหิน"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× คนแคระ · 1× ปืนครก"
+    "unitsLabel": "3× คนแคระ · 1× เครื่องยิงหิน"
   },
   "cursed": {
     "title": "Cursed Christine",

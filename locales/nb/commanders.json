@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Får 2 meteorladninger i runde 2.",
-    "unitsLabel": "3× Nisser · 1× Morterer"
+    "unitsLabel": "3× Nisser · 1× Katapult"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Dverger · 1× Morterer"
+    "unitsLabel": "3× Dverger · 1× Katapult"
   },
   "cursed": {
     "title": "Cursed Christine",

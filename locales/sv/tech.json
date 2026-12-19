@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Ändlös stormning",
     "description": "Farten stannar inte längre vid full: ju längre den galopperar, desto hårdare blir nästa hugg."
+  },
+  "grapeshot": {
+    "name": "Kartesch",
+    "description": "Kastar 20 små stenar i stället för ett stort klot: stark mot trupper, svag mot murar och byggnader."
   }
 }

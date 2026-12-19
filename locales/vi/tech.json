@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Xung phong bất tận",
     "description": "Đà lao không còn dừng lại khi đầy: phi càng lâu, đòn tiếp theo càng mạnh."
+  },
+  "grapeshot": {
+    "name": "Đạn chùm",
+    "description": "Ném 20 viên đá nhỏ thay vì một khối cầu lớn: mạnh trước quân lính, yếu trước tường thành và công trình."
   }
 }

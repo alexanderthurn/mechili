@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Eindeloze charge",
     "description": "Vaart stopt niet meer bij vol: hoe langer hij galoppeert, hoe harder zijn volgende slag."
+  },
+  "grapeshot": {
+    "name": "Schroot",
+    "description": "Werpt 20 kleine stenen in plaats van één grote bol: sterk tegen troepen, zwak tegen muren en gebouwen."
   }
 }

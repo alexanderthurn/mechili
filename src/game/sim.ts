@@ -1,7 +1,7 @@
 import { conformToGround } from './groundConform';
 import { WALL_THICK, wallGrown } from './wallDrape';
 import { buildBridge, buildLadder, carriedLadderSize, poseLadder, showCarriedLadder } from './crossingMesh';
-import type { Group } from 'three';
+import { Vector3, type Group } from 'three';
 import {
     ACID_DPS_PERCENT,
     applyBurnStatus,
@@ -81,8 +81,8 @@ import type { TypeRegistry } from './content/typeRegistry';
 import { computeCrowWingRate, crowWingDeathSplay, setCrowWingDeathSplay, setCrowWingRateOnProxy, setCrowWingRestOnProxy } from './crowWingFlap';
 import { MAX_GAIT_RATIO } from './gait';
 import { hasUnitDeathAnim, playUnitDeathAnim, playUnitFireAnim, unitDeathFallLocal } from './unitAnimated';
-import { attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHalfWidth, getUnitVisualHeight, groundConformOf, instancedSkinOf, usesWingFlapModel } from './unitModels';
-import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, iceInstancedSkin, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinTurret, skinWalkRate } from './instancedSkin';
+import { altLoadTechOf, attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHalfWidth, getUnitVisualHeight, groundConformOf, instancedSkinOf, usesWingFlapModel } from './unitModels';
+import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, iceInstancedSkin, instancedSkinAttackWorld, setInstancedSkinEmber, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinAlt, setInstancedSkinTurret, skinWalkRate } from './instancedSkin';
 import {
     beginDeathClip,
     beginDeathFall,
@@ -213,6 +213,12 @@ function flyerStomp(age: number): { drop: number; squash: number } {
 const TAU = Math.PI * 2;
 /** Within this of the seek yaw, `pivot` units may start walking. */
 const TURN_ALIGN_RAD = 0.4;
+/** turnMove 'drive': how closely a cart must face its way before it rolls (≈ 3°) */
+const DRIVE_ALIGN_RAD = 0.05;
+/** loadedFireSpots: how long after the throw the next stone lies in the bucket (the catapult's fire clip) */
+const LOADED_RELOAD_S = 0.8;
+/** …and how far off its way a rolling cart may get before it stops to turn again (≈ 14°) */
+const DRIVE_KEEP_RAD = 0.25;
 /** Fallback when a mobile type forgot {@link UnitType.turnRate}. */
 const DEFAULT_TURN_RATE = 8;
 
@@ -237,6 +243,12 @@ function faceToward(a: Actor, desiredYaw: number, dt: number): void {
     }
     // Sim-step consumers (muzzle, convert ray) read mesh yaw before syncMeshes lerps.
     a.mesh.rotation.y = a.facing;
+}
+
+/** {@link UnitType.charge}: a charger hits with its momentum — standMult at a stand, full at a gallop (more with Endless Charge) */
+export function chargeMult(a: Actor): number {
+    const ch = a.unit.type.charge;
+    return ch ? ch.standMult + (1 - ch.standMult) * (a.chargeMomentum ?? 0) : 1;
 }
 
 function facingAligned(a: Actor, desiredYaw: number, tol = TURN_ALIGN_RAD): boolean {
@@ -1613,8 +1625,9 @@ export class BattleSim {
         knockDir?: { x: number; z: number },
         channel: DamageChannel = 'shielded',
     ): void {
-        // siege weapons: × their damage against buildings and walls (UnitType.buildingDamageMult)
-        if (target.unit.type.structure && source.type.buildingDamageMult) amount *= source.type.buildingDamageMult;
+        // siege weapons: × their damage against buildings and walls (UnitType.buildingDamageMult,
+        // talents may change it — the catapult's grapeshot)
+        if (target.unit.type.structure) amount *= this.resolved.get(source)?.buildingDamageMult ?? source.type.buildingDamageMult ?? 1;
         // Shield soaks the whole hit and breaks — no HP spills over, so the
         // shield always eats exactly one more attack than its pool covers.
         // Hex shuts off talent shields (Aegis); item runes (Bulwark) still soak.
@@ -1776,12 +1789,9 @@ export class BattleSim {
         statsDamage: number,
         attackMult: number,
     ): number {
-        const ch = attacker.unit.type.charge;
-        // a charger hits with its momentum: standMult at a stand, full at a gallop
-        const momentum = ch ? ch.standMult + (1 - ch.standMult) * (attacker.chargeMomentum ?? 0) : 1;
         return (
             statsDamage *
-            momentum *
+            chargeMult(attacker) *
             this.levelMult(attacker.unit) *
             this.debuff(attacker, attackMult) *
             this.levelScaleMult(attacker, 'damage') *
@@ -1899,6 +1909,11 @@ export class BattleSim {
      * Checked at impact from seat research — not stripped if the shooter is hexed.
      */
     private empProfileOf(source: Unit): { duration: number; speedMult: number } | undefined {
+        // runes (UnitType.breath): the catapult's Wind rune hexes, instead of the talent
+        if (source.type.breath) {
+            const h = this.breathOf(source)?.hex;
+            return h ? { duration: h.duration, speedMult: h.speedMult ?? 0.6 } : undefined;
+        }
         let best: { duration: number; speedMult: number } | undefined;
         for (const tech of techsForUnit(source.type, this.config.types, this.config.loadoutOf(source.seat))) {
             if (!tech.emp || !this.config.hasTech(source.seat, source.type.id, tech.id)) continue;
@@ -1946,9 +1961,9 @@ export class BattleSim {
      * Ground frost from a hit (Frost Bolt, Frost Arrows): the same frost layer as Frost Spill —
      * walking in it freezes no one, water under it freezes over. A ward dome keeps it out.
      */
-    private frostGroundAt(x: number, z: number, radius: number, seconds: number): void {
+    private frostGroundAt(x: number, z: number, radius: number, seconds: number, splash?: { x: number; z: number }): void {
         const shields = livingShieldDisks(this.actors.map((b) => b.unit));
-        this.hazards.stampFrost(x, z, radius, this.elapsed, seconds, shields);
+        this.hazards.stampFrost(x, z, radius, this.elapsed, seconds, shields, splash);
         this.frostStamped = true;
         this.events.push({ kind: 'groundFrost', x, y: simGroundHeightAt(x, z), z, radius });
     }
@@ -2053,9 +2068,14 @@ export class BattleSim {
         z: number,
         radius: number,
         profile: FireProfile | undefined,
-        opts?: { shotDir?: { x: number; z: number } },
+        opts?: { shotDir?: { x: number; z: number }; splash?: boolean; groundScale?: number },
     ): void {
         if (!profile) return;
+        // × its ground fire's radius (ResolvedStats.groundSizeMult: grapeshot's pebbles leave less each)
+        const gs = opts?.groundScale ?? 1;
+        if (gs !== 1 && profile.ground) profile = { ...profile, ground: { ...profile.ground, radius: profile.ground.radius * gs } };
+        // UnitType.groundSplash: its ground fire splashes on along the shot, like pitch
+        const splashDir = opts?.splash && opts.shotDir && hypot(opts.shotDir.x, opts.shotDir.z) > 1e-6 ? opts.shotDir : undefined;
         if (profile.oil) {
             const shields = livingShieldDisks(this.actors.map((a) => a.unit));
             const expires = this.config.oilExpiresRound ?? 9999;
@@ -2093,6 +2113,8 @@ export class BattleSim {
                 g.duration,
                 g.intensity,
                 shields,
+                undefined,
+                splashDir,
             );
             const y = simGroundHeightAt(x, z);
             this.events.push({
@@ -2132,6 +2154,41 @@ export class BattleSim {
      */
     private breathOf(source: Unit): NonNullable<UnitType['breath']>[string] | null {
         return breathOf(source.type, source.items);
+    }
+
+    /**
+     * Render-only: where a loaded stone burns in its bucket this frame (a catapult with a fire
+     * talent) — the live AttackNode of its GPU-skinned arm. The stone is in the bucket but
+     * between the throw (its windup, meleeHitDelay) and the reload, ≈ 0.8 s later (the fire
+     * clip lays the next one in then). Reads state, writes none.
+     */
+    loadedFireSpots(out: Vector3[]): number {
+        let n = 0;
+        for (const a of this.actors) {
+            const t = a.unit.type;
+            if (!a.alive || t.projectileStyle !== 'stone' || !t.meleeHitDelay || !a.mesh.userData.instancedSkin) continue;
+            const since = this.statsOf(a).attackInterval - a.cooldown;
+            if (a.cooldown > 0 && since >= t.meleeHitDelay && since < t.meleeHitDelay + LOADED_RELOAD_S) continue;
+            const fire = this.fireProfileOf(a.unit);
+            if (!fire?.burn && !fire?.ground) continue;
+            const skin = instancedSkinOf(t.modelId ?? t.id);
+            if (!skin) continue;
+            const v = out[n] ?? (out[n] = new Vector3());
+            if (instancedSkinAttackWorld(a.mesh, skin, v)) n++;
+        }
+        return n;
+    }
+
+    /** render: what the stone a shooter throws carries — fire, frost, acid (runes or talents) or nothing */
+    loadElementOf(source: Unit): 'fire' | 'frost' | 'acid' | 'hex' | null {
+        if (source.type.breath) {
+            const b = this.breathOf(source);
+            if (b?.frost) return 'frost';
+            if (b?.acid) return 'acid';
+            if (b?.hex) return 'hex';
+        } else if (this.frostProfileOf(source)) return 'frost';
+        const fire = this.fireProfileOf(source);
+        return fire?.burn || fire?.ground ? 'fire' : null;
     }
 
     private fireProfileOf(source: Unit): FireProfile | undefined {
@@ -2362,6 +2419,8 @@ export class BattleSim {
             const next = this.closestEnemy(a);
             if (next && inReach(next)) target = next;
         }
+        // a throw already let go (the catapult's arm is up) goes anyway: at where the focus fell
+        if (!target && a.unit.type.shotCommits && focus && a.unit.type.projectileSpeed) target = focus;
         if (!target) return; // whiff — nothing in reach any more
 
         const speed = a.unit.type.projectileSpeed;
@@ -3462,6 +3521,37 @@ export class BattleSim {
                 flying: a.altitude > 0,
                 unitTypeId: a.unit.type.id,
             });
+        }
+    }
+
+    /**
+     * A shot's acid by its runes (UnitType.breath: the catapult's Earth rune — the dragon's breath
+     * corrodes in stepFlames): corrodes what it hits, like the breath (the horde is spared).
+     */
+    private applyBreathAcid(source: Unit, hit: Actor): void {
+        if (!source.type.breath || source.type.flame) return;
+        const acid = this.breathOf(source)?.acid;
+        if (!acid || actorTeam(hit) === 'horde') return;
+        hit.corrodedUntil = Math.max(hit.corrodedUntil, this.elapsed + acid.corrodeSeconds);
+    }
+
+    /**
+     * Where a shot carrying frost or acid by its runes comes down (UnitType.breath, not a
+     * flamethrower's: its stream lays them in stepFlames): frost or an acid pool on the ground there,
+     * as the dragon's breath leaves them. (Fire lands through applyFireAt, as every fire does.)
+     */
+    private breathGroundAt(source: Unit, x: number, z: number, shotDir?: { x: number; z: number }): void {
+        if (!source.type.breath || source.type.flame) return;
+        const b = this.breathOf(source);
+        // UnitType.groundSplash: splashed on along the shot, like pitch
+        const splash = source.type.groundSplash && shotDir && hypot(shotDir.x, shotDir.z) > 1e-6 ? shotDir : undefined;
+        // ResolvedStats.groundSizeMult: grapeshot's pebbles leave less each
+        const gs = this.resolved.get(source)?.groundSizeMult ?? 1;
+        if (b?.frost?.ground) this.frostGroundAt(x, z, b.frost.ground.radius * gs, b.frost.ground.seconds, splash);
+        const acidR = (b?.acid?.groundRadius ?? 0) * gs;
+        if (acidR > 0) {
+            const shields = livingShieldDisks(this.actors.map((u) => u.unit));
+            this.hazards.stampAcid(x, z, acidR, this.config.oilExpiresRound ?? 9999, shields, splash);
         }
     }
 
@@ -5347,7 +5437,9 @@ export class BattleSim {
                         // ranged / convert-ray on a rally route: fire while marching (over a clear line)
                         if (a.unit.type.projectileSpeed && this.shotLoft(a, target) > 0) {
                             if (canAttack) a.cooldown -= dt;
-                            if (canAttack && a.cooldown <= 0) {
+                            const aimed = this.aimedAt(a, tdx, tdz);
+                            if (!aimed && a.cooldown < 0) a.cooldown = 0; // loaded, waiting to face it
+                            if (canAttack && a.cooldown <= 0 && aimed) {
                                 a.cooldown += stats.attackInterval;
                                 const damage = this.hitDamage(a, target, stats.damage, d.attackMult);
                                 this.beginRangedFire(a, target, damage, a.unit.type.projectileSpeed);
@@ -5438,7 +5530,9 @@ export class BattleSim {
                 // in range (and outside dead zone): stand and fire
                 if (a.unit.type.projectileSpeed) {
                     if (canAttack) a.cooldown -= dt;
-                    if (canAttack && a.cooldown <= 0) {
+                    const aimed = this.aimedAt(a, tdx, tdz);
+                    if (!aimed && a.cooldown < 0) a.cooldown = 0; // loaded, waiting to face it
+                    if (canAttack && a.cooldown <= 0 && aimed) {
                         a.cooldown += stats.attackInterval;
                         const damage = this.hitDamage(a, target, stats.damage, d.attackMult);
                         this.beginRangedFire(a, target, damage, a.unit.type.projectileSpeed);
@@ -5949,10 +6043,15 @@ export class BattleSim {
             const mode = opts?.locomotion ?? a.unit.type.turnMove ?? 'track';
             faceToward(a, desiredYaw, dt);
             if (mode === 'pivot' && !facingAligned(a, desiredYaw)) return;
+            // a cart: turns on the spot until it faces the way, then only ever rolls straight ahead
+            // (rolling already, it keeps on through small corrections — the crowd's nudges — and
+            // stops to turn only for a real bend)
+            const rolling = hypot(a.mvX, a.mvZ) > 1e-4;
+            if (mode === 'drive' && !facingAligned(a, desiredYaw, rolling ? DRIVE_KEEP_RAD : DRIVE_ALIGN_RAD)) return;
 
             let moveX = steerX;
             let moveZ = steerZ;
-            if (mode === 'cruise') {
+            if (mode === 'cruise' || mode === 'drive') {
                 // detSin/detCos, not Math.*: this is the movement vector, not a
                 // visual offset — it lands in a.x/a.z, which the state hash mixes
                 moveX = -detSin(a.facing);
@@ -6250,9 +6349,67 @@ export class BattleSim {
         }
     }
 
+    /**
+     * The muzzle of a body that sits on the slope (ModelSpec.groundConform, the catapult): its
+     * AttackNode pitched and rolled with the ground under its wheels, as the render poses it
+     * (conformToGround) — so a stone leaves from the bucket as drawn, high up on a tilted cart.
+     * Null for a body that stands level. Sim heights (simGroundHeightAt) and det trig only.
+     */
+    private conformedMuzzle(a: Actor, local: { x: number; y: number; z: number }, modelKey: string): { x: number; y: number; z: number } | null {
+        if (a.altitude > 0 || a.crawlY !== undefined) return null;
+        const spec = groundConformOf(modelKey);
+        const skin = spec ? instancedSkinOf(modelKey) : null;
+        if (!spec || !skin) return null;
+        const sc = a.unit.visualMeshScale();
+        const halfL = (spec.length * sc * (skin.rootPerModel ?? 1)) / 2;
+        const halfW = (spec.width * sc * (skin.rootPerModel ?? 1)) / 2;
+        const c = detCos(a.facing);
+        const s = detSin(a.facing);
+        // rest forward −Z, right +X (as conformToGround)
+        const fx = -s, fz = -c, rx = c, rz = -s;
+        const front = simGroundHeightAt(a.x + fx * halfL, a.z + fz * halfL);
+        const back = simGroundHeightAt(a.x - fx * halfL, a.z - fz * halfL);
+        const right = simGroundHeightAt(a.x + rx * halfW, a.z + rz * halfW);
+        const left = simGroundHeightAt(a.x - rx * halfW, a.z - rz * halfW);
+        const pitch = detAtan2(front - back, 2 * halfL);
+        const roll = detAtan2(right - left, 2 * halfW);
+        const cp = detCos(pitch), sp = detSin(pitch), cr = detCos(roll), sr = detSin(roll);
+        // yaw-first Euler (YXZ): roll about z, then pitch about x, then the facing about y
+        const x0 = local.x * sc, y0 = local.y * sc, z0 = local.z * sc;
+        const x1 = x0 * cr - y0 * sr;
+        const y1 = x0 * sr + y0 * cr;
+        const y2 = y1 * cp - z0 * sp;
+        const z2 = y1 * sp + z0 * cp;
+        return {
+            x: a.x + x1 * c + z2 * s,
+            y: (front + back + right + left) / 4 + GROUND_UNIT_Y + y2,
+            z: a.z - x1 * s + z2 * c,
+        };
+    }
+
+    /** {@link UnitType.fireConeDeg}: faces (dx, dz) closely enough to shoot — always, without a cone */
+    private aimedAt(a: Actor, dx: number, dz: number): boolean {
+        const cone = a.unit.type.fireConeDeg;
+        if (cone === undefined) return true;
+        return facingAligned(a, detAtan2(-dx, -dz), (cone * Math.PI) / 180);
+    }
+
+    /**
+     * {@link UnitType.turnFling}: a shot let go while the shooter turns drifts sideways in the air,
+     * along the way the muzzle swings (its speed: the turn this step × its distance from the centre).
+     */
+    private turnDrift(a: Actor, mx: number, mz: number): { drift?: { x: number; z: number } } {
+        const fling = a.unit.type.turnFling;
+        if (!fling) return {};
+        const w = wrapPi(a.facing - a.prevFacing) / BattleSim.STEP;
+        if (Math.abs(w) < 1e-6) return {};
+        return { drift: { x: w * (mz - a.z) * fling, z: -w * (mx - a.x) * fling } };
+    }
+
     /** spawns a bullet from the shooter's muzzle toward the target's primary hit volume */
     private fire(a: Actor, target: Actor, damage: number, speed: number, shotIndex = 0): void {
         const at = a.unit.type;
+        const shotScale = this.statsOf(a).projectileScale;
         // the arc the line-of-fire check found clear (a blocked path still fires the low one)
         const shot = this.planShot(a, target, speed, shotIndex, this.shotLoft(a, target) || 1, true)!;
         const { mx, mz, muzzleY, vx, vy, vz, gravity, expectedFlight, aimX, aimZ } = shot;
@@ -6270,9 +6427,9 @@ export class BattleSim {
             team: actorTeam(a),
             source: a.unit,
             style: at.projectileStyle ?? 'bolt',
-            scale: at.projectileScale,
+            scale: shotScale,
             ...(typeof at.projectileScaleEnd === 'number' &&
-            typeof at.projectileScale === 'number'
+            typeof shotScale === 'number'
                 ? { scaleEnd: at.projectileScaleEnd, ox: mx, oz: mz, tx: aimX, tz: aimZ }
                 : {}),
             ...(at.projectileTrail ? { trail: at.projectileTrail } : {}),
@@ -6285,6 +6442,11 @@ export class BattleSim {
                 return !!(fire?.burn || fire?.ground);
             })(),
             gravity,
+            ...this.turnDrift(a, mx, mz),
+            ...(() => {
+                const b = at.breath ? this.breathOf(a.unit) : null;
+                return b?.frost ? { element: 'frost' as const } : b?.acid ? { element: 'acid' as const } : b?.hex ? { element: 'hex' as const } : {};
+            })(),
             target: at.homing ? target : undefined,
             ...(target.unit.type.wall ? { aimWall: target } : {}),
             // a real rock (not the hammerer's swelling blast disc) is a body once it lands
@@ -6296,7 +6458,7 @@ export class BattleSim {
                           bounces: 0,
                           blastMult: 1,
                           refSpeed: 1,
-                          radius: STONE_MESH_RADIUS * (typeof at.projectileScale === 'number' ? at.projectileScale : 1),
+                          radius: STONE_MESH_RADIUS * (typeof shotScale === 'number' ? shotScale : 1),
                           spin: 0,
                           hit: new Set<number>(),
                       },
@@ -6608,8 +6770,14 @@ export class BattleSim {
         const tt = target.unit.type;
         // a wall: at the nearest of its stone (aimAt)
         const aimAt = this.aimAt(target, a.x, a.z, true);
-        const targetX = aimAt.x;
-        const targetZ = aimAt.z;
+        let targetX = aimAt.x;
+        let targetZ = aimAt.z;
+        // a shooter with a fire cone throws straight ahead, as far as the target is
+        if (at.fireConeDeg !== undefined) {
+            const far = hypot(targetX - a.x, targetZ - a.z);
+            targetX = a.x - detSin(a.facing) * far;
+            targetZ = a.z - detCos(a.facing) * far;
+        }
         const dirX = targetX - a.x;
         const dirZ = targetZ - a.z;
         const flat = hypot(dirX, dirZ) || 1e-6;
@@ -6621,7 +6789,12 @@ export class BattleSim {
         let mx: number;
         let mz: number;
         let muzzleY: number;
-        if (attackLocal) {
+        const tilted = attackLocal ? this.conformedMuzzle(a, attackLocal, modelKey) : null;
+        if (tilted) {
+            mx = tilted.x;
+            mz = tilted.z;
+            muzzleY = tilted.y;
+        } else if (attackLocal) {
             const muzz = attackNodeWorld(
                 attackLocal,
                 a.x,
@@ -6660,7 +6833,7 @@ export class BattleSim {
             spread &&
             !at.homing &&
             (at.projectileStyle === 'arrow' ||
-                at.aimSpread != null ||
+                this.statsOf(a).aimSpread != null ||
                 volley > 1);
 
         let vx: number;
@@ -6865,7 +7038,7 @@ export class BattleSim {
         const distF = Math.min(1.5, flatDist / range);
         // towers (big sizeR) fan across the facade; dwarves stay tight
         const sizeF = Math.min(2.4, 0.5 + sizeR / 2.8);
-        const aimMul = at.aimSpread ?? 1;
+        const aimMul = this.statsOf(shooter).aimSpread ?? 1;
         const spreadLat = (0.28 + distF * 1.15) * sizeF * aimMul;
         const spreadY = (0.2 + distF * 0.85) * Math.min(2.1, 0.35 + visualH / 5) * aimMul;
 
@@ -6920,6 +7093,10 @@ export class BattleSim {
             } else {
                 // lobbed shots tip over under gravity (arrow mesh follows velocity)
                 if (p.gravity) p.vy -= p.gravity * dt;
+                if (p.drift) {
+                    p.vx += p.drift.x * dt;
+                    p.vz += p.drift.z * dt;
+                }
                 nx = p.x + p.vx * dt;
                 ny = p.y + p.vy * dt;
                 nz = p.z + p.vz * dt;
@@ -7118,6 +7295,7 @@ export class BattleSim {
                     this.applyCorrodeOnHit(p.source, hit);
                     this.applyEmp(p.source, hit);
                     this.applyFrostOnHit(p.source, hit);
+                    this.applyBreathAcid(p.source, hit);
                 }
                 continue; // bullet consumed
             }
@@ -7530,7 +7708,9 @@ export class BattleSim {
             this.applyCorrodeOnHit(p.source, a);
             this.applyEmp(p.source, a);
             this.applyFrostOnHit(p.source, a, false);
+            this.applyBreathAcid(p.source, a);
         }
+        this.breathGroundAt(p.source, x, z, shotDir);
         const blastStrength =
             p.source.type.projectileStyle === 'stone'
                 ? 0.55
@@ -7542,7 +7722,7 @@ export class BattleSim {
         const crater = p.source.type.impactCrater;
         if (crater) this.digImpactCrater(x, z, radius * crater.radius, crater.depth, 0, IMPACT_CRATER_FLOOR);
         // burn + ground fire (friendly fire) — after kinetic hits
-        this.applyFireAt(x, z, radius, this.fireProfileOf(p.source), { shotDir });
+        this.applyFireAt(x, z, radius, this.fireProfileOf(p.source), { shotDir, splash: !!p.source.type.groundSplash, groundScale: this.resolved.get(p.source)?.groundSizeMult ?? 1 });
     }
 
     /** mass-based push-out: heavy units shove light ones aside, structures never move */
@@ -8971,6 +9151,13 @@ export class BattleSim {
             if (a.unit.type.vehicle || a.unit.type.flame) {
                 const turret = lerpAngle(a.prevTurretYaw, a.turretYaw, alpha);
                 setInstancedSkinTurret(a.mesh, deltaAngle(a.mesh.rotation.y, turret));
+            }
+            // the load it carries (the catapult: one ball, or grapeshot once that talent is owned)
+            const altTech = altLoadTechOf(a.unit.type.modelId ?? a.unit.type.id);
+            if (altTech) {
+                setInstancedSkinAlt(a.mesh, this.config.hasTech(a.unit.seat, a.unit.type.id, altTech));
+                // …tinted in the bucket like the stone it will throw (burning, frost, acid)
+                setInstancedSkinEmber(a.mesh, this.loadElementOf(a.unit));
             }
             // Free-flight also varies altitude every step — stash lerped Y so
             // animateActor / instance sync share the same smooth height.

@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "无尽冲锋",
     "description": "冲势不再在满值时停止：奔驰越久，下一击越重。"
+  },
+  "grapeshot": {
+    "name": "散弹",
+    "description": "投出20颗小石头而非一颗大石球：克制部队，但对城墙和建筑较弱。"
   }
 }

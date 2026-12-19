@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Fürst Hitzkopf",
     "description": "Erhält in Runde 2 zwei Meteor-Aufladungen.",
-    "unitsLabel": "3× Goblins · 1× Mörser"
+    "unitsLabel": "3× Goblins · 1× Katapult"
   },
   "speed": {
     "title": "Schnelle Witwe",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Geldkönigin",
-    "unitsLabel": "3× Zwerge · 1× Mörser"
+    "unitsLabel": "3× Zwerge · 1× Katapult"
   },
   "cursed": {
     "title": "Verfluchte Christine",

@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Endeløst stormløb",
     "description": "Farten stopper ikke længere ved fuld: jo længere den galoperer, desto hårdere bliver dens næste slag."
+  },
+  "grapeshot": {
+    "name": "Kardæsk",
+    "description": "Kaster 20 små sten i stedet for én stor kugle: stærk mod tropper, svag mod mure og bygninger."
   }
 }

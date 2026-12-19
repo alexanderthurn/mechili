@@ -22,7 +22,8 @@ import { carriedLadderSize, showCarriedLadder } from './crossingMesh';
 import type { CameraRig } from '../engine/cameraRig';
 import { THEME } from '../theme';
 import type { Action, UnitTurn } from './actions';
-import { getUnitVisualHeight } from './unitModels';
+import { altLoadTechOf, getUnitVisualHeight } from './unitModels';
+import { setInstancedSkinAlt, setInstancedSkinEmber } from './instancedSkin';
 import { inMoat, moatRects, moatSite, type MoatSite } from './moat';
 import { inWater } from './water';
 import { CELL, cellKey, groundHeightAt, worldHeightAt, type BattleMap, type Cell } from './map';
@@ -2486,6 +2487,9 @@ export class PlacementController {
         }
     }
 
+    /** what this pack's load carries — fire, frost, acid (its runes / talents: the catapult's stone is tinted for it in its bucket; set by the game) */
+    loadElement: (unit: Unit) => 'fire' | 'frost' | 'acid' | 'hex' | null = () => null;
+
     /** whether this pack has a ladder to carry (rune or talent; set by the game) */
     carriesLadder: (unit: Unit) => boolean = () => false;
 
@@ -2493,6 +2497,16 @@ export class PlacementController {
         for (const unit of this.units) {
             unit.tickFlight(dtSeconds);
             unit.update(timeSeconds);
+            // the load it carries (the catapult: one ball, or grapeshot once that talent is owned)
+            const altTech = altLoadTechOf(unit.type.modelId ?? unit.type.id);
+            if (altTech) {
+                const alt = this.hasTech?.(unit.seat, unit.type.id, altTech) ?? false;
+                const ember = this.loadElement(unit);
+                for (const m of unit.members) {
+                    setInstancedSkinAlt(m.mesh, alt);
+                    setInstancedSkinEmber(m.mesh, ember);
+                }
+            }
             // in battle the sim shows it (showLadders)
             if (unit.inDeployment && unit.team === 'player') {
                 showCarriedLadder(unit.view, this.carriesLadder(unit) ? (unit.members[0]?.mesh ?? null) : null, carriedLadderSize(unit.type.collisionRadius));

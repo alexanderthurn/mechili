@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Mendapat 2 cas Meteor dalam pusingan 2.",
-    "unitsLabel": "3× Goblin · 1× Mortar"
+    "unitsLabel": "3× Goblin · 1× Katapel"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Orang kerdil · 1× Mortar"
+    "unitsLabel": "3× Orang kerdil · 1× Katapel"
   },
   "cursed": {
     "title": "Cursed Christine",

@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Charge sans fin",
     "description": "L’élan ne s’arrête plus au maximum : plus il galope longtemps, plus son prochain coup est puissant."
+  },
+  "grapeshot": {
+    "name": "Mitraille",
+    "description": "Lance 20 petites pierres au lieu d'un gros boulet : fort contre les troupes, faible contre les murs et les bâtiments."
   }
 }

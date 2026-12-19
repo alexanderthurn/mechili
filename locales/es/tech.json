@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Carga sin fin",
     "description": "El impulso ya no se detiene al máximo: cuanto más galopa, más fuerte es su siguiente golpe."
+  },
+  "grapeshot": {
+    "name": "Metralla",
+    "description": "Lanza 20 piedras pequeñas en lugar de una gran bola: fuerte contra tropas, débil contra muros y edificios."
   }
 }

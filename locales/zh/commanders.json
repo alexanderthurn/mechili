@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "第 2 回合获得 2 次陨石充能。",
-    "unitsLabel": "3× 哥布林 · 1× 臼炮"
+    "unitsLabel": "3× 哥布林 · 1× 投石机"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× 矮人 · 1× 臼炮"
+    "unitsLabel": "3× 矮人 · 1× 投石机"
   },
   "cursed": {
     "title": "Cursed Christine",

@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Gets 2 Meteor charges in round 2.",
-    "unitsLabel": "3× Goblins · 1× Mortars"
+    "unitsLabel": "3× Goblins · 1× Catapult"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Dwarves · 1× Mortars"
+    "unitsLabel": "3× Dwarves · 1× Catapult"
   },
   "cursed": {
     "title": "Cursed Christine",

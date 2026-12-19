@@ -1,5 +1,26 @@
-// Mortar — tube siege; static Tripo mesh (cannon toward facing)
+// Catapult (the "mortar" unit) — Tripo low-poly mesh (misc/model-viewer/raw/catapult.glb, 176 segmented parts, came back
+// turned and tilted: the script stands it up on its wheels) rigged by scripts/glb-rig-catapult.mjs:
+// every part on one rigid bone — four wheels, the throwing arm (shaft, bands, bucket), the cart —
+// turned so the axle end faces +X (like the ram), then textures 1024² WebP, Draco. GPU-skinned in the
+// instance pools. At rest the arm lies back, loaded, a stone (own bone) in the bucket; an AttackNode
+// rides the arm at that stone: the ball leaves from there.
 {
-    "file": "models/units/mortar.glb",
-    "yawDeg": 180,
+    "file": "models/units/catapult.glb",
+    "instancedSkin": true,
+    // one ball in the bucket, or a heap of small stones once the seat owns Grapeshot
+    "altLoad": { "tech": "grapeshot", "base": ["Stone"], "alt": ["Shot"] },
+    // sits on the slope: axles at x 0.317 / −0.313, wheels at z ±0.228 (GLB units)
+    "groundConform": { "length": 0.63, "width": 0.456 },
+    // a track under each wheel as it rolls
+    "hoofprints": { "bones": ["Wheel_FL", "Wheel_FR", "Wheel_BL", "Wheel_BR"], "size": 0.07, "strength": 0.3, "track": true },
+    "animation": {
+        // the wheels (r 0.072) roll one turn per loop: stride = 2π r, so they turn with the ground
+        "walk": { "clip": "walk", "stride": 0.455 },
+        "idle": { "clip": "idle" },
+        // the arm whips up from loaded to the crossbar: the throw at 0.45 s; the stone in the bucket
+        // vanishes then and is laid in again while the arm is winched back down
+        "fire": { "clip": "fire", "hitAt": 0.45 },
+        // the wheels buckle, the cart drops, the arm topples back — no turn toward the blow
+        "death": { "clip": "death", "turn": false },
+    },
 }

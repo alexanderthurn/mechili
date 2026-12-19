@@ -93,6 +93,10 @@ function fight(job: ThinkJob, list: readonly ThinkUnit[], terrain: TerrainGrid |
                 attackInterval: u.type.attackInterval,
                 projectileCount: u.type.projectileCount ?? 1,
                 splashRadius: u.type.splashRadius ?? 0,
+                buildingDamageMult: u.type.buildingDamageMult ?? 1,
+                aimSpread: u.type.aimSpread,
+                projectileScale: u.type.projectileScale,
+                groundSizeMult: 1,
             },
         hasTech: (seat, typeId, techId) =>
             !!BASE_TYPES.byId(typeId)?.innateTechs?.includes(techId) || (seat >= 0 && !!job.techs[`${seat}:${typeId}`]?.includes(techId)),

@@ -17,11 +17,11 @@ import type { MatchRules } from './matchRules';
 import type { PlacementController } from './placement';
 import { type SeatDef, type SeatId, seatIdsOf } from './seats';
 import { isSiege, postPrice, postedUnitsRules, rallyRouteBuyMax, type Economy, type GameSettings } from './settings';
-import { actorSeat, actorTeam, type Actor, type BattleSim } from './sim';
+import { actorSeat, actorTeam, chargeMult, type Actor, type BattleSim } from './sim';
 import { TechTree, effectiveTargets, type ResolvedStats } from './tech';
 import { type Loadout, allowedTechIds, techSlotLimit, techsForUnit } from './techCatalog';
 import type { TutorialRuntime } from './tutorialRuntime';
-import { type BattleTeam, type BuildingAbilityId, type Team, type Unit, type UnitType, hasAbility, isMarkable, isTargetMarked, techDescription, techIcon } from './units';
+import { type BattleTeam, type BuildingAbilityId, type Team, type Unit, hasAbility, isMarkable, isTargetMarked, techDescription, techIcon } from './units';
 
 /** deploy-intel capture of Research Center / Command Tower / Stronghold seat state */
 export interface BuildingIntelSnapshot {
@@ -134,10 +134,11 @@ export class SelectionInfoBuilder {
             team,
             owner: this.host.ownerName(team, seat),
             hits: targetsLabel(effectiveTargets(u.type, seat, hasTech, this.host.types)),
-            strengths: strengthsLabel(u.type),
+            strengths: strengthsLabel(rs.buildingDamageMult),
             hp: a.hp,
             maxHp: a.maxHp,
-            damage: rs.damage * lv.statMult * this.host.levelScaleOf(u, 'damage', lv.level, empDisabled),
+            // (a charger's momentum right now: the knight hits harder at a gallop)
+            damage: rs.damage * lv.statMult * this.host.levelScaleOf(u, 'damage', lv.level, empDisabled) * chargeMult(a),
             range: Math.round(rs.range * this.host.levelScaleOf(u, 'range', lv.level, empDisabled)),
             minRange: rs.minRange > 0 ? Math.round(rs.minRange) : undefined,
             speed: Math.round(rs.speed * 10) / 10,
@@ -176,7 +177,7 @@ export class SelectionInfoBuilder {
             name: unitName(u.type.id, u.type.name),
             team: u.team,
             owner: this.host.ownerName(u.team, u.seat),
-            strengths: strengthsLabel(u.type),
+            strengths: strengthsLabel(rs.buildingDamageMult),
             hits: targetsLabel(
                 effectiveTargets(
                     u.type,
@@ -784,11 +785,10 @@ export class SelectionInfoBuilder {
 
 /**
  * The details pane's "Hits" line, after the layers: what the unit is especially strong
- * against, joined (only buildings and walls so far — UnitType.buildingDamageMult).
+ * against, joined (only buildings and walls so far — ResolvedStats.buildingDamageMult, talents included).
  */
-function strengthsLabel(type: UnitType): string {
+function strengthsLabel(walls: number): string {
     const parts: string[] = [];
-    const walls = type.buildingDamageMult ?? 1;
     if (walls !== 1) parts.push(t('hud:vsWalls', { mult: Math.round(walls * 10) / 10, defaultValue: '{{mult}}x vs walls' }));
     return parts.join(', ');
 }

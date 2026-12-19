@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "ラウンド 2 に隕石チャージを 2 回得る。",
-    "unitsLabel": "3× ゴブリン · 1× 臼砲"
+    "unitsLabel": "3× ゴブリン · 1× カタパルト"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× ドワーフ · 1× 臼砲"
+    "unitsLabel": "3× ドワーフ · 1× カタパルト"
   },
   "cursed": {
     "title": "Cursed Christine",

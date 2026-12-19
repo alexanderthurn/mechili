@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "يحصل على شحنتي نيزك في الجولة 2.",
-    "unitsLabel": "3× غوبلن · 1× مدافع هاون"
+    "unitsLabel": "3× غوبلن · 1× منجنيق"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× أقزام · 1× مدافع هاون"
+    "unitsLabel": "3× أقزام · 1× منجنيق"
   },
   "cursed": {
     "title": "Cursed Christine",

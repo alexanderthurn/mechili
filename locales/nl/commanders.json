@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Krijgt 2 Meteor-ladingen in ronde 2.",
-    "unitsLabel": "3× Goblins · 1× Mortieren"
+    "unitsLabel": "3× Goblins · 1× Katapult"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Dwergen · 1× Mortieren"
+    "unitsLabel": "3× Dwergen · 1× Katapult"
   },
   "cursed": {
     "title": "Cursed Christine",

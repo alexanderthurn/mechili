@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Παίρνει 2 φορτίσεις Μετεωρίτη στον γύρο 2.",
-    "unitsLabel": "3× Γκόμπλιν · 1× Όλμοι"
+    "unitsLabel": "3× Γκόμπλιν · 1× Καταπέλτης"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Νάνοι · 1× Όλμοι"
+    "unitsLabel": "3× Νάνοι · 1× Καταπέλτης"
   },
   "cursed": {
     "title": "Cursed Christine",

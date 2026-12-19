@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Otrzymuje 2 ładunki Meteorów w rundzie 2.",
-    "unitsLabel": "3× Gobliny · 1× Moździerze"
+    "unitsLabel": "3× Gobliny · 1× Katapulta"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Krasnoludy · 1× Moździerze"
+    "unitsLabel": "3× Krasnoludy · 1× Katapulta"
   },
   "cursed": {
     "title": "Cursed Christine",

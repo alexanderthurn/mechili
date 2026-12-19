@@ -1,52 +1,74 @@
 {
-    // Fragile long-range mortar pack; volley of unguided splash stones
-    // with a min-range dead zone (no AA).
+    // The catapult (id stays "mortar": saves, scenarios and commanders keep working): one heavy
+    // long-range stone thrower. Its default load is one big ball — strong against walls and
+    // buildings; the Grapeshot talent swaps it for 20 small stones against troops, for good.
+    // Ground only, with a min-range dead zone.
     "id": "mortar",
-    "name": "Mortar",
+    "name": "Catapult",
     "cost": 200,
     "unlockCost": 50,
-    "footprint": { "cols": 5, "rows": 2 }, // same pack pad as dwarves
-    "formation": { "cols": 4, "rows": 1 }, // 4 tubes in a single line
-    "meshScale": 1.2, // half of prior 2.4
+    "footprint": { "cols": 3, "rows": 3 }, // one catapult
+    "formation": { "cols": 1, "rows": 1 },
+    // ≈ 7.8 tall (the procedural mortar probe is ≈ 2.33 tall): 30 % bigger than the ram
+    "meshScale": 3.38,
     "targets": { "ground": true, "air": false },
-    "collisionRadius": 1.5,
-    "height": 2.8, // as drawn: it wades water up to half of it, deeper it drowns
-    "soundSize": "medium",
-    "colliders": [
-        { "y": 0.7, "r": 0.95 },
-        { "y": 1.5, "r": 0.55 },
-    ],
+    "collisionRadius": 3.0,
+    "height": 7.8, // as drawn: it wades water up to half of it, deeper it drowns
+    "soundSize": "large",
+    "colliders": [{ "y": 0.7, "r": 1.1 }],
     "projectileSpeed": 27, // fallback if fixed-angle solve fails
     "projectileStyle": "stone",
-    "projectileScale": 0.5,
+    "projectileScale": 1.008, // the big ball, fits the bucket (Grapeshot: × 0.496 = 0.5, the old mortar stones)
     "projectileBallistic": true,
     "projectileLaunchAngleDeg": 35, // fixed lob; speed scales with range
     // no steeper lobs (55° / 70°) over cover: 35° is its steepest — a wall in the way gets shot instead
     "projectileMaxLoft": 1,
     "projectileBallisticTimeScale": 2, // same arc, 2× hang — movers can dodge
+    // fallback only: the stone leaves from the bucket (the model's AttackNode)
     "projectileLaunchHeightFrac": 0.82,
-    "projectileCount": 5, // barrage per tube
-    "projectileTrail": "cloud",
-    "aimSpread": 6.5, // unguided scatter — higher = worse aim (try 4–10)
-    "splashRadius": 5.5,
+    "projectileCount": 1, // one ball (Grapeshot: 20 stones)
+    "aimSpread": 2, // a ball lands near the mark (Grapeshot: × 3.25 = 6.5, the old mortar scatter)
+    "splashRadius": 4, // (Grapeshot: × 1.375 = 5.5)
     "splashScar": false, // no ground crater stamp per stone
     "sandWeight": 1.05,
     "deathWear": "ash",
     "deathAshScorch": { "radius": 1, "strength": 0.2 },
     "burn": { "takenMult": 3.2 }, // timber siege frame
-    "hp": 260, // fragile — dies if crawlers/ogres close the gap
-    "damage": 12, // per stone; ×5 ≈ 60 / volley / tube
+    "hoofprints": true, // a track under each wheel (models/mortar.jsonc) instead of a body-wide wear trail
+    "hp": 900, // one body instead of four 260-hp tubes
+    "damage": 200, // the ball (Grapeshot: × 0.06 = 12 per stone)
     "range": 92, // longer than ballista — artillery king
     "minRange": 42, // larger dead zone than ballista
-    // a siege weapon: × its damage against buildings and walls
+    // a siege weapon: × its damage against buildings and walls (Grapeshot: × 0.2 = 1)
     "buildingDamageMult": 5,
     "attackInterval": 5.8,
+    // the throw leaves 0.45 s after the attack starts: the fire clip's arm whips up first
+    // (models/mortar.jsonc fire.hitAt) — the stone in the bucket and the flying one stay one
+    "meleeHitDelay": 0.45,
+    "shotCommits": true, // once the arm is up the stone goes, even if its target died meanwhile
+    "turnFling": 0.6, // thrown while turning, the stone drifts sideways in the air
+    "groundSplash": true, // fire / frost / acid splash on along the throw where it bursts, like pitch
     "speed": 2.3,
-    "turnRate": 1.35,
-    "turnMove": "pivot",
+    "turnRate": 0.135, // a heavy cart: it turns slowly
+    "turnMove": "drive", // turns on the spot, then rolls straight ahead only
+    // shoots only when facing its target within 1.5° — and then straight ahead (at 92 that is
+    // at most ≈ 2.4 off, inside the splash)
+    "fireConeDeg": 1.5,
     "proceduralModel": "mortar",
-    // range / fire rate / damage / splash / fire / emp — artillery pivots
-    "talents": ["barrel", "autoloader", "ap", "fireArrows", "empArrows"],
+    // range / fire rate / damage / fire / emp, and the other load
+    // what the stone carries follows its runes, like the dragon's breath: the last socketed Fire
+    // rune burns and lights the ground (the old Fire talent's values), Water freezes and frosts,
+    // Earth corrodes and leaves acid, Wind hexes; no rune: a plain stone
+    "breath": {
+        // (the ground radii: twice the dragon's / the old Fire talent's area for one big ball;
+        // grapeshot's groundSize brings each pebble back to those)
+        "fire": { "fire": { "burn": { "dps": 21, "duration": 8 }, "ground": { "radius": 3.5, "duration": 8, "intensity": 21 } } },
+        "water": { "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 6, "seconds": 6 } } },
+        "earth": { "acid": { "corrodeSeconds": 4, "groundRadius": 3.5 } },
+        // the old Hexing talent's: talents off and 40% slower for 3.5 s, like the storm's bolts
+        "wind": { "hex": { "duration": 3.5, "speedMult": 0.6 } },
+    },
+    "talents": ["barrel", "autoloader", "ap", "grapeshot"],
     "talentSlots": 4,
     "voice": {
         "externalIds": [

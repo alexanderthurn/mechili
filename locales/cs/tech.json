@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Nekonečný útok",
     "description": "Rozběh se už nezastaví na maximu: čím déle cválá, tím silnější je jeho další úder."
+  },
+  "grapeshot": {
+    "name": "Kartáč",
+    "description": "Vrhá 20 malých kamenů místo jedné velké koule: silný proti jednotkám, slabý proti hradbám a budovám."
   }
 }

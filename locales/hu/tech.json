@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Végtelen roham",
     "description": "A lendület már nem áll meg a maximumnál: minél tovább vágtat, annál erősebb a következő csapása."
+  },
+  "grapeshot": {
+    "name": "Kartács",
+    "description": "Egy nagy golyó helyett 20 kis követ hajít: erős a csapatok ellen, gyenge a falak és épületek ellen."
   }
 }

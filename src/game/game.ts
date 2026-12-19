@@ -119,7 +119,7 @@ import { roundCardAlgorithmById } from './roundCardAlgorithms';
 import { skipReward } from './roundGifts';
 import { assignTeamColors, colorForBattleTeam } from './colors';
 import { CHAT_COOLDOWN_MS, CHAT_TEXT_LIMIT, type ChatItem } from './emotes';
-import { HazardField, HAZARD_POUR_DELAY_SEC, livingShieldDisks, OIL_SPILL_DURATION_ROUNDS, OIL_SPILL_RADIUS } from './fire';
+import { HazardField, HAZARD_POUR_DELAY_SEC, livingShieldDisks, OIL_SPILL_DURATION_ROUNDS, OIL_SPILL_RADIUS, resolveFireProfile } from './fire';
 import { OilDripFx } from './oilDripFx';
 import { BlobShadows, type BlobShadowSource } from './blobShadows';
 import { AcidFx } from './acidFx';
@@ -133,11 +133,12 @@ import { HordeMarkers, type HordeMarkerSpot } from './hordeMarkers';
 import { takePrewarmedRenderer } from './gpuWarmup';
 import { audio, playMatchMusic, setUnitTypes as setAudioUnitTypes } from './audio';
 import { saveScreenshot, videoRecorder } from './videoRecorder';
-import { saveReloadCamera, takeReloadCamera } from './reloadCamera';
+import { saveReloadCamera, takeCameraHandOff, takeReloadCamera } from './reloadCamera';
 import { runBenchmark, type BenchmarkKnockout, type BenchmarkOptions } from './perfBenchmark';
 import { CloudFx, type CloudCue } from './cloudFx';
 import { ConversionFx } from './conversionFx';
 import { IceBlocks } from './iceBlocks';
+import { IceTrailFx } from './iceTrailFx';
 import { DragonFx } from './dragonFx';
 import { endBuildingBreakup, setBreakupDust, warmBuildingBreakup } from './buildingBreakup';
 import { endBuildingDamage } from './buildingDamage';
@@ -319,6 +320,7 @@ import {
     type Unit,
     type UnitType,
     breathElement,
+    breathOf,
 } from './units';
 import { DebugOverlay, DebugDumpButton, SendReportButton, CpuSampler } from '../ui/debug';
 import { DebugLog } from './debugLog';
@@ -608,6 +610,8 @@ export class Game {
     private readonly particles: Particles;
     /** ice blocks round frozen units (render-only) */
     private readonly iceBlocks: IceBlocks;
+    /** ice crystals breaking off a frost stone in flight */
+    private readonly iceTrailFx: IceTrailFx;
     /** a heal pulse's ground shimmer and the allies' green flicker (healFx.ts) */
     private readonly healFx: HealFx;
     /** birds startled out of the forest by a battle's first noise */
@@ -1831,6 +1835,8 @@ export class Game {
     /** 0..1 deployment focus shade on the world outside the board (eased) */
     private deployShade = 0;
     /** dev: remember the camera across a reload (see reloadCamera.ts) */
+    /** the burning stones still in their buckets, this frame (BattleSim.loadedFireSpots) */
+    private readonly loadedFireScratch: Vector3[] = [];
     private readonly onPageHide = () => saveReloadCamera(this.rig.getPose());
     private readonly onWindowResize = () => this.resize(this.wrapper.clientWidth, this.wrapper.clientHeight);
     private readonly wrapper: HTMLElement;
@@ -2231,6 +2237,7 @@ export class Game {
         });
         this.conversionFx = new ConversionFx(this.scene);
         this.iceBlocks = new IceBlocks(this.scene);
+        this.iceTrailFx = new IceTrailFx(this.scene);
         // a thawing block bursts into ice splinters and a puff of frost
         this.iceBlocks.onShatter = (x, y, z, r, h) => {
             this.particles.burst(x, y + h * 0.5, z, { count: Math.round(8 + r * 6), color: 0xdff2ff, speed: 3 + r, life: 0.55, up: 2.2, spread: 1 });
@@ -2282,6 +2289,18 @@ export class Game {
         // dev: a reload comes back to the camera it left (the intro flies there)
         const reloadPose = import.meta.env.DEV ? takeReloadCamera() : null;
         if (reloadPose) this.rig.setPose(reloadPose);
+        // the editor's Test battle opens on the camera the editor had
+        const handOff = takeCameraHandOff();
+        // (the editor draws the side being built near: testing the enemy, its board is the real
+        // one turned half round, so the pose turns with it — the same picture)
+        if (handOff && this.editorMode === 'test') {
+            const turn = nearSide ? null : handOff.heading + Math.PI;
+            this.rig.setPose(
+                turn === null
+                    ? handOff
+                    : { ...handOff, x: -handOff.x, z: -handOff.z, heading: turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2 },
+            );
+        }
         if (matchIntro) {
             const play = this.rig.getPose();
             this.introTo = play;
@@ -2434,6 +2453,15 @@ export class Game {
             }
         }
         this.placement.roster = this.seats;
+        this.placement.loadElement = (u) => {
+            // runes (UnitType.breath, as the dragon's): the last socketed element rune
+            if (u.type.breath) {
+                const b = breathOf(u.type, u.items);
+                return b?.frost ? 'frost' : b?.acid ? 'acid' : b?.hex ? 'hex' : b?.fire ? 'fire' : null;
+            }
+            const fire = resolveFireProfile(u.type, u.seat, (seat, typeId, techId) => this.unitHasTech(seat, typeId, techId), this.types, this.loadoutOf(u.seat));
+            return fire?.burn || fire?.ground ? 'fire' : null;
+        };
         this.placement.carriesLadder = (u) => ladderReach(u, (seat, typeId, techId) => this.unitHasTech(seat, typeId, techId), this.types) > 0;
         this.hpBars.roster = this.seats;
         this.conversionFx.roster = this.seats;
@@ -3289,6 +3317,11 @@ export class Game {
             const unit = this.placement.selectedUnit;
             if (!unit || this.phase !== 'build' || unit.team !== 'player') return;
             if (this.tutorial?.blocksBuyTech(techId)) return;
+            // the editor: a click on a talent already bought takes it back off (refunded)
+            if (this.techTree.has(unit.seat, unit.type.id, techId)) {
+                if (this.editorMode === 'author') this.dispatchPlayer({ kind: 'sellTech', team: 'player', typeId: unit.type.id, techId });
+                return; // a match keeps it: an owned tile does nothing
+            }
             this.dispatchPlayer({
                 kind: 'buyTech',
                 team: 'player',
@@ -4123,6 +4156,7 @@ export class Game {
         audio.setTimeScale(1);
         this.conversionFx.dispose();
         this.iceBlocks.dispose();
+        this.iceTrailFx.dispose();
         this.oilDripFx.dispose();
         this.acidFx.dispose();
         this.hordeMarkers.dispose();
@@ -5515,7 +5549,7 @@ export class Game {
         }
         // the sandbox deployment: whatever the game UI changed goes into the draft
         if (this.editorSession && this.round >= 1) this.editorSession.syncFromBoard();
-        if (stamped.kind === 'buyTech' || stamped.kind === 'buy') this.refreshFlightAlts();
+        if (stamped.kind === 'buyTech' || stamped.kind === 'sellTech' || stamped.kind === 'buy') this.refreshFlightAlts();
         // classic 1v1's starter pick (round 0) goes out via a dedicated
         // 'starter' message instead — this gate stays as-is for it. Star
         // mode never buffers locally (see sendStarBuildMessage), so its
@@ -5546,6 +5580,7 @@ export class Game {
             stamped.kind === 'applyItem' ||
             stamped.kind === 'removeItem' ||
             stamped.kind === 'buyTech' ||
+            stamped.kind === 'sellTech' ||
             stamped.kind === 'forgeInsert' ||
             stamped.kind === 'forgeRemove' ||
             stamped.kind === 'recruitLevel' ||
@@ -9603,6 +9638,10 @@ export class Game {
                 attackInterval: type.attackInterval,
                 projectileCount: Math.max(1, Math.floor(type.projectileCount ?? 1)),
                 splashRadius: type.splashRadius ?? 0,
+                buildingDamageMult: type.buildingDamageMult ?? 1,
+                aimSpread: type.aimSpread,
+                projectileScale: type.projectileScale,
+                groundSizeMult: 1,
             };
         }
         const stats = TechTree.statsWithOwned(type, opts.ownedTechs, this.types);
@@ -12178,6 +12217,7 @@ export class Game {
         this.buildingHazardFx.clear();
         this.conversionFx.clear();
         this.iceBlocks.clear();
+        this.iceTrailFx.clear();
         this.oilDripFx.clear();
         this.scenery.clearHammerCrush();
         this.spellChargeMarkers = [];
@@ -13312,7 +13352,8 @@ export class Game {
                 this.dragonFx.update(this.sim.renderElapsed, this.sim.actors);
                 this.fireFx.setBreathTongues(this.dragonFx.getBreathTongueSamples());
                 this.fireFx.splashFlames(this.dragonFx.getLandings());
-                this.fireFx.syncProjectileTips(this.sim.projectiles, this.sim.alpha);
+                const loaded = this.sim.loadedFireSpots(this.loadedFireScratch);
+                this.fireFx.syncProjectileTips(this.sim.projectiles, this.sim.alpha, this.loadedFireScratch, loaded);
                 this.fireFx.update(gameDt, this.sim.hazards, this.sim.elapsed);
                 this.fireFx.updateBurningActors(gameDt, this.sim.actors, this.sim.elapsed);
                 updateFrostSun(this.sun.intensity);
@@ -13367,6 +13408,12 @@ export class Game {
             gameDt,
             this.phase === 'battle' && this.sim ? this.sim.hazards : this.oilField,
         );
+        // an acid stone (the catapult's Earth rune) trails the ground acid's fumes
+        if (this.phase === 'battle' && this.sim) this.acidFx.syncProjectileTrails(this.sim.projectiles, this.sim.alpha, gameDt);
+        // …a hexing one (its Wind rune) crackles with the storm's lightning
+        if (this.phase === 'battle' && this.sim) this.cloudFx.syncHexTrails(this.sim.projectiles, this.sim.alpha, this.sim.renderElapsed);
+        // …a frost one (its Water rune) sheds ice crystals
+        if (this.phase === 'battle' && this.sim) this.iceTrailFx.update(this.sim.projectiles, this.sim.alpha, gameDt);
         // units' own chimneys (the Brazen Bull's pipes) share the Stronghold's smoke pools
         this.forgeFx.updateUnitStacks(gameDt, this.unitStacks(), this.scene);
         this.updateForgeFx(gameDt);

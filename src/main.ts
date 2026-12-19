@@ -13,6 +13,7 @@ import {
     prefetchIntroRosterMmrs,
 } from './ui/introRoster';
 import { Game, type GameReplayOptions, type GameSpectateOptions, type MatchLoadWait } from './game/game';
+import { handOffCamera } from './game/reloadCamera';
 import { audio, LOGO_LINE_COUNT, playMatchMusic, playMenuMusic } from './game/audio';
 import { fetchMatchReplay, replayBuildMismatch, type MatchReplayPayload, type MatchResult, type MatchTelemetry } from './game/telemetry';
 import { ReplayControls } from './ui/replayControls';
@@ -2476,6 +2477,11 @@ function constructGame(
         const links = editorLinks(settings.level);
         game.editorLinks = {
             ...links,
+            // Test battle from the editor: it opens on the editor's camera, not the side's default
+            open: (mode, draft) => {
+                if (mode === 'test' && settings.scenario?.mode === 'author') handOffCamera(game.filmCamera);
+                links.open(mode, draft);
+            },
             testAsReplay: (draft) => {
                 testAsReplayNext = true;
                 links.open('test', draft);

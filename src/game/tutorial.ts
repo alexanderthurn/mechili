@@ -230,7 +230,7 @@ const TUTORIAL_FOOTPRINTS: Readonly<Record<string, { cols: number; rows: number 
     [TUTORIAL_DWARF_ID]: { cols: 5, rows: 2 },
     [TUTORIAL_ARCHER_ID]: { cols: 2, rows: 2 },
     [TUTORIAL_BALLISTA_ID]: { cols: 4, rows: 4 },
-    [TUTORIAL_MORTAR_ID]: { cols: 5, rows: 2 },
+    [TUTORIAL_MORTAR_ID]: { cols: 3, rows: 3 }, // the catapult (was four tubes on 5×2)
     [TUTORIAL_GOBLIN_ID]: { cols: 4, rows: 2 },
     [TUTORIAL_OGRE_ID]: { cols: 2, rows: 2 },
     [TUTORIAL_HAMMERER_ID]: { cols: 2, rows: 2 },

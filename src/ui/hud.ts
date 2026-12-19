@@ -1213,6 +1213,11 @@ export class Hud {
             }
             // locked (unaffordable / not ready) and owned tiles stay hoverable
             // for their info frame, but do nothing on click
+            // (an owned talent still reaches the game: the scenario editor takes it back off)
+            if (button.classList.contains('owned') && button.dataset.tech) {
+                this.onBuyTech?.(button.dataset.tech);
+                return;
+            }
             if (button.classList.contains('locked') || button.classList.contains('owned')) return;
             if (button.dataset.levelall) this.onLevelAll?.();
             else if (button.dataset.sellnew) this.onSellNew?.();

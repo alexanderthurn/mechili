@@ -17,7 +17,7 @@
     "soundSize": "medium",
     "colliders": [{ "y": 2.0, "r": 1.4 }],
     "hp": 630, // 420 × 1.5 (five riders, each tougher)
-    "damage": 72, // 60 × 1.2
+    "damage": 120, // at a full gallop; 24 standing (charge.standMult)
     "range": 3,
     "attackInterval": 1.0,
     "speed": 12, // fastest walker — closes gaps first
@@ -28,9 +28,9 @@
     "trample": { "maxRadius": 0.6, "slowPerVictim": 0.12 },
     "meleeLunge": 6,
     "meleePress": 0.85,
-    // hits with momentum: the full 72 at a gallop (3 s of riding fast builds it), a third
+    // hits with momentum: the full 120 at a gallop (3 s of riding fast builds it), a fifth (24)
     // standing to fight (gone 1 s after it stops); a strike on the move doesn't spend it
-    "charge": { "standMult": 0.333, "buildTime": 3, "decayTime": 1 },
+    "charge": { "standMult": 0.2, "buildTime": 3, "decayTime": 1 },
     "proceduralModel": "dwarf", // stand-in until the GLB loads
     "talents": ["endlessCharge"],
     "talentSlots": 4,

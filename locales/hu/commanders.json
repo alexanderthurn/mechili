@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "2 meteor töltetet kap a 2. körben.",
-    "unitsLabel": "3× Goblin · 1× Mozsárágyú"
+    "unitsLabel": "3× Goblin · 1× Katapult"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Törpe · 1× Mozsárágyú"
+    "unitsLabel": "3× Törpe · 1× Katapult"
   },
   "cursed": {
     "title": "Cursed Christine",

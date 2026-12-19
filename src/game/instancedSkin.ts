@@ -92,6 +92,11 @@ export interface InstancedSkinData {
      * as a bit mask, the bone it turns about, and that bone's joint in bind (geometry) space.
      */
     turret?: { bone: number; mask: number; pivot: Vector3 };
+    /**
+     * Two loads, one shown per instance (ModelSpec.altLoad, the catapult's ball or its grapeshot):
+     * the bones of each as a bit mask; an instance with the alt flag hides `base`, without it `alt`.
+     */
+    alt?: { base: number; alt: number };
     /** hoofprint feet: the sole of each named bone's geometry, in bind space (ModelSpec.hoofprints) */
     feet?: { bone: number; point: Vector3 }[];
     /** normalized root units per GLB (bind) unit — converts a foot's height back to GLB units */
@@ -288,6 +293,8 @@ export function bakeInstancedSkin(
     turretSpec?: { bones: readonly string[] },
     /** ModelSpec.beamBones: live beams start midway between these joints */
     beamBones?: readonly string[],
+    /** ModelSpec.altLoad: two sets of bones, one shown per instance */
+    altSpec?: { base: readonly string[]; alt: readonly string[] },
 ): { geometry: BufferGeometry; material: MeshStandardMaterial; skin: InstancedSkinData } | null {
     let sm: SkinnedMesh | undefined;
     root.traverse((o) => {
@@ -383,6 +390,17 @@ export function bakeInstancedSkin(
             const pivot = new Vector3().setFromMatrixPosition(joint).applyMatrix4(new Matrix4().copy(mesh.bindMatrix).invert());
             out.turret = { bone: ids[0]!, mask: ids.reduce((m, i) => m | (1 << i), 0), pivot };
         }
+    }
+
+    // two loads: each a mask of its bones (≤ 30, like the turret's)
+    if (altSpec) {
+        const mask = (names: readonly string[]) => {
+            const ids = names.map((n) => mesh.skeleton.bones.findIndex((b) => b.name === n));
+            return ids.some((i) => i < 0 || i > 30) ? -1 : ids.reduce((m, i) => m | (1 << i), 0);
+        };
+        const base = mask(altSpec.base), alt = mask(altSpec.alt);
+        if (base < 0 || alt < 0) console.warn('[instancedSkin] altLoad bones not found (or past 30):', altSpec);
+        else out.alt = { base, alt };
     }
 
     // chimneys: `Smoke…` nodes under bones move with them too
@@ -558,12 +576,39 @@ mat4 iskinTurret(mat4 s, float k) {
   return t * to * r * back * inverse(t) * s;
 }
 #endif
+#ifdef ISKIN_ALT
+uniform int uSkinAltBase;
+uniform int uSkinAltAlt;
+attribute float aSkinAlt;
+attribute float aSkinEmber;
+// a load tinted like its flying stone (effects.ts): burning — glowing red, cool ↔ hot on a
+// 0.42 s triangle wave (sampleStoneEmberTint), each instance on its own beat; frost — icy blue;
+// acid — green; hex — flickering cyan. aSkinEmber: 0 none, else 1 fire / 2 frost / 3 acid / 4 hex + its beat (fraction)
+vec3 iskinLoadTint() {
+  int lb = int(skinIndex.x + 0.5);
+  if (aSkinEmber < 0.5 || (((uSkinAltBase | uSkinAltAlt) >> lb) & 1) == 0) return vec3(1.0);
+  float el = floor(aSkinEmber);
+  // hex: the hexed units' electric cyan, flickering hard on / off (unitInstances.ts 'hex')
+  if (el > 3.5) return sin(uSkinTime * 14.0 + fract(aSkinEmber) * 40.0) >= 0.0 ? vec3(0.45, 1.6, 3.0) : vec3(0.2, 0.45, 0.7);
+  if (el > 2.5) return vec3(0.85, 2.3, 0.45);
+  if (el > 1.5) return vec3(1.25, 1.85, 2.6);
+  float ph = fract(uSkinTime / 0.42 + fract(aSkinEmber) * 1.7);
+  float f = ph < 0.5 ? ph * 2.0 : (1.0 - ph) * 2.0;
+  return mix(vec3(2.2, 0.3, 0.08), vec3(3.4, 0.55, 0.12), f);
+}
+#endif
 mat4 iskinMatrix() {
   mat4 s = iskinClip(aSkinA);
   float k = clamp((uSkinTime - aSkinFade) / ${FADE_SECONDS.toFixed(3)}, 0.0, 1.0);
   if (k < 1.0 && aSkinB.x != 0.0) s = s * k + iskinClip(aSkinB) * (1.0 - k);
 #ifdef ISKIN_TURRET
   s = iskinTurret(s, k);
+#endif
+#ifdef ISKIN_ALT
+  // the load this instance does not carry folds to a point (its triangles draw nothing)
+  int lb = int(skinIndex.x + 0.5);
+  int hide = aSkinAlt > 0.5 ? uSkinAltBase : uSkinAltAlt;
+  if (((hide >> lb) & 1) == 1) s = mat4(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
 #endif
   return s;
 }
@@ -581,6 +626,7 @@ function uniformsFor(skin: InstancedSkinData) {
                   uSkinTurretPivot: { value: skin.turret.pivot },
               }
             : {}),
+        ...(skin.alt ? { uSkinAltBase: { value: skin.alt.base }, uSkinAltAlt: { value: skin.alt.alt } } : {}),
     };
 }
 
@@ -591,12 +637,21 @@ function patch(material: Material, skin: InstancedSkinData, normals: boolean): v
     material.onBeforeCompile = (shader, renderer) => {
         prevCompile?.call(material, shader, renderer);
         Object.assign(shader.uniforms, uniforms);
-        shader.vertexShader = (skin.turret ? '#define ISKIN_TURRET\n' : '') + SKIN_DECL + shader.vertexShader;
+        shader.vertexShader = (skin.turret ? '#define ISKIN_TURRET\n' : '') + (skin.alt ? '#define ISKIN_ALT\n' : '') + SKIN_DECL + shader.vertexShader;
         if (normals) {
             // the lit pass needs the matrix for normals, which come before positions
             shader.vertexShader = shader.vertexShader
                 .replace('#include <beginnormal_vertex>', `mat4 iskinM = iskinMatrix();\n#include <beginnormal_vertex>\nobjectNormal = normalize(mat3(iskinM) * objectNormal);`)
                 .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed = (iskinM * vec4(transformed, 1.0)).xyz;`);
+            // a load can glow (setInstancedSkinEmber): its colour, through to the fragment
+            if (skin.alt && shader.fragmentShader.includes('#include <color_fragment>')) {
+                shader.vertexShader = shader.vertexShader
+                    .replace('#include <common>', `#include <common>\nvarying vec3 vLoadTint;`)
+                    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLoadTint = iskinLoadTint();`);
+                shader.fragmentShader = shader.fragmentShader
+                    .replace('#include <common>', `#include <common>\nvarying vec3 vLoadTint;`)
+                    .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= vLoadTint;`);
+            }
         } else {
             shader.vertexShader = shader.vertexShader.replace(
                 '#include <begin_vertex>',
@@ -605,7 +660,7 @@ function patch(material: Material, skin: InstancedSkinData, normals: boolean): v
         }
     };
     material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(this) : '') + `|iskin-v1|${normals ? 'n' : 'd'}${skin.turret ? '|turret' : ''}`;
+        return (prevKey ? prevKey.call(this) : '') + `|iskin-v1|${normals ? 'n' : 'd'}${skin.turret ? '|turret' : ''}${skin.alt ? '|alt2' : ''}`;
     };
     material.needsUpdate = true;
 }
@@ -647,6 +702,10 @@ interface SkinAnimState {
     turret: number;
     /** channelling a beam: the fire pose holds, loops don't take over */
     holding: boolean;
+    /** carries the alternative load (ModelSpec.altLoad; see setInstancedSkinAlt) */
+    alt: boolean;
+    /** its load's tint (setInstancedSkinEmber): 0 none, else element code + its beat */
+    ember: number;
     /** ground units: smoothed speed ratio, and since when it has been near zero */
     speed: number;
     stillSince: number;
@@ -668,6 +727,8 @@ function stateOf(proxy: Object3D): SkinAnimState {
             walking: false,
             turret: 0,
             holding: false,
+            alt: false,
+            ember: 0,
             speed: 0,
             stillSince: -1,
             lastDrive: skinTime.value,
@@ -933,6 +994,24 @@ const A_ATTR = 'aSkinA';
 const B_ATTR = 'aSkinB';
 const FADE_ATTR = 'aSkinFade';
 const TURRET_ATTR = 'aSkinTurret';
+const ALT_ATTR = 'aSkinAlt';
+const EMBER_ATTR = 'aSkinEmber';
+
+/**
+ * Tint this instance's load (ModelSpec.altLoad's bones) like the stone it will throw: glowing red
+ * (fire), icy (frost) or green (acid); null = plain. Render-only.
+ */
+export function setInstancedSkinEmber(proxy: Object3D, element: 'fire' | 'frost' | 'acid' | 'hex' | null): void {
+    if (!proxy.userData.instancedSkin) return;
+    const s = stateOf(proxy);
+    s.ember = element === null ? 0 : (element === 'fire' ? 1 : element === 'frost' ? 2 : element === 'acid' ? 3 : 4) + 0.9 * s.seed;
+}
+
+/** Show the alternative load (ModelSpec.altLoad: the catapult's grapeshot) on this instance. Render-only. */
+export function setInstancedSkinAlt(proxy: Object3D, alt: boolean): void {
+    if (!proxy.userData.instancedSkin) return;
+    stateOf(proxy).alt = alt;
+}
 
 /**
  * Turn a turret (ModelSpec.turret: a vehicle's, the bull's head) by `yaw` rad relative to its
@@ -944,7 +1023,7 @@ export function setInstancedSkinTurret(proxy: Object3D, yaw: number): void {
 }
 
 export function setupInstancedSkinAttributes(mesh: InstancedMesh, capacity: number): void {
-    for (const [name, size] of [[A_ATTR, 4], [B_ATTR, 4], [FADE_ATTR, 1], [TURRET_ATTR, 1]] as const) {
+    for (const [name, size] of [[A_ATTR, 4], [B_ATTR, 4], [FADE_ATTR, 1], [TURRET_ATTR, 1], [ALT_ATTR, 1], [EMBER_ATTR, 1]] as const) {
         const attr = new InstancedBufferAttribute(new Float32Array(capacity * size), size);
         attr.setUsage(DynamicDrawUsage);
         mesh.geometry.setAttribute(name, attr);
@@ -996,6 +1075,24 @@ export function writeInstancedSkin(mesh: InstancedMesh, index: number, proxy: Ob
             changed = true;
         }
     }
+    const altAttr = mesh.geometry.getAttribute(ALT_ATTR) as InstancedBufferAttribute | undefined;
+    if (altAttr) {
+        const lv = altAttr.array as Float32Array;
+        const alt = s.alt ? 1 : 0;
+        if (lv[index] !== alt) {
+            lv[index] = alt;
+            changed = true;
+        }
+    }
+    const emberAttr = mesh.geometry.getAttribute(EMBER_ATTR) as InstancedBufferAttribute | undefined;
+    if (emberAttr) {
+        const ev = emberAttr.array as Float32Array;
+        const ember = Math.fround(s.ember);
+        if (ev[index] !== ember) {
+            ev[index] = ember;
+            changed = true;
+        }
+    }
     for (let k = 0; k < 4; k++) {
         if (av[o + k] !== _a[k] || bv[o + k] !== _b[k]) changed = true;
     }
@@ -1007,7 +1104,7 @@ export function writeInstancedSkin(mesh: InstancedMesh, index: number, proxy: Ob
 }
 
 export function flagInstancedSkinUpload(mesh: InstancedMesh): void {
-    for (const name of [A_ATTR, B_ATTR, FADE_ATTR, TURRET_ATTR]) {
+    for (const name of [A_ATTR, B_ATTR, FADE_ATTR, TURRET_ATTR, ALT_ATTR, EMBER_ATTR]) {
         const attr = mesh.geometry.getAttribute(name);
         if (attr) attr.needsUpdate = true;
     }

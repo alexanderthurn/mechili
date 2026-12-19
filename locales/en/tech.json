@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Endless Charge",
     "description": "Momentum no longer stops at full: the longer it gallops, the harder its next strike."
+  },
+  "grapeshot": {
+    "name": "Grapeshot",
+    "description": "Throws 20 small stones instead of one big ball: strong against troops, weak against walls and buildings."
   }
 }

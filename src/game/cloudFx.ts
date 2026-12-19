@@ -22,6 +22,15 @@ import {
     setSpellOpacity,
 } from './spellMeshes';
 
+/** a hexing stone's trail (syncHexTrails): little storm bolts crackling behind it */
+const ARC_PER_S = 9;
+/** …how long one lasts (s) — the storm bolt's flash, quicker */
+const ARC_LIFE = 0.16;
+/** …at most this many alive at once (grapeshot: 20 stones) */
+const ARC_BUDGET = 40;
+/** …no bolts out of the bucket: they start this far from where the stone was first seen */
+const ARC_CLEAR = 6;
+
 const CLOUD_HEIGHT = 18;
 /** storm flash-cloud altitude */
 const STORM_CLOUD_HEIGHT = 32;
@@ -89,6 +98,8 @@ type Bolt = {
     until: number;
     baseOpacity: number[];
     life: number;
+    /** a hexing stone's little bolt (counts against ARC_BUDGET) */
+    arc?: boolean;
 };
 
 type PendingBolt = {
@@ -114,6 +125,10 @@ export class CloudFx {
     private readonly clouds: ActiveCloud[] = [];
     private readonly bolts: Bolt[] = [];
     private readonly pendingBolts: PendingBolt[] = [];
+    /** a hexing stone's crackle: where it was first seen and its emission carry-over */
+    private readonly arcFrom = new WeakMap<object, { x: number; y: number; z: number; acc: number }>();
+    private arcsAlive = 0;
+    private lastArcSync = -1;
     private readonly loadPromise: Promise<void>;
     private readonly cylGeo = new CylinderGeometry(1, 1, 1, 6, 1, true);
 
@@ -246,6 +261,8 @@ export class CloudFx {
         this.clouds.length = 0;
         for (const b of this.bolts) this.disposeBolt(b);
         this.bolts.length = 0;
+        this.arcsAlive = 0;
+        this.lastArcSync = -1;
         this.pendingBolts.length = 0;
     }
 
@@ -320,6 +337,78 @@ export class CloudFx {
         this.stormTpl = this.poisonTpl = null;
     }
 
+    /**
+     * A stone carrying a hex (Projectile.element, the catapult's Wind rune) crackles with the
+     * storm's lightning: short jagged bolts snapping from it back along its path, sideways out
+     * of it. Call each frame with the sim's render clock. Render-only.
+     */
+    syncHexTrails(
+        projectiles: readonly { element?: string; scale?: number | object; stone?: { landed: boolean }; px: number; py: number; pz: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }[],
+        alpha: number,
+        now: number,
+    ): void {
+        const dt = this.lastArcSync < 0 ? 0 : Math.min(0.1, Math.max(0, now - this.lastArcSync));
+        this.lastArcSync = now;
+        if (dt <= 0) return;
+        for (const p of projectiles) {
+            if (p.element !== 'hex' || p.stone?.landed) continue;
+            const x = p.px + (p.x - p.px) * alpha;
+            const y = p.py + (p.y - p.py) * alpha;
+            const z = p.pz + (p.z - p.pz) * alpha;
+            let from = this.arcFrom.get(p);
+            if (!from) this.arcFrom.set(p, (from = { x, y, z, acc: Math.random() }));
+            if (Math.hypot(x - from.x, y - from.y, z - from.z) < ARC_CLEAR) continue;
+            const size = typeof p.scale === 'number' ? Math.min(1, p.scale) : 1;
+            from.acc += ARC_PER_S * size * dt;
+            const sp = Math.hypot(p.vx, p.vy, p.vz) || 1;
+            while (from.acc >= 1) {
+                from.acc -= 1;
+                if (this.arcsAlive >= ARC_BUDGET) continue;
+                // from the stone back along where it came from, kicked out to a side
+                const len = (2.5 + Math.random() * 3) * (0.5 + 0.5 * size);
+                const side = (Math.random() - 0.5) * len * 0.9;
+                const lift = (Math.random() - 0.3) * len * 0.5;
+                const bx = -p.vx / sp;
+                const by = -p.vy / sp;
+                const bz = -p.vz / sp;
+                this.fireArc(x, y, z, x + bx * len - bz * side, y + by * len + lift, z + bz * len + bx * side, size, now);
+            }
+        }
+    }
+
+    /** one little storm bolt between two points (syncHexTrails) */
+    private fireArc(ax: number, ay: number, az: number, bx: number, by: number, bz: number, size: number, now: number): void {
+        const segs = 4;
+        const jitter = 0.9 * (0.5 + 0.5 * size);
+        const pts: Vector3[] = [];
+        for (let i = 0; i <= segs; i++) {
+            const t = i / segs;
+            const j = i === 0 || i === segs ? 0 : jitter;
+            pts.push(
+                new Vector3(
+                    ax + (bx - ax) * t + (Math.random() - 0.5) * j,
+                    ay + (by - ay) * t + (Math.random() - 0.5) * j,
+                    az + (bz - az) * t + (Math.random() - 0.5) * j,
+                ),
+            );
+        }
+        const root = new Group();
+        const mats: Array<MeshBasicMaterial | LineBasicMaterial> = [];
+        const baseOpacity: number[] = [];
+        const r = 0.5 + 0.5 * size;
+        this.addThickPath(root, mats, baseOpacity, pts, BOLT_GLOW_RADIUS * 0.3 * r, 0x6688ee, 0.45);
+        this.addThickPath(root, mats, baseOpacity, pts, BOLT_RADIUS * 0.22 * r, 0xddeeff, 0.95);
+        // now and then a fork off its middle
+        if (Math.random() < 0.5) {
+            const m = pts[2]!;
+            const fork = [m.clone(), new Vector3(m.x + (Math.random() - 0.5) * 2 * r, m.y + (Math.random() - 0.5) * 1.5 * r, m.z + (Math.random() - 0.5) * 2 * r)];
+            this.addThickPath(root, mats, baseOpacity, fork, BOLT_RADIUS * 0.12 * r, 0xaaccff, 0.7);
+        }
+        this.group.add(root);
+        this.arcsAlive++;
+        this.bolts.push({ root, mats, until: now + ARC_LIFE, baseOpacity, life: ARC_LIFE, arc: true });
+    }
+
     private fireBolt(p: PendingBolt, now: number): void {
         const pts: Vector3[] = [];
         const segs = p.skyFlash ? 4 : 6;
@@ -389,6 +478,7 @@ export class CloudFx {
     }
 
     private disposeBolt(b: Bolt): void {
+        if (b.arc) this.arcsAlive--;
         this.group.remove(b.root);
         // shared cylGeo — do not dispose mesh.geometry; only line geos + mats
         b.root.traverse((o) => {

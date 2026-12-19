@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "2. turda 2 meteor yükü kazanır.",
-    "unitsLabel": "3× Goblin · 1× Havan"
+    "unitsLabel": "3× Goblin · 1× Mancınık"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Cüce · 1× Havan"
+    "unitsLabel": "3× Cüce · 1× Mancınık"
   },
   "cursed": {
     "title": "Cursed Christine",

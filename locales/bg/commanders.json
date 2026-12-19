@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Получава 2 заряда на метеорит във втори рунд.",
-    "unitsLabel": "3× Гоблини · 1× Минохвъргачки"
+    "unitsLabel": "3× Гоблини · 1× Катапулт"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Джуджета · 1× Минохвъргачки"
+    "unitsLabel": "3× Джуджета · 1× Катапулт"
   },
   "cursed": {
     "title": "Cursed Christine",

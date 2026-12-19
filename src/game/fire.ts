@@ -38,6 +38,10 @@ export const OIL_DIRECTED_CROSS = 0.28;
 export const OIL_DIRECTED_TIP = OIL_DIRECTED_CROSS / 4;
 /** Extra length after peak width — tapers to a point quickly. */
 export const OIL_DIRECTED_TAIL_FRAC = 0.22;
+/** a ground stamp splashed along a shot (forEachStampCells): its length per radius of the disc it replaces */
+const SPLASH_LENGTH_PER_RADIUS = 1.5;
+/** …and how wide it already is at the impact, of its full width (the pitch: 0.25) */
+const SPLASH_START_FRAC = 0.7;
 /** percent of MAX HP per second while standing in acid (a global rate, like OIL_SPEED_MULT) */
 export const ACID_DPS_PERCENT = 3;
 
@@ -356,10 +360,10 @@ export class HazardField {
      * Lay ground frost on a disc until `now + duration`. It puts out the fire it falls on
      * (and fire stamped later puts the frost out: {@link setFireCell}). Ward discs stay clear.
      */
-    stampFrost(x: number, z: number, radius: number, now: number, duration: number, blockedBy: readonly ShieldDisk[] = []): void {
+    stampFrost(x: number, z: number, radius: number, now: number, duration: number, blockedBy: readonly ShieldDisk[] = [], splash?: { x: number; z: number }): void {
         if (radius <= 0 || duration <= 0) return;
         const until = now + duration;
-        this.forEachDiscCells(x, z, radius, (wx, wz, cx, cz) => {
+        this.forEachStampCells(x, z, radius, splash, (wx, wz, cx, cz) => {
             if (blockedBy.length > 0 && insideAnyShield(wx, wz, blockedBy)) return;
             const i = this.index(cx, cz);
             if (this.frostUntil[i]! < until) this.frostUntil[i] = until;
@@ -598,6 +602,53 @@ export class HazardField {
     }
 
     /**
+     * The cells a splash covers where a shot comes down going (dirX, dirZ): the pitch splash's
+     * shape ({@link stampOilDirected}) — narrow at the impact, full width further on, a short
+     * tail pinching to a point. `length` sizes it like the oil's radius. No direction: a disc.
+     */
+    forEachSplashCells(
+        impactX: number,
+        impactZ: number,
+        length: number,
+        dirX: number,
+        dirZ: number,
+        fn: (wx: number, wz: number, cx: number, cz: number) => void,
+        /** how wide it already is at the impact, of its full width (the pitch splash: 0.25) */
+        startFrac = OIL_DIRECTED_TIP / OIL_DIRECTED_CROSS,
+    ): void {
+        const slen = hypot(dirX, dirZ);
+        if (slen < 1e-6) {
+            this.forEachDiscCells(impactX, impactZ, length * 0.5, fn);
+            return;
+        }
+        dirX /= slen;
+        dirZ /= slen;
+        const span = length * OIL_DIRECTED_LENGTH_MUL;
+        const mainLen = (OIL_DIRECTED_BACK + OIL_DIRECTED_FWD) * span;
+        this.forEachDirectedSplashCells(
+            impactX - dirX * OIL_DIRECTED_BACK * span,
+            impactZ - dirZ * OIL_DIRECTED_BACK * span,
+            dirX,
+            dirZ,
+            mainLen,
+            mainLen * OIL_DIRECTED_TAIL_FRAC,
+            span * OIL_DIRECTED_CROSS * startFrac,
+            span * OIL_DIRECTED_CROSS,
+            span * OIL_DIRECTED_TIP * 0.35,
+            fn,
+        );
+    }
+
+    /**
+     * A disc, or with `splash` a shot's splash along its direction ({@link forEachSplashCells}):
+     * shorter than the pitch's and already wide where it hits — the bulk of it at the impact.
+     */
+    private forEachStampCells(x: number, z: number, radius: number, splash: { x: number; z: number } | undefined, fn: (wx: number, wz: number, cx: number, cz: number) => void): void {
+        if (splash) this.forEachSplashCells(x, z, radius * SPLASH_LENGTH_PER_RADIUS, splash.x, splash.z, fn, SPLASH_START_FRAC);
+        else this.forEachDiscCells(x, z, radius, fn);
+    }
+
+    /**
      * Stamp a disc of oil. Overlapping cells keep the later expiry
      * (`Math.max`). Order of cell writes is row-major ix, iz — deterministic.
      * Pass battle `now` so oil cannot land under (or stay next to) live flame.
@@ -699,9 +750,11 @@ export class HazardField {
         radius: number,
         expiresRound: number,
         blockedBy: readonly ShieldDisk[] = [],
+        /** a shot's direction: splashed along it (forEachSplashCells) instead of a disc */
+        splash?: { x: number; z: number },
     ): void {
         if (expiresRound <= 0) return;
-        this.forEachDiscCells(x, z, radius, (wx, wz, cx, cz) => {
+        this.forEachStampCells(x, z, radius, splash, (wx, wz, cx, cz) => {
             if (blockedBy.length > 0 && insideAnyShield(wx, wz, blockedBy)) return;
             const i = this.index(cx, cz);
             const prev = this.acidExpires[i]!;
@@ -767,12 +820,14 @@ export class HazardField {
         intensity: number,
         blockedBy: readonly ShieldDisk[] = [],
         tint: number = FIRE_TINT_NORMAL,
+        /** a shot's direction: splashed along it (forEachSplashCells) instead of a disc */
+        splash?: { x: number; z: number },
     ): number {
         if (radius <= 0 || duration <= 0 || intensity <= 0) return 0;
         const until = now + duration;
         const seedOil: number[] = [];
 
-        this.forEachDiscCells(x, z, radius, (wx, wz, cx, cz) => {
+        this.forEachStampCells(x, z, radius, splash, (wx, wz, cx, cz) => {
             if (blockedBy.length > 0 && insideAnyShield(wx, wz, blockedBy)) return;
             const i = this.index(cx, cz);
             this.setFireCell(i, until, intensity, tint);

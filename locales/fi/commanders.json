@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Saa 2 meteorilatausta toisella kierroksella.",
-    "unitsLabel": "3× Peikot · 1× Kranaatinheittimet"
+    "unitsLabel": "3× Peikot · 1× Katapultti"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Kääpiöt · 1× Kranaatinheittimet"
+    "unitsLabel": "3× Kääpiöt · 1× Katapultti"
   },
   "cursed": {
     "title": "Cursed Christine",

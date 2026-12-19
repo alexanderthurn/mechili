@@ -1,10 +1,11 @@
-// Knight — momentum keeps building past full while it rides on.
+// Knight — momentum keeps building past full while it rides on, up to 20× its standing blow
+// (480 = 24 × 20: momentum 4.75, where 1 is the gallop's 120; 0.2 + 0.8 × 4.75 = 4).
 {
     "id": "endlessCharge",
     "name": "Endless Charge",
     "cost": 200,
     "mods": {},
-    "charge": {},
+    "charge": { "cap": 4.75 },
     "icon": "tech-ramp-charge",
     "description": "Momentum no longer stops at full: the longer it gallops, the harder its next strike.",
 }

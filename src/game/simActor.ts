@@ -619,6 +619,8 @@ export interface Projectile {
     style: 'bolt' | 'arrow' | 'largeArrow' | 'stone' | 'orb';
     /** tip flame while flying (fire arrows / lit ballista); clears on hit or TTL */
     lit?: boolean;
+    /** render: a stone carrying frost or acid (UnitType.breath by its runes) — tinted for it */
+    element?: 'frost' | 'acid' | 'hex';
     /** mesh scale vs style default; number = uniform, or length/thickness for shafts */
     scale?: number | { length?: number; thickness?: number };
     /**
@@ -634,6 +636,8 @@ export interface Projectile {
     tz?: number;
     /** Soft trail ribbon (render-only) — see {@link UnitType.projectileTrail}. */
     trail?: 'cloud';
+    /** sideways pull while in the air (UnitType.turnFling: let go while turning), per s² */
+    drift?: { x: number; z: number };
     /** gravity (world units/s²) for lobbed shots — absent = straight flight */
     gravity?: number;
     /** homing shots chase this actor and hit nothing else */

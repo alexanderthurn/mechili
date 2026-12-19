@@ -127,6 +127,14 @@ export interface TechDef {
         /** extra projectiles per attack (summed across owned talents) */
         projectileCountAdd: number;
         splashRadius: number;
+        /** × the type's damage against buildings and walls (UnitType.buildingDamageMult) */
+        buildingDamage: number;
+        /** × aim scatter (UnitType.aimSpread; a type without one counts as 1) */
+        aimSpread: number;
+        /** × a round projectile's size (numeric UnitType.projectileScale; none counts as 1) */
+        projectileScale: number;
+        /** × the radius of the fire / frost / acid a shot leaves on the ground (grapeshot: its pebbles leave less each) */
+        groundSize: number;
     }>;
     /** optional fire / oil on hit — applied when this tech is owned */
     fire?: FireProfile;
@@ -1146,6 +1154,8 @@ export interface UnitType {
             fire?: FireProfile;
             frost?: { freeze: number; chill: number; speedMult?: number; ground?: { radius: number; seconds: number } };
             acid?: { corrodeSeconds: number; groundRadius?: number };
+            /** a shot's hex (the Hexing talent's / the storm's: talents off + slow) — the catapult's Wind rune */
+            hex?: { duration: number; speedMult?: number };
         }
     >;
     /**
@@ -1303,6 +1313,22 @@ export interface UnitType {
      */
     meleeHitDelay?: number;
     /**
+     * Ranged with a {@link meleeHitDelay} windup: once started the shot goes even if its focus
+     * dies meanwhile (at where it fell) — the catapult's arm is already up. Default: it is held.
+     */
+    shotCommits?: boolean;
+    /**
+     * Shots let go while turning drift sideways in the air: × the muzzle's swing speed, as a
+     * sideways pull per second (the catapult flinging its stone round). Omit = none.
+     */
+    turnFling?: number;
+    /**
+     * Where its shot bursts, what it leaves on the ground — fire, frost, acid — splashes on along
+     * the shot (the pitch splash's shape: narrow at the impact, wide further on, a pinched tail)
+     * instead of lying in a disc round it. The catapult's stone.
+     */
+    groundSplash?: boolean;
+    /**
      * Melee only: start the swing this many world units before true
      * contact range (extra surface gap). The unit keeps closing during the
      * windup — reads as a charge / attack slide instead of plant-then-swing.
@@ -1348,8 +1374,16 @@ export interface UnitType {
      * - `track` (default) — move along the seek direction; facing eases toward it
      * - `pivot` — stand until roughly aligned, then walk (big spiders, ballista)
      * - `cruise` — keep moving along current facing while yaw eases (flyers)
+     * - `drive` — a cart: turn on the spot until (all but) facing the way, then roll straight
+     *   ahead along the facing only (the catapult)
      */
-    turnMove?: 'track' | 'pivot' | 'cruise';
+    turnMove?: 'track' | 'pivot' | 'cruise' | 'drive';
+    /**
+     * Ranged, standing: shoots only while facing its target within this many degrees (the
+     * reload waits, loaded), and then straight ahead along its facing, as far as the target is.
+     * Omit = shoots whichever way it faces.
+     */
+    fireConeDeg?: number;
     /**
      * Named procedural mesh builder ({@link PROCEDURAL_MODELS}): ONE mech's
      * meshes around the origin, facing -z. Used for the provisional height

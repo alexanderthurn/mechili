@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Nhận được 2 lượt sử dụng Meteor ở vòng 2.",
-    "unitsLabel": "3× Yêu tinh · 1× Súng cối"
+    "unitsLabel": "3× Yêu tinh · 1× Máy bắn đá"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Người lùn · 1× Súng cối"
+    "unitsLabel": "3× Người lùn · 1× Máy bắn đá"
   },
   "cursed": {
     "title": "Cursed Christine",

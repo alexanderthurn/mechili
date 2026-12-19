@@ -15,6 +15,14 @@ export interface ResolvedStats {
     projectileCount: number;
     /** projectile splash radius (0 = single-target); tech can multiply the type base */
     splashRadius: number;
+    /** × damage against buildings and walls (UnitType.buildingDamageMult × talent `buildingDamage`; 1 = none) */
+    buildingDamageMult: number;
+    /** aim scatter (UnitType.aimSpread × talent `aimSpread`); undefined = the type has none */
+    aimSpread: number | undefined;
+    /** a round projectile's size (numeric UnitType.projectileScale × talent `projectileScale`) */
+    projectileScale: UnitType['projectileScale'];
+    /** × the radius of the fire / frost / acid its shots leave on the ground (talent `groundSize`; 1 = as given) */
+    groundSizeMult: number;
 }
 
 /**
@@ -162,6 +170,10 @@ export class TechTree {
             attackInterval: type.attackInterval,
             projectileCount: Math.max(1, Math.floor(type.projectileCount ?? 1)),
             splashRadius: type.splashRadius ?? 0,
+            buildingDamageMult: type.buildingDamageMult ?? 1,
+            aimSpread: type.aimSpread,
+            projectileScale: type.projectileScale,
+            groundSizeMult: 1,
         };
         const techIds = new Set<string>(type.innateTechs ?? []);
         for (const id of owned) techIds.add(id);
@@ -187,6 +199,12 @@ export class TechTree {
                 // units with no splash get a baseline equal to the mod (e.g. Wide Blast → radius 3)
                 if (stats.splashRadius <= 0) stats.splashRadius = splashMod;
                 else stats.splashRadius *= splashMod;
+            }
+            stats.buildingDamageMult *= tech.mods.buildingDamage ?? 1;
+            stats.groundSizeMult *= tech.mods.groundSize ?? 1;
+            if (tech.mods.aimSpread !== undefined) stats.aimSpread = (stats.aimSpread ?? 1) * tech.mods.aimSpread;
+            if (tech.mods.projectileScale !== undefined) {
+                stats.projectileScale = (typeof stats.projectileScale === 'number' ? stats.projectileScale : 1) * tech.mods.projectileScale;
             }
             rangeAdd += tech.mods.rangeAdd ?? 0;
             projectileCountAdd += tech.mods.projectileCountAdd ?? 0;

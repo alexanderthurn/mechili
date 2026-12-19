@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Obtiene 2 cargas de Meteorito en la ronda 2.",
-    "unitsLabel": "3× Goblins · 1× Morteros"
+    "unitsLabel": "3× Goblins · 1× Catapulta"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Enanos · 1× Morteros"
+    "unitsLabel": "3× Enanos · 1× Catapulta"
   },
   "cursed": {
     "title": "Cursed Christine",

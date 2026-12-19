@@ -18,6 +18,20 @@ export function saveReloadCamera(pose: RigState): void {
     }
 }
 
+let handOff: RigState | null = null;
+
+/** The editor's Test battle: the next match opens on this pose (the camera the editor had). */
+export function handOffCamera(pose: RigState): void {
+    handOff = { ...pose };
+}
+
+/** The pose {@link handOffCamera} left for this match, if any; consumed on read. */
+export function takeCameraHandOff(): RigState | null {
+    const p = handOff;
+    handOff = null;
+    return p;
+}
+
 /** The pose saved before the last reload, if any; consumed on read. */
 export function takeReloadCamera(): RigState | null {
     try {

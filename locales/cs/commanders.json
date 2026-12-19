@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Získá 2 náboje meteoru ve 2. kole.",
-    "unitsLabel": "3× Goblini · 1× Minomety"
+    "unitsLabel": "3× Goblini · 1× Katapult"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Trpaslíci · 1× Minomety"
+    "unitsLabel": "3× Trpaslíci · 1× Katapult"
   },
   "cursed": {
     "title": "Cursed Christine",

@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Niekończąca się szarża",
     "description": "Rozpęd nie kończy się już na maksimum: im dłużej galopuje, tym mocniejszy jest jego następny cios."
+  },
+  "grapeshot": {
+    "name": "Kartacz",
+    "description": "Miota 20 małych kamieni zamiast jednej dużej kuli: silna przeciw oddziałom, słaba przeciw murom i budynkom."
   }
 }

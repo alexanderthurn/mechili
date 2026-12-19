@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Endeløst stormløp",
     "description": "Farten stopper ikke lenger ved full: jo lenger den galopperer, desto hardere blir det neste slaget."
+  },
+  "grapeshot": {
+    "name": "Kardesk",
+    "description": "Kaster 20 små steiner i stedet for én stor kule: sterk mot tropper, svak mot murer og bygninger."
   }
 }

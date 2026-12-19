@@ -154,6 +154,13 @@ export interface BuyTechAction {
     typeId: string;
     techId: string;
 }
+/** the scenario editor's sandbox only: takes an owned talent back off a unit type, refunded */
+export interface SellTechAction {
+    kind: 'sellTech';
+    team: Team;
+    typeId: string;
+    techId: string;
+}
 /** spends banked XP + supply to raise a pack exactly one level */
 export interface BuyLevelAction {
     kind: 'buyLevel';
@@ -474,6 +481,7 @@ type ActionVariant =
     | RotateGroupAction
     | RotateAction
     | BuyTechAction
+    | SellTechAction
     | BuyLevelAction
     | BuyLevelBatchAction
     | BuyStrongholdArcherAction
@@ -1239,6 +1247,18 @@ export class ActionDispatcher {
                 if (!economy.spend(seat, cost)) return false;
                 techTree.add(seat, type.id, tech.id);
                 entry.paid = cost;
+                return true;
+            }
+            case 'sellTech': {
+                // the editor's sandbox only: a match never takes a talent back
+                if (this.ctx.editorSandbox !== true) return false;
+                const tech = this.ctx.types.talent(action.techId);
+                if (!tech || !techTree.has(seat, action.typeId, tech.id)) return false;
+                techTree.remove(seat, action.typeId, tech.id);
+                // what the last of the type's talents cost (the escalation drops back by one)
+                const refund = economy.techCostOf(tech, techTree.ownedFor(seat, action.typeId).size);
+                economy.credit(seat, refund);
+                entry.paid = refund;
                 return true;
             }
             case 'buyLevel': {
@@ -2196,6 +2216,10 @@ export class ActionDispatcher {
             case 'buyTech':
                 techTree.remove(seat, action.typeId, action.techId);
                 economy.credit(seat, e.paid!);
+                break;
+            case 'sellTech':
+                techTree.add(seat, action.typeId, action.techId);
+                economy.spend(seat, e.paid!);
                 break;
             case 'buyLevel': {
                 const unit = placement.unitById(action.unitId)!;

@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Carica infinita",
     "description": "Lo slancio non si ferma più al massimo: più a lungo galoppa, più forte è il colpo successivo."
+  },
+  "grapeshot": {
+    "name": "Mitraglia",
+    "description": "Lancia 20 piccole pietre invece di una grande palla: forte contro le truppe, debole contro mura ed edifici."
   }
 }

@@ -42,6 +42,22 @@
             },
             "splashRadius": {
               "type": "number"
+            },
+            "buildingDamage": {
+              "type": "number",
+              "description": "× the type's damage against buildings and walls (UnitType.buildingDamageMult)"
+            },
+            "aimSpread": {
+              "type": "number",
+              "description": "× aim scatter (UnitType.aimSpread; a type without one counts as 1)"
+            },
+            "projectileScale": {
+              "type": "number",
+              "description": "× a round projectile's size (numeric UnitType.projectileScale; none counts as 1)"
+            },
+            "groundSize": {
+              "type": "number",
+              "description": "× the radius of the fire / frost / acid a shot leaves on the ground (grapeshot: its pebbles leave less each)"
             }
           },
           "additionalProperties": false,

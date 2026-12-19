@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Obtient 2 charges de Météore au tour 2.",
-    "unitsLabel": "3× Gobelins · 1× Mortiers"
+    "unitsLabel": "3× Gobelins · 1× Catapulte"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Nains · 1× Mortiers"
+    "unitsLabel": "3× Nains · 1× Catapulte"
   },
   "cursed": {
     "title": "Cursed Christine",

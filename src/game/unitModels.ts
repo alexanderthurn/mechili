@@ -113,6 +113,11 @@ export interface ModelSpec {
      */
     turret?: { bones: string[] };
     /**
+     * GPU-skinned: two loads, one shown per unit — `alt` once its seat owns talent `tech` for the
+     * unit's type, else `base` (the catapult: one ball in the bucket, or grapeshot).
+     */
+    altLoad?: { tech: string; base: string[]; alt: string[] };
+    /**
      * Sit on the slope under it — pitched along `length`, rolled across `width` (the
      * contact spacing in GLB units, e.g. wheelbase and track) — instead of level at
      * its centre's height. GPU-skinned models only; see groundConform.ts.
@@ -207,6 +212,11 @@ export function groundConformOf(modelId: string): GroundConformSpec | null {
 /** Hoofprint feet of a GPU-skinned model, or null (see ModelSpec.hoofprints). */
 export function hoofprintsOf(modelId: string): HoofprintSpec | null {
     return MODEL_SPECS[modelId]?.instancedSkin ? (MODEL_SPECS[modelId]?.hoofprints ?? null) : null;
+}
+
+/** The talent that switches a GPU-skinned model to its other load, or null (see ModelSpec.altLoad). */
+export function altLoadTechOf(modelId: string): string | null {
+    return MODEL_SPECS[modelId]?.instancedSkin ? (MODEL_SPECS[modelId]?.altLoad?.tech ?? null) : null;
 }
 
 /** Is this model drawn by the instance pools with GPU-skinned clips? */
@@ -994,7 +1004,7 @@ async function loadUnitModelsNow(
             if (!spec.skinned) {
                 const skinned =
                     spec.instancedSkin && spec.animation
-                        ? bakeInstancedSkin(root, gltf.animations ?? [], spec.animation, spec.hoofprints, spec.stickBones, spec.turret, spec.beamBones)
+                        ? bakeInstancedSkin(root, gltf.animations ?? [], spec.animation, spec.hoofprints, spec.stickBones, spec.turret, spec.beamBones, spec.altLoad)
                         : null;
                 const baked: InstanceAsset = skinned ? { parts: [skinned] } : bakeInstanceAsset(root);
                 if (isStructureModel(id)) {

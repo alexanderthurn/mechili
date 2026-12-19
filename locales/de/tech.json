@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Endloser Ansturm",
     "description": "Der Schwung hört nicht bei voll auf: Je länger er galoppiert, desto härter sein nächster Schlag."
+  },
+  "grapeshot": {
+    "name": "Schrot",
+    "description": "Wirft 20 kleine Steine statt einer großen Kugel: stark gegen Truppen, schwach gegen Mauern und Gebäude."
   }
 }

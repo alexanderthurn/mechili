@@ -253,6 +253,20 @@ export class GroundFlames {
         this.add(x, z, height, 0, SPLASH_LIFE, leanX, leanZ);
     }
 
+    /** drawn at this quality at all (high / ultra) */
+    get active(): boolean {
+        return !!this.tier;
+    }
+
+    /**
+     * A flame in the air, its foot at this height: a short one (`lifeScale` of a ground flame's
+     * life), its tip leaning by (leanX, leanZ) × its height — a burning stone in its bucket, or
+     * one left behind a flying stone (a trail of fire).
+     */
+    airborne(x: number, y: number, z: number, height: number, lifeScale: number, leanX = 0, leanZ = 0): void {
+        this.add(x, z, height * (0.75 + 0.5 * Math.random()), 0, lifeScale, leanX, leanZ, y);
+    }
+
     /** a flame on a burning building, its foot at this height, leaning out from the wall */
     wall(x: number, y: number, z: number, nx: number, nz: number, heat: number): void {
         const r = Math.random();

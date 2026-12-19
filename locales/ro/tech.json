@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Șarjă fără sfârșit",
     "description": "Elanul nu se mai oprește la maximum: cu cât galopează mai mult, cu atât următoarea lovitură e mai puternică."
+  },
+  "grapeshot": {
+    "name": "Mitralie",
+    "description": "Aruncă 20 de pietre mici în loc de o ghiulea mare: puternică împotriva trupelor, slabă împotriva zidurilor și clădirilor."
   }
 }

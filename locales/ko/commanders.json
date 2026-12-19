@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "2라운드에 운석 충전 2회를 받습니다.",
-    "unitsLabel": "3× 고블린 · 1× 박격포"
+    "unitsLabel": "3× 고블린 · 1× 투석기"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× 드워프 · 1× 박격포"
+    "unitsLabel": "3× 드워프 · 1× 투석기"
   },
   "cursed": {
     "title": "Cursed Christine",

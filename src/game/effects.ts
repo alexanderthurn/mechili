@@ -155,9 +155,18 @@ function sampleStoneDiscTint(out: Color, timeSec: number): void {
  * cracks stay dark, lit faces glow. Breathes between the two over
  * {@link STONE_EMBER_CYCLE_SEC}; the flame itself comes from FireFx.
  */
-const STONE_EMBER_HOT = new Color(3.4, 1.15, 0.38);
-const STONE_EMBER_COOL = new Color(2.1, 0.7, 0.26);
+// red like the ground fire (groundFlames / map.ts FIRE_PATCHES_GLSL), not orange
+// (instancedSkin.ts iskinLoadTint repeats these for a stone still in its bucket)
+const STONE_EMBER_HOT = new Color(3.4, 0.55, 0.12);
+const STONE_EMBER_COOL = new Color(2.2, 0.3, 0.08);
 const STONE_EMBER_CYCLE_SEC = 0.42;
+/** a stone carrying frost / acid (UnitType.breath by runes) — × the rock's albedo
+ * (instancedSkin.ts iskinLoadTint repeats these for a stone still in its bucket) */
+const STONE_FROST_TINT = new Color(1.25, 1.85, 2.6);
+const STONE_ACID_TINT = new Color(0.85, 2.3, 0.45);
+/** …a hex: the hexed units' flicker (unitInstances.ts 'hex') */
+const STONE_HEX_ON = new Color(0.45, 1.6, 3.0);
+const STONE_HEX_OFF = new Color(0.2, 0.45, 0.7);
 
 function sampleStoneEmberTint(out: Color, timeSec: number): void {
     const phase = (timeSec % STONE_EMBER_CYCLE_SEC) / STONE_EMBER_CYCLE_SEC;
@@ -1391,6 +1400,8 @@ export class SoftParticlePool {
             spread?: number;
             /** tint at end of life — smoke darkens → lightens as it cools (default: same as color) */
             colorEnd?: number;
+            /** × the pool's particle size for this burst (default 1) */
+            sizeMul?: number;
         },
     ): void {
         this.tmpColor.setHex(opts.color);
@@ -1430,7 +1441,7 @@ export class SoftParticlePool {
             this.aColor[i * 3 + 1] = this.tmpColor.g;
             this.aColor[i * 3 + 2] = this.tmpColor.b;
             // mixed droplet sizes — a few fat splats, many fine mist specks
-            this.baseSizes[i] = this.size * (0.4 + Math.random() * Math.random() * 1.5);
+            this.baseSizes[i] = this.size * (opts.sizeMul ?? 1) * (0.4 + Math.random() * Math.random() * 1.5);
             const birthMul = this.sizeBirthPhase > 0 ? this.sizeBirthScale : 1;
             this.aSize[i] = this.baseSizes[i]! * birthMul;
             this.aOpacity[i] = this.fadeIn > 0 ? 0 : 1;
@@ -2589,6 +2600,10 @@ export class ProjectileRenderer {
     /** muzzle blasts waiting for their beat (see muzzleBlast) */
     private readonly pendingBlasts: { x: number; y: number; z: number; dx: number; dz: number; at: number }[] = [];
     private trailEmitAcc = 0;
+    /** counts trail emissions: a big stone puffs on every other one only */
+    private trailTick = 0;
+    /** render-only: where each trailing projectile was first drawn — its smoke waits until it is clear of the launcher */
+    private trailFrom = new WeakMap<object, { x: number; y: number; z: number }>();
     private trailQuality: FireVfxQuality = prefs().fireVfx;
     private readonly scene: Scene;
 
@@ -2751,7 +2766,10 @@ export class ProjectileRenderer {
         const trailTier = this.trailTier();
         this.trailEmitAcc += dt;
         const emitTrail = trailTier !== null && this.trailEmitAcc >= trailTier.every;
-        if (emitTrail) this.trailEmitAcc = 0;
+        if (emitTrail) {
+            this.trailEmitAcc = 0;
+            this.trailTick++;
+        }
 
         const n = Math.min(projectiles.length, MAX_PROJECTILES);
         for (let i = 0; i < n; i++) {
@@ -2830,23 +2848,76 @@ export class ProjectileRenderer {
                         this.discTint.b,
                         1,
                     );
+                } else if (p.element && !p.stone?.landed) {
+                    // a stone carrying frost (icy blue), acid (green) or a hex (the hexed units'
+                    // cyan, flickering hard on / off) by its runes
+                    const c =
+                        p.element === 'frost'
+                            ? STONE_FROST_TINT
+                            : p.element === 'acid'
+                              ? STONE_ACID_TINT
+                              : Math.sin(this.clock * 14 + Math.abs(p.vx) * 0.5) >= 0
+                                ? STONE_HEX_ON
+                                : STONE_HEX_OFF;
+                    this.stoneTint.setXYZW(slot, c.r, c.g, c.b, 1);
                 } else {
                     this.stoneTint.setXYZW(slot, 1, 1, 1, 1);
                 }
             }
-            if (emitTrail && trailTier && p.trail === 'cloud' && !p.stone?.landed) {
+            let clear = true;
+            // a stone carrying frost or acid (its runes) trails it: icy mist, or green vapour that drips
+            const elementTrail = !!p.element && !p.stone?.landed;
+            if ((p.trail === 'cloud' || elementTrail) && !p.stone?.landed) {
+                // no smoke out of the bucket: the trail starts once the stone is in the air,
+                // a few metres from where it was first drawn
+                let from = this.trailFrom.get(p);
+                if (!from) this.trailFrom.set(p, (from = { x: this.pos.x, y: this.pos.y, z: this.pos.z }));
+                clear = Math.hypot(this.pos.x - from.x, this.pos.y - from.y, this.pos.z - from.z) > 6;
+            }
+            const bigStone = typeof p.scale === 'number' && p.scale > 0.5;
+            if (emitTrail && trailTier && elementTrail && clear) {
+                // every other emission for a big ball (a pebble of grapeshot: every one, but just one puff)
+                if (!bigStone || (this.trailTick & 1) === 0) {
+                    const size = typeof p.scale === 'number' ? p.scale : 1;
+                    const back = { x: -this.dir.x, y: -this.dir.y * 0.4, z: -this.dir.z };
+                    const pool = this.ensureTrail(trailTier.pool);
+                    const bx = this.pos.x - this.dir.x * 0.6 * size;
+                    const by = this.pos.y - this.dir.y * 0.6 * size;
+                    const bz = this.pos.z - this.dir.z * 0.6 * size;
+                    if (p.element === 'hex') {
+                        // (it crackles with the storm's lightning instead: CloudFx.syncHexTrails)
+                    } else if (p.element === 'frost') {
+                        // a breath of cold mist under the ice crystals breaking off it (IceTrailFx) —
+                        // as short-lived as the burning stone's flames
+                        pool.burst(bx, by, bz, { count: 1, color: 0xe8f6ff, colorEnd: 0x92bde2, speed: 0.25, sizeMul: 0.4 + 0.5 * size, life: 0.6, up: 0.1, spread: 0.6, dir: back });
+                    } else {
+                        // (its fumes are the ground acid's own sprites: AcidFx.syncProjectileTrails)
+                        // a drop now and then falling away below
+                        if (Math.random() < 0.5) {
+                            pool.burst(this.pos.x, this.pos.y - 0.5 * size, this.pos.z, { count: 1, color: 0x7dff2a, colorEnd: 0x4f9a1c, speed: 0.1, sizeMul: 0.3 * Math.max(0.6, size), life: 0.9, up: -7, spread: 0.3, dir: { x: 0, y: -1, z: 0 } });
+                        }
+                    }
+                }
+            } else if (emitTrail && trailTier && p.trail === 'cloud' && !p.stone?.landed && clear && !(bigStone && (this.trailTick & 1) === 1)) {
+                // a big stone (the catapult's ball) drags a wider, longer trail than the small
+                // ones (grapeshot, the old mortar's 0.5): × its size over 0.5, 1..3
+                const big = Math.min(3, Math.max(1, (typeof p.scale === 'number' ? p.scale : 0.5) / 0.5));
                 // puff slightly behind the stone so the head stays readable
-                const bx = this.pos.x - this.dir.x * 0.55;
-                const by = this.pos.y - this.dir.y * 0.55;
-                const bz = this.pos.z - this.dir.z * 0.55;
+                const bx = this.pos.x - this.dir.x * 0.55 * big;
+                const by = this.pos.y - this.dir.y * 0.55 * big;
+                const bz = this.pos.z - this.dir.z * 0.55 * big;
                 // a burning stone drags fire turning to dark smoke, a cold one
                 // the usual dust cloud
+                // (a big one: thinner — fewer puffs than its size asks — but they hang on in the
+                // air where they were left, barely drifting, a long trail behind it)
                 this.ensureTrail(trailTier.pool).burst(bx, by, bz, {
-                    count: trailTier.puffs,
-                    color: p.lit ? 0xff9a3c : 0xd8dee8,
-                    colorEnd: p.lit ? 0x4a4038 : 0x9aa6b8,
-                    speed: 0.55,
-                    life: p.lit ? 1.05 : 0.85,
+                    count: Math.max(1, Math.round(trailTier.puffs * (big > 1 ? 0.5 : 1))),
+                    // burning: the ground fire's red, cooling to dark smoke
+                    color: p.lit ? 0xd42a08 : 0xd8dee8,
+                    colorEnd: p.lit ? 0x483a36 : 0x9aa6b8,
+                    speed: big > 1 ? 0.2 : 0.55,
+                    sizeMul: 1 + (big - 1) * 0.8,
+                    life: (p.lit ? 1.05 : 0.85) * (1 + (big - 1) * 2.4),
                     up: p.lit ? 0.6 : 0.35,
                     spread: 0.7,
                     dir: { x: -this.dir.x, y: -this.dir.y * 0.4, z: -this.dir.z },

@@ -44,6 +44,12 @@ export type BreathTongueSample = {
     dx?: number;
     dy?: number;
     dz?: number;
+    /** tips: how far it leans onto −velocity, 0 upright … 1 straight back (default TIP_LEAN) */
+    lean?: number;
+    /** tips: × the tongue's length along its lean (a fast stone drags a long one; default 1) */
+    stretch?: number;
+    /** tips: its own flicker (0..1) — else hashed from its position, which a moving one changes every frame */
+    seed?: number;
 };
 
 type FlameTier = {
@@ -114,7 +120,8 @@ const TIP_FLAME_VERT = /* glsl */ `
         vec3 trail = aAxis - face * dot(aAxis, face);
         float t2 = dot(trail, trail);
         vec3 leanUp = t2 > 1e-8 ? trail * inversesqrt(t2) : camUp;
-        vec3 up = normalize(mix(camUp, leanUp, clamp(uLean, 0.0, 1.0)));
+        // the axis carries the lean in its length (TIP_LEAN unless a tip asks for its own)
+        vec3 up = normalize(mix(camUp, leanUp, clamp(length(aAxis), 0.0, 1.0)));
         vec3 world = origin.xyz + camRight * position.x * sx + up * position.y * sy;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
     }
@@ -204,6 +211,9 @@ export class FlameRenderer {
     private readonly tipDx = new Float32Array(TIP_MAX);
     private readonly tipDy = new Float32Array(TIP_MAX);
     private readonly tipDz = new Float32Array(TIP_MAX);
+    private readonly tipLean = new Float32Array(TIP_MAX);
+    private readonly tipStretch = new Float32Array(TIP_MAX);
+    private readonly tipSeed = new Float32Array(TIP_MAX);
 
     constructor(scene: Scene) {
         // slightly larger base quad → softer silhouette when scaled up
@@ -254,7 +264,8 @@ export class FlameRenderer {
         this.tipMesh = new InstancedMesh(tipGeo, this.tipMaterial, TIP_MAX);
         this.tipMesh.frustumCulled = false;
         this.tipMesh.count = 0;
-        this.tipMesh.renderOrder = 4;
+        // over the trails' smoke (also 4): a stone's flame streams back into its own trail
+        this.tipMesh.renderOrder = 5;
         scene.add(this.tipMesh);
 
         const breathGeo = new PlaneGeometry(1.25, 1.25, 1, 1).translate(0, 0.55, 0);
@@ -350,6 +361,9 @@ export class FlameRenderer {
             this.tipDx[i] = s.dx ?? 0;
             this.tipDy[i] = s.dy ?? 0;
             this.tipDz[i] = s.dz ?? 0;
+            this.tipLean[i] = s.lean ?? TIP_LEAN;
+            this.tipStretch[i] = s.stretch ?? 1;
+            this.tipSeed[i] = s.seed ?? -1;
         }
     }
 
@@ -418,16 +432,17 @@ export class FlameRenderer {
                 az = 0;
             }
 
-            const h =
-                Math.abs(Math.sin(x * 12.9898 + z * 78.233 + y * 3.1) * 43758.5453) % 1;
+            const seed = this.tipSeed[i] ?? -1;
+            const h = seed >= 0 ? seed : Math.abs(Math.sin(x * 12.9898 + z * 78.233 + y * 3.1) * 43758.5453) % 1;
             const size = (1.15 + h * 0.55) * sizeScale * TIP_SIZE_MUL * tipMul;
             this.dummy.position.set(x, y, z);
-            this.dummy.scale.set(size * 0.7, size * 0.42, 1);
+            this.dummy.scale.set(size * 0.7, size * 0.42 * (this.tipStretch[i] ?? 1), 1);
             this.dummy.updateMatrix();
             this.tipMesh.setMatrixAt(n, this.dummy.matrix);
             this.tipPhases.setX(n, h * 10 + 2);
             this.tipSpeeds.setX(n, 1.15);
-            this.tipAxes.setXYZ(n, ax, ay, az);
+            const lean = this.tipLean[i] ?? TIP_LEAN;
+            this.tipAxes.setXYZ(n, ax * lean, ay * lean, az * lean);
             n++;
         }
         this.tipMesh.count = n;

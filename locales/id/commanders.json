@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Mendapatkan 2 muatan Meteor di ronde 2.",
-    "unitsLabel": "3× Goblin · 1× Mortir"
+    "unitsLabel": "3× Goblin · 1× Katapel"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Kerdil · 1× Mortir"
+    "unitsLabel": "3× Kerdil · 1× Katapel"
   },
   "cursed": {
     "title": "Cursed Christine",

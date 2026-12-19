@@ -27,7 +27,7 @@
   "meteor": {
     "title": "Lord Hitzkopf",
     "description": "Obține 2 încărcături Meteor în runda 2.",
-    "unitsLabel": "3× Goblini · 1× Mortiere"
+    "unitsLabel": "3× Goblini · 1× Catapultă"
   },
   "speed": {
     "title": "Speedy Widow",
@@ -44,7 +44,7 @@
   },
   "money": {
     "title": "Money Queen",
-    "unitsLabel": "3× Pitici · 1× Mortiere"
+    "unitsLabel": "3× Pitici · 1× Catapultă"
   },
   "cursed": {
     "title": "Cursed Christine",

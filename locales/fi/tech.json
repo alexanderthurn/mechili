@@ -179,5 +179,9 @@
   "endlessCharge": {
     "name": "Loputon rynnäkkö",
     "description": "Vauhti ei enää pysähdy täyteen: mitä pidempään se laukkaa, sitä kovempi on sen seuraava isku."
+  },
+  "grapeshot": {
+    "name": "Kartessi",
+    "description": "Heittää 20 pientä kiveä yhden suuren kuulan sijaan: vahva joukkoja vastaan, heikko muureja ja rakennuksia vastaan."
   }
 }
