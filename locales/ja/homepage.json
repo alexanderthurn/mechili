@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "ウィッシュリストに追加",
     "trailer": "トレーラーを見る",
-    "steamSoon": "Steam ページ近日公開"
+    "steamSoon": "Steam ページ近日公開",
+    "playBrowser": "ブラウザでプレイ"
   },
   "screenshots": {
     "title": "スクリーンショット",
@@ -136,7 +137,8 @@
     "menu": "メニュー",
     "fallback": "戦闘（予備）",
     "deploy": "配備",
-    "battle": "戦闘"
+    "battle": "戦闘",
+    "story": "物語"
   },
   "matchSettings": {
     "title": "マッチ設定",

@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Список бажань зараз",
     "trailer": "Дивитися трейлер",
-    "steamSoon": "Сторінка Steam з'явиться незабаром"
+    "steamSoon": "Сторінка Steam з'явиться незабаром",
+    "playBrowser": "Грати в браузері"
   },
   "screenshots": {
     "title": "Знімки екрана",
@@ -136,7 +137,8 @@
     "menu": "Меню",
     "fallback": "Бій (запасний)",
     "deploy": "Розгортання",
-    "battle": "Бій"
+    "battle": "Бій",
+    "story": "Історія"
   },
   "matchSettings": {
     "title": "Налаштування матчу",

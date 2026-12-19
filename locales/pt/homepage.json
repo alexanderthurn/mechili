@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Adicione agora à sua lista de desejos",
     "trailer": "Assista ao trailer.",
-    "steamSoon": "Página da Steam em breve"
+    "steamSoon": "Página da Steam em breve",
+    "playBrowser": "Jogar no navegador"
   },
   "screenshots": {
     "title": "Capturas de ecrã",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Batalha (reserva)",
     "deploy": "Mobilização",
-    "battle": "Batalha"
+    "battle": "Batalha",
+    "story": "A história"
   },
   "matchSettings": {
     "title": "Definições da partida",

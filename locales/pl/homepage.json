@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Dodaj teraz do listy życzeń",
     "trailer": "Obejrzyj zwiastun",
-    "steamSoon": "Strona Steam wkrótce"
+    "steamSoon": "Strona Steam wkrótce",
+    "playBrowser": "Graj w przeglądarce"
   },
   "screenshots": {
     "title": "Zrzuty ekranu",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Bitwa (zapas)",
     "deploy": "Rozstawienie",
-    "battle": "Bitwa"
+    "battle": "Bitwa",
+    "story": "Opowieść"
   },
   "matchSettings": {
     "title": "Ustawienia dopasowania",

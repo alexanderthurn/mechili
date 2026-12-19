@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Nu op je verlanglijstje zetten",
     "trailer": "Bekijk de trailer",
-    "steamSoon": "De Steam-pagina komt binnenkort online."
+    "steamSoon": "De Steam-pagina komt binnenkort online.",
+    "playBrowser": "Speel in de browser"
   },
   "screenshots": {
     "title": "Screenshots",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Strijd (reserve)",
     "deploy": "Opstelling",
-    "battle": "Strijd"
+    "battle": "Strijd",
+    "story": "Het verhaal"
   },
   "matchSettings": {
     "title": "Wedstrijdinstellingen",

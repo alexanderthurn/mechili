@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "أضف إلى قائمة الأمنيات",
     "trailer": "شاهد المقطع الدعائي",
-    "steamSoon": "صفحة Steam قريبًا"
+    "steamSoon": "صفحة Steam قريبًا",
+    "playBrowser": "العب في المتصفح"
   },
   "screenshots": {
     "title": "لقطات الشاشة",
@@ -136,7 +137,8 @@
     "menu": "القائمة",
     "fallback": "معركة (احتياطية)",
     "deploy": "الانتشار",
-    "battle": "المعركة"
+    "battle": "المعركة",
+    "story": "القصة"
   },
   "matchSettings": {
     "title": "إعدادات المباراة",

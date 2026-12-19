@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Seznam přání nyní",
     "trailer": "Sledovat upoutávku",
-    "steamSoon": "Stránka na Steamu bude brzy k dispozici"
+    "steamSoon": "Stránka na Steamu bude brzy k dispozici",
+    "playBrowser": "Hrát v prohlížeči"
   },
   "screenshots": {
     "title": "Snímky obrazovky",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Bitva (záloha)",
     "deploy": "Nasazení",
-    "battle": "Bitva"
+    "battle": "Bitva",
+    "story": "Příběh"
   },
   "matchSettings": {
     "title": "Nastavení zápasu",

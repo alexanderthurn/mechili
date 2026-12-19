@@ -131,7 +131,20 @@ html, body {
     margin-top: 8px;
 }
 
+/* Play in Browser (hero): the game's own blue, between Steam and the trailer */
+.mh-browser-btn {
+    border: 2px solid ${u.player};
+    background: linear-gradient(180deg, ${u.alliedBtnHover}, ${u.alliedBtnBg});
+    color: ${u.text};
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s, transform 0.12s;
+}
+.mh-browser-btn:hover { border-color: ${u.hover}; transform: translateY(-2px); }
+.mh-browser-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(61, 140, 212, 0.4); }
+
 .mh-hero-ctas .mh-play-btn.steam,
+.mh-hero-ctas .mh-browser-btn,
 .mh-hero-ctas .mh-trailer-btn {
     display: inline-flex;
     flex-direction: row;
@@ -287,6 +300,10 @@ html, body {
 .mh-sticky-btn.discord {
     background: linear-gradient(180deg, #5865f2, #404eed);
     color: #f0f1ff;
+}
+.mh-sticky-btn.browser {
+    background: linear-gradient(180deg, ${u.alliedBtnHover}, ${u.alliedBtnBg});
+    color: ${u.text};
 }
 .mh-sticky-btn.steam {
     background: linear-gradient(180deg, #2a4a2e, #1a3020);
@@ -905,18 +922,15 @@ html, body {
         box-sizing: border-box;
     }
     #mh-specialists-row > .card:not(.mh-active),
-    #mh-round-cards-row > .card:not(.mh-active),
     #mh-tactics-grid > .mh-tactic:not(.mh-active) {
         display: none;
     }
     /* Same 1-col cap as in-match phones — select picks which face is shown */
-    #mh-specialists-row,
-    #mh-round-cards-row {
+    #mh-specialists-row {
         grid-template-columns: minmax(0, 1fr);
         width: min(100%, 340px);
     }
-    #mh-specialists-row > .card:last-child:nth-child(odd),
-    #mh-round-cards-row > .card:last-child:nth-child(odd) {
+    #mh-specialists-row > .card:last-child:nth-child(odd) {
         grid-column: auto;
         width: auto;
         justify-self: stretch;

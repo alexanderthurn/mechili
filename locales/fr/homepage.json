@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Ajoutez-le à votre liste de souhaits dès maintenant",
     "trailer": "Voir la bande-annonce",
-    "steamSoon": "Page Steam bientôt disponible"
+    "steamSoon": "Page Steam bientôt disponible",
+    "playBrowser": "Jouer dans le navigateur"
   },
   "screenshots": {
     "title": "Captures d'écran",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Combat (secours)",
     "deploy": "Déploiement",
-    "battle": "Combat"
+    "battle": "Combat",
+    "story": "L'histoire"
   },
   "matchSettings": {
     "title": "Paramètres du match",

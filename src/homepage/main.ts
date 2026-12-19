@@ -1,8 +1,8 @@
 import { buildingAbilities } from '../game/buildingAbilities';
-import type { RoundCard, StartCard } from '../game/cards';
+import type { StartCard } from '../game/cards';
 import { SCREENSHOT_NUMBERS, screenshotFiles } from '../marketingFiles';
 import { DISPLAY } from '../game/displayNames';
-import { DEFAULT_SETTINGS, describeGameSettings, type SettingGroup } from '../game/settings';
+import { DEFAULT_SETTINGS } from '../game/settings';
 import { itemSlotLimit, type ItemDef } from '../game/items';
 import {
     MOVE_UNIT_ID,
@@ -30,7 +30,6 @@ import {
     itemDescription,
     itemName,
     midTerm,
-    roundCardTitle,
     tacticDescription,
     tacticName,
     techName,
@@ -41,11 +40,9 @@ import { applyLanguageFont } from '../theme';
 import { hudStyles } from '../styles/hudStyles';
 import { menuStyles } from '../styles/menuStyles';
 import { CardSpellTips, startCardFaceHtml } from '../ui/cardSpellTip';
-import { roundCardFaceHtml } from '../ui/roundCardFace';
 import { cssUrl, iconHtml, moneyHtml } from '../ui/iconAtlas';
 import { audio, resolveMusicBed } from '../game/audio';
 import { ATMOSPHERE_SCENES } from '../game/weather';
-import { openSuggest } from '../suggest';
 import { createShowcaseViewer } from '../ui/modelViewer';
 import { homepageStyles } from './styles';
 import { escapeHtml as esc } from '../ui/escapeHtml';
@@ -153,10 +150,6 @@ function spellPickButtons(activeSpellId: string | null): string {
     ).join('');
 }
 
-const DISCORD_ICON_SVG =
-    `<svg class="mh-discord-icon" viewBox="0 0 127.14 96.36" width="22" height="17" aria-hidden="true" focusable="false">` +
-    `<path fill="currentColor" d="M107.7 8.07A105.15 105.15 0 0 0 81.47 0a72.06 72.06 0 0 0-3.36 6.83 97.68 97.68 0 0 0-29.11 0A72.37 72.37 0 0 0 45.64 0 105.89 105.89 0 0 0 19.39 8.09C2.79 32.65-1.71 56.6.54 80.21a105.73 105.73 0 0 0 32.17 16.15 77.7 77.7 0 0 0 6.89-11.11 68.42 68.42 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a75.57 75.57 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.68 68.68 0 0 1-10.87 5.19 77 77 0 0 0 6.89 11.1A105.25 105.25 0 0 0 126.6 80.22c2.64-27.38-4.51-51.14-18.9-72.15ZM42.45 65.69C36.18 65.69 31 60 31 53s5-12.74 11.43-12.74S54 46 53.89 53 48.84 65.69 42.45 65.69Zm42.24 0C78.41 65.69 73.25 60 73.25 53s5-12.74 11.44-12.74S96.23 46 96.12 53 91.08 65.69 84.69 65.69Z"/>` +
-    `</svg>`;
 
 const YOUTUBE_ICON_SVG =
     `<svg class="mh-youtube-icon" viewBox="0 0 24 24" width="22" height="16" aria-hidden="true" focusable="false">` +
@@ -197,6 +190,7 @@ function musicTrackOptionsHtml(): string {
     const rows: { cueId: string; label: string }[] = [
         { cueId: 'music_menu', label: t('homepage:music.menu') },
         { cueId: 'music_battle', label: t('homepage:music.fallback') },
+        { cueId: 'music_story', label: t('homepage:music.story') },
     ];
     for (const scene of ATMOSPHERE_SCENES) {
         const nameKey = ATMOSPHERE_LABEL_I18N[scene.label];
@@ -223,9 +217,6 @@ function musicTrackOptionsHtml(): string {
         .join('');
 }
 
-function roundCardFace(c: RoundCard): string {
-    return roundCardFaceHtml(c, { catalog: true });
-}
 
 function unitFlags(type: UnitType): string[] {
     const flags: string[] = [];
@@ -428,33 +419,6 @@ function tacticCard(tactic: TacticDef, isFirst: boolean): string {
 </article>`;
 }
 
-// the homepage shows the defaults as if applyHordeMode had run (Single
-// Player/Matchmaking's forced default), so horde mode reads as "on" here
-// too instead of "unset" — describeGameSettings is shared with the
-// in-game settings panel (see hud.ts/game.ts), which passes the REAL
-// per-match settings instead of these defaults.
-const SETTINGS_GROUPS: SettingGroup[] = describeGameSettings({
-    ...DEFAULT_SETTINGS,
-    hordePreset: 'low',
-});
-
-function settingsGroupHtml(g: SettingGroup): string {
-    return `
-<div class="mh-settings-card">
-  <h3>${esc(g.title)}</h3>
-  <table class="mh-settings-table">
-    <tbody>
-      ${g.rows
-          .map(
-              (r) =>
-                  `<tr><th>${esc(r.label)}</th><td>${esc(r.value)}${r.note ? `<span class="mh-settings-desc">${esc(r.note)}</span>` : ''}</td></tr>`,
-          )
-          .join('')}
-    </tbody>
-  </table>
-</div>`;
-}
-
 /** Base → advanced card specials. */
 const ALL_RUNES: HomepageRune[] = [
     ...BASE_TYPES.baseRuneIds.map((id) => homepageRuneFromDef(BASE_TYPES.rune(id)!, 'base')),
@@ -512,6 +476,9 @@ app.innerHTML = `
         ${esc(t('homepage:hero.wishlist'))}
       </span>`,
     )}
+    <a class="mh-browser-btn" href="${PLAY_URL}">
+      <span>${esc(t('homepage:hero.playBrowser'))}</span>
+    </a>
     <a class="mh-trailer-btn" href="${esc(TRAILER_URL)}" rel="noopener noreferrer" target="_blank">
       ${YOUTUBE_ICON_SVG}
       <span>${esc(t('homepage:hero.trailer'))}</span>
@@ -639,22 +606,6 @@ app.innerHTML = `
     </div>
   </section>
 
-  <section class="mh-section" id="round-cards">
-    <h2>${esc(t('homepage:roundCards.title'))}</h2>
-    <p class="mh-sub">${esc(t('homepage:roundCards.sub', { items: midTerm(DISPLAY.items) }))}</p>
-    <select class="mh-card-select" id="mh-round-cards-select" aria-label="${esc(t('homepage:roundCards.select'))}">
-      ${BASE_TYPES.roundCardsInPool('runes').map((c) => `<option value="${esc(c.id)}">${esc(roundCardTitle(c.id, c.title))}</option>`).join('')}
-    </select>
-    <div class="mechili-cards">
-      <div class="cards-row" id="mh-round-cards-row">
-        ${BASE_TYPES.roundCardsInPool('runes').map(
-            (c, i) =>
-                `<div class="card static${i === 0 ? ' mh-active' : ''}" data-key="${esc(c.id)}">${roundCardFace(c)}</div>`,
-        ).join('')}
-      </div>
-    </div>
-  </section>
-
   <section class="mh-section" id="music">
     <h2>${esc(t('homepage:music.title'))}</h2>
     <p class="mh-sub">${esc(t('homepage:music.sub'))}</p>
@@ -669,35 +620,6 @@ app.innerHTML = `
     </div>
   </section>
 
-  <section class="mh-section" id="settings">
-    <h2>${esc(t('homepage:matchSettings.title'))}</h2>
-    <p class="mh-sub">${esc(t('homepage:matchSettings.sub'))}</p>
-    <div class="mh-settings-grid">
-      ${SETTINGS_GROUPS.map(settingsGroupHtml).join('')}
-    </div>
-  </section>
-
-  <section class="mh-section mh-together" id="suggest">
-    <h2>${esc(t('homepage:contribute.title'))}</h2>
-    <p class="mh-sub">${esc(t('homepage:contribute.sub1'))} <br /><br />${t('homepage:contribute.sub2', { sep: SEP })}</p>
-    <div class="mh-together-cta">
-      <a class="mh-suggest-btn" href="${PLAY_URL}">${esc(t('homepage:contribute.play'))}</a>
-      <button type="button" class="mh-suggest-btn" id="mh-suggest-open">${esc(t('homepage:contribute.feedback'))}</button>
-      <a class="mh-suggest-btn mh-discord-btn" href="${esc(DISCORD_URL)}" rel="noopener noreferrer" target="_blank">${DISCORD_ICON_SVG} ${esc(t('homepage:contribute.discord'))}</a>
-    </div>
-    <div class="mh-community-body">
-      <div class="mh-community-block">
-        <h3>${esc(t('homepage:contribute.waysTitle'))}</h3>
-        <ul class="mh-help-list">
-          <li>${esc(t('homepage:contribute.way1'))}</li>
-          <li>${t('homepage:contribute.way2', { github: githubLink('GitHub') })}</li>
-          <li>${esc(t('homepage:contribute.way3'))}</li>
-          <li>${esc(t('homepage:contribute.way4'))}</li>
-          <li>${esc(t('homepage:contribute.way5'))}</li>
-        </ul>
-      </div>
-    </div>
-  </section>
   <section class="mh-section mh-about-section" id="about">
     <h2>${esc(t('homepage:about.title'))}</h2>
     <div class="mh-about">
@@ -726,7 +648,6 @@ app.innerHTML = `
   <div class="mh-footer-links">
     <a href="${PLAY_URL}">${esc(t('homepage:footer.play'))}</a>
     ${steamLink('', esc(t('homepage:footer.steam')))}
-    <a href="#suggest" id="mh-footer-suggest">${esc(t('homepage:footer.feedback'))}</a>
     <a href="./story.html">${esc(t('homepage:footer.story', { defaultValue: 'The Story' }))}</a>
     <a href="./press.html">${esc(t('homepage:footer.press'))}</a>
     <a href="https://feuerware.com/2025/imprint.html" rel="noopener noreferrer" target="_blank">${esc(t('homepage:footer.imprint'))}</a>
@@ -756,6 +677,7 @@ app.innerHTML = `
       <path fill="currentColor" d="M107.7 8.07A105.15 105.15 0 0 0 81.47 0a72.06 72.06 0 0 0-3.36 6.83 97.68 97.68 0 0 0-29.11 0A72.37 72.37 0 0 0 45.64 0 105.89 105.89 0 0 0 19.39 8.09C2.79 32.65-1.71 56.6.54 80.21a105.73 105.73 0 0 0 32.17 16.15 77.7 77.7 0 0 0 6.89-11.11 68.42 68.42 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a75.57 75.57 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.68 68.68 0 0 1-10.87 5.19 77 77 0 0 0 6.89 11.1A105.25 105.25 0 0 0 126.6 80.22c2.64-27.38-4.51-51.14-18.9-72.15ZM42.45 65.69C36.18 65.69 31 60 31 53s5-12.74 11.43-12.74S54 46 53.89 53 48.84 65.69 42.45 65.69Zm42.24 0C78.41 65.69 73.25 60 73.25 53s5-12.74 11.44-12.74S96.23 46 96.12 53 91.08 65.69 84.69 65.69Z"/>
     </svg>
   </a>
+  <a class="mh-sticky-btn browser" href="${PLAY_URL}">${esc(t('homepage:hero.playBrowser'))}</a>
   <a class="mh-sticky-btn steam mh-steam-link" href="${esc(STEAM_URL)}" rel="noopener noreferrer" target="_blank" aria-label="${esc(t('homepage:hero.wishlist'))}" title="${esc(t('homepage:hero.wishlist'))}">
     <img class="mh-sticky-icon mh-sticky-steam" src="${esc(steamLogoSmallUrl)}" alt="" width="84" height="84" />
     ${esc(t('homepage:hero.wishlist'))}
@@ -814,15 +736,6 @@ if (heroPlay && stickyPlay && typeof IntersectionObserver !== 'undefined') {
     }
 }
 
-const openHomepageSuggest = () => {
-    openSuggest({ parent: document.body, source: 'homepage', lightSpecs: true });
-};
-app.querySelector('#mh-suggest-open')?.addEventListener('click', openHomepageSuggest);
-app.querySelector('#mh-footer-suggest')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    document.getElementById('suggest')?.scrollIntoView({ behavior: 'smooth' });
-    openHomepageSuggest();
-});
 
 app.querySelectorAll<HTMLSelectElement>('.mh-lang-select').forEach((sel) => {
     sel.addEventListener('change', (e) => {
@@ -1248,10 +1161,6 @@ function wireCardSelect(
         onPick?.(select.value);
     });
 }
-wireCardSelect('mh-round-cards-select', '#mh-round-cards-row > .card', () => {
-    audio.unlock();
-    audio.playUi('card_pick');
-});
 wireCardSelect('mh-runes-select', '#mh-runes-grid > .mh-tactic', (key) => {
     audio.unlock();
     audio.stopRuneHover();
@@ -1327,15 +1236,6 @@ if (tacticsGrid) {
     });
 }
 
-const roundCardsRow = document.getElementById('mh-round-cards-row');
-if (roundCardsRow) {
-    roundCardsRow.querySelectorAll<HTMLElement>('.card[data-key]').forEach((card) => {
-        card.addEventListener('click', () => {
-            audio.unlock();
-            audio.playUi('card_pick');
-        });
-    });
-}
 
 const commanderSpellTips = new CardSpellTips();
 const specialistsRow = document.getElementById('mh-specialists-row');
@@ -1382,4 +1282,3 @@ musicSelect?.addEventListener('change', () => {
     audio.playMusic(musicSelect.value);
 });
 
-if (roundCardsRow) commanderSpellTips.bind(roundCardsRow);

@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Önskelista nu",
     "trailer": "Se trailern",
-    "steamSoon": "Steam-sida kommer snart"
+    "steamSoon": "Steam-sida kommer snart",
+    "playBrowser": "Spela i webbläsaren"
   },
   "screenshots": {
     "title": "Skärmdumpar",
@@ -136,7 +137,8 @@
     "menu": "Meny",
     "fallback": "Strid (reserv)",
     "deploy": "Uppställning",
-    "battle": "Strid"
+    "battle": "Strid",
+    "story": "Berättelsen"
   },
   "matchSettings": {
     "title": "Matchinställningar",

@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "立即加入願望單",
     "trailer": "觀看預告片",
-    "steamSoon": "Steam 頁面即將上線"
+    "steamSoon": "Steam 頁面即將上線",
+    "playBrowser": "在瀏覽器中遊玩"
   },
   "screenshots": {
     "title": "遊戲截圖",
@@ -136,7 +137,8 @@
     "menu": "選單",
     "fallback": "戰鬥（備用）",
     "deploy": "部署",
-    "battle": "戰鬥"
+    "battle": "戰鬥",
+    "story": "故事"
   },
   "matchSettings": {
     "title": "對局設定",

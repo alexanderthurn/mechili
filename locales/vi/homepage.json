@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Thêm vào danh sách yêu thích ngay",
     "trailer": "Xem đoạn giới thiệu",
-    "steamSoon": "Trang Steam sắp ra mắt"
+    "steamSoon": "Trang Steam sắp ra mắt",
+    "playBrowser": "Chơi trên trình duyệt"
   },
   "screenshots": {
     "title": "Ảnh chụp màn hình",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Trận chiến (dự phòng)",
     "deploy": "Triển khai",
-    "battle": "Trận chiến"
+    "battle": "Trận chiến",
+    "story": "Câu chuyện"
   },
   "matchSettings": {
     "title": "Cài đặt trận đấu",

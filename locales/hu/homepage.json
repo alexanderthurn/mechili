@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Kívánságlista most",
     "trailer": "Nézd meg az előzetest",
-    "steamSoon": "Steam oldal hamarosan"
+    "steamSoon": "Steam oldal hamarosan",
+    "playBrowser": "Játék a böngészőben"
   },
   "screenshots": {
     "title": "Képernyőképek",
@@ -136,7 +137,8 @@
     "menu": "Menü",
     "fallback": "Csata (tartalék)",
     "deploy": "Telepítés",
-    "battle": "Csata"
+    "battle": "Csata",
+    "story": "A történet"
   },
   "matchSettings": {
     "title": "Mérkőzésbeállítások",

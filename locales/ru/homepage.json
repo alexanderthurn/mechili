@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "В список желаемого",
     "trailer": "Смотреть трейлер",
-    "steamSoon": "Страница в Steam скоро откроется"
+    "steamSoon": "Страница в Steam скоро откроется",
+    "playBrowser": "Играть в браузере"
   },
   "screenshots": {
     "title": "Скриншоты",
@@ -136,7 +137,8 @@
     "menu": "Меню",
     "fallback": "Бой (запасной)",
     "deploy": "Развёртывание",
-    "battle": "Бой"
+    "battle": "Бой",
+    "story": "История"
   },
   "matchSettings": {
     "title": "Настройки матча",

@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Aggiungi alla lista desideri",
     "trailer": "Guarda il trailer",
-    "steamSoon": "Pagina Steam in arrivo a breve"
+    "steamSoon": "Pagina Steam in arrivo a breve",
+    "playBrowser": "Gioca nel browser"
   },
   "screenshots": {
     "title": "Schermate",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Battaglia (riserva)",
     "deploy": "Dispiegamento",
-    "battle": "Battaglia"
+    "battle": "Battaglia",
+    "story": "La storia"
   },
   "matchSettings": {
     "title": "Impostazioni partita",

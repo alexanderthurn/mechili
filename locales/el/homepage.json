@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Πρόσθεσε στη wishlist",
     "trailer": "Δες το trailer",
-    "steamSoon": "Σελίδα Steam σύντομα"
+    "steamSoon": "Σελίδα Steam σύντομα",
+    "playBrowser": "Παίξε στον browser"
   },
   "screenshots": {
     "title": "Στιγμιότυπα",
@@ -136,7 +137,8 @@
     "menu": "Μενού",
     "fallback": "Μάχη (εφεδρικό)",
     "deploy": "Ανάπτυξη",
-    "battle": "Μάχη"
+    "battle": "Μάχη",
+    "story": "Η ιστορία"
   },
   "matchSettings": {
     "title": "Ρυθμίσεις ματς",

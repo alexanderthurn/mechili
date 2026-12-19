@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Lista de deseos ahora",
     "trailer": "Ver tráiler",
-    "steamSoon": "Próximamente estará disponible la página de Steam."
+    "steamSoon": "Próximamente estará disponible la página de Steam.",
+    "playBrowser": "Jugar en el navegador"
   },
   "screenshots": {
     "title": "Capturas de pantalla",
@@ -136,7 +137,8 @@
     "menu": "Menú",
     "fallback": "Batalla (reserva)",
     "deploy": "Despliegue",
-    "battle": "Batalla"
+    "battle": "Batalla",
+    "story": "La historia"
   },
   "matchSettings": {
     "title": "Ajustes de coincidencia",

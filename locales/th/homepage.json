@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "เพิ่มในรายการปรารถนา",
     "trailer": "ดูตัวอย่าง",
-    "steamSoon": "หน้าร้าน Steam เร็วๆ นี้"
+    "steamSoon": "หน้าร้าน Steam เร็วๆ นี้",
+    "playBrowser": "เล่นในเบราว์เซอร์"
   },
   "screenshots": {
     "title": "ภาพหน้าจอ",
@@ -136,7 +137,8 @@
     "menu": "เมนู",
     "fallback": "การรบ (สำรอง)",
     "deploy": "เตรียม",
-    "battle": "การรบ"
+    "battle": "การรบ",
+    "story": "เรื่องราว"
   },
   "matchSettings": {
     "title": "ตั้งค่าแมตช์",

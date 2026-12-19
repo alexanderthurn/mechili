@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Listă de dorințe acum",
     "trailer": "Urmărește trailerul",
-    "steamSoon": "Pagina de Steam va fi disponibilă în curând"
+    "steamSoon": "Pagina de Steam va fi disponibilă în curând",
+    "playBrowser": "Joacă în browser"
   },
   "screenshots": {
     "title": "Capturi de ecran",
@@ -136,7 +137,8 @@
     "menu": "Meniu",
     "fallback": "Bătălie (rezervă)",
     "deploy": "Desfășurare",
-    "battle": "Bătălie"
+    "battle": "Bătălie",
+    "story": "Povestea"
   },
   "matchSettings": {
     "title": "Setările meciului",

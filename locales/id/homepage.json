@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Daftar keinginan sekarang",
     "trailer": "Tonton Trailernya",
-    "steamSoon": "Halaman Steam akan segera hadir."
+    "steamSoon": "Halaman Steam akan segera hadir.",
+    "playBrowser": "Main di browser"
   },
   "screenshots": {
     "title": "Tangkapan layar",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Pertempuran (cadangan)",
     "deploy": "Penyebaran",
-    "battle": "Pertempuran"
+    "battle": "Pertempuran",
+    "story": "Kisahnya"
   },
   "matchSettings": {
     "title": "Pengaturan pertandingan",

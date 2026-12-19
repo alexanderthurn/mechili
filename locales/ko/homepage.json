@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "지금 위시리스트",
     "trailer": "트레일러 보기",
-    "steamSoon": "Steam 페이지 곧 공개"
+    "steamSoon": "Steam 페이지 곧 공개",
+    "playBrowser": "브라우저에서 플레이"
   },
   "screenshots": {
     "title": "스크린샷",
@@ -136,7 +137,8 @@
     "menu": "메뉴",
     "fallback": "전투(예비)",
     "deploy": "배치",
-    "battle": "전투"
+    "battle": "전투",
+    "story": "이야기"
   },
   "matchSettings": {
     "title": "매치 설정",

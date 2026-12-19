@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Şimdi istek listenize ekleyin",
     "trailer": "Fragmanı İzle",
-    "steamSoon": "Steam sayfası yakında yayında olacak."
+    "steamSoon": "Steam sayfası yakında yayında olacak.",
+    "playBrowser": "Tarayıcıda oyna"
   },
   "screenshots": {
     "title": "Ekran görüntüleri",
@@ -136,7 +137,8 @@
     "menu": "Menü",
     "fallback": "Savaş (yedek)",
     "deploy": "Dağıtım",
-    "battle": "Savaş"
+    "battle": "Savaş",
+    "story": "Hikâye"
   },
   "matchSettings": {
     "title": "Maç ayarları",

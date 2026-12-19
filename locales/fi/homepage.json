@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Toivelista nyt",
     "trailer": "Katso traileri",
-    "steamSoon": "Steam-sivu tulossa pian"
+    "steamSoon": "Steam-sivu tulossa pian",
+    "playBrowser": "Pelaa selaimessa"
   },
   "screenshots": {
     "title": "Kuvakaappaukset",
@@ -136,7 +137,8 @@
     "menu": "Valikko",
     "fallback": "Taistelu (vara)",
     "deploy": "Käyttöönotto",
-    "battle": "Taistelu"
+    "battle": "Taistelu",
+    "story": "Tarina"
   },
   "matchSettings": {
     "title": "Otteluasetukset",

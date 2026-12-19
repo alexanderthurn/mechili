@@ -2,9 +2,10 @@
   "tagline": "FANTASY AUTO·BATTLER",
   "lead": "Deploy armies in secret and watch the round play out. Your enemy does the same. Adapt, repeat until one of you runs out of HP.",
   "hero": {
-    "wishlist": "Wishlist now",
+    "wishlist": "Wishlist",
     "trailer": "Watch Trailer",
-    "steamSoon": "Steam page coming soon"
+    "steamSoon": "Steam page coming soon",
+    "playBrowser": "Play in Browser"
   },
   "screenshots": {
     "title": "Screenshots",
@@ -136,7 +137,8 @@
     "menu": "Menu",
     "fallback": "Battle (fallback)",
     "deploy": "Deploy",
-    "battle": "Battle"
+    "battle": "Battle",
+    "story": "The Story"
   },
   "matchSettings": {
     "title": "Match settings",

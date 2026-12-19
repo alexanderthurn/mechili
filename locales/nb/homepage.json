@@ -4,7 +4,8 @@
   "hero": {
     "wishlist": "Ønskeliste nå",
     "trailer": "Se traileren",
-    "steamSoon": "Steam-side kommer snart"
+    "steamSoon": "Steam-side kommer snart",
+    "playBrowser": "Spill i nettleseren"
   },
   "screenshots": {
     "title": "Skjermbilder",
@@ -136,7 +137,8 @@
     "menu": "Meny",
     "fallback": "Kamp (reserve)",
     "deploy": "Oppstilling",
-    "battle": "Kamp"
+    "battle": "Kamp",
+    "story": "Historien"
   },
   "matchSettings": {
     "title": "Kampinnstillinger",
