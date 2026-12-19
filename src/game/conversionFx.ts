@@ -117,6 +117,48 @@ function makeBeamCardGeo(halfWidth: number, vRepeat: number, planes = 2, taper =
 }
 
 /** Radial falloff (bright core → transparent rim) for the muzzle orbs. */
+/** where the prism beam burns into its victim: a hot spot, rings of light, sparks spraying back */
+const PRISM_SPARKS = 10;
+/** seconds one spark flies before the next takes its place */
+const PRISM_SPARK_LIFE = 0.45;
+/** seconds one light ring takes to spread out and fade */
+const PRISM_RING_LIFE = 1.1;
+/** doublings of the beam's damage until it looks fully charged (≈ 10 → 2560 dps at 8) */
+const PRISM_FULL_DOUBLINGS = 8;
+const _prismWhite = new Color(0xfffbe0);
+const _prismSpark = new Color(0xffe27a);
+
+/** a thin soft ring on a transparent field (the prism's light ring) */
+function makeRingTexture(): CanvasTexture {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d')!;
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.62, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.8, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(0.9, 'rgba(255,255,255,0.35)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    return tex;
+}
+
+/** 0 on lock → 1 once the prism's damage has doubled {@link PRISM_FULL_DOUBLINGS} times (eased in) */
+function prismCharge(lockT: number, doubleEvery: number): number {
+    const u = Math.min(1, lockT / Math.max(0.05, doubleEvery) / PRISM_FULL_DOUBLINGS);
+    return u * u * (3 - 2 * u);
+}
+
+/** a fixed pseudo-random −1..1 per (seed, n) — sparks fly the same way every frame of their life */
+function hash11(seed: number, n: number): number {
+    const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453;
+    return (v - Math.floor(v)) * 2 - 1;
+}
+
 function makeOrbTexture(): CanvasTexture {
     const size = 64;
     const canvas = document.createElement('canvas');
@@ -399,6 +441,12 @@ export class ConversionFx {
     private readonly orbs: Sprite[] = [];
     private readonly orbTexture: CanvasTexture;
     private orbGain = 1;
+    /** prism impacts: hot spot + white core, light rings, sparks (one set per locked victim) */
+    private readonly impactGlow: Sprite[] = [];
+    private readonly impactCore: Sprite[] = [];
+    private readonly impactRings: Sprite[] = [];
+    private readonly impactSparks: Sprite[] = [];
+    private readonly ringTexture: CanvasTexture;
     /** the monk's look (convertRay.look 'holy') */
     private readonly holy: HolyFx;
     /** lightning bolts still on screen (born at sim time `born`) */
@@ -460,7 +508,125 @@ export class ConversionFx {
             this.group.add(orb);
         }
 
+        this.ringTexture = makeRingTexture();
+        const additive = (map: Texture, order: number, overlay: boolean): Sprite => {
+            const sp = new Sprite(
+                new SpriteMaterial({
+                    map,
+                    transparent: true,
+                    depthWrite: false,
+                    // the hot spot and its rings sit on the body's surface: hidden where the body is in front
+                    depthTest: !overlay,
+                    blending: AdditiveBlending,
+                    fog: false,
+                    toneMapped: false,
+                }),
+            );
+            sp.visible = false;
+            sp.renderOrder = order;
+            this.group.add(sp);
+            return sp;
+        };
+        for (let i = 0; i < MAX_PRISM; i++) {
+            this.impactGlow.push(additive(this.orbTexture, 52, false));
+            this.impactCore.push(additive(this.orbTexture, 53, false));
+            this.impactRings.push(additive(this.ringTexture, 52, false), additive(this.ringTexture, 52, false));
+            for (let k = 0; k < PRISM_SPARKS; k++) this.impactSparks.push(additive(this.orbTexture, 53, false));
+        }
+
         scene.add(this.group);
+    }
+
+    /**
+     * The prism beam burning into victim `slot`: a hot spot on its near surface that grows as the
+     * damage ramps (`lockT` seconds held, doubling every `doubleEvery`), two light rings spreading
+     * from it in turn, and sparks spraying back and out toward the prism.
+     */
+    private prismImpact(
+        slot: number,
+        to: { x: number; y: number; z: number },
+        dir: Vector3,
+        radius: number,
+        lockT: number,
+        doubleEvery: number,
+        simTime: number,
+        seed: number,
+    ): void {
+        // charging: from a faint pin-prick on lock to a blazing spot when the damage has ramped
+        const charge = prismCharge(lockT, doubleEvery);
+        const base = Math.max(1.1, Math.min(radius, 4) * 0.65) * (0.3 + 1.3 * charge);
+        // where the beam meets the body (its circle), and a little more toward the prism, so the
+        // camera-facing sprites stand in front of the surface instead of cutting into it
+        const back = radius * 1.05 + base * 0.45;
+        const px = to.x - dir.x * back;
+        const py = to.y - dir.y * back;
+        const pz = to.z - dir.z * back;
+        const bright = this.orbGain * (0.25 + 1.0 * charge);
+        // a calm shimmer, a little quicker as it heats
+        const flicker = 0.94 + 0.06 * Math.sin(simTime * (8 + 14 * charge) + seed);
+        const g = this.impactGlow[slot]!;
+        g.position.set(px, py, pz);
+        g.scale.setScalar(base * 1.6 * flicker);
+        g.material.color.copy(_skyCore).multiplyScalar(bright * 1.1);
+        g.visible = true;
+        const c = this.impactCore[slot]!;
+        c.position.set(px, py, pz);
+        c.scale.setScalar(base * 0.55 * flicker);
+        c.material.color.copy(_prismWhite).multiplyScalar(bright * 1.6);
+        c.visible = true;
+        // rings only once it is well charged, slow and faint: heat rippling off the spot
+        for (let r = 0; r < 2; r++) {
+            const ring = this.impactRings[slot * 2 + r]!;
+            const ringOn = Math.max(0, (charge - 0.35) / 0.65);
+            if (ringOn <= 0) {
+                ring.visible = false;
+                continue;
+            }
+            const age = ((simTime + seed * 0.13 + r * PRISM_RING_LIFE * 0.5) % PRISM_RING_LIFE) / PRISM_RING_LIFE;
+            ring.position.set(px, py, pz);
+            ring.scale.setScalar(base * (0.8 + 1.2 * age));
+            ring.material.color.copy(_skyCore).multiplyScalar(this.orbGain * 0.45 * ringOn * (1 - age) * (1 - age));
+            ring.visible = true;
+        }
+        // a frame across the beam: sparks go back toward the prism and out to the sides
+        _side.set(-dir.z, 0, dir.x);
+        if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
+        _side.normalize();
+        _up2.crossVectors(_side, dir).normalize();
+        const sparks = Math.round(PRISM_SPARKS * charge);
+        for (let k = 0; k < PRISM_SPARKS; k++) {
+            const sp = this.impactSparks[slot * PRISM_SPARKS + k]!;
+            if (k >= sparks) {
+                sp.visible = false;
+                continue;
+            }
+            const phase = simTime / PRISM_SPARK_LIFE + k / PRISM_SPARKS;
+            const gen = Math.floor(phase);
+            const t = phase - gen;
+            const n = seed * 31 + k * 7 + gen * 13;
+            const out = 0.6 + 0.4 * Math.abs(hash11(n, 1));
+            const sx = hash11(n, 2);
+            const sy = hash11(n, 3);
+            const dist = base * (0.4 + 1.6 * out) * t * (0.5 + 0.5 * charge);
+            // back along the beam, fanned out, then falling
+            const ox = -dir.x * dist * 0.7 + (_side.x * sx + _up2.x * sy) * dist;
+            const oy = -dir.y * dist * 0.7 + (_side.y * sx + _up2.y * sy) * dist + dist * 0.5 - 6 * t * t;
+            const oz = -dir.z * dist * 0.7 + (_side.z * sx + _up2.z * sy) * dist;
+            sp.position.set(px + ox, py + oy, pz + oz);
+            sp.scale.setScalar(base * 0.16 * (1 - t * 0.6));
+            sp.material.color.copy(_prismSpark).multiplyScalar(this.orbGain * 1.4 * (1 - t));
+            sp.visible = true;
+        }
+    }
+
+    private hideImpacts(from: number): void {
+        for (let i = from; i < MAX_PRISM; i++) {
+            this.impactGlow[i]!.visible = false;
+            this.impactCore[i]!.visible = false;
+            this.impactRings[i * 2]!.visible = false;
+            this.impactRings[i * 2 + 1]!.visible = false;
+            for (let k = 0; k < PRISM_SPARKS; k++) this.impactSparks[i * PRISM_SPARKS + k]!.visible = false;
+        }
     }
 
     private makeLayer(map: Texture, glowHex: number, max: number): RayLayer {
@@ -570,6 +736,7 @@ export class ConversionFx {
         let cn = 0;
         let pn = 0;
         let on = 0;
+        let imp = 0;
         for (const caster of actors) {
             if (!caster.alive || !caster.convertRayActive) continue;
             const isRamp = !!caster.unit.type.rampBeam;
@@ -605,12 +772,14 @@ export class ConversionFx {
                         : caster.rampBeamTarget
                           ? [caster.rampBeamTarget]
                           : [];
-                const atkPulse = 0.88 + 0.12 * Math.sin(simTime * 2.2 + caster.index);
+                const atkPulse = 0.95 + 0.05 * Math.sin(simTime * 2.2 + caster.index);
                 const atkW = PRISM_ATTACK_W * atkPulse;
                 const atkHdr = PRISM_ATTACK_HDR;
                 for (let vi = 0; vi < victims.length; vi++) {
                     const victim = victims[vi]!;
                     if (!victim.alive) continue;
+                    // the beam itself charges too: thin and pale on lock, full and hot when ramped
+                    const charge = prismCharge(caster.rampBeamLockTs?.[vi] ?? 0, caster.unit.type.rampBeam!.doubleEvery);
                     const to = victimAimWorld(caster, victim, vi);
                     _dir.set(to.x - from.x, to.y - from.y, to.z - from.z);
                     const len = Math.max(_dir.length(), 0.35);
@@ -626,9 +795,21 @@ export class ConversionFx {
                             _dir.y,
                             _dir.z,
                             len,
-                            atkW,
+                            atkW * (0.35 + 0.65 * charge),
                             _skyCore,
-                            atkHdr,
+                            atkHdr * (0.4 + 0.6 * charge),
+                        );
+                    }
+                    if (imp < MAX_PRISM) {
+                        this.prismImpact(
+                            imp++,
+                            to,
+                            _dir,
+                            victim.radius,
+                            caster.rampBeamLockTs?.[vi] ?? 0,
+                            caster.unit.type.rampBeam!.doubleEvery,
+                            simTime,
+                            caster.index * 3.7 + vi,
                         );
                     }
                 }
@@ -788,6 +969,7 @@ export class ConversionFx {
         finishLayer(this.bolt, bn);
         finishLayer(this.convert, cn);
         for (let i = on; i < this.orbs.length; i++) this.orbs[i]!.visible = false;
+        this.hideImpacts(imp);
         this.prismMesh.count = pn;
         this.prismMesh.instanceMatrix.needsUpdate = true;
         if (this.prismMesh.instanceColor) this.prismMesh.instanceColor.needsUpdate = true;
@@ -801,6 +983,7 @@ export class ConversionFx {
         this.bolt.core.count = 0;
         this.bolt.glow.count = 0;
         for (const orb of this.orbs) orb.visible = false;
+        this.hideImpacts(0);
         this.prismMesh.count = 0;
         this.holy.clear();
     }
@@ -820,6 +1003,8 @@ export class ConversionFx {
         this.holy.dispose();
         this.texture.dispose();
         for (const orb of this.orbs) orb.material.dispose();
+        for (const sp of [...this.impactGlow, ...this.impactCore, ...this.impactRings, ...this.impactSparks]) sp.material.dispose();
+        this.ringTexture.dispose();
         this.orbTexture.dispose();
     }
 }

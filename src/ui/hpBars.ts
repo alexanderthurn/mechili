@@ -4,7 +4,7 @@ import { colorForUnit } from '../game/colors';
 import { isSecondarySeat, type SeatDef } from '../game/seats';
 import { groundHeightAt } from '../game/map';
 import { actorSeat, actorTeam, HURT_BAR_SECONDS, type Actor } from '../game/sim';
-import { getUnitVisualHalfWidth } from '../game/unitModels';
+import { getUnitVisualHalfWidth, getUnitVisualHeight } from '../game/unitModels';
 
 /**
  * The measured mesh box reaches the extremities (a crow rider's wingtips), which
@@ -86,7 +86,12 @@ export class HpBars {
     ): void {
         const t = a.unit.type;
         const ground = a.altitude > 0 ? 0 : groundHeightAt(a.rx, a.rz);
-        const barY = ground + a.altitude + (t.structure ? t.meshScale * 4.2 : t.meshScale * 2.2 + 1);
+        // over its head: meshScale × 2.2 + 1 — but never more than 2.5 over what is drawn, or a model
+        // normalized small and scaled up (the oliphant's 16.24) puts it far off screen; one that
+        // carries riders keeps it 2 higher, over theirs
+        const drawn = getUnitVisualHeight(t.modelId ?? t.id) * a.unit.visualHeightScale();
+        const overHead = Math.min(t.meshScale * 2.2 + 1, drawn + 2.5 + (t.mount ? 2 : 0));
+        const barY = ground + a.altitude + (t.structure ? t.meshScale * 4.2 : overHead);
         // rx/rz = interpolated render position, so bars stay glued to meshes
         this.tmp.set(a.rx, barY, a.rz).project(camera);
         if (this.tmp.z > 1 || this.tmp.z < -1) return;

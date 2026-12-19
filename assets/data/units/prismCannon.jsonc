@@ -2,7 +2,7 @@
     // First giant: Melting Point–style ramping sunlight beam.
     // Static prismcannon.glb — beam origin from GLB AttackNode (Tripo +X front).
     "id": "prismCannon",
-    "name": "Prism Cannon",
+    "name": "Prism",
     "cost": 400,
     "unlockCost": 200,
     "hpWithdraw": 400,

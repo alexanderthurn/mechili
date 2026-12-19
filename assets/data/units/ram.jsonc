@@ -1,7 +1,7 @@
 // Battering ram: goes for walls, gates and buildings (siege), hardly hurts units. First stats, not balanced yet.
 {
     "id": "ram",
-    "name": "Battering Ram",
+    "name": "Ram",
     "cost": 200,
     "unlockCost": 50,
     "aiNever": true, // in the shop for everyone; the AI never buys it (siege decisions)

@@ -39,7 +39,8 @@
         "slots": [1, 2, 3, 4], "perSeat": 4, "unitTypeId": "wallArcher", "ownerOnly": true,
         "ring": { "pad": 1, "radius": 0.13, "startDeg": 315 },
         "crown": { "radius": 0.2, "top": 0.92 },
-        // a wall ballista takes the whole top: from its middle a little back (+z; model units)
-        "bigPostNudge": { "1": [0, 0.04] },
+        // a wall ballista takes the whole top: a quarter of the old nudge back (+z; model units)
+        // (it was 0.04 for the old, one-piece model — the new one stands centred)
+        "bigPostNudge": { "1": [0, 0.01] },
     },
 }

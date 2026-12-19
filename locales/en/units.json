@@ -69,7 +69,7 @@
     "name": "Catapult"
   },
   "prismCannon": {
-    "name": "Prism Cannon"
+    "name": "Prism"
   },
   "ballista": {
     "name": "Ballista"
@@ -78,7 +78,7 @@
     "name": "Siege Tower"
   },
   "ram": {
-    "name": "Battering Ram"
+    "name": "Ram"
   },
   "boat": {
     "name": "Archer Boat"

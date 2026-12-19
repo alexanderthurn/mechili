@@ -50,8 +50,8 @@
             { "fwd": -1.75, "side": 0.95, "up": 11.9 },
             { "fwd": -3.85, "side": -0.95, "up": 11.9 },
         ],
-        // a wall ballista fills the basket: a little behind its middle (−2.8)
-        "bigSeat": { "fwd": -3.4, "side": 0, "up": 11.9 },
+        // a wall ballista fills the basket: in its middle
+        "bigSeat": { "fwd": -2.8, "side": 0, "up": 11.9 },
     },
     "proceduralModel": "dwarf", // stand-in until the GLB loads
     "talentSlots": 2,
