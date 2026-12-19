@@ -1,4 +1,5 @@
 import { BASE_TYPES, breathElement } from './units';
+import { IceTrailFx } from './iceTrailFx';
 import {
     AdditiveBlending,
     AnimationMixer,
@@ -151,6 +152,21 @@ export type BreathStream = {
 };
 const streams: BreathStream[] = [];
 const LANDING_SHARE_DRAGON = 0.22;
+/** a hex breath's lightning bolts along its stream, per second (onHexArc) */
+const HEX_ARCS_PER_S = 14;
+/** a frost / acid breath's mist: × the fire tongues' size and opacity — a veil, not a cloud
+ * (its look is the spray: onSpray) */
+const MIST_JET_SIZE = 0.55;
+const MIST_JET_ALPHA = 0.45;
+/** …its spray of ice crystals / acid drops along the stream, per second */
+const SPRAY_PER_S = 80;
+/** the small licks curling out of the mouth between attacks (idle): their size (fire, frost,
+ * acid — a hex crackles there instead) */
+const IDLE_LICK_SIZE = 1.15;
+/** …× this with an element rune (fire, frost, acid; plain heat keeps IDLE_LICK_SIZE) */
+const IDLE_LICK_ELEMENT = 5;
+/** …and bolts down its whole stream, per second (each lasts CloudFx STREAM_BOLT_LIFE) */
+const HEX_BOLTS_PER_S = 22;
 const LANDING_SHARE_UNIT = 0.15;
 const LANDING_LEAN = 0.7;
 type JetLightSpot = { x: number; y: number; z: number };
@@ -267,6 +283,12 @@ export class DragonFx {
     private readonly unitTubes: Mesh[] = [];
     /** unit flamethrowers' own flame tongues, by actor index: each flies on its own once out of the mouth */
     private readonly jets = new Map<number, Jet>();
+    /** a hex breath (the dragon's Wind rune) crackles with lightning: one little bolt, from → to (set by the game: CloudFx.arc) */
+    /** …and its stream itself: one jagged bolt from the mouth to where it comes down (CloudFx.streamBolt) */
+    onHexBolt: ((ax: number, ay: number, az: number, bx: number, by: number, bz: number) => void) | null = null;
+    /** a frost / acid breath's spray: one crystal / drop from the mouth, flying like this (set by the game: IceTrailFx.emit) */
+    onSpray: ((element: 'frost' | 'acid', x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number) => void) | null = null;
+    onHexArc: ((ax: number, ay: number, az: number, bx: number, by: number, bz: number, size: number) => void) | null = null;
     /** battle time of the last unit-flame update (−1 = none yet) */
     private jetClock = -1;
     /** x, z pairs along every pouring jet this frame — where the crackle bed is heard from */
@@ -678,7 +700,8 @@ export class DragonFx {
                         streams.push({
                             // the Bull's own flame leaves no fire either; with its ground-fire
                             // talent the burning ground marks the buildings (groundFire)
-                            kind: a.unit.type.breath ? jet.element : 'heat',
+                            // (a hex marks nothing on the buildings)
+                            kind: a.unit.type.breath && jet.element !== 'hex' ? jet.element : 'heat',
                             mx: _mouth.x, my: _mouth.y, mz: _mouth.z,
                             lx: _hit.x, ly: _hit.y, lz: _hit.z,
                             spread: splashR,
@@ -690,6 +713,53 @@ export class DragonFx {
                         jet.sparkEmit -= 1;
                         const k = 0.75 + Math.random() * 0.35;
                         emitSpark(jet, _mouth, ((_hit.x - _mouth.x) / flight) * k, ((_hit.y - _mouth.y) / flight) * k + 3, ((_hit.z - _mouth.z) / flight) * k);
+                    }
+                    // a hex breath is lightning: jagged bolts from the mouth to where it comes down,
+                    // flickering anew all the time, and little ones snapping off to the sides
+                    if (jet.element === 'hex' && this.onHexBolt) {
+                        jet.boltEmit += dt * HEX_BOLTS_PER_S;
+                        while (jet.boltEmit >= 1) {
+                            jet.boltEmit -= 1;
+                            this.onHexBolt(_mouth.x, _mouth.y, _mouth.z, _hit.x, _hit.y, _hit.z);
+                        }
+                    }
+                    // a frost / acid breath: a spray of ice crystals / drops along the stream, aimed so
+                    // they come down round where it lands (they fall: lobbed up for it), spread a little
+                    if ((jet.element === 'frost' || jet.element === 'acid') && this.onSpray) {
+                        jet.arcEmit += dt * SPRAY_PER_S;
+                        const g = IceTrailFx.GRAVITY;
+                        while (jet.arcEmit >= 1) {
+                            jet.arcEmit -= 1;
+                            const fl = flight * (0.85 + Math.random() * 0.3);
+                            const tx = _hit.x + (Math.random() - 0.5) * splashR * 1.2;
+                            const tz = _hit.z + (Math.random() - 0.5) * splashR * 1.2;
+                            const ox = (Math.random() - 0.5) * 0.6;
+                            const oy = (Math.random() - 0.5) * 0.6;
+                            const oz = (Math.random() - 0.5) * 0.6;
+                            const size = (jet.element === 'acid' ? 0.35 : 0.5) * (0.6 + Math.random() * 0.8);
+                            this.onSpray(
+                                jet.element,
+                                _mouth.x + ox, _mouth.y + oy, _mouth.z + oz,
+                                (tx - _mouth.x - ox) / fl,
+                                (_hit.y - _mouth.y - oy) / fl + 0.5 * g * fl,
+                                (tz - _mouth.z - oz) / fl,
+                                size,
+                                fl + 0.25,
+                            );
+                        }
+                    }
+                    if (jet.element === 'hex' && this.onHexArc) {
+                        jet.arcEmit += dt * HEX_ARCS_PER_S;
+                        while (jet.arcEmit >= 1) {
+                            jet.arcEmit -= 1;
+                            const t = 0.15 + Math.random() * 0.85;
+                            const px = _mouth.x + (_hit.x - _mouth.x) * t;
+                            const py = _mouth.y + (_hit.y - _mouth.y) * t;
+                            const pz = _mouth.z + (_hit.z - _mouth.z) * t;
+                            const len = 3 + Math.random() * 4;
+                            const side = (Math.random() - 0.5) * len;
+                            this.onHexArc(px, py, pz, px + sx * len * 0.6 - sz * side, py + (Math.random() - 0.5) * len * 0.6, pz + sz * len * 0.6 + sx * side, 1);
+                        }
                     }
                     if (!tier && !tonguesOn) used = this.placeUnitTube(used, _mouth, _hit, landR, 0, 1);
 
@@ -706,7 +776,11 @@ export class DragonFx {
                     jet.emit += dt * UNIT_FLAME_IDLE_RATE;
                     while (jet.emit >= 1) {
                         jet.emit -= 1;
-                        emitIdleTongue(jet, _mouth, sx, sz);
+                        // a hex breath: sparks of lightning crackle round the mouth instead
+                        if (jet.element === 'hex') {
+                            const l = 1.2 + Math.random() * 1.6;
+                            this.onHexArc?.(_mouth.x, _mouth.y, _mouth.z, _mouth.x + sx * l * 0.5 + (Math.random() - 0.5) * l, _mouth.y + (Math.random() - 0.3) * l, _mouth.z + sz * l * 0.5 + (Math.random() - 0.5) * l, 0.6);
+                        } else emitIdleTongue(jet, _mouth, sx, sz);
                     }
                 }
             } else {
@@ -714,7 +788,8 @@ export class DragonFx {
             }
             // the glow on the ground where the flames are coming down right now
             if (jet.landAge < 0.25 && !BREATH_MIST[jet.element]) light ??= { x: jet.landX, y: jet.landY + 2.5, z: jet.landZ };
-            if (a.mesh.visible) {
+            // (a hex breath draws no tongues: it is all lightning, above)
+            if (a.mesh.visible && jet.element !== 'hex') {
                 if (tier) drawJetPuffs(this.puffs, jet, tier.glow);
                 else if (tonguesOn) appendJet(this.breathSamples, jet);
             }
@@ -990,6 +1065,10 @@ type Jet = {
     s: Float32Array;
     sn: number;
     sparkEmit: number;
+    /** a hex breath's lightning along the jet (onHexArc): emission carry-over */
+    arcEmit: number;
+    /** …its bolts down the whole stream (onHexBolt) */
+    boltEmit: number;
     /** chance a tongue that comes down throws up a spark (this frame's tier) */
     landSparks: number;
     /** pouring last frame, and the battle time it last poured (for the start sound) */
@@ -1005,7 +1084,7 @@ type Jet = {
     dirX: number;
     dirZ: number;
     /** what it pours (UnitType.breath by its runes): fire and heat look like fire, frost and acid are mist */
-    element: 'heat' | 'fire' | 'frost' | 'acid';
+    element: 'heat' | 'fire' | 'frost' | 'acid' | 'hex';
     /**
      * a strafing flyer's (the dragon's): one even stream — no puff off the line, none hotter or
      * cooler than its neighbours. The Bull's licking, flickering jet strings into beads when
@@ -1029,6 +1108,8 @@ function newJet(cap: number): Jet {
         s: new Float32Array(SPARK_MAX * SPARK_STRIDE),
         sn: 0,
         sparkEmit: 0,
+        arcEmit: 0,
+        boltEmit: 0,
         landSparks: 0,
         pouring: false,
         pourEnd: -Infinity,
@@ -1307,13 +1388,15 @@ function drawDragonPuffs(puffs: FlamePuffs, jet: Jet, t: number): void {
     }
 }
 
-/** frost's and acid's breath: a coloured mist with a glowing core instead of fire (null: fire) */
+/** frost's, acid's and a hex's breath: a coloured mist with a glowing core instead of fire (null: fire) */
 type BreathMist = { mist: readonly [number, number, number]; hot: readonly [number, number, number]; glow: readonly [number, number, number] };
 const BREATH_MIST: Record<Jet['element'], BreathMist | null> = {
     heat: null,
     fire: null,
     frost: { mist: [0.72, 0.86, 1.0], hot: [0.95, 0.98, 1.0], glow: [0.3, 0.6, 1.0] },
     acid: { mist: [0.38, 0.72, 0.12], hot: [0.75, 1.0, 0.35], glow: [0.35, 0.95, 0.1] },
+    // a hex: the hexed units' electric cyan (and lightning crackling along it: onHexArc)
+    hex: { mist: [0.35, 0.7, 1.0], hot: [0.85, 0.97, 1.0], glow: [0.25, 0.65, 1.0] },
 };
 
 /**
@@ -1332,14 +1415,15 @@ function drawMistJet(puffs: FlamePuffs, jet: Jet, m: BreathMist, glow: boolean):
         const x = p[o + J_X]!, y = p[o + J_Y]!, z = p[o + J_Z]!;
         if (kind === 2) {
             const u = age / Math.max(p[o + J_LIFE]!, 1e-3);
-            puffs.mist(x, y, z, 0.7 * (1 - 0.5 * u) * jitter, m.mist[0], m.mist[1], m.mist[2], 0.7 * (1 - u), spin);
+            puffs.mist(x, y, z, IDLE_LICK_SIZE * IDLE_LICK_ELEMENT * (1 - 0.5 * u) * jitter, m.mist[0], m.mist[1], m.mist[2], 0.7 * (1 - u), spin);
             continue;
         }
         const landWidth = p[o + J_SIZE]!;
         const flightEnd = PUFF_FLIGHT_END + landWidth * 0.6;
         if (kind === 0) {
             const u = Math.min(1, age / Math.max(p[o + J_FLIGHT]!, 1e-3));
-            const size = (PUFF_MOUTH + (flightEnd - PUFF_MOUTH) * u) * jitter;
+            // a thin veil round the spray (IceTrailFx crystals / drops carry the look): narrow, faint
+            const size = (PUFF_MOUTH + (flightEnd - PUFF_MOUTH) * u) * jitter * MIST_JET_SIZE;
             // white-hot at the mouth, its own colour by a third of the way
             const h = Math.min(1, u * 3);
             puffs.mist(
@@ -1347,7 +1431,7 @@ function drawMistJet(puffs: FlamePuffs, jet: Jet, m: BreathMist, glow: boolean):
                 m.hot[0] + (m.mist[0] - m.hot[0]) * h,
                 m.hot[1] + (m.mist[1] - m.hot[1]) * h,
                 m.hot[2] + (m.mist[2] - m.hot[2]) * h,
-                0.75 - 0.25 * u, spin,
+                (0.75 - 0.25 * u) * MIST_JET_ALPHA, spin,
             );
             if (glow && u < 0.7) puffs.glow(x, y, z, size * 0.7, m.glow[0], m.glow[1], m.glow[2], 0.22 * (1 - u / 0.7), spin + 2.1);
             continue;
@@ -1355,8 +1439,8 @@ function drawMistJet(puffs: FlamePuffs, jet: Jet, m: BreathMist, glow: boolean):
         // on the ground: a cloud that spreads, rises a little and thins away
         const g = p[o + J_GROUNDED]!;
         const b = Math.min(1, (age - g) / Math.max(p[o + J_LIFE]! - g, 1e-3));
-        const size = flightEnd * PUFF_GROUND * (1 + 0.8 * b) * jitter;
-        puffs.mist(x, y + b * 2, z, size, m.mist[0], m.mist[1], m.mist[2], 0.55 * (1 - b) * (1 - b), spin);
+        const size = flightEnd * PUFF_GROUND * (1 + 0.8 * b) * jitter * MIST_JET_SIZE;
+        puffs.mist(x, y + b * 1.2, z, size, m.mist[0], m.mist[1], m.mist[2], 0.55 * (1 - b) * (1 - b) * MIST_JET_ALPHA, spin);
     }
 }
 
@@ -1385,7 +1469,7 @@ function drawJetPuffs(puffs: FlamePuffs, jet: Jet, glow: boolean): void {
         if (kind === 2) {
             // an idle lick: small, rising, fading
             const u = age / Math.max(p[o + J_LIFE]!, 1e-3);
-            puffs.fire(x, y, z, 0.7 * (1 - 0.5 * u) * jitter, 0.15 + 0.6 * u, 1 - u, spin);
+            puffs.fire(x, y, z, IDLE_LICK_SIZE * (jet.element === 'fire' ? IDLE_LICK_ELEMENT : 1) * (1 - 0.5 * u) * jitter, 0.15 + 0.6 * u, 1 - u, spin);
             continue;
         }
         const landWidth = p[o + J_SIZE]!;

@@ -10103,6 +10103,8 @@ export class BattleSim {
             // a dragon's breath by its runes: frost or acid instead of fire
             const frost = caster.unit.type.breath ? this.frostProfileOf(caster.unit) : undefined;
             const acid = this.breathOf(caster.unit)?.acid;
+            // …or a hex (its Wind rune): talents off and slowed, like the storm's bolts
+            const hex = !!this.breathOf(caster.unit)?.hex;
             const soaked = new Set<unknown>();
             const splashBase = this.resolved.get(caster.unit)?.splashRadius ?? caster.unit.type.splashRadius ?? 0;
             // where the flame comes down now: what left the mouth one flight ago (refined once by its own distance)
@@ -10165,6 +10167,7 @@ export class BattleSim {
                 this.applyBurn(target, profile);
                 if (frost) this.applyFrost(target, frost);
                 if (acid && actorTeam(target) !== 'horde') target.corrodedUntil = Math.max(target.corrodedUntil, this.elapsed + acid.corrodeSeconds);
+                if (hex) this.applyEmp(caster.unit, target);
             }
             if (!land) continue;
 

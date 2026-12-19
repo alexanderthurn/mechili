@@ -2911,10 +2911,10 @@ export function breathOf(type: UnitType, items: readonly string[]): NonNullable<
 }
 
 /** the breath's element for the look (jet colour, body tint): null = no breath at all */
-export function breathElement(type: UnitType, items: readonly string[]): 'heat' | 'fire' | 'frost' | 'acid' | null {
+export function breathElement(type: UnitType, items: readonly string[]): 'heat' | 'fire' | 'frost' | 'acid' | 'hex' | null {
     if (!type.breath) return null;
     const b = breathOf(type, items);
-    return b?.frost ? 'frost' : b?.acid ? 'acid' : b?.fire ? 'fire' : 'heat';
+    return b?.frost ? 'frost' : b?.acid ? 'acid' : b?.hex ? 'hex' : b?.fire ? 'fire' : 'heat';
 }
 
 /** tints a mech during battle — golden > hex > debuff > frozen > acid > burn > chill > spawning > normal */

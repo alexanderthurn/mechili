@@ -31,6 +31,10 @@ const ARC_BUDGET = 40;
 /** …no bolts out of the bucket: they start this far from where the stone was first seen */
 const ARC_CLEAR = 6;
 
+/** a hex breath's stream bolt (streamBolt): how long one flashes (s), and most at once */
+const STREAM_BOLT_LIFE = 0.12;
+const STREAM_BOLT_BUDGET = 12;
+
 const CLOUD_HEIGHT = 18;
 /** storm flash-cloud altitude */
 const STORM_CLOUD_HEIGHT = 32;
@@ -100,6 +104,8 @@ type Bolt = {
     life: number;
     /** a hexing stone's little bolt (counts against ARC_BUDGET) */
     arc?: boolean;
+    /** a hex breath's stream bolt (counts against STREAM_BOLT_BUDGET) */
+    stream?: boolean;
 };
 
 type PendingBolt = {
@@ -128,6 +134,7 @@ export class CloudFx {
     /** a hexing stone's crackle: where it was first seen and its emission carry-over */
     private readonly arcFrom = new WeakMap<object, { x: number; y: number; z: number; acc: number }>();
     private arcsAlive = 0;
+    private streamsAlive = 0;
     private lastArcSync = -1;
     private readonly loadPromise: Promise<void>;
     private readonly cylGeo = new CylinderGeometry(1, 1, 1, 6, 1, true);
@@ -262,6 +269,7 @@ export class CloudFx {
         for (const b of this.bolts) this.disposeBolt(b);
         this.bolts.length = 0;
         this.arcsAlive = 0;
+        this.streamsAlive = 0;
         this.lastArcSync = -1;
         this.pendingBolts.length = 0;
     }
@@ -376,6 +384,43 @@ export class CloudFx {
         }
     }
 
+    /**
+     * A hex breath's stream (the dragon's Wind rune): a jagged storm bolt from the mouth to where
+     * it comes down, with a thinner sister beside it — a flash, the next one already elsewhere.
+     */
+    streamBolt(ax: number, ay: number, az: number, bx: number, by: number, bz: number, now: number): void {
+        if (this.streamsAlive >= STREAM_BOLT_BUDGET) return;
+        const len = Math.hypot(bx - ax, by - ay, bz - az);
+        if (len < 0.5) return;
+        const segs = Math.max(4, Math.round(len / 2.5));
+        const path = (jitter: number): Vector3[] => {
+            const pts: Vector3[] = [];
+            for (let i = 0; i <= segs; i++) {
+                const t = i / segs;
+                // tight at the mouth, wilder further out
+                const j = i === 0 ? 0 : jitter * (0.35 + 0.65 * t);
+                pts.push(new Vector3(ax + (bx - ax) * t + (Math.random() - 0.5) * j, ay + (by - ay) * t + (Math.random() - 0.5) * j, az + (bz - az) * t + (Math.random() - 0.5) * j));
+            }
+            return pts;
+        };
+        const root = new Group();
+        const mats: Array<MeshBasicMaterial | LineBasicMaterial> = [];
+        const baseOpacity: number[] = [];
+        const main = path(2.2);
+        this.addThickPath(root, mats, baseOpacity, main, BOLT_GLOW_RADIUS * 0.45, 0x6688ee, 0.4);
+        this.addThickPath(root, mats, baseOpacity, main, BOLT_RADIUS * 0.4, 0xddeeff, 0.95);
+        this.addThickPath(root, mats, baseOpacity, path(3), BOLT_RADIUS * 0.18, 0xaaccff, 0.7);
+        this.group.add(root);
+        this.streamsAlive++;
+        this.bolts.push({ root, mats, until: now + STREAM_BOLT_LIFE, baseOpacity, life: STREAM_BOLT_LIFE, stream: true });
+    }
+
+    /** one little storm bolt between two points (a hexing stone's trail, a hex breath), within ARC_BUDGET */
+    arc(ax: number, ay: number, az: number, bx: number, by: number, bz: number, size: number, now: number): void {
+        if (this.arcsAlive >= ARC_BUDGET) return;
+        this.fireArc(ax, ay, az, bx, by, bz, size, now);
+    }
+
     /** one little storm bolt between two points (syncHexTrails) */
     private fireArc(ax: number, ay: number, az: number, bx: number, by: number, bz: number, size: number, now: number): void {
         const segs = 4;
@@ -479,6 +524,7 @@ export class CloudFx {
 
     private disposeBolt(b: Bolt): void {
         if (b.arc) this.arcsAlive--;
+        if (b.stream) this.streamsAlive--;
         this.group.remove(b.root);
         // shared cylGeo — do not dispose mesh.geometry; only line geos + mats
         b.root.traverse((o) => {

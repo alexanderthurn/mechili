@@ -555,8 +555,9 @@ export interface GameSpectateOptions {
 }
 
 /** the dragon's body by its breath: none for plain heat, warm red for fire, ice-blue, acid green */
-const BREATH_BODY_TINT: Record<'heat' | 'fire' | 'frost' | 'acid', readonly [number, number, number] | null> = {
+const BREATH_BODY_TINT: Record<'heat' | 'fire' | 'frost' | 'acid' | 'hex', readonly [number, number, number] | null> = {
     heat: null,
+    hex: [3.0, 3.1, 3.3], // pale, nearly white, a breath of blue
     fire: [1.3, 0.72, 0.55],
     frost: [0.72, 1.0, 1.45],
     acid: [0.75, 1.3, 0.55],
@@ -612,6 +613,8 @@ export class Game {
     private readonly iceBlocks: IceBlocks;
     /** ice crystals breaking off a frost stone in flight */
     private readonly iceTrailFx: IceTrailFx;
+    /** a dragon's acid breath: its spray of drops */
+    private readonly acidSprayFx: IceTrailFx;
     /** a heal pulse's ground shimmer and the allies' green flicker (healFx.ts) */
     private readonly healFx: HealFx;
     /** birds startled out of the forest by a battle's first noise */
@@ -2228,6 +2231,16 @@ export class Game {
         this.meteorFx = new MeteorFx(this.scene);
         this.cloudFx = new CloudFx(this.scene);
         this.dragonFx = new DragonFx(this.scene);
+        // a hex breath crackles with the storm's lightning (the same little bolts as a hexing stone's trail)
+        this.dragonFx.onHexArc = (ax, ay, az, bx, by, bz, size) => {
+            if (this.sim) this.cloudFx.arc(ax, ay, az, bx, by, bz, size, this.sim.renderElapsed);
+        };
+        this.dragonFx.onSpray = (element, x, y, z, vx, vy, vz, size, life) => {
+            (element === 'frost' ? this.iceTrailFx : this.acidSprayFx).emit(x, y, z, vx, vy, vz, size, life);
+        };
+        this.dragonFx.onHexBolt = (ax, ay, az, bx, by, bz) => {
+            if (this.sim) this.cloudFx.streamBolt(ax, ay, az, bx, by, bz, this.sim.renderElapsed);
+        };
         this.buildingHazardFx = new BuildingHazardFx(this.particles, this.fireFx, this.stoneChips);
         setRubbleSource((x, z) => this.rubbleSource(x, z));
         setBreakupDust((x, y, z, size) => {
@@ -2238,6 +2251,7 @@ export class Game {
         this.conversionFx = new ConversionFx(this.scene);
         this.iceBlocks = new IceBlocks(this.scene);
         this.iceTrailFx = new IceTrailFx(this.scene);
+        this.acidSprayFx = new IceTrailFx(this.scene, 'acid');
         // a thawing block bursts into ice splinters and a puff of frost
         this.iceBlocks.onShatter = (x, y, z, r, h) => {
             this.particles.burst(x, y + h * 0.5, z, { count: Math.round(8 + r * 6), color: 0xdff2ff, speed: 3 + r, life: 0.55, up: 2.2, spread: 1 });
@@ -4157,6 +4171,7 @@ export class Game {
         this.conversionFx.dispose();
         this.iceBlocks.dispose();
         this.iceTrailFx.dispose();
+        this.acidSprayFx.dispose();
         this.oilDripFx.dispose();
         this.acidFx.dispose();
         this.hordeMarkers.dispose();
@@ -12218,6 +12233,7 @@ export class Game {
         this.conversionFx.clear();
         this.iceBlocks.clear();
         this.iceTrailFx.clear();
+        this.acidSprayFx.clear();
         this.oilDripFx.clear();
         this.scenery.clearHammerCrush();
         this.spellChargeMarkers = [];
@@ -13414,6 +13430,8 @@ export class Game {
         if (this.phase === 'battle' && this.sim) this.cloudFx.syncHexTrails(this.sim.projectiles, this.sim.alpha, this.sim.renderElapsed);
         // …a frost one (its Water rune) sheds ice crystals
         if (this.phase === 'battle' && this.sim) this.iceTrailFx.update(this.sim.projectiles, this.sim.alpha, gameDt);
+        // …and a dragon's acid breath sprays drops (its frost: ice crystals, in iceTrailFx)
+        if (this.phase === 'battle' && this.sim) this.acidSprayFx.update(this.sim.projectiles, this.sim.alpha, gameDt);
         // units' own chimneys (the Brazen Bull's pipes) share the Stronghold's smoke pools
         this.forgeFx.updateUnitStacks(gameDt, this.unitStacks(), this.scene);
         this.updateForgeFx(gameDt);

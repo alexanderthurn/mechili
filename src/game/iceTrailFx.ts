@@ -1,4 +1,7 @@
 /**
+ * Also a breath's spray (the dragon's frost and acid): {@link IceTrailFx.emit} sends a crystal —
+ * or, for the acid look, a glossy green drop — flying along the stream.
+ *
  * A frost stone's trail (Projectile.element 'frost', the catapult's Water rune): little ice
  * crystals breaking off it as it flies — glassy, faceted like the ice blocks round frozen units
  * (iceBlocks.ts), glinting as they tumble, falling away under it and shrinking to nothing.
@@ -6,6 +9,7 @@
  */
 import {
     Color,
+    SphereGeometry,
     DynamicDrawUsage,
     InstancedMesh,
     MeshStandardMaterial,
@@ -21,7 +25,7 @@ const PER_S = 26;
 /** how long one lives (s) — as long as the burning stone's flames (≈ 0.6 s) */
 const LIFE = 0.6;
 /** most alive at once */
-const POOL = 384;
+const POOL = 768;
 /** no crystals out of the bucket: they start this far from where the stone was first seen */
 const CLEAR = 6;
 /** they fall (m/s²) — a little lighter than a stone, they flutter */
@@ -42,6 +46,8 @@ type Crystal = {
     rot: Quaternion;
     size: number;
     age: number;
+    /** how long it lives (s) */
+    life: number;
 };
 
 export class IceTrailFx {
@@ -52,21 +58,39 @@ export class IceTrailFx {
     private readonly dummy = new Object3D();
     private readonly dq = new Quaternion();
 
-    constructor(scene: Scene) {
-        // an elongated diamond: a shard of ice
-        const geometry = new OctahedronGeometry(0.5, 0);
-        geometry.scale(0.42, 1, 0.42);
-        this.material = new MeshStandardMaterial({
-            color: new Color(0xd8f0ff),
-            emissive: new Color(0x3f86c4),
-            emissiveIntensity: 0.55,
-            roughness: 0.15,
-            metalness: 0.1,
-            flatShading: true,
-            transparent: true,
-            opacity: 0.85,
-            depthWrite: false,
-        });
+    /** 'acid': glossy green drops instead of ice crystals (a breath's acid spray; no stone trail) */
+    constructor(
+        scene: Scene,
+        private readonly look: 'ice' | 'acid' = 'ice',
+    ) {
+        // an elongated diamond: a shard of ice — or a drop, a little stretched
+        const geometry = look === 'acid' ? new SphereGeometry(0.5, 7, 5) : new OctahedronGeometry(0.5, 0);
+        if (look === 'acid') geometry.scale(0.75, 1, 0.75);
+        else geometry.scale(0.42, 1, 0.42);
+        this.material = new MeshStandardMaterial(
+            look === 'acid'
+                ? {
+                      color: new Color(0x9cff3a),
+                      emissive: new Color(0x3c9a12),
+                      emissiveIntensity: 0.7,
+                      roughness: 0.1,
+                      metalness: 0.05,
+                      transparent: true,
+                      opacity: 0.9,
+                      depthWrite: false,
+                  }
+                : {
+                      color: new Color(0xd8f0ff),
+                      emissive: new Color(0x3f86c4),
+                      emissiveIntensity: 0.55,
+                      roughness: 0.15,
+                      metalness: 0.1,
+                      flatShading: true,
+                      transparent: true,
+                      opacity: 0.85,
+                      depthWrite: false,
+                  },
+        );
         // glassy: the edges at a grazing angle light up pale (the ice blocks' fresnel)
         this.material.onBeforeCompile = (shader) => {
             shader.fragmentShader = shader.fragmentShader.replace(
@@ -76,7 +100,7 @@ export class IceTrailFx {
 	#include <opaque_fragment>`,
             );
         };
-        this.material.customProgramCacheKey = () => 'ice-trail';
+        this.material.customProgramCacheKey = () => 'ice-trail-' + look;
         this.mesh = new InstancedMesh(geometry, this.material, POOL);
         this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
         this.mesh.frustumCulled = false;
@@ -94,7 +118,7 @@ export class IceTrailFx {
         alpha: number,
         dt: number,
     ): void {
-        if (dt > 0) {
+        if (dt > 0 && this.look === 'ice') {
             for (const p of projectiles) {
                 if (p.element !== 'frost' || p.stone?.landed) continue;
                 const x = p.px + (p.x - p.px) * alpha;
@@ -125,6 +149,7 @@ export class IceTrailFx {
                         rot,
                         size: s,
                         age: Math.random() * dt,
+                        life: LIFE,
                     });
                 }
             }
@@ -133,16 +158,15 @@ export class IceTrailFx {
         for (let i = 0; i < this.crystals.length; i++) {
             const c = this.crystals[i]!;
             c.age += dt;
-            if (c.age >= LIFE) continue;
+            if (c.age >= c.life) continue;
             c.vy -= GRAVITY * dt;
             c.x += c.vx * dt;
             c.y += c.vy * dt;
             c.z += c.vz * dt;
             this.dq.setFromAxisAngle(c.ax, c.spin * dt);
             c.rot.premultiply(this.dq);
-            // full size, then shrinking away over its last half
-            const t = c.age / LIFE;
-            const k = t < 0.5 ? 1 : 1 - (t - 0.5) / 0.5;
+            // full size, then shrinking away over its last 0.3 s (a stone's: its last half)
+            const k = Math.min(1, (c.life - c.age) / 0.3);
             this.dummy.position.set(c.x, c.y, c.z);
             this.dummy.quaternion.copy(c.rot);
             this.dummy.scale.setScalar(Math.max(0.001, c.size * k));
@@ -154,6 +178,26 @@ export class IceTrailFx {
         this.mesh.count = n;
         if (n > 0) this.mesh.instanceMatrix.needsUpdate = true;
     }
+
+    /**
+     * One crystal / drop flying off on its own: from (x, y, z) at (vx, vy, vz), this size (m),
+     * for `life` s — falling (GRAVITY), tumbling, shrinking away over its last 0.3 s.
+     */
+    emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number): void {
+        if (this.crystals.length >= POOL) return;
+        this.crystals.push({
+            x, y, z, vx, vy, vz,
+            ax: new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
+            spin: this.look === 'acid' ? 2 + Math.random() * 3 : 6 + Math.random() * 10,
+            rot: new Quaternion().setFromAxisAngle(new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), Math.random() * Math.PI),
+            size,
+            age: 0,
+            life,
+        });
+    }
+
+    /** the fall it is drawn under (m/s²): a spray aimed at a spot allows for it */
+    static readonly GRAVITY = GRAVITY;
 
     clear(): void {
         this.crystals.length = 0;
