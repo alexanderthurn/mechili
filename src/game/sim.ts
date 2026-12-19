@@ -5204,7 +5204,14 @@ export class BattleSim {
         });
         if (t.mount) {
             // its riders fall with it — no killer: the one who felled the carrier earned it
-            for (const r of this.actors) if (r.alive && r.ride?.host === target) this.kill(r, null, r.maxHp, undefined, true);
+            // (off to the side it rolls to — its knock — else straight off its flank)
+            for (const r of this.actors) {
+                if (!r.alive || r.ride?.host !== target) continue;
+                const ox = r.x - target.x;
+                const oz = r.z - target.z;
+                const ol = hypot(ox, oz);
+                this.kill(r, null, r.maxHp, ol > 1e-3 ? { x: ox / ol, z: oz / ol } : knockDir, true);
+            }
         }
         if (t.structure) {
             if (razed) target.unit.razed = true;
@@ -5214,10 +5221,15 @@ export class BattleSim {
             // Units mounted on this building go down with it. Killed with no
             // killer: the besieger earned the building, not its garrison. Linked
             // by id, not by seat — an ally's archer on a shared keep falls too.
+            // They are thrown off outward, away from its middle, as it comes down.
             for (const a of this.actors) {
                 if (!a.alive) continue;
                 if (a.unit.hostUnitId !== target.unit.id) continue;
-                this.kill(a, null, a.maxHp, undefined, true);
+                const ox = a.x - target.x;
+                const oz = a.z - target.z;
+                const ol = hypot(ox, oz);
+                const out = ol > 1e-3 ? { x: ox / ol, z: oz / ol } : { x: -detSin(a.facing), z: -detCos(a.facing) };
+                this.kill(a, null, a.maxHp, out, true);
             }
             if (this.isDebuffBuilding(target.unit) && !razed) {
                 this.towerFellAt.set(target.unit.id, this.elapsed);
@@ -5309,7 +5321,9 @@ export class BattleSim {
             if (shouldCrashFall) {
                 if (isAirFlyer) {
                     const fromY = worldHeightAt(target.x, target.z) + DEPLOY_AIR_Y;
-                    const hoverY = fromY + (target.altitude - fromY) * target.unit.flightLift;
+                    // posted on a building / riding a carrier: drawn at its full height (syncMeshes' lift 1)
+                    const lift = target.unit.pinnedY != null || target.ride ? 1 : target.unit.flightLift;
+                    const hoverY = fromY + (target.altitude - fromY) * lift;
                     snapFlyerForDeathFall(target.mesh, hoverY, target.unit.visualMeshScale());
                     fallStartY = hoverY;
                     target.stompAt = undefined;
