@@ -4254,7 +4254,7 @@ export class Hud {
                         ` data-tstate="${tile.state}" data-tnote="${escapeAttr(tile.note ?? '')}">` +
                         (tile.icon
                             ? `<span class="at-icon m-icon" style="${escapeAttr(iconCss(tile.icon))}"></span>${this.runeLevelMark(tile.runeId).badge}`
-                            : `<span class="rs-price">${tile.cost}</span>`) +
+                            : `<span class="rs-plus" aria-hidden="true">+</span><span class="rs-price">${tile.cost}</span>`) +
                         `</button>`,
                 )
                 .join('')}</div>` +

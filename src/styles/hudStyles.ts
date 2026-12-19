@@ -1831,13 +1831,27 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
 .mechili-panel .action-tile.rune-slot.filled.locked { opacity: 1; cursor: default; }
 .mechili-panel .action-tile.rune-slot.filled:focus-visible { box-shadow: 0 0 0 3px rgba(90, 48, 16, 0.4); }
 .mechili-panel .action-tile.rune-slot.to-buy {
+    /* still to buy: dark, a + in it, the price on a red strip across the bottom like a unit's (.at-cost) */
+    position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
     background: radial-gradient(circle at 50% 40%, #2a1d12 0%, #170f08 100%);
     border: 1.5px solid #3a342e;
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+    cursor: pointer;
 }
 .mechili-panel .action-tile.rune-slot.to-buy.buy { border-color: ${u.brassLight}; }
-.mechili-panel .action-tile.rune-slot.to-buy.locked { opacity: 0.6; }
-.mechili-panel .rune-slot .rs-price { font-size: 12px; font-weight: bold; font-variant-numeric: tabular-nums; color: #f6ecd8; pointer-events: none; }
+.mechili-panel .action-tile.rune-slot.to-buy.buy:hover { filter: brightness(1.18); }
+.mechili-panel .action-tile.rune-slot.to-buy.locked { opacity: 0.55; cursor: default; }
+.mechili-panel .rune-slot .rs-plus { font-size: 16px; font-weight: bold; line-height: 1; margin-top: -14px; color: #f6ecd8; pointer-events: none; }
+.mechili-panel .rune-slot .rs-price {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 3px 0 5px;
+    font-size: 9px; font-weight: bold; line-height: 1.2; text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    background: linear-gradient(180deg, #8e2418 0%, #6c160e 100%);
+    pointer-events: none;
+}
 /* spells: hexagons (runes are round, purchases square) — a rim hexagon with the plate on top, the price on its lower tip */
 .mechili-panel .spell-row { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 5px; }
 .mechili-panel .spell-row .action-tile {
@@ -4359,6 +4373,7 @@ ${hpTubeVal('.mechili-fightbar .hp-val', '13px')}
     }
     .mechili-panel .action-tile:has(.at-cost) { padding-bottom: 14px; }
     .mechili-panel .action-tile .at-cost { font-size: 10px; }
+    .mechili-panel .rune-slot .rs-price { font-size: 10px; }
     .mechili-sidebar .inv-item {
         width: 54px;
         height: 54px;
