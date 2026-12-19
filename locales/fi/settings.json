@@ -333,7 +333,9 @@
     "tools": "Suuren osan Melodanista on kehittänyt Claude (Anthropic). 3D-mallit tehtiin Tripo3D:llä, äänet ja ääniefektit ElevenLabsilla.",
     "ai": "Tekoäly",
     "openSourceTitle": "Avoin lähdekoodi",
-    "support": "Pidätkö Melodanista? Osta se {{steam}}-palvelusta ja tue kehitystä."
+    "support": "Pidätkö Melodanista? Osta se {{steam}}-palvelusta ja tue kehitystä.",
+    "story": "Tarina",
+    "team": "Tiimi"
   },
   "input": "Syöte",
   "packPickup": "Siirrä Packia",

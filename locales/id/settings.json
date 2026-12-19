@@ -333,7 +333,9 @@
     "tools": "Sebagian besar Melodan dikembangkan oleh Claude dari Anthropic. Model 3D dibuat dengan Tripo3D, suara dan efek suara dengan ElevenLabs.",
     "ai": "AI",
     "openSourceTitle": "Sumber terbuka",
-    "support": "Suka Melodan? Beli di {{steam}} untuk mendukung pengembangannya."
+    "support": "Suka Melodan? Beli di {{steam}} untuk mendukung pengembangannya.",
+    "story": "Kisah",
+    "team": "Tim"
   },
   "input": "Input",
   "packPickup": "Pindahkan Pack",

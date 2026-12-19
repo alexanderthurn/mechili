@@ -333,7 +333,9 @@
     "tools": "Melodan의 상당 부분은 Anthropic의 Claude가 개발했습니다. 3D 모델은 Tripo3D로, 음성과 사운드는 ElevenLabs로 만들었습니다.",
     "ai": "AI",
     "openSourceTitle": "오픈 소스",
-    "support": "Melodan이 마음에 드시나요? {{steam}}에서 구매해 개발을 응원해 주세요."
+    "support": "Melodan이 마음에 드시나요? {{steam}}에서 구매해 개발을 응원해 주세요.",
+    "story": "이야기",
+    "team": "팀"
   },
   "input": "입력",
   "packPickup": "편대 이동",

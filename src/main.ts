@@ -463,8 +463,8 @@ aboutEl.style.zIndex = '30';
 const ABOUT_LINKS = ['komtur', 'studio', 'imprint', 'privacy'] as const;
 const paintAboutLabel = (): void => {
     const label: Record<(typeof ABOUT_LINKS)[number], string> = {
-        komtur: 'Story',
-        studio: 'Team',
+        komtur: t('settings:about.story'),
+        studio: t('settings:about.team'),
         imprint: t('settings:about.imprint'),
         privacy: t('settings:about.privacy'),
     };

@@ -333,7 +333,9 @@
     "tools": "A Melodan nagy részét Claude, az Anthropic modellje fejlesztette. A 3D modellek a Tripo3D-vel, a hangok és hangeffektek az ElevenLabsszel készültek.",
     "ai": "MI",
     "openSourceTitle": "Nyílt forráskód",
-    "support": "Tetszik a Melodan? Vedd meg a {{steam}} oldalán, és támogasd a fejlesztését."
+    "support": "Tetszik a Melodan? Vedd meg a {{steam}} oldalán, és támogasd a fejlesztését.",
+    "story": "Történet",
+    "team": "Csapat"
   },
   "input": "Bevitel",
   "packPickup": "Pack mozgatása",

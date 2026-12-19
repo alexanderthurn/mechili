@@ -333,7 +333,9 @@
     "tools": "طوّر Claude من Anthropic جزءًا كبيرًا من Melodan. صُنعت النماذج ثلاثية الأبعاد باستخدام Tripo3D، والأصوات والمؤثرات باستخدام ElevenLabs.",
     "ai": "الذكاء الاصطناعي",
     "openSourceTitle": "مفتوحة المصدر",
-    "support": "هل أعجبتك Melodan؟ اشترها على {{steam}} لدعم تطويرها."
+    "support": "هل أعجبتك Melodan؟ اشترها على {{steam}} لدعم تطويرها.",
+    "story": "القصة",
+    "team": "الفريق"
   },
   "input": "الإدخال",
   "packPickup": "نقل Pack",

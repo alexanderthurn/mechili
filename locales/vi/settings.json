@@ -333,7 +333,9 @@
     "tools": "Phần lớn Melodan được phát triển bởi Claude của Anthropic. Mô hình 3D được làm bằng Tripo3D, giọng nói và âm thanh bằng ElevenLabs.",
     "ai": "AI",
     "openSourceTitle": "Mã nguồn mở",
-    "support": "Bạn thích Melodan? Hãy mua trên {{steam}} để ủng hộ việc phát triển."
+    "support": "Bạn thích Melodan? Hãy mua trên {{steam}} để ủng hộ việc phát triển.",
+    "story": "Câu chuyện",
+    "team": "Đội ngũ"
   },
   "input": "Điều khiển",
   "packPickup": "Di chuyển Pack",

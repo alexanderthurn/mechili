@@ -333,7 +333,9 @@
     "tools": "En stor del af Melodan er udviklet af Claude fra Anthropic. 3D-modellerne er lavet med Tripo3D, stemmerne og lydene med ElevenLabs.",
     "ai": "AI",
     "openSourceTitle": "Open source",
-    "support": "Kan du lide Melodan? Køb det på {{steam}} for at støtte udviklingen."
+    "support": "Kan du lide Melodan? Køb det på {{steam}} for at støtte udviklingen.",
+    "story": "Historie",
+    "team": "Team"
   },
   "input": "Input",
   "packPickup": "Flyt et Pack",

@@ -333,7 +333,9 @@
     "tools": "O mare parte din Melodan a fost dezvoltată de Claude de la Anthropic. Modelele 3D au fost făcute cu Tripo3D, vocile și sunetele cu ElevenLabs.",
     "ai": "IA",
     "openSourceTitle": "Open source",
-    "support": "Îți place Melodan? Cumpără-l pe {{steam}} ca să-i susții dezvoltarea."
+    "support": "Îți place Melodan? Cumpără-l pe {{steam}} ca să-i susții dezvoltarea.",
+    "story": "Poveste",
+    "team": "Echipă"
   },
   "input": "Intrare",
   "packPickup": "Mută un Pack",

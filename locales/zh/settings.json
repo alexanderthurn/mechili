@@ -333,7 +333,9 @@
     "tools": "Melodan 的很大一部分由 Anthropic 的 Claude 开发。3D 模型使用 Tripo3D 制作，配音和音效使用 ElevenLabs 制作。",
     "ai": "AI",
     "openSourceTitle": "开源",
-    "support": "喜欢 Melodan 吗？在 {{steam}} 购买以支持开发。"
+    "support": "喜欢 Melodan 吗？在 {{steam}} 购买以支持开发。",
+    "story": "故事",
+    "team": "团队"
   },
   "input": "输入",
   "packPickup": "移动编队",

@@ -66,6 +66,7 @@ function wireLanguage(lang: LanguageId): void {
 
 const lang = pageLanguage();
 document.documentElement.lang = lang;
+document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 wireLanguage(lang);
 wireMusic();
 // after the last panel: on to the game, on Steam

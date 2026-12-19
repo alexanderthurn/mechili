@@ -42,7 +42,7 @@
     pointer-events: none;
 }
 .cm-root .cm-tails polygon {
-    fill: #fbf6ea;
+    fill: #ede0be;
     stroke: #2a1a0e;
     stroke-width: 2px;
     vector-effect: non-scaling-stroke;
@@ -72,10 +72,10 @@
 .cm-root .cm-top-right { top: 2.5%; right: 2.5%; }
 .cm-root .cm-bottom-left { bottom: 2.5%; left: 2.5%; }
 .cm-root .cm-bottom-right { bottom: 2.5%; right: 2.5%; }
-/* speech: a white rounded balloon, its tail drawn under it (cm-tails) */
+/* speech: a parchment rounded balloon, its tail drawn under it (cm-tails) */
 .cm-root .cm-bubble {
     padding: 0.55em 0.9em;
-    background: #fbf6ea;
+    background: #ede0be; /* the narration's parchment (opaque: the tail runs under it) */
     color: #1d130b;
     font-weight: 700;
     text-align: center;

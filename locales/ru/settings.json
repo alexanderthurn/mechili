@@ -333,7 +333,9 @@
     "tools": "Большую часть Melodan разработал Claude от Anthropic. 3D-модели созданы в Tripo3D, голоса и звуки — в ElevenLabs.",
     "ai": "ИИ",
     "openSourceTitle": "Открытый код",
-    "support": "Нравится Melodan? Купите его в {{steam}}, чтобы поддержать разработку."
+    "support": "Нравится Melodan? Купите его в {{steam}}, чтобы поддержать разработку.",
+    "story": "История",
+    "team": "Команда"
   },
   "input": "Ввод",
   "packPickup": "Переместить отряд",

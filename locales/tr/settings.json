@@ -333,7 +333,9 @@
     "tools": "Melodan'ın büyük bölümü Anthropic'in Claude'u tarafından geliştirildi. 3D modeller Tripo3D ile, sesler ve efektler ElevenLabs ile yapıldı.",
     "ai": "YZ",
     "openSourceTitle": "Açık kaynak",
-    "support": "Melodan'ı sevdin mi? Gelişimini desteklemek için {{steam}} üzerinden satın al."
+    "support": "Melodan'ı sevdin mi? Gelişimini desteklemek için {{steam}} üzerinden satın al.",
+    "story": "Hikâye",
+    "team": "Ekip"
   },
   "input": "Giriş",
   "packPickup": "Bir Pack'i taşı",

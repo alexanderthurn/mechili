@@ -651,7 +651,7 @@ app.innerHTML = `
   <div class="mh-footer-links">
     <a href="${PLAY_URL}">${esc(t('homepage:footer.play'))}</a>
     ${steamLink('', esc(t('homepage:footer.steam')))}
-    <a href="./story.html">${esc(t('homepage:footer.story', { defaultValue: 'The Story' }))}</a>
+    <a href="./story.html">${esc(t('homepage:footer.story'))}</a>
     <a href="./press.html">${esc(t('homepage:footer.press'))}</a>
     <a href="https://feuerware.com/2025/imprint.html" rel="noopener noreferrer" target="_blank">${esc(t('homepage:footer.imprint'))}</a>
     <a href="https://feuerware.com/2025/privacy.html" rel="noopener noreferrer" target="_blank">${esc(t('homepage:footer.privacy'))}</a>

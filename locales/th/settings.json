@@ -333,7 +333,9 @@
     "tools": "ส่วนใหญ่ของ Melodan พัฒนาโดย Claude จาก Anthropic โมเดล 3D สร้างด้วย Tripo3D เสียงพากย์และเสียงประกอบสร้างด้วย ElevenLabs",
     "ai": "AI",
     "openSourceTitle": "โอเพนซอร์ส",
-    "support": "ชอบ Melodan ไหม? ซื้อบน {{steam}} เพื่อสนับสนุนการพัฒนา"
+    "support": "ชอบ Melodan ไหม? ซื้อบน {{steam}} เพื่อสนับสนุนการพัฒนา",
+    "story": "เรื่องราว",
+    "team": "ทีม"
   },
   "input": "อินพุต",
   "packPickup": "ย้ายแพ็ก",

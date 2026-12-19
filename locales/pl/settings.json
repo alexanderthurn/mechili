@@ -333,7 +333,9 @@
     "tools": "Dużą część Melodan opracował Claude od Anthropic. Modele 3D powstały w Tripo3D, głosy i dźwięki w ElevenLabs.",
     "ai": "AI",
     "openSourceTitle": "Open source",
-    "support": "Podoba ci się Melodan? Kup go na {{steam}}, aby wesprzeć jego rozwój."
+    "support": "Podoba ci się Melodan? Kup go na {{steam}}, aby wesprzeć jego rozwój.",
+    "story": "Opowieść",
+    "team": "Zespół"
   },
   "input": "Sterowanie",
   "packPickup": "Przenieś Pack",

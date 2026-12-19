@@ -333,7 +333,9 @@
     "tools": "Sebahagian besar Melodan dibangunkan oleh Claude daripada Anthropic. Model 3D dibuat dengan Tripo3D, suara dan kesan bunyi dengan ElevenLabs.",
     "ai": "AI",
     "openSourceTitle": "Sumber terbuka",
-    "support": "Suka Melodan? Beli di {{steam}} untuk menyokong pembangunannya."
+    "support": "Suka Melodan? Beli di {{steam}} untuk menyokong pembangunannya.",
+    "story": "Kisah",
+    "team": "Pasukan"
   },
   "input": "Input",
   "packPickup": "Alihkan Pack",

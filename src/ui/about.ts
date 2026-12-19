@@ -42,8 +42,8 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
         `<div class="ab-head">` +
         // (no "About" title for now: the tabs head the window)
         `<div class="ab-tabs">` +
-        `<button type="button" class="ab-tab" data-page="komtur">Story</button>` +
-        `<button type="button" class="ab-tab" data-page="studio">Team</button>` +
+        `<button type="button" class="ab-tab" data-page="komtur">${t('settings:about.story')}</button>` +
+        `<button type="button" class="ab-tab" data-page="studio">${t('settings:about.team')}</button>` +
         (Object.keys(LEGAL_DOCS) as LegalDoc[])
             .map((d) => `<button type="button" class="ab-tab" data-page="${d}">${esc(t(`settings:about.${d}`))}</button>`)
             .join('') +
