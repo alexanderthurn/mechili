@@ -1,3 +1,4 @@
+import { elementTrailClear, elementTrailSize } from './simActor';
 import {
     AdditiveBlending,
     BufferGeometry,
@@ -28,8 +29,6 @@ const ARC_PER_S = 9;
 const ARC_LIFE = 0.16;
 /** …at most this many alive at once (grapeshot: 20 stones) */
 const ARC_BUDGET = 40;
-/** …no bolts out of the bucket: they start this far from where the stone was first seen */
-const ARC_CLEAR = 6;
 
 /** a hex breath's stream bolt (streamBolt): how long one flashes (s), and most at once */
 const STREAM_BOLT_LIFE = 0.12;
@@ -134,6 +133,13 @@ export class CloudFx {
     /** a hexing stone's crackle: where it was first seen and its emission carry-over */
     private readonly arcFrom = new WeakMap<object, { x: number; y: number; z: number; acc: number }>();
     private arcsAlive = 0;
+    /**
+     * The little bolts (hexing stones and arrows, a hex breath, a weapon's idle crackle) run on
+     * their own clock ({@link tickArcs}) — they flash on the board before a battle too, where
+     * there is no battle time.
+     */
+    private readonly arcs: Bolt[] = [];
+    private arcClock = 0;
     private streamsAlive = 0;
     private lastArcSync = -1;
     private readonly loadPromise: Promise<void>;
@@ -268,6 +274,8 @@ export class CloudFx {
         this.clouds.length = 0;
         for (const b of this.bolts) this.disposeBolt(b);
         this.bolts.length = 0;
+        for (const b of this.arcs) this.disposeBolt(b);
+        this.arcs.length = 0;
         this.arcsAlive = 0;
         this.streamsAlive = 0;
         this.lastArcSync = -1;
@@ -351,7 +359,7 @@ export class CloudFx {
      * of it. Call each frame with the sim's render clock. Render-only.
      */
     syncHexTrails(
-        projectiles: readonly { element?: string; scale?: number | object; stone?: { landed: boolean }; px: number; py: number; pz: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }[],
+        projectiles: readonly { style?: string; element?: string; scale?: number | object; stone?: { landed: boolean }; px: number; py: number; pz: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }[],
         alpha: number,
         now: number,
     ): void {
@@ -365,8 +373,8 @@ export class CloudFx {
             const z = p.pz + (p.z - p.pz) * alpha;
             let from = this.arcFrom.get(p);
             if (!from) this.arcFrom.set(p, (from = { x, y, z, acc: Math.random() }));
-            if (Math.hypot(x - from.x, y - from.y, z - from.z) < ARC_CLEAR) continue;
-            const size = typeof p.scale === 'number' ? Math.min(1, p.scale) : 1;
+            if (Math.hypot(x - from.x, y - from.y, z - from.z) < elementTrailClear(p)) continue;
+            const size = Math.min(1, elementTrailSize(p));
             from.acc += ARC_PER_S * size * dt;
             const sp = Math.hypot(p.vx, p.vy, p.vz) || 1;
             while (from.acc >= 1) {
@@ -381,6 +389,22 @@ export class CloudFx {
                 const bz = -p.vz / sp;
                 this.fireArc(x, y, z, x + bx * len - bz * side, y + by * len + lift, z + bz * len + bx * side, size, now);
             }
+        }
+    }
+
+    /** every frame, battle or not: the little bolts fade and go ({@link arcs}) */
+    tickArcs(dt: number): void {
+        this.arcClock += dt;
+        for (let i = this.arcs.length - 1; i >= 0; i--) {
+            const b = this.arcs[i]!;
+            const left = b.until - this.arcClock;
+            if (left <= 0) {
+                this.disposeBolt(b);
+                this.arcs.splice(i, 1);
+                continue;
+            }
+            const fade = MathUtils.clamp(left / b.life, 0, 1);
+            for (let mi = 0; mi < b.mats.length; mi++) b.mats[mi]!.opacity = fade * (b.baseOpacity[mi] ?? 1);
         }
     }
 
@@ -412,7 +436,8 @@ export class CloudFx {
         this.addThickPath(root, mats, baseOpacity, path(3), BOLT_RADIUS * 0.18, 0xaaccff, 0.7);
         this.group.add(root);
         this.streamsAlive++;
-        this.bolts.push({ root, mats, until: now + STREAM_BOLT_LIFE, baseOpacity, life: STREAM_BOLT_LIFE, stream: true });
+        void now;
+        this.arcs.push({ root, mats, until: this.arcClock + STREAM_BOLT_LIFE, baseOpacity, life: STREAM_BOLT_LIFE, stream: true });
     }
 
     /** one little storm bolt between two points (a hexing stone's trail, a hex breath), within ARC_BUDGET */
@@ -451,7 +476,8 @@ export class CloudFx {
         }
         this.group.add(root);
         this.arcsAlive++;
-        this.bolts.push({ root, mats, until: now + ARC_LIFE, baseOpacity, life: ARC_LIFE, arc: true });
+        void now;
+        this.arcs.push({ root, mats, until: this.arcClock + ARC_LIFE, baseOpacity, life: ARC_LIFE, arc: true });
     }
 
     private fireBolt(p: PendingBolt, now: number): void {

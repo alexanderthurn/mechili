@@ -48,10 +48,17 @@
         "pitchBolts",
         "barrel",
         "ap",
-        "fireArrows",
-        "empArrows",
     ],
-    // 4 of N — pick a siege, anti-air, fire, or hex build.
+    // what the bolts carry follows the runes, like the archer's arrows (the old Fire / Hexing
+    // talents' values; Ice and Acid as the archer's): Fire burns, Ice freezes, Acid corrodes, Storm
+    // hexes — what lies on the ground in a disc where the bolt bursts. Pitch stays a talent.
+    "breath": {
+        "fire": { "fire": { "burn": { "dps": 21, "duration": 8 }, "ground": { "radius": 2.5, "duration": 8, "intensity": 21 } } },
+        "water": { "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 6 } } },
+        "earth": { "acid": { "corrodeSeconds": 4, "groundRadius": 2.5 } },
+        "wind": { "hex": { "duration": 3.5, "speedMult": 0.6 } },
+    },
+    // 4 of N — pick a siege or anti-air build.
     "talentSlots": 4,
     "itemSlots": 4, // UI stress-test: extra item circles,
     "voice": {

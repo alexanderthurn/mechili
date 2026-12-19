@@ -1,3 +1,4 @@
+import { elementTrailClear, elementTrailSize } from './simActor';
 import {
     ClampToEdgeWrapping,
     DataTexture,
@@ -100,8 +101,6 @@ const TRAIL_PER_S = 22;
 const TRAIL_LIFE = 0.6; // as long as the burning stone's flames last (fireFx STONE_TRAIL_FLAME_LIFE × groundFlames life ≈ 0.4–0.8 s)
 /** how far above the stone's path a trail puff starts (m) */
 const TRAIL_LIFT = 1.5;
-/** no fumes out of the bucket: the trail starts this far from where the stone was first drawn */
-const TRAIL_CLEAR = 6;
 
 const TRAIL_VERT = /* glsl */ `
     attribute float aBorn;
@@ -291,12 +290,34 @@ export class AcidFx {
         this.trailUsed = 0;
     }
 
+    /** one fume puff rising off a weapon carrying acid (a rune's idle look): `size` × a trail puff */
+    puff(x: number, y: number, z: number, size: number): void {
+        if (!this.mesh.visible) return;
+        const i = this.trailNext;
+        this.trailNext = (i + 1) % TRAIL_POOL;
+        this.trailUsed = Math.max(this.trailUsed, this.trailNext === 0 ? TRAIL_POOL : this.trailNext);
+        const h = Math.random();
+        const s = (1.1 + h * 0.8) * this.tier.sizeScale * size;
+        this.dummy.position.set(x, y - TRAIL_LIFT, z);
+        this.dummy.scale.set(s, s * 1.6, 1);
+        this.dummy.updateMatrix();
+        this.trailMesh.setMatrixAt(i, this.dummy.matrix);
+        this.trailBorn.setX(i, this.time);
+        this.trailVariant.setX(i, Math.floor(h * 3) % 3);
+        this.trailSpeed.setX(i, 0.5 + 0.4 * Math.random());
+        this.trailMesh.count = this.trailUsed;
+        this.trailMesh.instanceMatrix.needsUpdate = true;
+        this.trailBorn.needsUpdate = true;
+        this.trailVariant.needsUpdate = true;
+        this.trailSpeed.needsUpdate = true;
+    }
+
     /**
      * A stone carrying acid (Projectile.element, the catapult's Earth rune) leaves the ground's
      * fumes behind it in the air: one-shot puffs where it passed, drifting up and thinning out.
      * Call each frame after update() (its clock). Render-only.
      */
-    syncProjectileTrails(projectiles: readonly { element?: 'frost' | 'acid' | 'hex'; scale?: number | object; stone?: { landed: boolean }; px: number; py: number; pz: number; x: number; y: number; z: number }[], alpha: number, dt: number): void {
+    syncProjectileTrails(projectiles: readonly { style?: string; element?: 'frost' | 'acid' | 'hex'; scale?: number | object; stone?: { landed: boolean }; px: number; py: number; pz: number; x: number; y: number; z: number }[], alpha: number, dt: number): void {
         if (!this.mesh.visible || dt <= 0) return;
         let wrote = false;
         for (const p of projectiles) {
@@ -306,8 +327,8 @@ export class AcidFx {
             const z = p.pz + (p.z - p.pz) * alpha;
             let from = this.trailFrom.get(p);
             if (!from) this.trailFrom.set(p, (from = { x, y, z, acc: 0 }));
-            if (Math.hypot(x - from.x, y - from.y, z - from.z) < TRAIL_CLEAR) continue;
-            const size = typeof p.scale === 'number' ? p.scale : 1;
+            if (Math.hypot(x - from.x, y - from.y, z - from.z) < elementTrailClear(p)) continue;
+            const size = elementTrailSize(p);
             from.acc += TRAIL_PER_S * Math.min(1, size) * dt;
             while (from.acc >= 1) {
                 from.acc -= 1;

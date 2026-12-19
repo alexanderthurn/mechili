@@ -883,3 +883,17 @@ export type SimEvent =
           z: number;
           level: number;
       };
+
+/**
+ * Render: how big a shot's element trail is drawn (frost crystals, acid fumes, hex bolts) — a
+ * round shot by its size, an arrow a good deal smaller than a stone (it would look a comet).
+ */
+export function elementTrailSize(p: { scale?: number | object; style?: string }): number {
+    if (typeof p.scale === 'number') return p.scale;
+    return p.style === 'arrow' ? 0.6 : p.style === 'largeArrow' ? 1 : 1;
+}
+
+/** Render: how far a shot flies before its element trail starts — a stone clears its bucket, an arrow the bow */
+export function elementTrailClear(p: { style?: string }): number {
+    return p.style === 'stone' ? 6 : 1.5;
+}

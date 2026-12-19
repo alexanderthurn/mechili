@@ -27,7 +27,7 @@
     ],
     "hp": 2400,
     "damage": 50, // per second to everything the flame touches — it is the area that kills
-    "range": 42, // centre to target: ≈ 31 past the snout
+    "range": 37.8, // centre to target: ≈ 27 past the snout (42 − 10%)
     "minRange": 5, // a small dead zone: what gets right up under his head he can't pour onto
     "attackInterval": 1, // not used by the flame (it pours on while a foe is in reach) — damage is per second
     // the flamethrower (UnitType.flame): braces braceSec (the fire clip's hitAt), then pours on
@@ -44,7 +44,16 @@
     "sandWeight": 1.6,
     // SFX idea: each blast starts with the bull's bellow through the pipes on its back
     "proceduralModel": "ogre", // stand-in mesh until the GLB has loaded
-    "talents": ["barrel", "searingFlame", "scorchedEarth", "ap"],
+    // what he pours follows the runes, like the dragon's breath (the same values): the last socketed
+    // Fire rune burns and lights the ground (the old Searing Flame + Scorched Earth together), Ice
+    // freezes and frosts, Acid corrodes and leaves acid, Storm hexes; no rune: plain heat
+    "breath": {
+        "fire": { "fire": { "burn": { "dps": 15, "duration": 3 }, "ground": { "radius": 3.5, "duration": 6, "intensity": 15 } } },
+        "water": { "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 6 } } },
+        "earth": { "acid": { "corrodeSeconds": 4, "groundRadius": 2.5 } },
+        "wind": { "hex": { "duration": 3.5, "speedMult": 0.6 } },
+    },
+    "talents": ["barrel", "ap"],
     "talentSlots": 4,
     "voice": {
         "externalIds": [

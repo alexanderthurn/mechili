@@ -103,6 +103,11 @@ export class FireFx {
     private readonly flames: FlameRenderer;
     /** high / ultra: flames licking up out of the burning ground */
     private readonly groundFlames: GroundFlames;
+
+    /** a small flame licking up off a weapon carrying fire (a rune's idle look); only with the new fire (high / ultra) */
+    idleFlame(x: number, y: number, z: number, height: number, life: number): void {
+        if (this.groundFlames.active) this.groundFlames.airborne(x, y, z, height, life);
+    }
     /** smoke over burning ground (SMOKE_TIER): the Stronghold chimney's soft smoke */
     private readonly smoke: SoftParticlePool;
     private smokeEmit = 0;

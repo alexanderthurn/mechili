@@ -210,8 +210,8 @@ import { reachToward } from './terrainCombat';
 import { BattleOverlays, type BattleOverlaysHost } from './battleOverlays';
 import { HudViews, type EnemyIntelSnapshot, type HudViewsHost } from './hudViews';
 import { SelectionInfoBuilder, type BuildingIntelSeat, type BuildingIntelSnapshot, type SelectionInfoHost } from './selectionInfo';
-import { getUnitVisualHeight, hoofprintsOf, instancedSkinOf, modelGeometryFingerprint, modelGeometrySnapshot, usesWingFlapModel } from './unitModels';
-import { holdInstancedSkinBeam, instancedSkinBoneAt, instancedSkinFoot, playInstancedSkinLoop, updateInstancedSkins } from './instancedSkin';
+import { getUnitAttackNodeLocal, getUnitVisualHeight, hoofprintsOf, instancedSkinOf, modelGeometryFingerprint, modelGeometrySnapshot, usesWingFlapModel } from './unitModels';
+import { holdInstancedSkinBeam, instancedSkinAttackWorld, instancedSkinBoneAt, instancedSkinFoot, playInstancedSkinLoop, updateInstancedSkins } from './instancedSkin';
 import { BirdFlocks } from './birdFlocks';
 import { setWallBatches, WallBatches } from './wallBatch';
 import { WallJoins } from './wallJoins';
@@ -562,6 +562,12 @@ const BREATH_BODY_TINT: Record<'heat' | 'fire' | 'frost' | 'acid' | 'hex', reado
     frost: [0.72, 1.0, 1.45],
     acid: [0.75, 1.3, 0.55],
 };
+
+/** runeIdleFx: what a weapon carrying an element shows per second while it waits — ice crystals /
+ * acid fumes, little flames, crackling bolts */
+const RUNE_IDLE_PER_S = 6;
+const RUNE_IDLE_FIRE_PER_S = 9;
+const RUNE_IDLE_HEX_PER_S = 3;
 
 /** LB pressed again within this: on to the next view (else back to the view from behind) */
 const PAD_VIEW_AGAIN_MS = 1500;
@@ -1840,6 +1846,9 @@ export class Game {
     /** dev: remember the camera across a reload (see reloadCamera.ts) */
     /** the burning stones still in their buckets, this frame (BattleSim.loadedFireSpots) */
     private readonly loadedFireScratch: Vector3[] = [];
+    /** runeIdleFx: each weapon's emission carry-over, and a scratch point */
+    private readonly runeIdleAcc = new WeakMap<object, number>();
+    private readonly runeIdleAt = new Vector3();
     private readonly onPageHide = () => saveReloadCamera(this.rig.getPose());
     private readonly onWindowResize = () => this.resize(this.wrapper.clientWidth, this.wrapper.clientHeight);
     private readonly wrapper: HTMLElement;
@@ -10605,6 +10614,68 @@ export class Game {
     }
 
     /**
+     * A shooter carrying an element by its rune (UnitType.breath, not a flamethrower: those lick
+     * at the mouth already) shows it on its weapon all the time — at its AttackNode (the bow, the
+     * bolt, the stone in the bucket): little flames, ice crystals, acid fumes, crackling bolts.
+     * Render-only; on the board as in battle.
+     */
+    private runeIdleFx(dt: number): void {
+        if (dt <= 0) return;
+        const now = this.sim?.renderElapsed ?? 0;
+        // in a battle the living ones (a fallen one's weapon goes out); on the board every member
+        const battle = this.phase === 'battle' && this.sim;
+        const shooters: { unit: Unit; mesh: Object3D }[] = [];
+        if (battle) {
+            for (const a of this.sim!.actors) if (a.alive && a.unit.type.breath && !a.unit.type.flame) shooters.push({ unit: a.unit, mesh: a.mesh });
+        } else {
+            for (const unit of this.placement.allUnits()) {
+                if (!unit.type.breath || unit.type.flame) continue;
+                for (const m of unit.members) shooters.push({ unit, mesh: m.mesh });
+            }
+        }
+        for (const { unit, mesh } of shooters) {
+            const t = unit.type;
+            const el = breathElement(t, unit.items);
+            if (!el || el === 'heat') continue;
+            const rate = el === 'fire' ? RUNE_IDLE_FIRE_PER_S : el === 'hex' ? RUNE_IDLE_HEX_PER_S : RUNE_IDLE_PER_S;
+            const skin = instancedSkinOf(t.modelId ?? t.id);
+            const local = getUnitAttackNodeLocal(t.modelId ?? t.id);
+            {
+                if (!mesh.visible) continue;
+                let acc = (this.runeIdleAcc.get(mesh) ?? Math.random()) + rate * dt;
+                if (acc < 1) {
+                    this.runeIdleAcc.set(mesh, acc);
+                    continue;
+                }
+                // where its weapon is: the skinned model's AttackNode as posed, else the authored one
+                const at = this.runeIdleAt;
+                if (!(skin && instancedSkinAttackWorld(mesh, skin, at))) {
+                    mesh.updateWorldMatrix(true, false);
+                    if (local) at.set(local.x, local.y, local.z);
+                    else at.set(0, getUnitVisualHeight(t.modelId ?? t.id) * 0.6, 0);
+                    mesh.localToWorld(at);
+                }
+                // a burning stone already has its flames in the bucket in battle (FireFx)
+                const bucketFire = el === 'fire' && this.phase === 'battle' && !!skin && t.projectileStyle === 'stone';
+                while (acc >= 1) {
+                    acc -= 1;
+                    if (bucketFire) continue;
+                    const jx = (Math.random() - 0.5) * 0.5;
+                    const jz = (Math.random() - 0.5) * 0.5;
+                    if (el === 'fire') this.fireFx.idleFlame(at.x + jx, at.y - 0.2, at.z + jz, 0.9, 0.3);
+                    else if (el === 'frost') this.iceTrailFx.emit(at.x + jx, at.y, at.z + jz, (Math.random() - 0.5) * 1.2, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 1.2, 0.18 + Math.random() * 0.14, 0.55);
+                    else if (el === 'acid') this.acidFx.puff(at.x + jx, at.y, at.z + jz, 0.4);
+                    else {
+                        const l = 0.8 + Math.random() * 1.2;
+                        this.cloudFx.arc(at.x, at.y, at.z, at.x + (Math.random() - 0.5) * l * 1.4, at.y + (Math.random() - 0.3) * l, at.z + (Math.random() - 0.5) * l * 1.4, 0.4, now);
+                    }
+                }
+                this.runeIdleAcc.set(mesh, acc);
+            }
+        }
+    }
+
+    /**
      * Chimney sparks while a Stronghold makes runes, or its oven holds a recipe that will bake.
      * Respects intel fog so enemy oven state isn't leaked (that it makes runes at all is no secret).
      */
@@ -13426,10 +13497,13 @@ export class Game {
         );
         // an acid stone (the catapult's Earth rune) trails the ground acid's fumes
         if (this.phase === 'battle' && this.sim) this.acidFx.syncProjectileTrails(this.sim.projectiles, this.sim.alpha, gameDt);
+        this.runeIdleFx(gameDt);
         // …a hexing one (its Wind rune) crackles with the storm's lightning
         if (this.phase === 'battle' && this.sim) this.cloudFx.syncHexTrails(this.sim.projectiles, this.sim.alpha, this.sim.renderElapsed);
         // …a frost one (its Water rune) sheds ice crystals
-        if (this.phase === 'battle' && this.sim) this.iceTrailFx.update(this.sim.projectiles, this.sim.alpha, gameDt);
+        // (also on the board before a battle: a weapon's idle crystals, runeIdleFx)
+        this.iceTrailFx.update(this.phase === 'battle' && this.sim ? this.sim.projectiles : [], this.sim?.alpha ?? 1, gameDt);
+        this.cloudFx.tickArcs(gameDt);
         // …and a dragon's acid breath sprays drops (its frost: ice crystals, in iceTrailFx)
         if (this.phase === 'battle' && this.sim) this.acidSprayFx.update(this.sim.projectiles, this.sim.alpha, gameDt);
         // units' own chimneys (the Brazen Bull's pipes) share the Stronghold's smoke pools
@@ -13559,7 +13633,7 @@ export class Game {
         if (this.phase === 'build' && !this.hud.isUiHidden) this.syncTacticVisuals();
         if (profile) cpu.end('world/ui');
         if (profile) cpu.begin();
-        // the dragon dyed by its breath's rune (the last one socketed)
+        // dyed by its rune (the last one socketed): the dragon, bull, catapult, archer, ballista
         for (const unit of this.placement.allUnits()) {
             if (!unit.type.breath) continue;
             const tint = BREATH_BODY_TINT[breathElement(unit.type, unit.items) ?? 'heat'];

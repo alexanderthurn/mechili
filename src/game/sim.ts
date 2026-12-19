@@ -2192,8 +2192,14 @@ export class BattleSim {
     }
 
     private fireProfileOf(source: Unit): FireProfile | undefined {
-        // a breath (the dragon) is all its runes say — no fire talents
-        if (source.type.breath) return this.breathOf(source)?.fire;
+        // a breath (runes: dragon, bull, catapult, archer, ballista) is all its runes say — no fire
+        // talents, except a talent's oil (the ballista's Pitch Bolts: oil the fire rune lights)
+        if (source.type.breath) {
+            const fire = this.breathOf(source)?.fire;
+            const oil = resolveFireProfile(source.type, source.seat, this.config.hasTech, this.config.types, this.config.loadoutOf(source.seat))?.oil;
+            if (!oil) return fire;
+            return { ...fire, oil };
+        }
         // fire and frost from one shooter would undo each other on every hit (the burn thaws,
         // the frost puts the burn out): with a frost talent its hits are ice only
         if (this.frostProfileOf(source)) return undefined;
@@ -3540,14 +3546,14 @@ export class BattleSim {
      * flamethrower's: its stream lays them in stepFlames): frost or an acid pool on the ground there,
      * as the dragon's breath leaves them. (Fire lands through applyFireAt, as every fire does.)
      */
-    private breathGroundAt(source: Unit, x: number, z: number, shotDir?: { x: number; z: number }): void {
+    private breathGroundAt(source: Unit, x: number, z: number, shotDir?: { x: number; z: number }, frostToo = true): void {
         if (!source.type.breath || source.type.flame) return;
         const b = this.breathOf(source);
         // UnitType.groundSplash: splashed on along the shot, like pitch
         const splash = source.type.groundSplash && shotDir && hypot(shotDir.x, shotDir.z) > 1e-6 ? shotDir : undefined;
         // ResolvedStats.groundSizeMult: grapeshot's pebbles leave less each
         const gs = this.resolved.get(source)?.groundSizeMult ?? 1;
-        if (b?.frost?.ground) this.frostGroundAt(x, z, b.frost.ground.radius * gs, b.frost.ground.seconds, splash);
+        if (frostToo && b?.frost?.ground) this.frostGroundAt(x, z, b.frost.ground.radius * gs, b.frost.ground.seconds, splash);
         const acidR = (b?.acid?.groundRadius ?? 0) * gs;
         if (acidR > 0) {
             const shields = livingShieldDisks(this.actors.map((u) => u.unit));
@@ -7296,6 +7302,8 @@ export class BattleSim {
                     this.applyEmp(p.source, hit);
                     this.applyFrostOnHit(p.source, hit);
                     this.applyBreathAcid(p.source, hit);
+                    // its acid pool (its frost already lay down with applyFrostOnHit)
+                    this.breathGroundAt(p.source, ix, iz, undefined, false);
                 }
                 continue; // bullet consumed
             }
@@ -7353,6 +7361,8 @@ export class BattleSim {
                     this.applyFireAt(nx, nz, 0, this.fireProfileOf(p.source), {
                         shotDir: { x: sx, z: sz },
                     });
+                    // a miss leaves its frost / acid where it sticks, as its fire
+                    this.breathGroundAt(p.source, nx, nz);
                 }
                 continue;
             }

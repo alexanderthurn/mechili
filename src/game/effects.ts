@@ -1,3 +1,4 @@
+import { elementTrailClear, elementTrailSize } from './simActor';
 import { BLOOD_CRUSH_AIR, crushBlood } from './bloodTone';
 import { screenShake } from './screenShake';
 import {
@@ -167,6 +168,16 @@ const STONE_ACID_TINT = new Color(0.85, 2.3, 0.45);
 /** …a hex: the hexed units' flicker (unitInstances.ts 'hex') */
 const STONE_HEX_ON = new Color(0.45, 1.6, 3.0);
 const STONE_HEX_OFF = new Color(0.2, 0.45, 0.7);
+/** arrows / bolts carrying an element: at most this many drawn tinted at once (more: plain) */
+const ELEM_ARROW_MAX = 256;
+/** …how much of their tint they glow with (× instance colour, added as emissive) */
+const ELEM_ARROW_GLOW = 0.45;
+/** …their tint (× the bolt's albedo, and the glow): red-hot, icy, acid green, hex cyan (flickering) */
+const ARROW_FIRE = new Color(2.2, 0.55, 0.2);
+const ARROW_FROST = new Color(1.1, 1.6, 2.4);
+const ARROW_ACID = new Color(0.9, 2.2, 0.4);
+const ARROW_HEX_ON = new Color(0.6, 1.7, 2.8);
+const ARROW_HEX_OFF = new Color(0.25, 0.5, 0.8);
 
 function sampleStoneEmberTint(out: Color, timeSec: number): void {
     const phase = (timeSec % STONE_EMBER_CYCLE_SEC) / STONE_EMBER_CYCLE_SEC;
@@ -2564,6 +2575,13 @@ const MUZZLE_BLAST_DELAY = 0.07;
 
 export class ProjectileRenderer {
     private readonly pools: Record<ProjectileStyle, InstancedMesh>;
+    /**
+     * Arrows / bolts carrying an element (Projectile.element or lit — a rune's or a fire talent's):
+     * drawn apart from the plain ones, tinted and glowing in its colour (instanceColor). The
+     * plain pools stay untouched, so a thousand wall-archer arrows cost what they always did.
+     */
+    private readonly elemArrows: { arrow: InstancedMesh; largeArrow: InstancedMesh };
+    private readonly elemArrowMat: Material;
     /** Per-instance rgba for the stone pool (crow opaque white / Hammerer tinted disc). */
     private readonly stoneTint: InstancedBufferAttribute;
     private readonly stonePoolMat: MeshStandardMaterial | MeshLambertMaterial;
@@ -2650,6 +2668,30 @@ export class ProjectileRenderer {
             mesh.count = 0;
             scene.add(mesh);
         }
+        // element arrows: their own material (the bolt's, cloned) that also glows in the instance colour
+        this.elemArrowMat = arrowMat.clone();
+        this.elemArrowMat.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <emissivemap_fragment>',
+                `#include <emissivemap_fragment>
+#ifdef USE_INSTANCING_COLOR
+	totalEmissiveRadiance += vColor.rgb * ${ELEM_ARROW_GLOW.toFixed(2)};
+#endif`,
+            );
+        };
+        this.elemArrowMat.customProgramCacheKey = () => 'elem-arrow';
+        const elemPool = (geo: BufferGeometry): InstancedMesh => {
+            const m = new InstancedMesh(geo, this.elemArrowMat, ELEM_ARROW_MAX);
+            m.instanceMatrix.setUsage(DynamicDrawUsage);
+            m.instanceColor = new InstancedBufferAttribute(new Float32Array(ELEM_ARROW_MAX * 3), 3);
+            m.instanceColor.setUsage(DynamicDrawUsage);
+            m.frustumCulled = false;
+            m.castShadow = true;
+            m.count = 0;
+            scene.add(m);
+            return m;
+        };
+        this.elemArrows = { arrow: elemPool(arrowGeo), largeArrow: elemPool(largeGeo) };
         this.scene = scene;
         if (bolt) {
             console.info(
@@ -2762,6 +2804,7 @@ export class ProjectileRenderer {
             stone: 0,
             orb: 0,
         };
+        const elemCounts = { arrow: 0, largeArrow: 0 };
         // Emit trail puffs on a short cadence so 20+ mortar stones stay readable
         const trailTier = this.trailTier();
         this.trailEmitAcc += dt;
@@ -2819,6 +2862,24 @@ export class ProjectileRenderer {
             }
             this.matrix.compose(this.pos, this.quat, this.scratchScale);
             const style = p.style;
+            if ((style === 'arrow' || style === 'largeArrow') && (p.element || p.lit) && elemCounts[style] < ELEM_ARROW_MAX) {
+                // an element arrow: its own tinted, glowing pool
+                const slot = elemCounts[style]++;
+                const mesh = this.elemArrows[style];
+                mesh.setMatrixAt(slot, this.matrix);
+                const c =
+                    p.element === 'frost'
+                        ? ARROW_FROST
+                        : p.element === 'acid'
+                          ? ARROW_ACID
+                          : p.element === 'hex'
+                            ? Math.sin(this.clock * 14 + Math.abs(p.vx) * 0.5) >= 0
+                                ? ARROW_HEX_ON
+                                : ARROW_HEX_OFF
+                            : ARROW_FIRE;
+                mesh.setColorAt(slot, c);
+            } else {
+            // (a plain one — the bulk of them — in its style's pool, as always)
             const slot = counts[style]++;
             this.pools[style].setMatrixAt(slot, this.matrix);
             if (style === 'stone') {
@@ -2864,6 +2925,7 @@ export class ProjectileRenderer {
                     this.stoneTint.setXYZW(slot, 1, 1, 1, 1);
                 }
             }
+            }
             let clear = true;
             // a stone carrying frost or acid (its runes) trails it: icy mist, or green vapour that drips
             const elementTrail = !!p.element && !p.stone?.landed;
@@ -2872,13 +2934,13 @@ export class ProjectileRenderer {
                 // a few metres from where it was first drawn
                 let from = this.trailFrom.get(p);
                 if (!from) this.trailFrom.set(p, (from = { x: this.pos.x, y: this.pos.y, z: this.pos.z }));
-                clear = Math.hypot(this.pos.x - from.x, this.pos.y - from.y, this.pos.z - from.z) > 6;
+                clear = Math.hypot(this.pos.x - from.x, this.pos.y - from.y, this.pos.z - from.z) > (p.trail === 'cloud' ? 6 : elementTrailClear(p));
             }
             const bigStone = typeof p.scale === 'number' && p.scale > 0.5;
             if (emitTrail && trailTier && elementTrail && clear) {
                 // every other emission for a big ball (a pebble of grapeshot: every one, but just one puff)
                 if (!bigStone || (this.trailTick & 1) === 0) {
-                    const size = typeof p.scale === 'number' ? p.scale : 1;
+                    const size = elementTrailSize(p);
                     const back = { x: -this.dir.x, y: -this.dir.y * 0.4, z: -this.dir.z };
                     const pool = this.ensureTrail(trailTier.pool);
                     const bx = this.pos.x - this.dir.x * 0.6 * size;
@@ -2937,6 +2999,15 @@ export class ProjectileRenderer {
             mesh.count = counts[style];
             mesh.instanceMatrix.needsUpdate = true;
         }
+        for (const k of ['arrow', 'largeArrow'] as const) {
+            const mesh = this.elemArrows[k];
+            const was = mesh.count;
+            mesh.count = elemCounts[k];
+            if (mesh.count > 0 || was > 0) {
+                mesh.instanceMatrix.needsUpdate = true;
+                mesh.instanceColor!.needsUpdate = true;
+            }
+        }
         this.stoneTint.needsUpdate = true;
         for (let i = this.pendingBlasts.length - 1; i >= 0; i--) {
             const b = this.pendingBlasts[i]!;
@@ -2949,6 +3020,8 @@ export class ProjectileRenderer {
 
     clear(): void {
         for (const mesh of Object.values(this.pools)) mesh.count = 0;
+        this.elemArrows.arrow.count = 0;
+        this.elemArrows.largeArrow.count = 0;
         this.trailEmitAcc = 0;
         this.cloudTrail?.clear();
         this.pendingBlasts.length = 0;
@@ -2964,6 +3037,13 @@ export class ProjectileRenderer {
         }
         this.stoneTint.setXYZW(0, 1, 1, 1, 1);
         this.stoneTint.needsUpdate = true;
+        for (const mesh of [this.elemArrows.arrow, this.elemArrows.largeArrow]) {
+            mesh.setMatrixAt(0, this.matrix);
+            mesh.setColorAt(0, ARROW_FROST);
+            mesh.count = 1;
+            mesh.instanceMatrix.needsUpdate = true;
+            mesh.instanceColor!.needsUpdate = true;
+        }
     }
 
     dispose(): void {
@@ -2990,6 +3070,11 @@ export class ProjectileRenderer {
                 else mat.dispose();
             }
         }
+        for (const mesh of [this.elemArrows.arrow, this.elemArrows.largeArrow]) {
+            mesh.removeFromParent();
+            mesh.dispose();
+        }
+        this.elemArrowMat.dispose();
         this.cloudTrail?.dispose();
     }
 }

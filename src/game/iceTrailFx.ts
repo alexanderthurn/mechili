@@ -1,3 +1,4 @@
+import { elementTrailClear, elementTrailSize } from './simActor';
 /**
  * Also a breath's spray (the dragon's frost and acid): {@link IceTrailFx.emit} sends a crystal —
  * or, for the acid look, a glossy green drop — flying along the stream.
@@ -26,8 +27,6 @@ const PER_S = 26;
 const LIFE = 0.6;
 /** most alive at once */
 const POOL = 768;
-/** no crystals out of the bucket: they start this far from where the stone was first seen */
-const CLEAR = 6;
 /** they fall (m/s²) — a little lighter than a stone, they flutter */
 const GRAVITY = 9;
 /** a crystal's length (m) for a full-size ball */
@@ -114,7 +113,7 @@ export class IceTrailFx {
 
     /** once per frame in a battle: shed crystals off every frost stone, move and draw them all */
     update(
-        projectiles: readonly { element?: string; scale?: number | object; stone?: { landed: boolean }; px: number; py: number; pz: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }[],
+        projectiles: readonly { style?: string; element?: string; scale?: number | object; stone?: { landed: boolean }; px: number; py: number; pz: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }[],
         alpha: number,
         dt: number,
     ): void {
@@ -126,8 +125,8 @@ export class IceTrailFx {
                 const z = p.pz + (p.z - p.pz) * alpha;
                 let f = this.from.get(p);
                 if (!f) this.from.set(p, (f = { x, y, z, acc: Math.random() }));
-                if (Math.hypot(x - f.x, y - f.y, z - f.z) < CLEAR) continue;
-                const size = typeof p.scale === 'number' ? Math.min(1, p.scale) : 1;
+                if (Math.hypot(x - f.x, y - f.y, z - f.z) < elementTrailClear(p)) continue;
+                const size = Math.min(1, elementTrailSize(p));
                 f.acc += PER_S * size * dt;
                 while (f.acc >= 1) {
                     f.acc -= 1;
