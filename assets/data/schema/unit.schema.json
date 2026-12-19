@@ -987,6 +987,23 @@
           "type": "boolean",
           "description": "Its kills are pressed flat from above (the hammer pancake, without the tumble) — the ogre's club. Only grounded, non-structure victims clearly smaller than the killer; anything else dies as usual."
         },
+        "flingKills": {
+          "type": "object",
+          "properties": {
+            "distance": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "distance",
+            "height"
+          ],
+          "additionalProperties": false,
+          "description": "Its kills fly (the hammerer's spin): a grounded, non-structure victim clearly smaller than the killer is thrown along the blow, `distance` far and `height` high at the top of the arc (world units), tumbling, before it lands. Render-only."
+        },
         "charge": {
           "type": "object",
           "properties": {
@@ -1139,7 +1156,7 @@
         },
         "meleeHitDelay": {
           "type": "number",
-          "description": "Seconds after the attack starts (cooldown bump / fire anim) before the hit lands (melee) or the projectile leaves (ranged). Omit / 0 = immediate. Same field for both — ogre smash windup and hammerer pistol draw share it."
+          "description": "Seconds after the attack starts (cooldown bump / fire anim) before the hit lands (melee) or the projectile leaves (ranged). Omit / 0 = immediate. Same field for both — the ogre's smash, the hammerer's spin, the catapult's arm."
         },
         "shotCommits": {
           "type": "boolean",

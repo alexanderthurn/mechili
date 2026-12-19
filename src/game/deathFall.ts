@@ -16,6 +16,8 @@ export type DeathFallState = {
     startMeshZ: number;
     driftX: number;
     driftZ: number;
+    /** height of a throw's arc over the straight fall (a flung kill), world units */
+    lift: number;
     /** World xz of the pack origin (for landing VFX / ground sample). */
     originX: number;
     originZ: number;
@@ -140,14 +142,16 @@ export function beginDeathFall(
     driftZ = 0,
     startY = mesh.position.y,
     tipX = 0.55,
+    lift = 0,
 ): DeathFallState {
     const driftLen = Math.hypot(driftX, driftZ);
     const state: DeathFallState = {
         startY,
         groundY,
         startAt,
-        // long flings need a beat longer in the air so the throw reads
-        dur: deathFallDuration(startY - groundY) + Math.min(0.55, driftLen * 0.012),
+        // long flings need a beat longer in the air so the throw reads; a thrown arc its flight time
+        dur: deathFallDuration(startY - groundY) + Math.min(0.55, driftLen * 0.012) + Math.sqrt(Math.max(0, lift)) * 0.16,
+        lift,
         tipZ,
         tipX,
         startRotX: mesh.rotation.x,
@@ -181,7 +185,7 @@ export function tickDeathFall(
     mesh.position.z = mz;
     const groundY = sampleGroundY(state.originX + mx, state.originZ + mz);
     state.groundY = groundY;
-    mesh.position.y = state.startY + (groundY - state.startY) * e;
+    mesh.position.y = state.startY + (groundY - state.startY) * e + state.lift * 4 * u * (1 - u);
     mesh.rotation.z = state.startRotZ + (state.tipZ - state.startRotZ) * u;
     mesh.rotation.x = state.startRotX + (state.tipX - state.startRotX) * u;
     if (u < 1) return true;

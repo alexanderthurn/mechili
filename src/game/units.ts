@@ -1208,6 +1208,12 @@ export interface UnitType {
      */
     crushOnKill?: boolean;
     /**
+     * Its kills fly (the hammerer's spin): a grounded, non-structure victim clearly smaller than
+     * the killer is thrown along the blow, `distance` far and `height` high at the top of the arc
+     * (world units), tumbling, before it lands. Render-only.
+     */
+    flingKills?: { distance: number; height: number };
+    /**
      * Hits hard only with momentum (the knight's charge): it gathers momentum while it moves at
      * `minSpeedFrac` of its speed or more (full after `buildTime` seconds), and loses it at other
      * times (from full, gone after `decayTime`; more than full fades as fast in proportion — see
@@ -1304,7 +1310,7 @@ export interface UnitType {
     /**
      * Seconds after the attack starts (cooldown bump / fire anim) before the
      * hit lands (melee) or the projectile leaves (ranged). Omit / 0 = immediate.
-     * Same field for both — ogre smash windup and hammerer pistol draw share it.
+     * Same field for both — the ogre's smash, the hammerer's spin, the catapult's arm.
      */
     meleeHitDelay?: number;
     /**

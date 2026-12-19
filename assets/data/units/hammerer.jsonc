@@ -1,39 +1,34 @@
 {
-    // Fantasy Arclight — single pack, medium-range splash vs chaff (dwarfs / goblins)
+    // Melee anti-chaff: a single dwarf whose every swing is a full spin of his hammer — it hits every
+    // enemy around him, and the small ones it kills fly off (flingKills, render-only)
     "id": "hammerer",
     "name": "Hammerer",
     "cost": 100,
     "unlockCost": 0,
     "footprint": { "cols": 2, "rows": 2 },
     "formation": { "cols": 1, "rows": 1 },
-    "meshScale": 2.4,
+    "meshScale": 2.64, // 1.1× the former 2.4
     "walkAnimRate": 0.222, // walk playback at ground speed 1.0 — × the current speed (speed changes need no retune)
     "burn": { "takenMult": 0.85 },
     "targets": { "ground": true, "air": false }, // AA is a later tech (like Arclight)
     "collisionRadius": 1.1,
-    "height": 4.9, // as drawn: it wades water up to half of it, deeper it drowns
+    "height": 5.39, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "medium",
     "colliders": [{ "y": 1.0, "r": 0.85 }],
-    "projectileSpeed": 75,
-    "projectileStyle": "stone", // crow rock pool — InstancedMesh
-    // grow in flight: pebble → ~splash disk radius (stone mesh r≈0.84)
-    "projectileScale": 0.28,
-    "projectileScaleEnd": 4.285714285714286, // (4 / 0.84) × 0.9 — ~90% of splash disk radius
-    // a straight blast at the target, no lob (straight shots don't lead a moving target; the splash makes up for it)
-    "projectileBallistic": false,
-    "projectileLaunchHeightFrac": 0.7,
-    "splashRadius": 4, // Arclight-like blast vs packed chaff
-    "hp": 240,
+    "hp": 500,
     "damage": 40, // a bare L1 dwarf's 40 HP exactly — dwarf veterancy, golden aura or costControl all break the one-shot
-    "range": 32,
-    "attackInterval": 0.85,
-    // pistol draw windup — same field as ogre smash; shot leaves ~0.5s into the fire anim
-    "meleeHitDelay": 1,
+    "range": 3, // melee reach
+    "cleave": { "radius": 4 }, // the spin: every enemy within 4 around him — Whirlwind widens it
+    "cleaveScar": false,
+    "flingKills": { "distance": 14, "height": 6 }, // small kills fly off the hammer
+    "attackInterval": 1,
+    // the spin's blow, 0.47 s in (model hitAt 0.56 / speed 1.2)
+    "meleeHitDelay": 0.47,
     "speed": 4.5,
     "turnRate": 5,
     "proceduralModel": "hammerer",
-    // range / damage pivots
-    "talents": ["barrel", "ap", "powerDraw", "veteranAim"],
+    // melee pivots
+    "talents": ["whirlwind", "armor", "bloodRage", "legs", "ap"],
     "talentSlots": 4,
     "voice": {
         "externalIds": [

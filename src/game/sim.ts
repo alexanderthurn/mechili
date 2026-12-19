@@ -2418,8 +2418,8 @@ export class BattleSim {
             this.reachOf(a, t, stats.range) * ATTACK_PENDING_SLACK;
         let target: Actor | null = focus && focus.alive ? focus : null;
         if (!target) {
-            // The focus died during the windup (the hammerer draws for a whole
-            // second): the blow may still pick up whoever else stands in front
+            // The focus died during the windup (a long draw or swing): the
+            // blow may still pick up whoever else stands in front
             // of it, but only within reach — otherwise the shot would leave for
             // the closest foe anywhere on the board, far past the weapon's range.
             const next = this.closestEnemy(a);
@@ -4964,6 +4964,26 @@ export class BattleSim {
         return t.collisionRadius < killer.type.collisionRadius * 0.8;
     }
 
+    /**
+     * Where a flingKills killer throws this victim (the drift and the arc's height), or null:
+     * grounded, not a structure, clearly smaller than the killer. Render-only — the distance
+     * varies a little per body so a crowd doesn't land in a line.
+     */
+    private flungByKiller(
+        target: Actor,
+        killer: Unit | null,
+        knockDir?: { x: number; z: number },
+    ): { x: number; z: number; height: number } | null {
+        const fling = killer?.type.flingKills;
+        if (!fling || !knockDir) return null;
+        const t = target.unit.type;
+        if (t.structure || t.flying || t.collisionRadius >= killer.type.collisionRadius * 0.8) return null;
+        const len = hypot(knockDir.x, knockDir.z);
+        if (len < 1e-6) return null;
+        const k = (0.7 + ((target.index * 37) % 11) / 20) * fling.distance;
+        return { x: (knockDir.x / len) * k, z: (knockDir.z / len) * k, height: fling.height * (0.8 + ((target.index * 13) % 5) / 10) };
+    }
+
     private kill(
         target: Actor,
         killer: Unit | null,
@@ -5139,8 +5159,10 @@ export class BattleSim {
             // down — do not key only on UnitType.flying or Sky Lift deaths snap
             // to the lawn via beginDeathTip.
             const isAirFlyer = target.altitude > 0;
+            // a flingKills killer (the hammerer's spin) throws the small ones off along the blow
+            const fling = !this.drowningKill && !isAirFlyer ? this.flungByKiller(target, killer, knockDir) : null;
             const shouldCrashFall =
-                isAirFlyer || (target.unit.flightCeiling() > 0 && dropHeight > 0.45);
+                isAirFlyer || !!fling || (target.unit.flightCeiling() > 0 && dropHeight > 0.45);
             let fallStartY = target.mesh.position.y;
             if (shouldCrashFall) {
                 if (isAirFlyer) {
@@ -5155,7 +5177,10 @@ export class BattleSim {
                 // flyers: tumble down; optional knock flings along the killing blow
                 let driftX = 0;
                 let driftZ = 0;
-                if (knockDir && dealt > 0) {
+                if (fling) {
+                    driftX = fling.x;
+                    driftZ = fling.z;
+                } else if (knockDir && dealt > 0) {
                     const d = crashDriftFromKnock(dealt, target.maxHp, knockDir.x, knockDir.z);
                     driftX = d.driftX;
                     driftZ = d.driftZ;
@@ -5163,7 +5188,8 @@ export class BattleSim {
                 beginDeathFall(
                     target.mesh,
                     groundY,
-                    tips.tipZ,
+                    // a thrown body turns a full somersault on the way before it lies down
+                    fling ? tips.tipZ + (target.index % 2 ? 1 : -1) * Math.PI * 2 : tips.tipZ,
                     -1,
                     target.unit.world.x,
                     target.unit.world.z,
@@ -5171,6 +5197,7 @@ export class BattleSim {
                     driftZ,
                     fallStartY,
                     tips.tipX,
+                    fling?.height ?? 0,
                 );
                 // rigged flyers go limp on the way down instead of flapping through the crash
                 if (target.mesh.userData.animated && hasUnitDeathAnim(target.mesh)) playUnitDeathAnim(target.mesh);

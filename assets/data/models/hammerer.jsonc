@@ -1,6 +1,12 @@
-// Rigged hammerer (Tripo biped, Z-up rig), GPU-skinned in the instance pools.
-// Clips from Tripo's preset:biped:walk / preset:biped:fire; idle built with
-// scripts/glb-make-idle.mjs. AttackNode rides R_Hand (measured in the fire pose).
+// Rigged hammerer (Tripo dwarf, Mixamo skeleton), GPU-skinned in the instance pools.
+// Built from misc/model-viewer/raw/hammerer-new.glb (no weapon) + hammerer-hammer.glb:
+//   1. node scripts/glb-hammerer.mjs weights …   beard off the shoulders onto Spine2/Neck/Head
+//   2. scripts/glb-attach.mjs  hammer → mixamorig:RightHand (grip [0.045,0.2,0], at [-0.40,0.638,0.04],
+//      basis x [1,0,0] y [0,0,1] z [0,-1,0], scale 0.7)
+//   3. scripts/glb-prep-clips.mjs  walk ← walk (loop), idle ← look_around 0–4.13 s (loopFix 0.5);
+//      the wrist "aim"s the hammer: forward-up in the walk, upright in the idle
+//   4. node scripts/glb-hammerer.mjs clips …     arms spread 17° in every clip + the spin ("fire")
+//   5. glb-merge-materials (atlas 1024) → glb-textures-webp --quality 80 --max 1024 → Draco
 // No death clip: the procedural tip-over handles it.
 {
     "file": "models/units/hammerer.glb",
@@ -9,7 +15,7 @@
     "animation": {
         "walk": { "clip": "walk", "speed": 1.35 },
         "idle": { "clip": "idle" },
-        // authored ~1.5 s, sped up to fit attackInterval 0.7 (×2.3 → 0.65 s; ×2.85 read too quick)
-        "fire": { "clip": "fire", "speed": 2.3 },
+        // the spin, authored 1.2 s with the blow at 0.56 s; ×1.2 fits attackInterval 1.0
+        "fire": { "clip": "fire", "speed": 1.2, "hitAt": 0.56 },
     },
 }
