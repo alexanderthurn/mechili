@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "رامي الأسوار"
   },
+  "wallBallista": {
+    "name": "منجنيق السور"
+  },
   "dragonWhelp": {
     "name": "صغار التنين"
   },

@@ -181,6 +181,9 @@ export function normalizeScenario(raw: unknown, types: TypeRegistry): Normalized
             const slots = type.wall?.posts?.count ?? type.mount?.seats.length ?? (g ? (g.ownerOnly ? g.perSeat : g.slots.length) : 0);
             if (u.posts < 0 || u.posts > slots) error(`${where}: posts ${u.posts} but it has ${slots}`);
         }
+        for (const altId of Object.keys(u.postAlts ?? {})) {
+            if (!types.postedTypeOn(type, altId)) error(`${where}: "${altId}" can't stand on its posts`);
+        }
         if (u.items) {
             const kept = u.items.filter((id) => types.rune(id) !== null);
             for (const id of u.items) if (!kept.includes(id)) warn(`${where}: no rune "${id}" — dropped`);

@@ -215,6 +215,22 @@
               ],
               "additionalProperties": false,
               "description": "The parapet round its posts, as a wall's crown: a solid upright cylinder round the building's middle, `radius` out and up to `top` (both × the model's height, growing with its level). A shot that meets it below the top stops in the stone, harmlessly (either side's; the posts on it shoot over it) — so only a posted unit's upper body is open to flat shots, lobs and flyers come in over it. Omit = no parapet."
+            },
+            "capacity": {
+              "type": "number",
+              "description": "Posts a seat alone on its side may man here, when more than its pads: a unit that takes several posts (postAs, the wall ballista) stands on one pad, so the keep's 13 pads can still hold four ballistas (16). Archers each still need a pad of their own."
+            },
+            "bigPostNudge": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "description": "Per pad (its slot number): how far a unit taking several posts (the wall ballista) stands off the pad, [x, z] in the model's own units — where its bigger frame fits the masonry."
             }
           },
           "required": [
@@ -253,6 +269,27 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "bigSeat": {
+              "type": "object",
+              "properties": {
+                "fwd": {
+                  "type": "number"
+                },
+                "side": {
+                  "type": "number"
+                },
+                "up": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "fwd",
+                "side",
+                "up"
+              ],
+              "additionalProperties": false,
+              "description": "where a rider taking every seat (postAs: the wall ballista) sits; omit = the seats' middle"
             }
           },
           "required": [
@@ -265,6 +302,23 @@
         "buyable": {
           "type": "boolean",
           "description": "When `false`, players and the AI cannot buy or unlock this type from the shop. Omit or `true` = eligible (still subject to unlock / extras). Horde-only units set this false; a type may be both shop and horde."
+        },
+        "postAs": {
+          "type": "object",
+          "properties": {
+            "for": {
+              "type": "string"
+            },
+            "slots": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "for",
+            "slots"
+          ],
+          "additionalProperties": false,
+          "description": "Can be posted instead of the type `for` (the wall archer): on every post of his — a building's battlements, a tower's top, a carrier's basket, a wall's walkway — bought from the same panel, taking `slots` of those posts (the wall ballista: four archers' room)."
         },
         "maxPerRound": {
           "type": "number",
@@ -995,6 +1049,9 @@
             },
             "height": {
               "type": "number"
+            },
+            "alongHeading": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -1002,7 +1059,61 @@
             "height"
           ],
           "additionalProperties": false,
-          "description": "Its kills fly (the hammerer's spin): a grounded, non-structure victim clearly smaller than the killer is thrown along the blow, `distance` far and `height` high at the top of the arc (world units), tumbling, before it lands. Render-only."
+          "description": "Its kills fly (the hammerer's spin): a grounded, non-structure victim clearly smaller than the killer is thrown along the blow, `distance` far and `height` high at the top of the arc (world units), tumbling, before it lands. Render-only. `alongHeading`: thrown the way the killer faces (the oliphant's charge and tusks) rather than straight off the blow."
+        },
+        "carryKills": {
+          "type": "object",
+          "properties": {
+            "seconds": {
+              "type": "number"
+            },
+            "distance": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "seconds",
+            "distance",
+            "height"
+          ],
+          "additionalProperties": false,
+          "description": "Its kills are carried off (the whelps): a grounded, non-structure victim clearly smaller than the killer hangs under it for `seconds` as it climbs away, then is thrown `distance` along its heading, `height` over the arc (world units). Render-only."
+        },
+        "impaleKills": {
+          "type": "object",
+          "properties": {
+            "chance": {
+              "type": "number"
+            },
+            "seconds": {
+              "type": "number"
+            },
+            "distance": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "maxRadius": {
+              "type": "number"
+            },
+            "side": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "chance",
+            "seconds",
+            "distance",
+            "height",
+            "maxRadius",
+            "side"
+          ],
+          "additionalProperties": false,
+          "description": "Now and then a kill is impaled (the oliphant's tusks): a grounded, non-structure victim no bigger than `maxRadius` that died right in front of it (its centre ahead of the killer's circle, within `side` of its line) is taken up on the tusks with chance `chance` — one at a time — rides there `seconds`, then is shaken off `distance` ahead, `height` over the arc. The tip is ModelSpec.goreBone's. Render-only."
         },
         "charge": {
           "type": "object",

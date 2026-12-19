@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Gọi bão",
-    "description": "Đánh dấu một vòng tròn rộng ở bất cứ đâu. Những đám mây giông nhỏ tụ lại trên cao và giáng sét xuống các điểm ngẫu nhiên — sét không gây sát thương nhưng nguyền rủa các đơn vị trong bán kính rộng (tài năng bị tắt, di chuyển chậm hơn), trừ khi chúng có hào quang vàng. Vòm bảo vệ vẫn chặn được sét."
+    "description": "Đánh dấu một vòng tròn rộng ở bất cứ đâu. Những đám mây giông nhỏ tụ lại trên cao và giáng sét xuống các điểm ngẫu nhiên — sét không gây sát thương nhưng nguyền rủa các đơn vị trong bán kính rộng (tài năng và rune bị tắt, di chuyển chậm hơn), trừ khi chúng có hào quang vàng. Vòm bảo vệ vẫn chặn được sét."
   },
   "meteorShower": {
     "name": "Mưa sao băng",

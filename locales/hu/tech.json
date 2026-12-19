@@ -73,12 +73,12 @@
     "produceOffspring": "Az utódok megegyeznek a szülő szintjével.",
     "onKill": "Amikor ez az egység megöl, emelj egy {{child}}-t",
     "cleave": "Minden ellenséget eltalál a {{radius}} körzetben (ennek az egységnek a környékén)",
-    "emp": "Átok találatkor: képességek ki és −{{slow}}% mozgási sebesség {{duration}} időre",
+    "emp": "Átok találatkor: képességek és rúnák ki és −{{slow}}% mozgási sebesség {{duration}} időre",
     "modRangeAdd": "{{amount}} hatótáv"
   },
   "empArrows": {
     "name": "Átok",
-    "description": "A találatok megátkozzák a célpontot: képességei kikapcsolnak, és 3,5 mp-ig 40%-kal lassabban mozog. Az Arany aura / Avanturin ellenáll."
+    "description": "A találatok megátkozzák a célpontot: képességei és rúnái kikapcsolnak, és 3,5 mp-ig 40%-kal lassabban mozog. Az Arany aura / Avanturin ellenáll."
   },
   "blightburst": {
     "name": "Rothadásrobbanás",

@@ -315,5 +315,7 @@
   "replayTryRound": "Chơi thử vòng này",
   "cardUnitLevel": "Cấp {{n}}",
   "cardSkipped": "Không lấy thẻ",
-  "cardSkip": "Bỏ qua"
+  "cardSkip": "Bỏ qua",
+  "postAltDesc": "Chiếm chỗ của {{n}} cung thủ. Bắn cả mặt đất lẫn trên không, đánh mạnh vào quân bay.",
+  "postAltFull": "Cần {{n}} vị trí trống."
 }

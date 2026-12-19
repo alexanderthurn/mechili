@@ -73,12 +73,12 @@
     "produceOffspring": "La prole corrisponde al livello del genitore",
     "onKill": "Quando questa unità uccide, genera un {{child}}",
     "cleave": "Colpisce tutti i nemici entro {{radius}} (intorno a questa unità)",
-    "emp": "Maledizione a segno: talenti disattivati e −{{slow}}% di velocità per {{duration}}",
+    "emp": "Maledizione a segno: talenti e rune disattivati e −{{slow}}% di velocità per {{duration}}",
     "modRangeAdd": "{{amount}} di gittata"
   },
   "empArrows": {
     "name": "Maledizione",
-    "description": "I colpi maledicono il bersaglio: i suoi talenti si spengono e si muove più lento del 40% per 3,5 s. Aura dorata / Pietra del Sole resistono."
+    "description": "I colpi maledicono il bersaglio: i suoi talenti e le sue rune si spengono e si muove più lento del 40% per 3,5 s. Aura dorata / Pietra del Sole resistono."
   },
   "blightburst": {
     "name": "Scoppio putrido",

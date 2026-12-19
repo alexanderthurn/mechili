@@ -143,7 +143,7 @@ export function tidyDraft(def: ScenarioDef): ScenarioDef {
         }
         const buildings = next.scene.buildings[side];
         for (const [id, state] of Object.entries(buildings)) {
-            if (state && state.level === 1 && !state.garrison && !state.destroyed) delete buildings[id];
+            if (state && state.level === 1 && !state.garrison && !state.postAlts && !state.destroyed) delete buildings[id];
         }
         const stock = next.scene.inventory?.[side];
         if (stock) {
@@ -272,7 +272,9 @@ export function armyValue(
         const levels = Math.max(0, u.level - 1) * Math.round((type.levelBasis ?? type.cost) * prices.levelCostFactor);
         const runes = (u.items ?? []).reduce((sum, id) => sum + (types.rune(id)?.cardCost ?? 0), 0);
         // posted archers at their own price, like packs (TypeRegistry.postCost)
-        const posts = (u.posts ?? 0) * (type.wall?.posts || type.mount || type.garrison ? types.postCost(type) : 0);
+        const posts =
+            (u.posts ?? 0) * (type.wall?.posts || type.mount || type.garrison ? types.postCost(type) : 0) +
+            Object.entries(u.postAlts ?? {}).reduce((sum, [id, n]) => sum + n * types.postCost(type, id), 0);
         value[u.team] += type.cost + levels + runes + posts;
     }
     for (const side of ['player', 'enemy'] as const) {

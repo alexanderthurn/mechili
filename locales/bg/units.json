@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Стрелец на стената"
   },
+  "wallBallista": {
+    "name": "Крепостна балиста"
+  },
   "dragonWhelp": {
     "name": "Дракончета"
   },

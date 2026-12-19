@@ -148,6 +148,17 @@ export interface GroupSelectionInfo {
 }
 
 /** what the stats panel shows for a selected pack or single mech */
+/** a type that can be bought onto a building's posts instead of an archer (UnitType.postAs) */
+export interface PostAltInfo {
+    typeId: string;
+    cost: number;
+    /** posts it takes */
+    slots: number;
+    /** enough free posts for it */
+    room: boolean;
+    affordable: boolean;
+}
+
 export interface SelectionInfo {
     name: string;
     /** local perspective: drives team-color CSS */
@@ -294,7 +305,7 @@ export interface SelectionInfo {
     /** the Stronghold's moat (moat.ts); `blocked`: something not mine stands in the ring; `sinks`: how many of mine stand in its water (they may drown) */
     moat?: { cost: number; affordable: boolean; built: boolean; blocked: boolean; sinks: number };
     /** experiment: archers posted on that walkway */
-    wallPosts?: { cost: number; owned: number; max: number; affordable: boolean; basket?: boolean };
+    wallPosts?: { cost: number; owned: number; max: number; affordable: boolean; basket?: boolean; alts?: PostAltInfo[] };
     /** a wall of mine: turn it into a gate (`typeId`, one way); `archers`: posted archers would go */
     makeGate?: { typeId: string; cost: number; affordable: boolean; archers: boolean };
     /** an enemy wall: whether my units go for it (my target mark) — offered while I deploy */
@@ -325,7 +336,7 @@ export interface SelectionInfo {
     }[];
     /** Stronghold: archers on the battlements — one at a time, price climbs */
     /** posted archers on a garrisoned building; `tower`: a Vanguard's single top post */
-    strongholdArchers?: { cost: number; owned: number; max: number; affordable: boolean; tower?: boolean };
+    strongholdArchers?: { cost: number; owned: number; max: number; affordable: boolean; tower?: boolean; alts?: PostAltInfo[] };
     movePackAbility?: { cost: number; owned: boolean; affordable: boolean };
     /** permanent army-wide boost tracks (Research Center only); label shows the NEXT tier */
     boosts?: { id: 'attack' | 'hp'; label: string; cost: number; affordable: boolean; maxed: boolean }[];
@@ -413,6 +424,8 @@ export class Hud {
     onBuyRallyRouteAbility: (() => void) | null = null;
     onBuyForgeSpell: ((tacticId: string) => void) | null = null;
     onBuyStrongholdArcher: (() => void) | null = null;
+    /** buy a stand-in for an archer (the wall ballista) onto the selected building's posts */
+    onBuyPostAlt: ((typeId: string) => void) | null = null;
     onForgeLight: (() => void) | null = null;
     onForgeUnlight: (() => void) | null = null;
     onBuyMovePackAbility: (() => void) | null = null;
@@ -1235,6 +1248,7 @@ export class Hud {
             else if (button.dataset.rallyroute) this.onBuyRallyRouteAbility?.();
             else if (button.dataset.forgespell) this.onBuyForgeSpell?.(button.dataset.forgespell);
             else if (button.dataset.strongholdArcher) this.onBuyStrongholdArcher?.();
+            else if (button.dataset.postAlt) this.onBuyPostAlt?.(button.dataset.postAlt);
             else if (button.dataset.forgeLight) this.onForgeLight?.();
             else if (button.dataset.movepack) this.onBuyMovePackAbility?.();
             else if (button.dataset.deployslot) this.onBuyDeploySlot?.();
@@ -3718,6 +3732,22 @@ export class Hud {
                 cost: full ? 0 : wp.cost,
                 state: full ? 'owned' : wp.affordable ? 'buy' : 'locked',
             });
+        for (const alt of wp.alts ?? []) {
+            tiles.push({
+                data: `data-post-alt="${escapeHtml(alt.typeId)}"`,
+                icon: 'spec-archer',
+                art: this.unitIcons.get(alt.typeId),
+                title: unitName(alt.typeId),
+                desc: alt.room
+                    ? t('hud:postAltDesc', {
+                          n: alt.slots,
+                          defaultValue: 'Takes the room of {{n}} archers. Shoots ground and air, hits flyers hard.',
+                      })
+                    : t('hud:postAltFull', { n: alt.slots, defaultValue: 'Needs {{n}} free posts.' }),
+                cost: alt.cost,
+                state: alt.affordable ? 'buy' : 'locked',
+            });
+        }
         }
         if (info.makeGate) {
             const mg = info.makeGate;
@@ -3895,6 +3925,22 @@ export class Hud {
                 cost: full ? 0 : g.cost,
                 state: full ? 'owned' : g.affordable ? 'buy' : 'locked',
             });
+        for (const alt of g.alts ?? []) {
+            tiles.push({
+                data: `data-post-alt="${escapeHtml(alt.typeId)}"`,
+                icon: 'spec-archer',
+                art: this.unitIcons.get(alt.typeId),
+                title: unitName(alt.typeId),
+                desc: alt.room
+                    ? t('hud:postAltDesc', {
+                          n: alt.slots,
+                          defaultValue: 'Takes the room of {{n}} archers. Shoots ground and air, hits flyers hard.',
+                      })
+                    : t('hud:postAltFull', { n: alt.slots, defaultValue: 'Needs {{n}} free posts.' }),
+                cost: alt.cost,
+                state: alt.affordable ? 'buy' : 'locked',
+            });
+        }
         }
         // the building's spells have their own labelled row of hexagons under the forge
         const spellTiles: ActionTile[] = [];

@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Murskytte"
   },
+  "wallBallista": {
+    "name": "Murballista"
+  },
   "dragonWhelp": {
     "name": "Drageunger"
   },

@@ -315,5 +315,7 @@
   "replayTryRound": "Essayer cette manche",
   "cardUnitLevel": "Niveau {{n}}",
   "cardSkipped": "Aucune carte",
-  "cardSkip": "Passer"
+  "cardSkip": "Passer",
+  "postAltDesc": "Prend la place de {{n}} archers. Tire au sol et dans les airs, frappe fort les volants.",
+  "postAltFull": "Il faut {{n}} postes libres."
 }

@@ -315,5 +315,7 @@
   "replayTryRound": "Bu turu dene",
   "cardUnitLevel": "Seviye {{n}}",
   "cardSkipped": "Kart yok",
-  "cardSkip": "Atla"
+  "cardSkip": "Atla",
+  "postAltDesc": "{{n}} okçunun yerini kaplar. Karaya ve havaya ateş eder, uçanlara ağır vurur.",
+  "postAltFull": "{{n}} boş nöbet yeri gerekir."
 }

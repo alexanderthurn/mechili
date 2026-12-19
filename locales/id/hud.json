@@ -315,5 +315,7 @@
   "replayTryRound": "Coba ronde ini",
   "cardUnitLevel": "Level {{n}}",
   "cardSkipped": "Tanpa kartu",
-  "cardSkip": "Lewati"
+  "cardSkip": "Lewati",
+  "postAltDesc": "Memakai tempat {{n}} pemanah. Menembak darat dan udara, keras terhadap penerbang.",
+  "postAltFull": "Butuh {{n}} pos kosong."
 }

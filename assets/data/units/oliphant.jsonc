@@ -31,7 +31,11 @@
     "meleeHitDelay": 0.64, // the tusk blow lands 0.64 s into the fire clip
     "speed": 6, // the trot (6.7 per 1.2 s loop as drawn) plays at about 1.1×: relaxed
     "turnRate": 1.5,
-    "crushOnKill": true, // what it kills of the small ones is flattened
+    // what it kills of the small ones flies off ahead of it, the way it charges / gores
+    "flingKills": { "distance": 18, "height": 7, "alongHeading": true },
+    // now and then (12 %) one that died right before its tusks is taken up on them instead: it
+    // rides there 2.2 s, then is shaken off ahead. One at a time; a knight is too big
+    "impaleKills": { "chance": 0.12, "seconds": 2.2, "distance": 8, "height": 4, "maxRadius": 1.2, "side": 2.5 },
     // rides the small ones down at speed (dwarves, goblins, zombies, farmers: collisionRadius ≤ 0.6),
     // each costing 5 % of its speed, won back in 0.25 s — about 12 at once and 4 a second after that;
     // it walks on into them even from a halt
@@ -46,6 +50,8 @@
             { "fwd": -1.75, "side": 0.95, "up": 11.9 },
             { "fwd": -3.85, "side": -0.95, "up": 11.9 },
         ],
+        // a wall ballista fills the basket: a little behind its middle (−2.8)
+        "bigSeat": { "fwd": -3.4, "side": 0, "up": 11.9 },
     },
     "proceduralModel": "dwarf", // stand-in until the GLB loads
     "talentSlots": 2,

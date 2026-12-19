@@ -73,12 +73,12 @@
     "produceOffspring": ". Nakomelingen evenaren het ouderniveau",
     "onKill": "Wanneer deze eenheid doodt, verrijst er een {{child}}",
     "cleave": "Raakt elke vijand binnen {{radius}} (rondom deze eenheid)",
-    "emp": "Vloek bij treffer: talenten uit en −{{slow}}% bewegingssnelheid gedurende {{duration}}",
+    "emp": "Vloek bij treffer: talenten en runen uit en −{{slow}}% bewegingssnelheid gedurende {{duration}}",
     "modRangeAdd": "{{amount}} bereik"
   },
   "empArrows": {
     "name": "Beheksing",
-    "description": "Treffers beheksen het doel: zijn talenten vallen uit en hij beweegt 3,5 s lang 40% trager. Gouden Aura / Zonnesteen weerstaan het."
+    "description": "Treffers beheksen het doel: zijn talenten en runen vallen uit en hij beweegt 3,5 s lang 40% trager. Gouden Aura / Zonnesteen weerstaan het."
   },
   "blightburst": {
     "name": "Rotuitbarsting",

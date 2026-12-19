@@ -21,6 +21,23 @@ export type DeathFallState = {
     /** World xz of the pack origin (for landing VFX / ground sample). */
     originX: number;
     originZ: number;
+    /**
+     * Carried off first (a whelp's kill): held under the carrier for `seconds`, then thrown
+     * `distance` along the carrier's heading, `height` over the arc. `at()` is the carrier's world
+     * position and heading now, or null once it is gone (then it lets go at once).
+     */
+    carry?: {
+        seconds: number;
+        distance: number;
+        height: number;
+        hang: number;
+        /**
+         * lying across the carrier (impaled on the oliphant's tusks): roll this far, sway less —
+         * then `hang` is how far up its body its middle is, and that middle sits on the point
+         */
+        tilt?: number;
+        at: () => { x: number; y: number; z: number; dx: number; dz: number } | null;
+    };
 };
 
 /** World point where a crash just hit the lawn. */
@@ -167,6 +184,10 @@ export function beginDeathFall(
     return state;
 }
 
+const _mid = new Vector3();
+const _origin = new Vector3();
+const _scale = new Vector3();
+
 /** Apply fall pose. Returns false when finished (caller should clear state). */
 export function tickDeathFall(
     mesh: Group,
@@ -175,6 +196,54 @@ export function tickDeathFall(
     sampleGroundY: (worldX: number, worldZ: number) => number,
 ): boolean {
     if (state.startAt < 0) state.startAt = renderTime;
+    if (state.carry) {
+        const c = state.carry;
+        const pos = c.at();
+        const held = renderTime - state.startAt;
+        if (pos && held < c.seconds) {
+            // dangling under the carrier, swinging a little
+            mesh.position.x = pos.x - state.originX;
+            mesh.position.z = pos.z - state.originZ;
+            mesh.position.y = pos.y - c.hang;
+            if (c.tilt) {
+                // impaled: turned to face the way the carrier faces and rolled onto its side, so the
+                // tusk runs through its belly front to back (head one side, legs the other); jolts
+                // with each step. Then moved until its middle — measured through its real transform,
+                // whatever its parent and scale — sits on the point.
+                const lay = Math.min(1, held / 0.2);
+                mesh.rotation.y = Math.atan2(-pos.dx, -pos.dz);
+                mesh.rotation.x = 0.1 * Math.sin(held * 9);
+                mesh.rotation.z = c.tilt * lay + 0.08 * Math.sin(held * 6 + 1);
+                mesh.updateMatrixWorld(true);
+                mesh.getWorldScale(_scale);
+                _mid.set(0, c.hang / Math.max(1e-6, _scale.y), 0);
+                mesh.localToWorld(_mid);
+                mesh.getWorldPosition(_origin);
+                _origin.x += pos.x - _mid.x;
+                _origin.y += pos.y - _mid.y;
+                _origin.z += pos.z - _mid.z;
+                if (mesh.parent) mesh.parent.worldToLocal(_origin);
+                mesh.position.copy(_origin);
+            } else {
+                mesh.rotation.x = state.startRotX + 0.35 * Math.sin(held * 7);
+                mesh.rotation.z = state.startRotZ + 0.25 * Math.sin(held * 5 + 1);
+            }
+            return true;
+        }
+        // let go: thrown on from where it hangs, along the carrier's heading
+        const len = pos ? Math.hypot(pos.dx, pos.dz) : 0;
+        state.driftX = len > 1e-6 ? (pos!.dx / len) * c.distance : 0;
+        state.driftZ = len > 1e-6 ? (pos!.dz / len) * c.distance : 0;
+        state.lift = c.height;
+        state.startMeshX = mesh.position.x;
+        state.startMeshZ = mesh.position.z;
+        state.startY = mesh.position.y;
+        state.startRotX = mesh.rotation.x;
+        state.startRotZ = mesh.rotation.z;
+        state.startAt = renderTime;
+        state.dur = deathFallDuration(state.startY - state.groundY) + Math.min(0.55, c.distance * 0.012) + Math.sqrt(Math.max(0, c.height)) * 0.16;
+        delete state.carry;
+    }
     const u = Math.min(1, Math.max(0, (renderTime - state.startAt) / state.dur));
     // Gravity-ish drop; horizontal ease-out so the fling reads early
     const e = u * u;

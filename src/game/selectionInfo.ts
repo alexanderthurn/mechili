@@ -7,8 +7,8 @@
  */
 
 import { itemDescription, itemName, t, tacticDescription, tacticName, techName, unitName } from '../i18n';
-import type { Phase, SelectionInfo } from '../ui/hud';
-import { buildingMaxLevel, buildingUpgradeFor, garrisonSeatManned, garrisonSeatSlots, type RuneWorksState } from './actions';
+import type { Phase, PostAltInfo, SelectionInfo } from '../ui/hud';
+import { buildingMaxLevel, buildingUpgradeFor, garrisonSeatCapacity, garrisonSeatManned, garrisonSeatSlots, postSize, postedLoad, type RuneWorksState } from './actions';
 import type { TypeRegistry } from './content/typeRegistry';
 import { type ForgeSlot, forgeHintText, forgeIngredientIcons, forgeProductInfo, forgeRecipesCraftableFromBag, resolveForge } from './forgeRecipes';
 import { itemSlotLimit } from './items';
@@ -233,16 +233,18 @@ export class SelectionInfoBuilder {
                 if (!ownInteractive || (!mount && (!posts || !u.wallWalk))) return undefined;
                 // the basket is filled while deploying only (a wall's posts too: the panel is a deploy one)
                 if (mount && this.host.phase !== 'build') return undefined;
-                const owned = this.host.placement.allUnits().filter((p) => p.hostUnitId === u.id).length;
+                // posts taken: a wall ballista counts four
+                const owned = postedLoad(this.host.placement, u);
+                const max = mount ? mount.seats.length : posts!.count;
+                const buyOk = !postedUnitsRules(this.host.settings.postedUnits).takesBuy || this.host.deployLeft() > 0;
                 return {
                     cost: postPrice(this.host.types, u.type, this.host.settings.postedUnits),
                     owned,
-                    max: mount ? mount.seats.length : posts!.count,
+                    max,
                     basket: !!mount,
                     // a posted archer is one of the round's buys, like a pack
-                    affordable:
-                        (!postedUnitsRules(this.host.settings.postedUnits).takesBuy || this.host.deployLeft() > 0) &&
-                        this.host.economy.balance(this.host.humanSeat) >= postPrice(this.host.types, u.type, this.host.settings.postedUnits),
+                    affordable: buyOk && this.host.economy.balance(this.host.humanSeat) >= postPrice(this.host.types, u.type, this.host.settings.postedUnits),
+                    alts: this.postAlts(u, owned, max, buyOk),
                 };
             })(),
             // a wall of mine: turn it into a gate (one way)
@@ -621,20 +623,26 @@ export class SelectionInfoBuilder {
                   : this.postedOn(u);
             const nextCost = postPrice(this.host.types, u.type, this.host.settings.postedUnits);
             const slotMax = own
-                ? garrisonSeatSlots(u, this.host.seats, this.host.humanSeat).length
+                ? garrisonSeatCapacity(u, this.host.seats, this.host.humanSeat)
                 : garrison.ownerOnly
                   ? Math.min(garrison.slots.length, garrison.perSeat)
                   : teamSeats.length === 1
                     ? garrison.slots.length
                     : Math.min(garrison.slots.length, garrison.perSeat * teamSeats.length);
+            const buyOk = canBuy && (!postedUnitsRules(this.host.settings.postedUnits).takesBuy || this.host.deployLeft() > 0);
             out.strongholdArchers = {
                 tower: !!garrison.ownerOnly,
                 cost: nextCost,
                 owned: manned,
                 max: slotMax,
+                alts: own ? this.postAlts(u, manned, slotMax, buyOk) : [],
                 affordable:
                     canBuy &&
                     manned < slotMax &&
+                    // an archer needs a pad of his own (a ballista stands on one, taking four posts)
+                    (!own ||
+                        this.host.placement.allUnits().filter((p) => p.hostUnitId === u.id && p.seat === this.host.humanSeat).length <
+                            garrisonSeatSlots(u, this.host.seats, this.host.humanSeat).length) &&
                     // a posted archer is one of the round's buys, like a pack (Posted units: Normal)
                     (!postedUnitsRules(this.host.settings.postedUnits).takesBuy || this.host.deployLeft() > 0) &&
                     this.host.economy.balance(this.host.humanSeat) >= nextCost,
@@ -761,13 +769,29 @@ export class SelectionInfoBuilder {
         return out;
     }
 
-    /** units posted on this building */
+    /** units posted on this building — each counts the posts it takes (a wall ballista four) */
     postedOn(host: Unit): number {
         let n = 0;
         for (const u of this.host.placement.allUnits()) {
-            if (u.hostUnitId === host.id && !u.consumed) n++;
+            if (u.hostUnitId === host.id && !u.consumed) n += postSize(u.type);
         }
         return n;
+    }
+
+    /** what else may be bought onto `host`'s posts instead of an archer (UnitType.postAs) */
+    private postAlts(host: Unit, owned: number, max: number, buyOk: boolean): PostAltInfo[] {
+        return this.host.types.postAlternatives(host.type).map((t) => {
+            const cost = postPrice(this.host.types, host.type, this.host.settings.postedUnits, t.id);
+            const slots = postSize(t);
+            const room = owned + slots <= max;
+            return {
+                typeId: t.id,
+                cost,
+                slots,
+                room,
+                affordable: buyOk && room && this.host.economy.balance(this.host.humanSeat) >= cost,
+            };
+        });
     }
 
     /** phase-start building action state, or live once this building isn't fogged */

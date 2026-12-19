@@ -315,5 +315,7 @@
   "replayTryRound": "Testar esta rodada",
   "cardUnitLevel": "Nível {{n}}",
   "cardSkipped": "Sem carta",
-  "cardSkip": "Pular"
+  "cardSkip": "Pular",
+  "postAltDesc": "Ocupa o lugar de {{n}} arqueiros. Atira em terra e ar, acerta forte os voadores.",
+  "postAltFull": "Precisa de {{n}} postos livres."
 }

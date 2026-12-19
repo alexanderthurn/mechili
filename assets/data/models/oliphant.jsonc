@@ -10,6 +10,8 @@
     // feet print the ground where they come down; lift/down = foot-bone heights in GLB units
     // (planted 0.065–0.093 in the trot, lifted up to 0.100–0.116)
     "hoofprints": { "bones": ["FL_Foot", "FR_Foot", "HL_Foot", "HR_Foot"], "size": 0.09, "strength": 0.4, "lift": 0.097, "down": 0.09 },
+    // an impaled kill (units/oliphant.jsonc impaleKills) rides the tusk tips on the Head
+    "goreBone": "Head",
     "animation": {
         // a relaxed trot, 1.2 s: diagonal pairs, feet gliding back at an even pace
         "walk": { "clip": "walk", "stride": 0.394 },

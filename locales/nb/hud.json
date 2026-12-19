@@ -315,5 +315,7 @@
   "replayTryRound": "Prøv denne runden",
   "cardUnitLevel": "Nivå {{n}}",
   "cardSkipped": "Ingen kort",
-  "cardSkip": "Hopp over"
+  "cardSkip": "Hopp over",
+  "postAltDesc": "Tar plassen til {{n}} bueskyttere. Skyter mot bakke og luft, treffer flygere hardt.",
+  "postAltFull": "Trenger {{n}} ledige poster."
 }

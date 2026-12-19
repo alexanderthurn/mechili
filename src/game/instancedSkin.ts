@@ -87,6 +87,8 @@ export interface InstancedSkinData {
     beamJoints?: { bone: number; point: Vector3 }[];
     /** chimneys: nodes named `Smoke…` riding a bone (the bull's pipes) — smoke puffs from there (ForgeFx) */
     smokes?: { bone: number; point: Vector3 }[];
+    /** ModelSpec.goreBone: where an impaled kill rides — that bone and its tip in bind space */
+    gore?: { bone: number; points: Vector3[] };
     /**
      * A turret turned per instance on top of the clips (ModelSpec.turret, a vehicle's): its bones
      * as a bit mask, the bone it turns about, and that bone's joint in bind (geometry) space.
@@ -295,6 +297,8 @@ export function bakeInstancedSkin(
     beamBones?: readonly string[],
     /** ModelSpec.altLoad: two sets of bones, one shown per instance */
     altSpec?: { base: readonly string[]; alt: readonly string[] },
+    /** ModelSpec.goreBone: impaled kills ride the foremost tip of this bone's geometry */
+    goreBone?: string,
 ): { geometry: BufferGeometry; material: MeshStandardMaterial; skin: InstancedSkinData } | null {
     let sm: SkinnedMesh | undefined;
     root.traverse((o) => {
@@ -427,6 +431,33 @@ export function bakeInstancedSkin(
             out.beamJoints = ids.map((bone) => ({ bone, point: mesh.skeleton.bones[bone]!.getWorldPosition(new Vector3()).applyMatrix4(meshInv) }));
         }
     }
+    // gore: a point on each tusk (left, right) — the middle of the bone's own geometry a little
+    // behind its foremost (+Z) tip, where it is still only tusk, not head
+    if (goreBone) {
+        const b = mesh.skeleton.bones.findIndex((bone) => bone.name === goreBone);
+        const pos = mesh.geometry.getAttribute('position');
+        const idx = mesh.geometry.getAttribute('skinIndex');
+        const wts = mesh.geometry.getAttribute('skinWeight');
+        const own: Vector3[] = [];
+        if (b >= 0 && pos && idx && wts) {
+            for (let i = 0; i < pos.count; i++) {
+                let w = 0;
+                for (let k = 0; k < 4; k++) if (idx.getComponent(i, k) === b) w += wts.getComponent(i, k);
+                if (w >= 0.9) own.push(new Vector3().fromBufferAttribute(pos, i));
+            }
+        }
+        const box = mesh.geometry.boundingBox ?? (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox!);
+        const depth = box.max.z - box.min.z;
+        const midX = (box.max.x + box.min.x) / 2;
+        const tipZ = own.reduce((m, v) => Math.max(m, v.z), -Infinity);
+        const points: Vector3[] = [];
+        for (const side of [-1, 1]) {
+            const band = own.filter((v) => (v.x - midX) * side > 0 && v.z <= tipZ - depth * 0.05 && v.z > tipZ - depth * 0.1);
+            if (band.length) points.push(band.reduce((c, v) => c.add(v), new Vector3()).divideScalar(band.length));
+        }
+        if (points.length) out.gore = { bone: b, points };
+        else console.warn(`[instancedSkin] gore bone '${goreBone}' gives no tusk points`);
+    }
     // feet: the sole of each named bone's own geometry — the lowest vertices it moves;
     // wheels (track): the bone's own centre, the one point a spin doesn't move
     const feetBones = feetSpec?.bones ?? [];
@@ -549,7 +580,7 @@ mat4 iskinClip(vec4 c) {
 uniform float uSkinTurretBone;
 uniform int uSkinTurretMask;
 uniform vec3 uSkinTurretPivot;
-attribute float aSkinTurret;
+attribute vec2 aSkinTurret;
 // one bone's matrix in a clip (frames lerped like iskinClip)
 mat4 iskinOne(vec4 c, float bone) {
   float packed = abs(c.x);
@@ -565,12 +596,16 @@ mat4 iskinOne(vec4 c, float bone) {
 // recoil and a death clip's flight stay right however far it is turned
 mat4 iskinTurret(mat4 s, float k) {
   int b = int(skinIndex.x + 0.5);
-  if (aSkinTurret == 0.0 || ((uSkinTurretMask >> b) & 1) == 0) return s;
+  if ((aSkinTurret.x == 0.0 && aSkinTurret.y == 0.0) || ((uSkinTurretMask >> b) & 1) == 0) return s;
   mat4 t = iskinOne(aSkinA, uSkinTurretBone);
   if (k < 1.0 && aSkinB.x != 0.0) t = t * k + iskinOne(aSkinB, uSkinTurretBone) * (1.0 - k);
-  float c = cos(aSkinTurret);
-  float n = sin(aSkinTurret);
+  float c = cos(aSkinTurret.x);
+  float n = sin(aSkinTurret.x);
   mat4 r = mat4(c, 0.0, -n, 0.0, 0.0, 1.0, 0.0, 0.0, n, 0.0, c, 0.0, 0.0, 0.0, 0.0, 1.0);
+  // …and its pitch (a ballista's cradle: + = nose (+Z) up, a turn about −X), under the yaw
+  float pc = cos(aSkinTurret.y);
+  float ps = sin(aSkinTurret.y);
+  r = r * mat4(1.0, 0.0, 0.0, 0.0, 0.0, pc, -ps, 0.0, 0.0, ps, pc, 0.0, 0.0, 0.0, 0.0, 1.0);
   mat4 to = mat4(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, uSkinTurretPivot, 1.0);
   mat4 back = mat4(1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -uSkinTurretPivot, 1.0);
   return t * to * r * back * inverse(t) * s;
@@ -700,6 +735,8 @@ interface SkinAnimState {
     walking: boolean;
     /** a turret's yaw on top of the clips, relative to the hull (rad; see setInstancedSkinTurret) */
     turret: number;
+    /** …and its pitch, nose up + (rad; see setInstancedSkinTurretPitch) */
+    turretPitch: number;
     /** channelling a beam: the fire pose holds, loops don't take over */
     holding: boolean;
     /** carries the alternative load (ModelSpec.altLoad; see setInstancedSkinAlt) */
@@ -726,6 +763,7 @@ function stateOf(proxy: Object3D): SkinAnimState {
             seed,
             walking: false,
             turret: 0,
+            turretPitch: 0,
             holding: false,
             alt: false,
             ember: 0,
@@ -1022,8 +1060,14 @@ export function setInstancedSkinTurret(proxy: Object3D, yaw: number): void {
     stateOf(proxy).turret = yaw;
 }
 
+/** Tilt a turret (ModelSpec.turret with `pitch`: the ballista's cradle) nose up by `pitch` rad. Render-only. */
+export function setInstancedSkinTurretPitch(proxy: Object3D, pitch: number): void {
+    if (!proxy.userData.instancedSkin) return;
+    stateOf(proxy).turretPitch = pitch;
+}
+
 export function setupInstancedSkinAttributes(mesh: InstancedMesh, capacity: number): void {
-    for (const [name, size] of [[A_ATTR, 4], [B_ATTR, 4], [FADE_ATTR, 1], [TURRET_ATTR, 1], [ALT_ATTR, 1], [EMBER_ATTR, 1]] as const) {
+    for (const [name, size] of [[A_ATTR, 4], [B_ATTR, 4], [FADE_ATTR, 1], [TURRET_ATTR, 2], [ALT_ATTR, 1], [EMBER_ATTR, 1]] as const) {
         const attr = new InstancedBufferAttribute(new Float32Array(capacity * size), size);
         attr.setUsage(DynamicDrawUsage);
         mesh.geometry.setAttribute(name, attr);
@@ -1070,8 +1114,10 @@ export function writeInstancedSkin(mesh: InstancedMesh, index: number, proxy: Ob
     if (turret) {
         const tv = turret.array as Float32Array;
         const yaw = Math.fround(s.turret);
-        if (tv[index] !== yaw) {
-            tv[index] = yaw;
+        const pitch = Math.fround(s.turretPitch);
+        if (tv[index * 2] !== yaw || tv[index * 2 + 1] !== pitch) {
+            tv[index * 2] = yaw;
+            tv[index * 2 + 1] = pitch;
             changed = true;
         }
     }
@@ -1269,6 +1315,14 @@ export function instancedSkinSmokeWorld(proxy: Object3D, skin: InstancedSkinData
     return out.copy(smoke.point).applyMatrix4(_attack).applyMatrix4(proxy.matrixWorld);
 }
 
+/** Where an impaled kill rides right now (InstancedSkinData.gore: tusk `i`, any i), world. Render-only. */
+export function instancedSkinGoreWorld(proxy: Object3D, skin: InstancedSkinData, i: number, out: Vector3): Vector3 | null {
+    if (!skin.gore || !proxy.userData.instancedSkin) return null;
+    boneNow(skin, stateOf(proxy), skin.gore.bone, _attack);
+    proxy.updateWorldMatrix(true, false);
+    return out.copy(skin.gore.points[i % skin.gore.points.length]!).applyMatrix4(_attack).applyMatrix4(proxy.matrixWorld);
+}
+
 /** the turret's current turn relative to the hull (rad; see setInstancedSkinTurret) */
 export function instancedSkinTurretYaw(proxy: Object3D): number {
     return proxy.userData.instancedSkin ? stateOf(proxy).turret : 0;
@@ -1295,12 +1349,13 @@ export function instancedSkinAttackWorld(proxy: Object3D, skin: InstancedSkinDat
     if (!skin.attack) return null;
     boneNow(skin, s, skin.attack.bone, _attack);
     // riding a turret (the bull's head): turned with it, as the shader turns its vertices
-    if (skin.turret && s.turret !== 0 && ((skin.turret.mask >> skin.attack.bone) & 1) === 1) {
+    if (skin.turret && (s.turret !== 0 || s.turretPitch !== 0) && ((skin.turret.mask >> skin.attack.bone) & 1) === 1) {
         boneNow(skin, s, skin.turret.bone, _turretT);
         _turretR
             .copy(_turretT)
             .multiply(_turretM.makeTranslation(skin.turret.pivot.x, skin.turret.pivot.y, skin.turret.pivot.z))
             .multiply(_turretM.makeRotationY(s.turret))
+            .multiply(_turretM.makeRotationX(-s.turretPitch))
             .multiply(_turretM.makeTranslation(-skin.turret.pivot.x, -skin.turret.pivot.y, -skin.turret.pivot.z))
             .multiply(_turretM.copy(_turretT).invert());
         _attack.premultiply(_turretR);

@@ -73,12 +73,12 @@
     "produceOffspring": ". Potomci mají úroveň rodiče",
     "onKill": "Když tato jednotka zabije, povstane {{child}}",
     "cleave": "Zasáhne každého nepřítele v okruhu {{radius}} (kolem této jednotky)",
-    "emp": "Kletba při zásahu: talenty vypnuté a −{{slow}}% rychlosti pohybu na {{duration}}",
+    "emp": "Kletba při zásahu: talenty a runy vypnuté a −{{slow}}% rychlosti pohybu na {{duration}}",
     "modRangeAdd": "{{amount}} dostřelu"
   },
   "empArrows": {
     "name": "Kletba",
-    "description": "Zásahy zakletí cíl: jeho talenty se vypnou a 3,5 s se pohybuje o 40% pomaleji. Zlatá aura / Sluneční kámen tomu odolají."
+    "description": "Zásahy zakletí cíl: jeho talenty a runy se vypnou a 3,5 s se pohybuje o 40% pomaleji. Zlatá aura / Sluneční kámen tomu odolají."
   },
   "blightburst": {
     "name": "Hnilobný výbuch",

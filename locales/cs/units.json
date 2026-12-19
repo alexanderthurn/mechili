@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Střelec na hradbách"
   },
+  "wallBallista": {
+    "name": "Hradební balista"
+  },
   "dragonWhelp": {
     "name": "Dráčata"
   },

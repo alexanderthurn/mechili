@@ -73,12 +73,12 @@
     "produceOffspring": "Con cái đạt cấp độ tương ứng với cha mẹ.",
     "onKill": "Khi đơn vị này tiêu diệt kẻ địch, hãy nâng {{child}} lên.",
     "cleave": "Tấn công mọi kẻ địch trong phạm vi {{radius}} (xung quanh đơn vị này)",
-    "emp": "Nguyền khi trúng: tắt tài năng và −{{slow}}% tốc độ di chuyển trong {{duration}}",
+    "emp": "Nguyền khi trúng: tắt tài năng và rune và −{{slow}}% tốc độ di chuyển trong {{duration}}",
     "modRangeAdd": "{{amount}} tầm bắn"
   },
   "empArrows": {
     "name": "Nguyền rủa",
-    "description": "Đòn trúng nguyền mục tiêu: tài năng của nó bị tắt và di chuyển chậm hơn 40% trong 3,5 giây. Hào quang vàng / Đá Mặt Trời chống lại được."
+    "description": "Đòn trúng nguyền mục tiêu: tài năng và rune của nó bị tắt và di chuyển chậm hơn 40% trong 3,5 giây. Hào quang vàng / Đá Mặt Trời chống lại được."
   },
   "blightburst": {
     "name": "Bùng nổ thối rữa",

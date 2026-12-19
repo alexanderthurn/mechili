@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Fırtına çağrısı",
-    "description": "İstediğin yere geniş bir daire işaretle. Yukarıda küçük fırtına bulutları toplanır ve rastgele noktalara yıldırım savurur — yıldırımlar hasar vermez ama geniş bir alandaki birlikleri lanetler (yetenekleri kapanır, daha yavaş hareket ederler), altın aurası olanlar hariç. Koruma kubbeleri düşüşleri yine engeller."
+    "description": "İstediğin yere geniş bir daire işaretle. Yukarıda küçük fırtına bulutları toplanır ve rastgele noktalara yıldırım savurur — yıldırımlar hasar vermez ama geniş bir alandaki birlikleri lanetler (yetenekleri ve rünleri kapanır, daha yavaş hareket ederler), altın aurası olanlar hariç. Koruma kubbeleri düşüşleri yine engeller."
   },
   "meteorShower": {
     "name": "Meteor Yağmuru",

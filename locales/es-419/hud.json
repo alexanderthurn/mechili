@@ -315,5 +315,7 @@
   "replayTryRound": "Probar esta ronda",
   "cardUnitLevel": "Nivel {{n}}",
   "cardSkipped": "Sin carta",
-  "cardSkip": "Omitir"
+  "cardSkip": "Omitir",
+  "postAltDesc": "Ocupa el lugar de {{n}} arqueros. Dispara a tierra y aire, castiga a los voladores.",
+  "postAltFull": "Necesita {{n}} puestos libres."
 }

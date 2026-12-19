@@ -9,6 +9,7 @@ import type { JetLanding } from './dragonFx';
 import { GroundFlames } from './groundFlames';
 import { fireHeatLeft } from './map';
 import type { Actor, Projectile, SimEvent } from './sim';
+import { getUnitVisualHeight } from './unitModels';
 
 export type { BreathTongueSample };
 
@@ -558,6 +559,23 @@ export class FireFx {
         const stride = Math.max(1, Math.ceil(burning.length / budget));
         for (let i = 0; i < burning.length; i += stride) {
             const a = burning[i]!;
+            if (a.unit.type.structure) {
+                // a building: flames here and there over its walls and roof
+                const r = a.unit.type.collisionRadius * 0.7;
+                const h = getUnitVisualHeight(a.unit.type.modelId ?? a.unit.type.id) * a.unit.visualHeightScale();
+                for (let k = 0; k < (maxTier ? 4 : 2); k++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const d = r * Math.sqrt(Math.random());
+                    this.particles.burst(a.rx + Math.cos(ang) * d, a.footY + 0.5 + Math.random() * h * 0.6, a.rz + Math.sin(ang) * d, {
+                        count: maxTier ? 4 : 3,
+                        color: 0xff6a18,
+                        speed: 2,
+                        life: 0.55,
+                        up: 6,
+                    });
+                }
+                continue;
+            }
             this.particles.burst(a.rx, a.footY + 0.9, a.rz, {
                 count: maxTier ? 3 : 2,
                 color: 0xff6a18,

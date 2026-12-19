@@ -728,6 +728,17 @@ export interface UnitType {
          * is open to flat shots, lobs and flyers come in over it. Omit = no parapet.
          */
         crown?: { radius: number; top: number };
+        /**
+         * Posts a seat alone on its side may man here, when more than its pads: a unit that takes
+         * several posts (postAs, the wall ballista) stands on one pad, so the keep's 13 pads can
+         * still hold four ballistas (16). Archers each still need a pad of their own.
+         */
+        capacity?: number;
+        /**
+         * Per pad (its slot number): how far a unit taking several posts (the wall ballista) stands
+         * off the pad, [x, z] in the model's own units — where its bigger frame fits the masonry.
+         */
+        bigPostNudge?: Record<string, [number, number]>;
     };
     /**
      * Riders bought onto it (the oliphant's basket): like a wall's posts — each one a
@@ -740,6 +751,8 @@ export interface UnitType {
         /** type posted on each seat (looked up in the match's type registry) */
         unitTypeId: string;
         seats: readonly { fwd: number; side: number; up: number }[];
+        /** where a rider taking every seat (postAs: the wall ballista) sits; omit = the seats' middle */
+        bigSeat?: { fwd: number; side: number; up: number };
     };
     /**
      * When `false`, players and the AI cannot buy or unlock this type from
@@ -747,6 +760,12 @@ export interface UnitType {
      * Horde-only units set this false; a type may be both shop and horde.
      */
     buyable?: boolean;
+    /**
+     * Can be posted instead of the type `for` (the wall archer): on every post of his — a
+     * building's battlements, a tower's top, a carrier's basket, a wall's walkway — bought from
+     * the same panel, taking `slots` of those posts (the wall ballista: four archers' room).
+     */
+    postAs?: { for: string; slots: number };
     /** How many of it a seat may buy each round, on top of every other limit. Omit = no own limit. */
     maxPerRound?: number;
     /**
@@ -1210,9 +1229,24 @@ export interface UnitType {
     /**
      * Its kills fly (the hammerer's spin): a grounded, non-structure victim clearly smaller than
      * the killer is thrown along the blow, `distance` far and `height` high at the top of the arc
-     * (world units), tumbling, before it lands. Render-only.
+     * (world units), tumbling, before it lands. Render-only. `alongHeading`: thrown the way the
+     * killer faces (the oliphant's charge and tusks) rather than straight off the blow.
      */
-    flingKills?: { distance: number; height: number };
+    flingKills?: { distance: number; height: number; alongHeading?: boolean };
+    /**
+     * Its kills are carried off (the whelps): a grounded, non-structure victim clearly smaller than
+     * the killer hangs under it for `seconds` as it climbs away, then is thrown `distance` along its
+     * heading, `height` over the arc (world units). Render-only.
+     */
+    carryKills?: { seconds: number; distance: number; height: number };
+    /**
+     * Now and then a kill is impaled (the oliphant's tusks): a grounded, non-structure victim no
+     * bigger than `maxRadius` that died right in front of it (its centre ahead of the killer's circle,
+     * within `side` of its line) is taken up on the tusks with chance `chance` — one at a time —
+     * rides there `seconds`, then is shaken off `distance` ahead, `height` over the arc.
+     * The tip is ModelSpec.goreBone's. Render-only.
+     */
+    impaleKills?: { chance: number; seconds: number; distance: number; height: number; maxRadius: number; side: number };
     /**
      * Hits hard only with momentum (the knight's charge): it gathers momentum while it moves at
      * `minSpeedFrac` of its speed or more (full after `buildTime` seconds), and loses it at other
@@ -1775,14 +1809,22 @@ setElementCarriers(BASE_TYPES.roster.filter((t) => t.breath).map((t) => t.id));
  * and therefore what he can shoot, so it has to come out identical on every
  * peer from the action log alone, with no reference to view state.
  */
-export function strongholdArcherSlotWorld(keep: Unit, slot: number): { x: number; y: number; z: number } | null {
+export function strongholdArcherSlotWorld(
+    keep: Unit,
+    slot: number,
+    /** posts the unit takes (postSize): one taking a whole ring stands in its middle */
+    size = 1,
+): { x: number; y: number; z: number } | null {
     const ring = keep.type.garrison?.ring;
     // a bought tower wears another type's model (modelId): its pads are that model's
     const model = keep.type.modelId ?? keep.type.id;
     const pad = getUnitSlotLocal(model, ring ? ring.pad : slot);
     if (!pad) return null;
     let local = pad;
-    if (ring) {
+    // a big post (postAs) nudged on its pad where the model wants it (garrison.bigPostNudge)
+    const nudge = size > 1 ? keep.type.garrison?.bigPostNudge?.[String(slot)] : undefined;
+    if (nudge) local = { x: local.x + nudge[0], y: local.y, z: local.z + nudge[1] };
+    if (ring && size < keep.type.garrison!.slots.length) {
         const posts = keep.type.garrison!.slots;
         const i = posts.indexOf(slot);
         const a = ((ring.startDeg ?? 45) * Math.PI) / 180 + ((i < 0 ? 0 : i) * 2 * Math.PI) / Math.max(1, posts.length);
@@ -1888,9 +1930,20 @@ export function mountSeatAt(
     z: number,
     feetY: number,
     facing: number,
+    /** seats the rider takes (postAs): one filling the basket sits in its middle */
+    size = 1,
 ): { x: number; y: number; z: number } | null {
-    const seat = type.mount?.seats[slot];
-    if (!seat) return null;
+    const seats = type.mount?.seats;
+    let seat = seats?.[slot];
+    if (!seat || !seats) return null;
+    if (size >= seats.length) {
+        const n = seats.length;
+        seat = type.mount!.bigSeat ?? {
+            fwd: seats.reduce((s, q) => s + q.fwd, 0) / n,
+            side: seats.reduce((s, q) => s + q.side, 0) / n,
+            up: seats.reduce((s, q) => s + q.up, 0) / n,
+        };
+    }
     const fx = -detSin(facing);
     const fz = -detCos(facing);
     // its right: forward turned a quarter clockwise seen from above

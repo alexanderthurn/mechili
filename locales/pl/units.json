@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Łucznik na murach"
   },
+  "wallBallista": {
+    "name": "Balista murowa"
+  },
   "dragonWhelp": {
     "name": "Smoczęta"
   },

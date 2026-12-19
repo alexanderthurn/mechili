@@ -315,5 +315,7 @@
   "replayTryRound": "Diese Runde ausprobieren",
   "cardUnitLevel": "Level {{n}}",
   "cardSkipped": "Keine Karte",
-  "cardSkip": "Überspringen"
+  "cardSkip": "Überspringen",
+  "postAltDesc": "Nimmt den Platz von {{n}} Schützen ein. Schießt auf Boden und Luft, trifft Flieger hart.",
+  "postAltFull": "Braucht {{n}} freie Posten."
 }

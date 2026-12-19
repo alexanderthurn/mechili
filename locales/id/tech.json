@@ -73,12 +73,12 @@
     "produceOffspring": "Keturunan sesuai dengan tingkat orang tua.",
     "onKill": "Saat unit ini membunuh, bangkitkan {{child}}",
     "cleave": "Menyerang setiap musuh dalam radius {{radius}} (di sekitar unit ini)",
-    "emp": "Kutukan saat mengenai: talenta mati dan −{{slow}}% kecepatan gerak selama {{duration}}",
+    "emp": "Kutukan saat mengenai: talenta dan rune mati dan −{{slow}}% kecepatan gerak selama {{duration}}",
     "modRangeAdd": "{{amount}} jangkauan"
   },
   "empArrows": {
     "name": "Kutukan",
-    "description": "Serangan mengutuk target: talentanya mati dan bergerak 40% lebih lambat selama 3,5 dtk. Aura Emas / Batu Matahari menahannya."
+    "description": "Serangan mengutuk target: talenta dan runenya mati dan bergerak 40% lebih lambat selama 3,5 dtk. Aura Emas / Batu Matahari menahannya."
   },
   "blightburst": {
     "name": "Ledakan Busuk",

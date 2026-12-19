@@ -73,12 +73,12 @@
     "produceOffspring": ". 자손은 부모와 같은 레벨",
     "onKill": "이 유닛이 처치하면 {{child}}를 되살립니다",
     "cleave": "이 유닛 주변 {{radius}} 안의 모든 적에게 타격",
-    "emp": "적중 시 저주: 특성 비활성, {{duration}} 동안 이동 속도 −{{slow}}%",
+    "emp": "적중 시 저주: 특성·룬 비활성, {{duration}} 동안 이동 속도 −{{slow}}%",
     "modRangeAdd": "사거리 {{amount}}"
   },
   "empArrows": {
     "name": "저주",
-    "description": "적중하면 대상을 저주합니다: 특성이 꺼지고 3.5초 동안 40% 느리게 이동합니다. 황금 오라 / 태양석은 이를 막습니다."
+    "description": "적중하면 대상을 저주합니다: 특성과 룬이 꺼지고 3.5초 동안 40% 느리게 이동합니다. 황금 오라 / 태양석은 이를 막습니다."
   },
   "blightburst": {
     "name": "부패 폭발",

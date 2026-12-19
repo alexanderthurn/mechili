@@ -40,6 +40,8 @@ export interface SceneUnit {
     items?: string[];
     /** a wall: how many of its posts are manned (its posts' unit type); a carrier (UnitType.mount): its riders */
     posts?: number;
+    /** posted stand-ins for its archers (UnitType.postAs: the wall ballista), by type: how many */
+    postAlts?: Record<string, number>;
     /** an enemy wall: the other side's target mark on it (Unit.targetBy, its first seat) */
     marked?: boolean;
     /** hooks for objectives */
@@ -75,7 +77,7 @@ export interface SceneUpgrades {
  * A base building at its anchor: omitted = normal level 1; `false` = not on the
  * board. `garrison` = manned posts for a type with a `garrison` attribute.
  */
-export type SceneBuilding = { level: number; destroyed?: boolean; garrison?: number } | false;
+export type SceneBuilding = { level: number; destroyed?: boolean; garrison?: number; postAlts?: Record<string, number> } | false;
 
 /** base building type id → state */
 export type SceneBuildings = Record<string, SceneBuilding>;

@@ -13,6 +13,7 @@
         "teutonicRifleman",
         "archer",
         "wallArcher", // only on posts (walls, keep, Vanguard, oliphant): not in the shop
+        "wallBallista", // instead of four wall archers on a building's posts: not in the shop
         "wizard",
         "crowRider",
         "mortar",

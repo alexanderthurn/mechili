@@ -73,12 +73,12 @@
     "produceOffspring": ". La descendencia coincide con el nivel de los padres",
     "onKill": "Cuando esta unidad mate, levanta un {{child}}",
     "cleave": "Ataca a todos los enemigos dentro de {{radius}} (alrededor de esta unidad)",
-    "emp": "Maleficio al impactar: talentos desactivados y −{{slow}}% de velocidad durante {{duration}}",
+    "emp": "Maleficio al impactar: talentos y runas desactivados y −{{slow}}% de velocidad durante {{duration}}",
     "modRangeAdd": "{{amount}} de alcance"
   },
   "empArrows": {
     "name": "Maleficio",
-    "description": "Los impactos maldicen al objetivo: sus talentos se apagan y se mueve un 40% más lento durante 3,5 s. Aura dorada / Piedra solar lo resisten."
+    "description": "Los impactos maldicen al objetivo: sus talentos y runas se apagan y se mueve un 40% más lento durante 3,5 s. Aura dorada / Piedra solar lo resisten."
   },
   "blightburst": {
     "name": "Estallido pútrido",

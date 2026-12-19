@@ -1,15 +1,21 @@
-// The wall archer (wallArcher: the posts of walls, keep, Vanguard, oliphant basket) — rigged (Tripo biped, Z-up rig), GPU-skinned in the instance pools.
-// Clips from Tripo's NlaTrack.001 (walk) and NlaTrack (shot); idle built with
-// scripts/glb-make-idle.mjs (walk upper body, rest-pose legs, breathing).
-// No death clip: the procedural tip-over handles it.
-// (The big archer took over models/units/archer.glb.)
+// The wall archer (wallArcher: the posts of walls, keep, tower and the oliphant's basket) — Tripo
+// mesh on a Mixamo skeleton (misc/model-viewer/raw/archer-small-nobow.glb, T-pose) with the big
+// archer's bow joined in, rigged like him by scripts/glb-rig-archer-big.mjs (… archer-small-nobow.glb
+// out.glb misc/model-viewer/raw/bow.glb): quiver rigid on the chest, beard freed from the
+// shoulders, bow in the left hand, string on its own joint; walk / idle / draw-and-loose / death —
+// the arms first lowered from the T-pose to the big archer's hang. Atlas WebP ≤ 1280, Draco.
+// Faces +Z in the GLB (yawDeg 90). GPU-skinned in the instance pools.
 {
     "file": "models/units/archer-small.glb",
     "yawDeg": 90,
     "instancedSkin": true,
     "animation": {
-        "walk": { "clip": "walk", "speed": 1.5 },
+        // a walk, 1 s a loop
+        "walk": { "clip": "walk", "stride": 0.69 },
         "idle": { "clip": "idle" },
-        "fire": { "clip": "fire" },
+        // nock, draw to the jaw, loose at 0.8 s
+        "fire": { "clip": "fire", "hitAt": 0.8 },
+        // knees go, falls on his back, the arms settle to his left
+        "death": { "clip": "death" },
     },
 }

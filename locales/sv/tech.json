@@ -73,12 +73,12 @@
     "produceOffspring": "Avkommamatchning på föräldranivå",
     "onKill": "När denna enhet dödar, höj en {{child}}",
     "cleave": "Träffar alla fiender inom {{radius}} (runt denna enhet)",
-    "emp": "Förhäxning vid träff: talanger av och −{{slow}}% rörelsehastighet i {{duration}}",
+    "emp": "Förhäxning vid träff: talanger och runor av och −{{slow}}% rörelsehastighet i {{duration}}",
     "modRangeAdd": "{{amount}} räckvidd"
   },
   "empArrows": {
     "name": "Förhäxning",
-    "description": "Träffar förhäxar målet: dess talanger stängs av och det rör sig 40% långsammare i 3,5 s. Gyllene aura / Solsten motstår det."
+    "description": "Träffar förhäxar målet: dess talanger och runor stängs av och det rör sig 40% långsammare i 3,5 s. Gyllene aura / Solsten motstår det."
   },
   "blightburst": {
     "name": "Röt-utbrott",

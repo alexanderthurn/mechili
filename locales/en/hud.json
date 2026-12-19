@@ -315,5 +315,7 @@
   "replayTryRound": "Try this round",
   "cardUnitLevel": "Level {{n}}",
   "cardSkipped": "No card",
-  "cardSkip": "Skip"
+  "cardSkip": "Skip",
+  "postAltDesc": "Takes the room of {{n}} archers. Shoots ground and air, hits flyers hard.",
+  "postAltFull": "Needs {{n}} free posts."
 }

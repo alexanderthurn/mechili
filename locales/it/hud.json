@@ -315,5 +315,7 @@
   "replayTryRound": "Prova questo round",
   "cardUnitLevel": "Livello {{n}}",
   "cardSkipped": "Nessuna carta",
-  "cardSkip": "Salta"
+  "cardSkip": "Salta",
+  "postAltDesc": "Occupa il posto di {{n}} arcieri. Colpisce terra e aria, durissima contro i volanti.",
+  "postAltFull": "Servono {{n}} postazioni libere."
 }

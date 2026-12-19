@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "城壁の弓兵"
   },
+  "wallBallista": {
+    "name": "城壁バリスタ"
+  },
   "dragonWhelp": {
     "name": "子竜"
   },

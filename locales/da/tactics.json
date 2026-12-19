@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Stormkald",
-    "description": "Markér en bred cirkel hvor som helst. Små tordenskyer samler sig højt oppe og slynger lyn mod tilfældige steder — lynene gør ingen skade, men forhekser enheder i en bred radius (talenter slås fra, langsommere bevægelse), medmindre de har gylden aura. Beskyttelseskupler blokerer stadig nedslagene."
+    "description": "Markér en bred cirkel hvor som helst. Små tordenskyer samler sig højt oppe og slynger lyn mod tilfældige steder — lynene gør ingen skade, men forhekser enheder i en bred radius (talenter og runer slås fra, langsommere bevægelse), medmindre de har gylden aura. Beskyttelseskupler blokerer stadig nedslagene."
   },
   "meteorShower": {
     "name": "Meteorregn",

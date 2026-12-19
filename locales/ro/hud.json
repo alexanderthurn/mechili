@@ -315,5 +315,7 @@
   "replayTryRound": "Încearcă această rundă",
   "cardUnitLevel": "Nivel {{n}}",
   "cardSkipped": "Fără carte",
-  "cardSkip": "Sari peste"
+  "cardSkip": "Sari peste",
+  "postAltDesc": "Ocupă locul a {{n}} arcași. Trage la sol și în aer, lovește tare zburătorii.",
+  "postAltFull": "Are nevoie de {{n}} posturi libere."
 }

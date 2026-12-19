@@ -315,5 +315,7 @@
   "replayTryRound": "試玩本回合",
   "cardUnitLevel": "等級 {{n}}",
   "cardSkipped": "不選卡",
-  "cardSkip": "跳過"
+  "cardSkip": "跳過",
+  "postAltDesc": "佔據 {{n}} 名弓箭手的位置。可攻擊地面與空中，對飛行單位傷害極高。",
+  "postAltFull": "需要 {{n}} 個空閒崗位。"
 }

@@ -100,18 +100,25 @@ export function captureScene(
     // a wall's manned posts travel with the wall (its archers are skipped below)
     // (a carrier's riders too — the oliphant's basket, UnitType.mount)
     // a wall's walkway, a carrier's basket, a bought tower's top (garrison): its posted units
+    // the archers count as `posts` / `garrison`; stand-ins for them (the wall ballista) by type
     const postsOf = (unit: Unit) =>
-        unit.type.wall || unit.type.mount || unit.type.garrison ? all.filter((u) => u.hostUnitId === unit.id).length : 0;
+        unit.type.wall || unit.type.mount || unit.type.garrison ? all.filter((u) => u.hostUnitId === unit.id && !u.type.postAs).length : 0;
+    const altsOf = (unit: Unit): { postAlts?: Record<string, number> } => {
+        const alts: Record<string, number> = {};
+        for (const u of all) if (u.hostUnitId === unit.id && u.type.postAs) alts[u.type.id] = (alts[u.type.id] ?? 0) + 1;
+        return Object.keys(alts).length > 0 ? { postAlts: alts } : {};
+    };
     for (const unit of all) {
         // wave packs and one-battle summons leave the board; posted archers are their building's garrison
         if (unit.consumed || unit.summoned || unit.hostUnitId !== null) continue;
         const team = unit.team as SceneTeam;
         const isBase = baseBuildings ? baseBuildings.has(unit) : baseBuildingIds.has(unit.type.id);
         if (team !== 'horde' && isBase) {
-            const garrison = all.filter((u) => u.hostUnitId === unit.id).length;
+            const garrison = postsOf(unit);
             buildings[team][unit.type.id] = {
                 level: unit.level,
                 ...(garrison > 0 ? { garrison } : {}),
+                ...altsOf(unit),
             };
             baseUnits.push(unit);
             continue;
@@ -128,6 +135,7 @@ export function captureScene(
             level: unit.level,
             ...(unit.items.length > 0 ? { items: [...unit.items] } : {}),
             ...(postsOf(unit) > 0 ? { posts: postsOf(unit) } : {}),
+            ...altsOf(unit),
             ...(isMarkable(unit.type) && team !== 'horde' && isTargetMarked(unit, host.primarySeat(team === 'player' ? 'enemy' : 'player'))
                 ? { marked: true }
                 : {}),

@@ -598,6 +598,13 @@
           "type": "number",
           "description": "a wall: how many of its posts are manned (its posts' unit type); a carrier (UnitType.mount): its riders"
         },
+        "postAlts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "posted stand-ins for its archers (UnitType.postAs: the wall ballista), by type: how many"
+        },
         "marked": {
           "type": "boolean",
           "description": "an enemy wall: the other side's target mark on it (Unit.targetBy, its first seat)"
@@ -647,6 +654,12 @@
             },
             "garrison": {
               "type": "number"
+            },
+            "postAlts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              }
             }
           },
           "required": [

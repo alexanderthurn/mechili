@@ -73,12 +73,12 @@
     "produceOffspring": ". Anak padan tahap induk",
     "onKill": "Apabila unit ini membunuh, bangkitkan {{child}}",
     "cleave": "Menyerang setiap musuh dalam lingkungan {{radius}} (di sekitar unit ini)",
-    "emp": "Sumpahan apabila terkena: bakat dimatikan dan −{{slow}}% kelajuan bergerak selama {{duration}}",
+    "emp": "Sumpahan apabila terkena: bakat dan rune dimatikan dan −{{slow}}% kelajuan bergerak selama {{duration}}",
     "modRangeAdd": "{{amount}} jarak"
   },
   "empArrows": {
     "name": "Sumpahan",
-    "description": "Serangan menyumpah sasaran: bakatnya terpadam dan ia bergerak 40% lebih perlahan selama 3.5 saat. Aura Emas / Batu Matahari menahannya."
+    "description": "Serangan menyumpah sasaran: bakat dan runenya terpadam dan ia bergerak 40% lebih perlahan selama 3.5 saat. Aura Emas / Batu Matahari menahannya."
   },
   "blightburst": {
     "name": "Letusan Reput",

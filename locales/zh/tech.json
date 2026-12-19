@@ -73,12 +73,12 @@
     "produceOffspring": "。子嗣与亲本等级相同",
     "onKill": "当此单位击杀时，唤出 {{child}}",
     "cleave": "命中此单位周围 {{radius}} 内的每个敌人",
-    "emp": "命中施加诅咒：天赋失效，移动速度 −{{slow}}%，持续 {{duration}}",
+    "emp": "命中施加诅咒：天赋和符文失效，移动速度 −{{slow}}%，持续 {{duration}}",
     "modRangeAdd": "射程 {{amount}}"
   },
   "empArrows": {
     "name": "诅咒",
-    "description": "命中会诅咒目标：其天赋失效，3.5 秒内移动速度降低 40%。金辉光环 / 日耀石可以抵御。"
+    "description": "命中会诅咒目标：其天赋和符文失效，3.5 秒内移动速度降低 40%。金辉光环 / 日耀石可以抵御。"
   },
   "blightburst": {
     "name": "腐败爆发",

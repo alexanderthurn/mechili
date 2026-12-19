@@ -315,5 +315,7 @@
   "replayTryRound": "Cuba pusingan ini",
   "cardUnitLevel": "Tahap {{n}}",
   "cardSkipped": "Tiada kad",
-  "cardSkip": "Langkau"
+  "cardSkip": "Langkau",
+  "postAltDesc": "Mengambil tempat {{n}} pemanah. Menembak darat dan udara, kuat terhadap penerbang.",
+  "postAltFull": "Perlu {{n}} pos kosong."
 }

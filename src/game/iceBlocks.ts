@@ -28,6 +28,8 @@ const MIN_RADIUS = 0.55;
 const MAX_RADIUS = 5;
 /** above the head (× its drawn height) */
 const HEIGHT_PAD = 1.12;
+/** a frozen building: this many blocks crusted round its foot */
+const BUILDING_CRYSTALS = 8;
 
 /** deterministic-looking per-unit jitter (render only) */
 function hash01(n: number): number {
@@ -165,7 +167,7 @@ export class IceBlocks {
     /** once per frame in a battle: a block round every frozen unit */
     update(actors: readonly Actor[], isFrozen: (a: Actor) => boolean, now: number): void {
         let frozen = 0;
-        for (const a of actors) if (a.alive && isFrozen(a)) frozen++;
+        for (const a of actors) if (a.alive && isFrozen(a)) frozen += a.unit.type.structure ? BUILDING_CRYSTALS : 1;
         if (frozen > this.mesh.instanceMatrix.count) this.grow(frozen);
         let n = 0;
         const seen = new Set<number>();
@@ -178,6 +180,30 @@ export class IceBlocks {
                 this.since.set(a.index, born);
             }
             const t = a.unit.type;
+            if (t.structure) {
+                // a building: ice crusted round its foot — a ring of blocks against its walls
+                const x0 = a.unit.world.x + a.mesh.position.x;
+                const z0 = a.unit.world.z + a.mesh.position.z;
+                const y0 = a.mesh.position.y;
+                const g = Math.min(1, (now - born) / GROW_SECONDS);
+                const pop = g < 1 ? 0.35 + 0.65 * g + Math.sin(g * Math.PI) * 0.12 : 1;
+                const ring = t.collisionRadius * 0.85;
+                const cr = Math.min(MAX_RADIUS, Math.max(1.2, t.collisionRadius * 0.28));
+                for (let k = 0; k < BUILDING_CRYSTALS; k++) {
+                    const j = hash01(a.index * 31 + k * 7);
+                    const ang = ((k + j * 0.6) / BUILDING_CRYSTALS) * Math.PI * 2;
+                    const ch = cr * (1.2 + j * 1.1);
+                    _o.position.set(x0 + Math.cos(ang) * ring, y0 - 0.05 * ch, z0 + Math.sin(ang) * ring);
+                    _o.rotation.set(0, j * Math.PI * 2, 0);
+                    _o.scale.set(cr * (0.8 + j * 0.4) * pop, ch * pop, cr * (0.8 + hash01(a.index + k) * 0.4) * pop);
+                    _o.updateMatrix();
+                    this.mesh.setMatrixAt(n, _o.matrix);
+                    this.fade.setX(n, g < 1 ? 0.4 + 0.6 * g : 1);
+                    n++;
+                }
+                this.lastAt.set(a.index, { x: x0, y: y0, z: z0, r: ring + cr, h: cr * 2 });
+                continue;
+            }
             const r = Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, t.collisionRadius * RADIUS_PAD));
             const h = Math.max(r * 1.1, getUnitVisualHeight(t.modelId ?? t.id) * a.unit.visualHeightScale() * HEIGHT_PAD);
             const x = a.unit.world.x + a.mesh.position.x;

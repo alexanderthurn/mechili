@@ -315,5 +315,7 @@
   "replayTryRound": "Próbáld ki ezt a kört",
   "cardUnitLevel": "{{n}}. szint",
   "cardSkipped": "Nincs lap",
-  "cardSkip": "Kihagyás"
+  "cardSkip": "Kihagyás",
+  "postAltDesc": "{{n}} íjász helyét foglalja el. Földre és légre lő, keményen sújtja a repülőket.",
+  "postAltFull": "{{n}} szabad őrhely kell."
 }

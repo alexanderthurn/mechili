@@ -73,12 +73,12 @@
     "produceOffspring": "Nivelul părintelui potrivit pentru urmași",
     "onKill": "Când această unitate ucide, ridică un {{child}}",
     "cleave": "Lovește toți inamicii aflați în raza de {{radius}} (în jurul acestei unități)",
-    "emp": "Blestem la lovire: talente oprite și −{{slow}}% viteză de mișcare timp de {{duration}}",
+    "emp": "Blestem la lovire: talente și rune oprite și −{{slow}}% viteză de mișcare timp de {{duration}}",
     "modRangeAdd": "{{amount}} rază"
   },
   "empArrows": {
     "name": "Blestem",
-    "description": "Loviturile blestemă ținta: talentele ei se opresc și se mișcă cu 40% mai încet timp de 3,5 s. Aura de Aur / Piatra solară rezistă."
+    "description": "Loviturile blestemă ținta: talentele și runele ei se opresc și se mișcă cu 40% mai încet timp de 3,5 s. Aura de Aur / Piatra solară rezistă."
   },
   "blightburst": {
     "name": "Izbucnire putredă",

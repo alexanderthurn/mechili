@@ -173,6 +173,8 @@ export interface BuyStrongholdArcherAction {
     team: Team;
     /** the building; absent (older logs) = the side's Stronghold */
     unitId?: number;
+    /** a type standing in for the archer (UnitType.postAs: the wall ballista); absent = the archer */
+    postTypeId?: string;
 }
 /** raise several packs one level each — one undo peels the whole batch */
 export interface BuyLevelBatchAction {
@@ -196,6 +198,8 @@ export interface BuyWallPostAction {
     kind: 'buyWallPost';
     team: Team;
     unitId: number;
+    /** a type standing in for the archer (UnitType.postAs: the wall ballista); absent = the archer */
+    postTypeId?: string;
 }
 /**
  * Marks an enemy object as a target for my units (or lifts the mark) — free,
@@ -1307,16 +1311,15 @@ export class ActionDispatcher {
                             (action.unitId !== undefined ? u.id === action.unitId : u.type.baseAnchor === 'stronghold'),
                     );
                 if (!keep) return false;
-                const garrison = keep.type.garrison!;
-                const postedType = this.ctx.types.byId(garrison.unitTypeId);
+                const postedType = this.ctx.types.postedTypeOn(keep.type, action.postTypeId);
                 if (!postedType) return false;
-                const post = nextGarrisonPost(placement, keep, seat);
+                const post = nextGarrisonPost(placement, keep, seat, postSize(postedType));
                 if (!post) return false; // own block full, or the model lacks the pad
                 // a posted unit is a bought pack: one of the round's buys, at its own price
                 // — unless the match's Posted units setting makes them passive
                 const rules = postedUnitsRules(this.ctx.postedUnits);
                 if (rules.takesBuy && !this.deploySlotFree(seat)) return false;
-                const cost = postPrice(this.ctx.types, keep.type, this.ctx.postedUnits);
+                const cost = postPrice(this.ctx.types, keep.type, this.ctx.postedUnits, action.postTypeId);
                 if (!economy.spend(seat, cost)) return false;
                 entry.paid = cost;
                 const archer = spawnGarrisonPost(placement, postedType, keep, action.team, seat)!;
@@ -1381,13 +1384,14 @@ export class ActionDispatcher {
                 const posts = wall?.type.wall?.posts;
                 if (!wall || wall.destroyed || wall.team !== action.team || wall.seat !== seat) return false;
                 if (!mount && (!posts || !wall.wallWalk)) return false;
-                const postedType = this.ctx.types.byId(mount ? mount.unitTypeId : posts!.unitTypeId);
-                if (!postedType || (mount ? freeMountSeat(placement, wall) : freeWallPost(placement, wall)) < 0) return false;
+                const postedType = this.ctx.types.postedTypeOn(wall.type, action.postTypeId);
+                const size = postedType ? postSize(postedType) : 1;
+                if (!postedType || (mount ? freeMountSeat(placement, wall, size) : freeWallPost(placement, wall, size)) < 0) return false;
                 // a posted unit is a bought pack: one of the round's buys, at its own price
                 // — unless the match's Posted units setting makes them passive
                 const rules = postedUnitsRules(this.ctx.postedUnits);
                 if (rules.takesBuy && !this.deploySlotFree(seat)) return false;
-                const cost = postPrice(this.ctx.types, wall.type, this.ctx.postedUnits);
+                const cost = postPrice(this.ctx.types, wall.type, this.ctx.postedUnits, action.postTypeId);
                 if (!economy.spend(seat, cost)) return false;
                 const archer = mount
                     ? spawnMountPost(placement, postedType, wall, action.team, seat)
@@ -2685,11 +2689,28 @@ export function garrisonSeatSlots(
     return g.slots.slice(rank * g.perSeat, (rank + 1) * g.perSeat);
 }
 
-/** posts `seat` already mans on `keep` */
-export function garrisonSeatManned(placement: PlacementController, keep: Unit, seat: SeatId): number {
+/** how many posts `seat` may man on `keep`: its pads, or the garrison's capacity when it holds the whole keep */
+export function garrisonSeatCapacity(keep: Unit, roster: readonly SeatDef[], seat: SeatId): number {
+    const own = garrisonSeatSlots(keep, roster, seat);
+    const g = keep.type.garrison;
+    return g?.capacity !== undefined && own.length === g.slots.length && !g.ownerOnly ? Math.max(own.length, g.capacity) : own.length;
+}
+
+/** how many posts a unit takes (UnitType.postAs: the wall ballista four, an archer one) */
+export function postSize(type: UnitType): number {
+    return type.postAs?.slots ?? 1;
+}
+
+/** posts manned on `host` — each posted unit counts its size — by `seat` only when given */
+export function postedLoad(placement: PlacementController, host: Unit, seat?: SeatId): number {
     let n = 0;
-    for (const u of placement.allUnits()) if (u.hostUnitId === keep.id && u.seat === seat) n++;
+    for (const u of placement.allUnits()) if (u.hostUnitId === host.id && (seat === undefined || u.seat === seat)) n += postSize(u.type);
     return n;
+}
+
+/** posts `seat` already mans on `keep` (a wall ballista counts four) */
+export function garrisonSeatManned(placement: PlacementController, keep: Unit, seat: SeatId): number {
+    return postedLoad(placement, keep, seat);
 }
 
 /**
@@ -2701,8 +2722,11 @@ function nextGarrisonPost(
     placement: PlacementController,
     keep: Unit,
     seat: SeatId,
+    /** posts the newcomer takes (postSize) */
+    size = 1,
 ): { slot: number; manned: number } | null {
     const own = garrisonSeatSlots(keep, placement.roster, seat);
+    if (garrisonSeatManned(placement, keep, seat) + size > garrisonSeatCapacity(keep, placement.roster, seat)) return null;
     const used = new Set<number>();
     for (const u of placement.allUnits()) {
         if (u.hostUnitId === keep.id && u.strongholdArcherSlot !== null) used.add(u.strongholdArcherSlot);
@@ -2725,9 +2749,9 @@ export function spawnGarrisonPost(
     team: Team,
     seat: SeatId,
 ): Unit | null {
-    const post = nextGarrisonPost(placement, keep, seat);
+    const post = nextGarrisonPost(placement, keep, seat, postSize(postedType));
     if (!post) return null;
-    const spot = strongholdArcherSlotWorld(keep, post.slot)!;
+    const spot = strongholdArcherSlotWorld(keep, post.slot, postSize(postedType))!;
     const archer = placement.spawnAtWorld(postSoloType(postedType), spot.x, spot.z, team, seat);
     archer.strongholdArcherSlot = post.slot;
     // a shared keep: each seat's archers wear its own colour
@@ -2741,10 +2765,11 @@ export function spawnGarrisonPost(
     return archer;
 }
 
-/** a wall's first unmanned post (slot), or −1 when all are taken or it has none */
-function freeWallPost(placement: PlacementController, wall: Unit): number {
+/** a wall's first unmanned post (slot), or −1 when all are taken (no room for `size` more) or it has none */
+function freeWallPost(placement: PlacementController, wall: Unit, size = 1): number {
     const posts = wall.type.wall?.posts;
     if (!posts || !wall.wallWalk) return -1;
+    if (postedLoad(placement, wall) + size > posts.count) return -1;
     const taken = new Set<number>();
     for (const u of placement.allUnits()) {
         if (u.hostUnitId === wall.id && u.strongholdArcherSlot !== null) taken.add(u.strongholdArcherSlot);
@@ -2765,7 +2790,7 @@ export function spawnWallPost(
     team: Team,
     seat: SeatId,
 ): Unit | null {
-    const slot = freeWallPost(placement, wall);
+    const slot = freeWallPost(placement, wall, postSize(postedType));
     const spot = slot >= 0 ? wallPostWorld(wall, slot) : null;
     if (!spot) return null;
     const archer = placement.spawnAtWorld(postSoloType(postedType), spot.x, spot.z, team, seat);
@@ -2777,9 +2802,10 @@ export function spawnWallPost(
 }
 
 /** a carrier's first empty seat (UnitType.mount), or −1 when all are taken */
-export function freeMountSeat(placement: PlacementController, host: Unit): number {
+export function freeMountSeat(placement: PlacementController, host: Unit, size = 1): number {
     const seats = host.type.mount?.seats;
     if (!seats) return -1;
+    if (postedLoad(placement, host) + size > seats.length) return -1;
     const taken = new Set<number>();
     for (const u of placement.allUnits()) {
         if (u.hostUnitId === host.id && u.strongholdArcherSlot !== null) taken.add(u.strongholdArcherSlot);
@@ -2800,8 +2826,8 @@ export function spawnMountPost(
     team: Team,
     seat: SeatId,
 ): Unit | null {
-    const slot = freeMountSeat(placement, host);
-    const spot = slot >= 0 ? mountSeatAt(host.type, slot, host.world.x, host.world.z, worldHeightAt(host.world.x, host.world.z) + GROUND_UNIT_Y, host.facing) : null;
+    const slot = freeMountSeat(placement, host, postSize(postedType));
+    const spot = slot >= 0 ? mountSeatAt(host.type, slot, host.world.x, host.world.z, worldHeightAt(host.world.x, host.world.z) + GROUND_UNIT_Y, host.facing, postSize(postedType)) : null;
     if (!spot) return null;
     const rider = placement.spawnAtWorld(postSoloType(postedType), spot.x, spot.z, team, seat);
     rider.strongholdArcherSlot = slot;

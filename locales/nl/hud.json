@@ -315,5 +315,7 @@
   "replayTryRound": "Deze ronde proberen",
   "cardUnitLevel": "Niveau {{n}}",
   "cardSkipped": "Geen kaart",
-  "cardSkip": "Overslaan"
+  "cardSkip": "Overslaan",
+  "postAltDesc": "Neemt de plek van {{n}} boogschutters in. Schiet op grond en lucht, raakt vliegers hard.",
+  "postAltFull": "Heeft {{n}} vrije posten nodig."
 }

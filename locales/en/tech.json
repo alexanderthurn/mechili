@@ -25,7 +25,7 @@
   },
   "empArrows": {
     "name": "Hexing",
-    "description": "Hits hex the target: its talents shut off and it moves 40% slower for 3.5s. Golden Aura / Sunstone shrug it off."
+    "description": "Hits hex the target: its talents and runes shut off and it moves 40% slower for 3.5s. Golden Aura / Sunstone shrug it off."
   },
   "armor": {
     "name": "Iron Plating",
@@ -150,7 +150,7 @@
     "produceOffspring": ". Offspring match parent level",
     "onKill": "When this unit kills, raise a {{child}}",
     "cleave": "Hits every enemy within {{radius}} (around this unit)",
-    "emp": "Hex on hit: talents off and −{{slow}}% move speed for {{duration}}"
+    "emp": "Hex on hit: talents and runes off and −{{slow}}% move speed for {{duration}}"
   },
   "healingPrayer": {
     "name": "Healing Prayer",

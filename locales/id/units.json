@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Pemanah tembok"
   },
+  "wallBallista": {
+    "name": "Balista Tembok"
+  },
   "dragonWhelp": {
     "name": "Anak naga"
   },

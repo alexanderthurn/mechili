@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Chamado da tempestade",
-    "description": "Marque um círculo amplo em qualquer lugar. Pequenas nuvens de tempestade se juntam lá no alto e lançam relâmpagos em pontos aleatórios — os relâmpagos não causam dano, mas amaldiçoam as unidades num raio largo (talentos desligados, movimento mais lento), a menos que tenham aura dourada. As cúpulas de proteção continuam bloqueando os relâmpagos."
+    "description": "Marque um círculo amplo em qualquer lugar. Pequenas nuvens de tempestade se juntam lá no alto e lançam relâmpagos em pontos aleatórios — os relâmpagos não causam dano, mas amaldiçoam as unidades num raio largo (talentos e runas desligados, movimento mais lento), a menos que tenham aura dourada. As cúpulas de proteção continuam bloqueando os relâmpagos."
   },
   "meteorShower": {
     "name": "Chuva de meteoros",

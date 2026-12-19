@@ -97,6 +97,10 @@
           },
           "description": "GPU-skinned: the drawn beam starts midway between these bones' joints (a ray from between two hands) instead of at the AttackNode. Visual only — the sim keeps the AttackNode."
         },
+        "goreBone": {
+          "type": "string",
+          "description": "GPU-skinned: a kill impaled on this bone's geometry (UnitType.impaleKills — the oliphant's tusks on its Head) rides one of its two foremost (+Z) prongs, a little behind the tip. Visual only."
+        },
         "turret": {
           "type": "object",
           "properties": {
@@ -105,6 +109,22 @@
               "items": {
                 "type": "string"
               }
+            },
+            "pitch": {
+              "type": "object",
+              "properties": {
+                "restDeg": {
+                  "type": "number"
+                },
+                "minDeg": {
+                  "type": "number"
+                },
+                "maxDeg": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false,
+              "description": "The sim pitches it too, at what it shoots (the ballista's cradle): `restDeg` is how far its barrel already points up in the model, `minDeg` / `maxDeg` the reach of the tilt"
             }
           },
           "required": [

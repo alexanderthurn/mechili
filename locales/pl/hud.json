@@ -315,5 +315,7 @@
   "replayTryRound": "Zagraj tę rundę",
   "cardUnitLevel": "Poziom {{n}}",
   "cardSkipped": "Bez karty",
-  "cardSkip": "Pomiń"
+  "cardSkip": "Pomiń",
+  "postAltDesc": "Zajmuje miejsce {{n}} łuczników. Strzela w ziemię i powietrze, mocno trafia latających.",
+  "postAltFull": "Potrzebuje {{n}} wolnych stanowisk."
 }

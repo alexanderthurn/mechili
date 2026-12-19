@@ -73,12 +73,12 @@
     "produceOffspring": ". Yavrular ebeveyn seviyesindedir",
     "onKill": "Bu birim öldürdüğünde bir {{child}} diriltir",
     "cleave": "{{radius}} içindeki (bu birimin etrafındaki) tüm düşmanlara vurur.",
-    "emp": "İsabette lanet: yetenekler kapalı ve {{duration}} boyunca −{{slow}}% hareket hızı",
+    "emp": "İsabette lanet: yetenekler ve rünler kapalı ve {{duration}} boyunca −{{slow}}% hareket hızı",
     "modRangeAdd": "{{amount}} menzil"
   },
   "empArrows": {
     "name": "Lanet",
-    "description": "İsabetler hedefi lanetler: yetenekleri kapanır ve 3,5 sn boyunca %40 daha yavaş hareket eder. Altın Aura / Güneştaşı buna direnir."
+    "description": "İsabetler hedefi lanetler: yetenekleri ve rünleri kapanır ve 3,5 sn boyunca %40 daha yavaş hareket eder. Altın Aura / Güneştaşı buna direnir."
   },
   "blightburst": {
     "name": "Çürüme patlaması",

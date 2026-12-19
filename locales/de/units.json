@@ -38,6 +38,9 @@
   "wallArcher": {
     "name": "Mauerschütze"
   },
+  "wallBallista": {
+    "name": "Mauerballista"
+  },
   "wizard": {
     "name": "Zauberer"
   },

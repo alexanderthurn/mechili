@@ -81,8 +81,8 @@ import type { TypeRegistry } from './content/typeRegistry';
 import { computeCrowWingRate, crowWingDeathSplay, setCrowWingDeathSplay, setCrowWingRateOnProxy, setCrowWingRestOnProxy } from './crowWingFlap';
 import { MAX_GAIT_RATIO } from './gait';
 import { hasUnitDeathAnim, playUnitDeathAnim, playUnitFireAnim, unitDeathFallLocal } from './unitAnimated';
-import { altLoadTechOf, attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHalfWidth, getUnitVisualHeight, groundConformOf, instancedSkinOf, usesWingFlapModel } from './unitModels';
-import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, iceInstancedSkin, instancedSkinAttackWorld, setInstancedSkinEmber, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinAlt, setInstancedSkinTurret, skinWalkRate } from './instancedSkin';
+import { altLoadTechOf, turretPitchOf, attackNodeWorld, getUnitAttackNodeLocal, getUnitVisualHalfWidth, getUnitVisualHeight, groundConformOf, instancedSkinOf, usesWingFlapModel } from './unitModels';
+import { driveFlyerSkin, driveGroundSkin, holdInstancedSkinBeam, iceInstancedSkin, instancedSkinAttackWorld, instancedSkinGoreWorld, setInstancedSkinEmber, playInstancedSkinFire, playInstancedSkinOnce, setInstancedSkinAlt, setInstancedSkinTurret, setInstancedSkinTurretPitch, skinWalkRate } from './instancedSkin';
 import {
     beginDeathClip,
     beginDeathFall,
@@ -181,6 +181,11 @@ export { type SimConfig, type SpellStrike, type SpellZone, type SpellRise, type 
 export const CORRODE_TAKEN_MULT = 1.25;
 /** a frozen unit is brittle: it takes this much more damage while it stands in the ice */
 export const FROZEN_TAKEN_MULT = 1.3;
+/**
+ * A building in an acid pool: this % of its max HP a second (a unit takes ACID_DPS_PERCENT) — a
+ * keep's thousands of HP would melt in seconds at the units' rate
+ */
+const STRUCTURE_ACID_DPS_PERCENT = 0.4;
 /** a big unit ({@link BIG_RADIUS} wide and more) stays frozen this share of the time */
 const FROZEN_BIG_MULT = 0.5;
 /** how long the corroded debuff lingers after the last acid tick */
@@ -1130,6 +1135,8 @@ export class BattleSim {
     private readonly segmentScratch: Actor[] = [];
     /** tech-resolved base stats per pack, fixed at battle start */
     private readonly resolved = new Map<Unit, ResolvedStats>();
+    /** each pack's bodies, in spawn order — packHexed() */
+    private readonly membersOf = new Map<Unit, Actor[]>();
     /** innate-only stats (researched talents stripped) — reused while hexed */
     private readonly empBaseStats = new Map<string, ResolvedStats>();
     /** damage dealt per `${team}:${typeId}` — the post-battle report data */
@@ -1317,7 +1324,7 @@ export class BattleSim {
             for (const m of unit.members) {
                 const x = unit.world.x + m.home.x;
                 const z = unit.world.z + m.home.z;
-                this.actors.push(newActor({
+                const body = newActor({
                     unit,
                     mesh: m.mesh,
                     x,
@@ -1328,7 +1335,9 @@ export class BattleSim {
                     index: 0,
                     altitude,
                     facing: m.mesh.rotation.y,
-                }));
+                });
+                this.actors.push(body);
+                this.addMember(body);
             }
         }
 
@@ -1674,6 +1683,29 @@ export class BattleSim {
         return a.empUntil > this.elapsed + 1e-9;
     }
 
+    private addMember(a: Actor): void {
+        const list = this.membersOf.get(a.unit);
+        if (list) list.push(a);
+        else this.membersOf.set(a.unit, [a]);
+    }
+
+    /**
+     * A pack under a hex: half or more of its living bodies hexed (one body for the big ones).
+     * Its runes' effects (the element a breath carries) are off then, as its talents are.
+     */
+    private packHexed(unit: Unit): boolean {
+        const list = this.membersOf.get(unit);
+        if (!list) return false;
+        let alive = 0;
+        let hexed = 0;
+        for (const a of list) {
+            if (!a.alive) continue;
+            alive++;
+            if (this.isEmpd(a)) hexed++;
+        }
+        return alive > 0 && hexed * 2 >= alive;
+    }
+
     /** Frozen solid right now (a frost hit): it neither moves nor attacks. */
     isFrozen(a: Actor): boolean {
         return a.frozenUntil > this.elapsed + 1e-9;
@@ -1713,13 +1745,9 @@ export class BattleSim {
         return this.config.hasTech(a.unit.seat, a.unit.type.id, techId);
     }
 
-    /** Aegis (talent) shield ignored while hexed; Bulwark rune still works. */
+    /** Shield (Aegis talent or Bulwark rune) ignored while hexed: a hex turns off runes too. */
     private techShieldSuppressed(a: Actor): boolean {
-        if (!this.isEmpd(a)) return false;
-        for (const id of a.unit.items) {
-            if (this.config.types.rune(id)?.grantsShieldHp) return false;
-        }
-        return true;
+        return this.isEmpd(a);
     }
 
     private moveSpeedFactor(a: Actor, towerSpeedMult: number): number {
@@ -2000,12 +2028,13 @@ export class BattleSim {
     /**
      * Frost on a unit: frozen solid for `freeze` s (half as long on a big unit), then chilled
      * for `chill` s more — slowed, and not to be frozen again until the chill wears off (no
-     * chain-freezing; hits in the chill don't lengthen it). A flyer only chills. It puts out a burn. Buildings and board extras
-     * are untouched; like fire, Golden packs are not spared. Friendly fire:
-     * no team filter (the caller decides who it reaches).
+     * chain-freezing; hits in the chill don't lengthen it). A flyer only chills. It puts out a burn. A
+     * building freezes too (it takes more damage while it is); board extras are untouched; like
+     * fire, Golden packs are not spared. Friendly fire: no team filter (the caller decides who it
+     * reaches).
      */
     applyFrost(target: Actor, frost: { freeze: number; chill: number; speedMult: number }): void {
-        if (!target.alive || target.unit.type.structure || target.unit.type.extra) return;
+        if (!target.alive || target.unit.type.extra) return;
         target.burnUntil = 0;
         target.burnDps = 0;
         target.fireExposure = 0;
@@ -2041,9 +2070,7 @@ export class BattleSim {
         if (!burn || !target.alive) return;
         if (target.altitude > 0) return; // air units ignore burn
         if (target.unit.type.extra) return;
-        // stone and timber don't burn down: fire never damages a building,
-        // so it must not light one up either (see stepHazards, applySpellDiscDamage)
-        if (target.unit.type.structure) return;
+        // buildings burn too (a while, as units do — see stepHazards)
         const aff = target.unit.type.burn;
         const taken = aff?.takenMult ?? 1;
         if (taken <= 0) return;
@@ -2153,6 +2180,8 @@ export class BattleSim {
      * that has one — a newer rune changes the breath — or null: plain heat.
      */
     private breathOf(source: Unit): NonNullable<UnitType['breath']>[string] | null {
+        // hexed: its runes are off — plain heat / a plain shot
+        if (this.packHexed(source)) return null;
         return breathOf(source.type, source.items);
     }
 
@@ -2250,7 +2279,7 @@ export class BattleSim {
         const hitZ = aim.z - nz * target.radius;
         // Structures: contact at the attacker's height on the near face so chips
         // read as coming from the fight, not mid-tower. Units keep torso aim.
-        let hitY = target.footY + target.unit.type.meshScale * 1.1;
+        let hitY = this.bodyY(target, 1.1);
         if (target.unit.type.structure) {
             const roof =
                 target.footY +
@@ -2294,7 +2323,7 @@ export class BattleSim {
         this.events.push({
             kind: 'meleeSwing',
             x: a.x,
-            y: a.footY + a.unit.type.meshScale * 0.8,
+            y: this.bodyY(a, 0.8),
             z: a.z,
             unitTypeId: a.unit.type.id,
         });
@@ -2849,10 +2878,13 @@ export class BattleSim {
 
             const underWard = insideAnyShield(a.x, a.z, shields);
 
+            const building = !!a.unit.type.structure;
             // acid: toxic column at xz — ground and air both corrode (unlike fire/burn).
             // Living wards protect units standing under them (spell / hazard carve).
-            if (!underWard && !a.unit.type.structure && this.hazards.hasAcidAt(a.x, a.z)) {
-                const dealt = ((a.maxHp * ACID_DPS_PERCENT) / 100) * dt * this.damageTakenMult(a);
+            // A building: anywhere on its footprint, at a gentler rate
+            if (!underWard && (building ? this.footprintSome(a, (x, z) => this.hazards.hasAcidAt(x, z)) : this.hazards.hasAcidAt(a.x, a.z))) {
+                const pct = building ? STRUCTURE_ACID_DPS_PERCENT : ACID_DPS_PERCENT;
+                const dealt = ((a.maxHp * pct) / 100) * dt * this.damageTakenMult(a);
                 this.applyBurnDamage(a, dealt);
                 a.corrodedUntil = this.elapsed + CORRODE_LINGER_SECONDS;
             }
@@ -2873,13 +2905,6 @@ export class BattleSim {
                 this.drowningKill = false;
                 continue;
             }
-            if (a.unit.type.structure) {
-                // buildings stand in fire without taking any: what burns a
-                // stronghold down is an army, never a spill or a breath
-                a.burnUntil = 0;
-                a.burnDps = 0;
-                continue;
-            }
             if (underWard) {
                 // wards quench standing fire / burn DoT while covered
                 a.burnUntil = 0;
@@ -2887,8 +2912,9 @@ export class BattleSim {
                 continue;
             }
 
-            // standing in fire refreshes burn from cell intensity
-            const cellDps = this.hazards.fireDpsAt(a.x, a.z, this.elapsed);
+            // standing in fire refreshes burn from cell intensity (a building: the hottest spot on
+            // or against its footprint)
+            const cellDps = building ? this.footprintMax(a, (x, z) => this.hazards.fireDpsAt(x, z, this.elapsed)) : this.hazards.fireDpsAt(a.x, a.z, this.elapsed);
             if (cellDps > 0) {
                 // ramp-up: the fire's burn starts at FIRE_RAMP_MIN of its strength and reaches
                 // full strength after FIRE_RAMP_SECONDS in it
@@ -2914,6 +2940,61 @@ export class BattleSim {
                 a.burnDps = 0;
             }
         }
+    }
+
+    /** where a shot at this actor aims, in height (render use: a turret's pitch) */
+    /**
+     * Torso height for gore / swing effects: meshScale × `k` over its feet — but for the big ones
+     * never above 60 % of what is drawn (at least 3), since a model normalized small and scaled
+     * up (the oliphant's 16.24) would put it far over its back. Small units are unchanged.
+     */
+    private bodyY(a: Actor, k: number): number {
+        const t = a.unit.type;
+        const drawn = getUnitVisualHeight(t.modelId ?? t.id) * a.unit.visualMeshScale();
+        return a.footY + Math.min(t.meshScale * k, Math.max(3, drawn * 0.6));
+    }
+
+    private aimHeightOf(t: Actor): number {
+        const h = getUnitVisualHeight(t.unit.type.modelId ?? t.unit.type.id) * t.unit.visualHeightScale();
+        return (t.altitude > 0 ? t.altitude : t.footY) + h * 0.4;
+    }
+
+    /**
+     * Render-only: tilt a pitching turret (the ballista's cradle) at what it shoots — the straight
+     * line to its target plus the lob of its last shot — easing there; level again with no target
+     */
+    private pitchTurret(a: Actor, spec: { rest: number; min: number; max: number }): void {
+        const aim = a.shotAim;
+        const t = aim?.target.alive ? aim.target : a.cachedEnemy?.alive ? a.cachedEnemy : null;
+        let want = 0;
+        if (t) {
+            const muzzle = a.footY + (aim?.muzzleUp ?? 0);
+            const d = Math.hypot(t.rx - a.rx, t.rz - a.rz);
+            want = Math.atan2(this.aimHeightOf(t) - muzzle, Math.max(1, d)) + (aim && aim.target === t ? aim.lob : 0) - spec.rest;
+            want = Math.min(spec.max, Math.max(spec.min, want));
+        }
+        const now = this.renderElapsed;
+        const dt = Math.min(0.1, Math.max(0, now - (a.shownPitchAt ?? now)));
+        a.shownPitchAt = now;
+        const cur = a.shownPitch ?? 0;
+        const step = 1.2 * dt;
+        a.shownPitch = cur + Math.max(-step, Math.min(step, want - cur));
+        setInstancedSkinTurretPitch(a.mesh, a.shownPitch);
+    }
+
+    /** a building's footprint, sampled: its middle and eight spots round its edge */
+    private footprintMax(a: Actor, at: (x: number, z: number) => number): number {
+        let best = at(a.x, a.z);
+        const r = a.radius;
+        for (let k = 0; k < 8; k++) {
+            const ang = (k * Math.PI) / 4;
+            best = Math.max(best, at(a.x + r * detCos(ang), a.z + r * detSin(ang)));
+        }
+        return best;
+    }
+
+    private footprintSome(a: Actor, at: (x: number, z: number) => boolean): boolean {
+        return this.footprintMax(a, (x, z) => (at(x, z) ? 1 : 0)) > 0;
     }
 
     /** Passive HP regen from regen talents (friendly, non-structure). */
@@ -3381,6 +3462,7 @@ export class BattleSim {
             });
             actor.footY = this.feetY(actor);
             this.actors.push(actor);
+            this.addMember(actor);
             m.mesh.visible = true;
             this.events.push({
                 kind: 'summon',
@@ -4978,10 +5060,66 @@ export class BattleSim {
         if (!fling || !knockDir) return null;
         const t = target.unit.type;
         if (t.structure || t.flying || t.collisionRadius >= killer.type.collisionRadius * 0.8) return null;
-        const len = hypot(knockDir.x, knockDir.z);
+        let dx = knockDir.x;
+        let dz = knockDir.z;
+        let len = hypot(dx, dz);
         if (len < 1e-6) return null;
+        if (fling.alongHeading) {
+            // mostly the way the killer faces, a quarter off the blow (so a crowd fans out a little)
+            const ka = this.actors.find((x) => x.unit === killer);
+            if (ka) {
+                dx = -detSin(ka.facing) * 3 + dx / len;
+                dz = -detCos(ka.facing) * 3 + dz / len;
+                len = hypot(dx, dz);
+                if (len < 1e-6) return null;
+            }
+        }
         const k = (0.7 + ((target.index * 37) % 11) / 20) * fling.distance;
-        return { x: (knockDir.x / len) * k, z: (knockDir.z / len) * k, height: fling.height * (0.8 + ((target.index * 13) % 5) / 10) };
+        return { x: (dx / len) * k, z: (dz / len) * k, height: fling.height * (0.8 + ((target.index * 13) % 5) / 10) };
+    }
+
+    /** {@link UnitType.carryKills}: the killer's body that takes this victim up, or null */
+    private carrierOf(target: Actor, killer: Unit | null): Actor | null {
+        if (!killer?.type.carryKills) return null;
+        const t = target.unit.type;
+        if (t.structure || t.flying || t.collisionRadius >= killer.type.collisionRadius * 0.8) return null;
+        // the body of its pack nearest the victim (a pair of whelps: the one that bit)
+        let best: Actor | null = null;
+        let bestD = Infinity;
+        for (const a of this.membersOf.get(killer) ?? []) {
+            if (!a.alive) continue;
+            const d = hypot(a.x - target.x, a.z - target.z);
+            if (d < bestD) (bestD = d), (best = a);
+        }
+        return best;
+    }
+
+    /**
+     * {@link UnitType.impaleKills}: the killer's body that takes this victim up on its tusks, or
+     * null — rare, only one at a time, and only if it died right in front of the tusks.
+     */
+    private impalerOf(target: Actor, killer: Unit | null): Actor | null {
+        const im = killer?.type.impaleKills;
+        if (!im) return null;
+        const t = target.unit.type;
+        if (t.structure || t.flying || t.collisionRadius > im.maxRadius) return null;
+        // a fixed roll per victim and moment: the same on every client, no RNG drawn
+        const roll = (((target.index + 1) * 2654435761 + Math.round(this.elapsed * 20) * 40503) >>> 0) % 1000;
+        if (roll >= im.chance * 1000) return null;
+        for (const a of this.membersOf.get(killer!) ?? []) {
+            if (!a.alive || (a.goreBusyUntil ?? 0) > this.elapsed) continue;
+            const fx = -detSin(a.facing);
+            const fz = -detCos(a.facing);
+            const dx = target.x - a.x;
+            const dz = target.z - a.z;
+            const ahead = dx * fx + dz * fz;
+            const side = Math.abs(dx * fz - dz * fx);
+            if (ahead < a.unit.type.collisionRadius * 0.8 || ahead > a.unit.type.collisionRadius + a.unit.type.range + 2) continue;
+            if (side > im.side) continue;
+            a.goreBusyUntil = this.elapsed + im.seconds + 0.5;
+            return a;
+        }
+        return null;
     }
 
     private kill(
@@ -5044,7 +5182,7 @@ export class BattleSim {
             kind: 'death',
             x: target.x,
             // erupt from the torso (footY tracks ground + altitude), not the feet
-            y: target.footY + t.meshScale * 1.3,
+            y: this.bodyY(target, 1.3),
             z: target.z,
             big: violent || target.radius >= 2 || !!t.structure,
             fling: violent ? COLLAPSE_GORE_FLING : razed ? COLLAPSE_DEBRIS_FLING : undefined,
@@ -5160,9 +5298,13 @@ export class BattleSim {
             // to the lawn via beginDeathTip.
             const isAirFlyer = target.altitude > 0;
             // a flingKills killer (the hammerer's spin) throws the small ones off along the blow
-            const fling = !this.drowningKill && !isAirFlyer ? this.flungByKiller(target, killer, knockDir) : null;
+            // now and then the oliphant takes one up on its tusks instead
+            const impaler = !this.drowningKill && !isAirFlyer ? this.impalerOf(target, killer) : null;
+            const fling = !impaler && !this.drowningKill && !isAirFlyer ? this.flungByKiller(target, killer, knockDir) : null;
+            // a carryKills killer (the whelps) takes it up first, then throws it
+            const carrier = impaler ?? (!fling && !this.drowningKill && !isAirFlyer ? this.carrierOf(target, killer) : null);
             const shouldCrashFall =
-                isAirFlyer || !!fling || (target.unit.flightCeiling() > 0 && dropHeight > 0.45);
+                isAirFlyer || !!fling || !!carrier || (target.unit.flightCeiling() > 0 && dropHeight > 0.45);
             let fallStartY = target.mesh.position.y;
             if (shouldCrashFall) {
                 if (isAirFlyer) {
@@ -5185,11 +5327,11 @@ export class BattleSim {
                     driftX = d.driftX;
                     driftZ = d.driftZ;
                 }
-                beginDeathFall(
+                const fall = beginDeathFall(
                     target.mesh,
                     groundY,
                     // a thrown body turns a full somersault on the way before it lies down
-                    fling ? tips.tipZ + (target.index % 2 ? 1 : -1) * Math.PI * 2 : tips.tipZ,
+                    fling || carrier ? tips.tipZ + (target.index % 2 ? 1 : -1) * Math.PI * 2 : tips.tipZ,
                     -1,
                     target.unit.world.x,
                     target.unit.world.z,
@@ -5199,6 +5341,54 @@ export class BattleSim {
                     tips.tipX,
                     fling?.height ?? 0,
                 );
+                if (impaler) {
+                    const im = impaler.unit.type.impaleKills!;
+                    const h = getUnitVisualHeight(t.modelId ?? t.id) * target.unit.visualHeightScale();
+                    const it = impaler.unit.type;
+                    const skin = impaler.mesh.userData.instancedSkin ? instancedSkinOf(it.modelId ?? it.id) : null;
+                    const tip = new Vector3();
+                    fall.carry = {
+                        seconds: im.seconds,
+                        distance: im.distance,
+                        height: im.height,
+                        // its middle on the tusks, lying across them
+                        hang: h * 0.5,
+                        tilt: (target.index % 2 ? 1 : -1) * (Math.PI / 2),
+                        at: () => {
+                            if (!impaler.alive) return null;
+                            const dx = -Math.sin(impaler.facing);
+                            const dz = -Math.cos(impaler.facing);
+                            if (skin && instancedSkinGoreWorld(impaler.mesh, skin, target.index, tip)) return { x: tip.x, y: tip.y, z: tip.z, dx, dz };
+                            const r = it.collisionRadius * 1.8;
+                            return {
+                                x: impaler.unit.world.x + impaler.mesh.position.x + dx * r,
+                                y: impaler.mesh.position.y + (it.height ?? 8) * 0.25,
+                                z: impaler.unit.world.z + impaler.mesh.position.z + dz * r,
+                                dx,
+                                dz,
+                            };
+                        },
+                    };
+                } else if (carrier) {
+                    const ck = carrier.unit.type.carryKills!;
+                    const h = getUnitVisualHeight(t.modelId ?? t.id) * target.unit.visualHeightScale();
+                    fall.carry = {
+                        seconds: ck.seconds,
+                        distance: ck.distance,
+                        height: ck.height,
+                        hang: h * 0.9 + 1,
+                        at: () =>
+                            carrier.alive
+                                ? {
+                                      x: carrier.unit.world.x + carrier.mesh.position.x,
+                                      y: carrier.mesh.position.y,
+                                      z: carrier.unit.world.z + carrier.mesh.position.z,
+                                      dx: -Math.sin(carrier.facing),
+                                      dz: -Math.cos(carrier.facing),
+                                  }
+                                : null,
+                    };
+                }
                 // rigged flyers go limp on the way down instead of flapping through the crash
                 if (target.mesh.userData.animated && hasUnitDeathAnim(target.mesh)) playUnitDeathAnim(target.mesh);
                 const skin = target.mesh.userData.instancedSkin ? instancedSkinOf(t.modelId ?? t.id) : null;
@@ -5670,7 +5860,7 @@ export class BattleSim {
             const ride = a.ride;
             if (!a.alive || !ride) continue;
             const h = ride.host;
-            const spot = mountSeatAt(h.unit.type, ride.slot, h.x, h.z, this.feetY(h), h.facing);
+            const spot = mountSeatAt(h.unit.type, ride.slot, h.x, h.z, this.feetY(h), h.facing, a.unit.type.postAs?.slots ?? 1);
             if (!spot) continue;
             a.x = spot.x;
             a.z = spot.z;
@@ -6446,6 +6636,11 @@ export class BattleSim {
         // the arc the line-of-fire check found clear (a blocked path still fires the low one)
         const shot = this.planShot(a, target, speed, shotIndex, this.shotLoft(a, target) || 1, true)!;
         const { mx, mz, muzzleY, vx, vy, vz, gravity, expectedFlight, aimX, aimZ } = shot;
+        if (turretPitchOf(at.modelId ?? at.id)) {
+            // render-only: the cradle shows this lob (see syncMeshes)
+            const direct = Math.atan2(this.aimHeightOf(target) - muzzleY, Math.hypot(aimX - mx, aimZ - mz));
+            a.shotAim = { target, lob: Math.atan2(vy, Math.hypot(vx, vz)) - direct, muzzleUp: muzzleY - a.footY };
+        }
         this.projectiles.push({
             x: mx,
             y: muzzleY,
@@ -9188,6 +9383,8 @@ export class BattleSim {
                 const turret = lerpAngle(a.prevTurretYaw, a.turretYaw, alpha);
                 setInstancedSkinTurret(a.mesh, deltaAngle(a.mesh.rotation.y, turret));
             }
+            const pitchSpec = turretPitchOf(a.unit.type.modelId ?? a.unit.type.id);
+            if (pitchSpec) this.pitchTurret(a, pitchSpec);
             // the load it carries (the catapult: one ball, or grapeshot once that talent is owned)
             const altTech = altLoadTechOf(a.unit.type.modelId ?? a.unit.type.id);
             if (altTech) {

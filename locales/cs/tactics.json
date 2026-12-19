@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Volání bouře",
-    "description": "Označ široký kruh kdekoli. Vysoko nahoře se stahují malé bouřkové mraky a vrhají blesky na náhodná místa — blesky nedávají poškození, ale zaklejí jednotky v širokém okolí (talenty se vypnou, pomalejší pohyb), pokud nemají zlatou auru. Ochranné kupole blesky stále blokují."
+    "description": "Označ široký kruh kdekoli. Vysoko nahoře se stahují malé bouřkové mraky a vrhají blesky na náhodná místa — blesky nedávají poškození, ale zaklejí jednotky v širokém okolí (talenty a runy se vypnou, pomalejší pohyb), pokud nemají zlatou auru. Ochranné kupole blesky stále blokují."
   },
   "meteorShower": {
     "name": "Meteorický roj",

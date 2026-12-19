@@ -10,7 +10,7 @@ import type { TypeRegistry } from '../content/typeRegistry';
 import type { PlacementController } from '../placement';
 import type { SeatId } from '../seats';
 import type { TechTree } from '../tech';
-import type { Team, Unit } from '../units';
+import type { Team, Unit, UnitType } from '../units';
 import type { ScenarioDef, ScenePlacement, SceneTeam, SceneUpgrades } from './scenarioDef';
 
 /** the only surface of the match a scenario touches */
@@ -53,6 +53,11 @@ export function applyScenario(host: ScenarioHost, def: ScenarioDef): AppliedScen
         const state = scene.buildings[building.team][building.type.id];
         if (!state) continue;
         if (state.level > 1) setLevel(building, state.level);
+        // the stand-ins first (they need room for several posts), then the archers
+        for (const [altId, n] of Object.entries(state.postAlts ?? {})) {
+            const alt = host.types.postedTypeOn(building.type, altId);
+            for (let i = 0; alt && i < n; i++) if (!spawnGarrisonPost(host.placement, alt, building, building.team, building.seat)) break;
+        }
         const posted = building.type.garrison ? host.types.byId(building.type.garrison.unitTypeId) : null;
         for (let i = 0; posted && i < (state.garrison ?? 0); i++) {
             if (!spawnGarrisonPost(host.placement, posted, building, building.team, building.seat)) break;
@@ -101,14 +106,21 @@ export function applyScenario(host: ScenarioHost, def: ScenarioDef): AppliedScen
             // after the level: the posts stand on its walkway's (level) height
             const posts = type.wall?.posts;
             const postedId = posts?.unitTypeId ?? type.mount?.unitTypeId ?? type.garrison?.unitTypeId;
-            const postedType = postedId ? host.types.byId(postedId) : null;
-            for (let i = 0; postedType && team !== 'horde' && i < (placed.posts ?? 0); i++) {
-                const spawned = type.mount
-                    ? spawnMountPost(host.placement, postedType, unit, team, host.primarySeat(team))
-                    : type.garrison
-                      ? spawnGarrisonPost(host.placement, postedType, unit, team, host.primarySeat(team))
-                      : spawnWallPost(host.placement, postedType, unit, team, host.primarySeat(team));
-                if (!spawned) break;
+            if (team !== 'horde') {
+                const side: Team = team;
+                const postOne = (postedType: UnitType): boolean =>
+                    !!(type.mount
+                        ? spawnMountPost(host.placement, postedType, unit, side, host.primarySeat(side))
+                        : type.garrison
+                          ? spawnGarrisonPost(host.placement, postedType, unit, side, host.primarySeat(side))
+                          : spawnWallPost(host.placement, postedType, unit, side, host.primarySeat(side)));
+                // the stand-ins first (they need room for several posts), then the archers
+                for (const [altId, n] of Object.entries(placed.postAlts ?? {})) {
+                    const alt = host.types.postedTypeOn(type, altId);
+                    for (let i = 0; alt && i < n; i++) if (!postOne(alt)) break;
+                }
+                const postedType = postedId ? host.types.byId(postedId) : null;
+                for (let i = 0; postedType && i < (placed.posts ?? 0); i++) if (!postOne(postedType)) break;
             }
             if (placed.marked && team !== 'horde') {
                 unit.targetBy[host.primarySeat(team === 'player' ? 'enemy' : 'player')] = !(type.target ?? true);

@@ -73,12 +73,12 @@
     "produceOffspring": "La progéniture atteint le niveau des parents.",
     "onKill": "Lorsque cette unité tue, déclenchez un {{child}}",
     "cleave": "Touche tous les ennemis à portée de {{radius}} (autour de cette unité)",
-    "emp": "Maléfice à l’impact : talents coupés et −{{slow}}% de vitesse pendant {{duration}}",
+    "emp": "Maléfice à l’impact : talents et runes coupés et −{{slow}}% de vitesse pendant {{duration}}",
     "modRangeAdd": "{{amount}} de portée"
   },
   "empArrows": {
     "name": "Maléfice",
-    "description": "Les coups maudissent la cible : ses talents s’éteignent et elle se déplace 40% plus lentement pendant 3,5 s. Aura dorée / Pierre de soleil y résistent."
+    "description": "Les coups maudissent la cible : ses talents et runes s’éteignent et elle se déplace 40% plus lentement pendant 3,5 s. Aura dorée / Pierre de soleil y résistent."
   },
   "blightburst": {
     "name": "Éclat putride",

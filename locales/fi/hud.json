@@ -315,5 +315,7 @@
   "replayTryRound": "Kokeile tätä kierrosta",
   "cardUnitLevel": "Taso {{n}}",
   "cardSkipped": "Ei korttia",
-  "cardSkip": "Ohita"
+  "cardSkip": "Ohita",
+  "postAltDesc": "Vie {{n}} jousimiehen paikan. Ampuu maahan ja ilmaan, osuu lentäjiin kovaa.",
+  "postAltFull": "Tarvitsee {{n}} vapaata paikkaa."
 }

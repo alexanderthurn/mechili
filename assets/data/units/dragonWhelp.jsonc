@@ -23,6 +23,8 @@
     "damage": 100,
     "range": 3, // touch radius while piercing
     "meleeLunge": 7, // commit the pass from a bit out
+    // what they kill of the smaller ones they take up, climb with and hurl far away (render-only)
+    "carryKills": { "seconds": 1.2, "distance": 32, "height": 8 },
     "attackInterval": 1.2,
     "speed": 11,
     "turnRate": 3.2,

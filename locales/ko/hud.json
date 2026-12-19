@@ -315,5 +315,7 @@
   "replayTryRound": "이 라운드 해보기",
   "cardUnitLevel": "레벨 {{n}}",
   "cardSkipped": "카드 없음",
-  "cardSkip": "건너뛰기"
+  "cardSkip": "건너뛰기",
+  "postAltDesc": "궁수 {{n}}명의 자리를 차지합니다. 지상과 공중을 쏘며 비행 유닛에 강합니다.",
+  "postAltFull": "빈 초소 {{n}}개가 필요합니다."
 }

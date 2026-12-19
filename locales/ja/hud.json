@@ -315,5 +315,7 @@
   "replayTryRound": "このラウンドを試す",
   "cardUnitLevel": "レベル {{n}}",
   "cardSkipped": "カードなし",
-  "cardSkip": "スキップ"
+  "cardSkip": "スキップ",
+  "postAltDesc": "弓兵{{n}}人分の場所を使う。地上と空を撃ち、飛行ユニットに大ダメージ。",
+  "postAltFull": "空きポストが{{n}}つ必要。"
 }

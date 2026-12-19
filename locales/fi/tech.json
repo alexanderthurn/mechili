@@ -73,12 +73,12 @@
     "produceOffspring": "Jälkeläiset vastaavat vanhempien tasoa.",
     "onKill": "Kun tämä yksikkö tappaa, nosta {{child}}",
     "cleave": "Osuu jokaiseen viholliseen {{radius}}-etäisyydellä (tämän yksikön ympärillä)",
-    "emp": "Kirous osumasta: kyvyt pois ja −{{slow}}% liikenopeutta ajaksi {{duration}}",
+    "emp": "Kirous osumasta: kyvyt ja riimut pois ja −{{slow}}% liikenopeutta ajaksi {{duration}}",
     "modRangeAdd": "{{amount}} kantamaa"
   },
   "empArrows": {
     "name": "Kirous",
-    "description": "Osumat kiroavat kohteen: sen kyvyt sammuvat ja se liikkuu 40% hitaammin 3,5 s ajan. Kultainen aura / Aurinkokivi torjuvat sen."
+    "description": "Osumat kiroavat kohteen: sen kyvyt ja riimut sammuvat ja se liikkuu 40% hitaammin 3,5 s ajan. Kultainen aura / Aurinkokivi torjuvat sen."
   },
   "blightburst": {
     "name": "Mätäpurkaus",

@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Myrskykutsu",
-    "description": "Merkitse leveä ympyrä mihin tahansa. Pieniä ukkospilviä kerääntyy korkealle ja ne sinkoavat salamoita satunnaisiin kohtiin — salamat eivät tee vahinkoa mutta kiroavat yksiköt laajalla alueella (kyvyt sammuvat, liike hidastuu), ellei niillä ole kultaista auraa. Suojakuvut torjuvat salamat edelleen."
+    "description": "Merkitse leveä ympyrä mihin tahansa. Pieniä ukkospilviä kerääntyy korkealle ja ne sinkoavat salamoita satunnaisiin kohtiin — salamat eivät tee vahinkoa mutta kiroavat yksiköt laajalla alueella (kyvyt ja riimut sammuvat, liike hidastuu), ellei niillä ole kultaista auraa. Suojakuvut torjuvat salamat edelleen."
   },
   "meteorShower": {
     "name": "Meteoriparvi",

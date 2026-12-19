@@ -20,7 +20,7 @@
     "range": 3, // melee reach
     "cleave": { "radius": 4 }, // the spin: every enemy within 4 around him — Whirlwind widens it
     "cleaveScar": false,
-    "flingKills": { "distance": 14, "height": 6 }, // small kills fly off the hammer
+    "flingKills": { "distance": 7, "height": 3 }, // small kills fly off the hammer
     "attackInterval": 1,
     // the spin's blow, 0.47 s in (model hitAt 0.56 / speed 1.2)
     "meleeHitDelay": 0.47,

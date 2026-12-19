@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Falíjász"
   },
+  "wallBallista": {
+    "name": "Falballiszta"
+  },
   "dragonWhelp": {
     "name": "Sárkányfiókák"
   },

@@ -315,5 +315,7 @@
   "replayTryRound": "Prova den här rundan",
   "cardUnitLevel": "Nivå {{n}}",
   "cardSkipped": "Inget kort",
-  "cardSkip": "Hoppa över"
+  "cardSkip": "Hoppa över",
+  "postAltDesc": "Tar platsen av {{n}} bågskyttar. Skjuter mot mark och luft, träffar flygare hårt.",
+  "postAltFull": "Kräver {{n}} lediga poster."
 }

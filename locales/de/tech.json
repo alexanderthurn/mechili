@@ -73,12 +73,12 @@
     "produceOffspring": "Nachkommen entsprechen dem Level der Eltern.",
     "onKill": "Wenn diese Einheit tötet, erscheint ein {{child}}.",
     "cleave": "Trifft alle Gegner im Umkreis von {{radius}} (um diese Einheit herum).",
-    "emp": "Verhexen bei Treffer: Talente aus und −{{slow}}% Bewegungstempo für {{duration}}",
+    "emp": "Verhexen bei Treffer: Talente und Runen aus und −{{slow}}% Bewegungstempo für {{duration}}",
     "modRangeAdd": "{{amount}} Reichweite"
   },
   "empArrows": {
     "name": "Verhexung",
-    "description": "Treffer verhexen das Ziel: Seine Talente fallen aus und es bewegt sich 3,5 s lang 40% langsamer. Goldene Aura / Sonnenstein wehren das ab."
+    "description": "Treffer verhexen das Ziel: Seine Talente und Runen fallen aus und es bewegt sich 3,5 s lang 40% langsamer. Goldene Aura / Sonnenstein wehren das ab."
   },
   "blightburst": {
     "name": "Fäulnisausbruch",

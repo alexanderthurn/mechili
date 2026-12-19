@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Archer de rempart"
   },
+  "wallBallista": {
+    "name": "Baliste de rempart"
+  },
   "dragonWhelp": {
     "name": "Dragonnets"
   },

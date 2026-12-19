@@ -1,0 +1,41 @@
+// The wall ballista: the ballista made small, posted like the wall archers — on a building's
+// battlements, a tower's top, the oliphant's basket — instead of four of them (postAs). A strong
+// single bolt against flyers too. Not in the shop. No talents, no runes: levels only.
+{
+    "id": "wallBallista",
+    "name": "Wall Ballista",
+    "cost": 80, // four archers' posts
+    "unlockCost": 0,
+    "buyable": false, // only on posts
+    "postAs": { "for": "wallArcher", "slots": 4 },
+    "modelId": "ballista", // the ballista's model, smaller
+    "footprint": { "cols": 1, "rows": 1 },
+    "formation": { "cols": 1, "rows": 1 },
+    "meshScale": 1.8, // the ballista's 3.2, small enough for a post
+    "burn": { "takenMult": 2 },
+    "targets": { "ground": true, "air": true },
+    "innateTechs": ["skyhunt"], // +50% damage and +25% range against flyers
+    "collisionRadius": 1.2,
+    "height": 2.6, // as drawn
+    "soundSize": "medium",
+    "colliders": [{ "y": 0.5, "r": 0.9 }],
+    "projectileSpeed": 70,
+    "projectileStyle": "largeArrow",
+    "projectileScale": 0.6,
+    "projectileLaunchHeightFrac": 0.8,
+    "projectileBallistic": true,
+    "projectileMaxLoft": 1,
+    "projectileGravityMult": 0.35,
+    "splashRadius": 1.5,
+    "deathWear": "ash",
+    "hp": 300,
+    "damage": 150,
+    "range": 45,
+    "attackInterval": 2,
+    "speed": 0,
+    "turnRate": 2.5,
+    "proceduralModel": "ballista",
+    "talentSlots": 0, // a post has no upgrades but its level
+    "itemSlots": 0, // no runes on a post
+    // voice: the ballista's (audio.ts UNIT_VOICE_ALIAS)
+}

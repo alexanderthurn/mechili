@@ -47,6 +47,9 @@
   "wallArcher": {
     "name": "Wall Archer"
   },
+  "wallBallista": {
+    "name": "Wall Ballista"
+  },
   "wizard": {
     "name": "Wizard"
   },

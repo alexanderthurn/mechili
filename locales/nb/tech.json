@@ -73,12 +73,12 @@
     "produceOffspring": "Avkommatch på foreldrenivå",
     "onKill": "Når denne enheten dreper, hev en {{child}}",
     "cleave": "Treffer alle fiender innenfor {{radius}} (rundt denne enheten)",
-    "emp": "Forheksing ved treff: talenter av og −{{slow}}% bevegelseshastighet i {{duration}}",
+    "emp": "Forheksing ved treff: talenter og runer av og −{{slow}}% bevegelseshastighet i {{duration}}",
     "modRangeAdd": "{{amount}} rekkevidde"
   },
   "empArrows": {
     "name": "Forheksing",
-    "description": "Treff forhekser målet: talentene slås av, og det beveger seg 40% saktere i 3,5 s. Gyllen aura / Solstein motstår det."
+    "description": "Treff forhekser målet: talentene og runene slås av, og det beveger seg 40% saktere i 3,5 s. Gyllen aura / Solstein motstår det."
   },
   "blightburst": {
     "name": "Råteutbrudd",

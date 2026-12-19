@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "성벽 궁수"
   },
+  "wallBallista": {
+    "name": "성벽 발리스타"
+  },
   "dragonWhelp": {
     "name": "새끼 용"
   },

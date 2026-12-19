@@ -315,5 +315,7 @@
   "replayTryRound": "Zkusit toto kolo",
   "cardUnitLevel": "Úroveň {{n}}",
   "cardSkipped": "Bez karty",
-  "cardSkip": "Přeskočit"
+  "cardSkip": "Přeskočit",
+  "postAltDesc": "Zabere místo {{n}} lučištníků. Střílí na zem i vzduch, letce zasáhne tvrdě.",
+  "postAltFull": "Potřebuje {{n}} volná stanoviště."
 }

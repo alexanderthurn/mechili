@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Wezwanie burzy",
-    "description": "Zaznacz szeroki krąg w dowolnym miejscu. Wysoko zbierają się małe burzowe chmury i ciskają błyskawice w losowe miejsca — błyskawice nie zadają obrażeń, ale przeklinają jednostki w szerokim promieniu (talenty się wyłączają, wolniejszy ruch), chyba że mają złotą aurę. Kopuły ochronne nadal blokują uderzenia."
+    "description": "Zaznacz szeroki krąg w dowolnym miejscu. Wysoko zbierają się małe burzowe chmury i ciskają błyskawice w losowe miejsca — błyskawice nie zadają obrażeń, ale przeklinają jednostki w szerokim promieniu (talenty i runy się wyłączają, wolniejszy ruch), chyba że mają złotą aurę. Kopuły ochronne nadal blokują uderzenia."
   },
   "meteorShower": {
     "name": "Deszcz meteorów",

@@ -35,7 +35,7 @@ import { focusablesIn, GamepadCursor } from '../engine/gamepadCursor';
 import { openPadKeyboard } from '../engine/padKeyboard';
 import { GamepadHints } from '../ui/gamepadHints';
 import { disposeScene } from '../engine/disposeScene';
-import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type RuneWorksState, type TacticIdSource } from './actions';
+import { ActionDispatcher, buildingUpgradeFor, nextTacticId, spawnGarrisonPost, type ActionContext, garrisonFovYaw, postSize, prepareHazardPours, resetOilFieldToBaseline, levelCost, quantizeWorld, quantizeYaw, xpThresholdFor, type Action, type LoggedAction, type RuneWorksState, type TacticIdSource } from './actions';
 import {
     emptyForgeSlots,
     forgeSeatCanInsert,
@@ -3287,6 +3287,12 @@ export class Game {
             if (this.phase !== 'build' || !unit || !hasAbility(unit.type, 'forge') || unit.team !== 'player') return;
             if (!this.playerCanAct) return;
             this.dispatchPlayer({ kind: 'forgeUnlight', team: 'player' });
+        };
+        this.hud.onBuyPostAlt = (typeId) => {
+            const unit = this.placement.selectedUnit;
+            if (this.phase !== 'build' || !unit || unit.team !== 'player' || !this.playerCanAct) return;
+            if (unit.type.garrison) this.dispatchPlayer({ kind: 'buyStrongholdArcher', team: 'player', unitId: unit.id, postTypeId: typeId });
+            else if (unit.type.wall || unit.type.mount) this.dispatchPlayer({ kind: 'buyWallPost', team: 'player', unitId: unit.id, postTypeId: typeId });
         };
         this.hud.onBuyStrongholdArcher = () => {
             const unit = this.placement.selectedUnit;
@@ -14478,7 +14484,7 @@ export class Game {
             if (u.hostUnitId === null || u.strongholdArcherSlot === null) continue;
             const keep = this.placement.unitById(u.hostUnitId);
             if (!keep) continue;
-            const spot = strongholdArcherSlotWorld(keep, u.strongholdArcherSlot);
+            const spot = strongholdArcherSlotWorld(keep, u.strongholdArcherSlot, postSize(u.type));
             if (!spot) continue;
             u.world.set(spot.x, 0, spot.z);
             u.view.position.copy(u.world);
@@ -14512,7 +14518,7 @@ export class Game {
             if (u.hostUnitId === null || u.strongholdArcherSlot === null) continue;
             const host = this.placement.unitById(u.hostUnitId);
             if (!host?.type.mount) continue;
-            const spot = mountSeatAt(host.type, u.strongholdArcherSlot, host.world.x, host.world.z, worldHeightAt(host.world.x, host.world.z) + GROUND_UNIT_Y, host.facing);
+            const spot = mountSeatAt(host.type, u.strongholdArcherSlot, host.world.x, host.world.z, worldHeightAt(host.world.x, host.world.z) + GROUND_UNIT_Y, host.facing, postSize(u.type));
             if (!spot) continue;
             if (u.world.x === spot.x && u.world.z === spot.z && u.pinnedY === spot.y) continue;
             u.world.set(spot.x, 0, spot.z);

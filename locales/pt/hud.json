@@ -315,5 +315,7 @@
   "replayTryRound": "Experimentar esta ronda",
   "cardUnitLevel": "Nível {{n}}",
   "cardSkipped": "Sem carta",
-  "cardSkip": "Passar"
+  "cardSkip": "Passar",
+  "postAltDesc": "Ocupa o lugar de {{n}} arqueiros. Dispara contra terra e ar, atinge com força os voadores.",
+  "postAltFull": "Precisa de {{n}} postos livres."
 }

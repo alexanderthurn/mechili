@@ -315,5 +315,7 @@
   "replayTryRound": "جرّب هذه الجولة",
   "cardUnitLevel": "المستوى {{n}}",
   "cardSkipped": "بلا بطاقة",
-  "cardSkip": "تخطٍّ"
+  "cardSkip": "تخطٍّ",
+  "postAltDesc": "تشغل مكان {{n}} رماة. تصيب الأرض والجو، وتضرب الطائرين بقوة.",
+  "postAltFull": "تحتاج {{n}} مواقع شاغرة."
 }

@@ -205,10 +205,29 @@ export class TypeRegistry {
      * the same. Shared by the actions, the panels and the AI so they can't
      * quote different prices.
      */
-    postCost(host: UnitType): number {
-        const id = host.garrison?.unitTypeId ?? host.wall?.posts?.unitTypeId ?? host.mount?.unitTypeId;
-        const posted = id ? this.byId(id) : null;
+    postCost(host: UnitType, postedTypeId?: string): number {
+        const posted = this.postedTypeOn(host, postedTypeId);
         // one man of the pack: its share of the pack's price
         return posted ? posted.cost / packHeadcount(posted) : Number.POSITIVE_INFINITY;
+    }
+
+    /**
+     * What a post of `host` is manned with: its own type (garrison / walkway / basket), or one
+     * that may stand in for it (UnitType.postAs, the wall ballista) when `postedTypeId` names
+     * one. Null when the host has no posts or the request isn't allowed there.
+     */
+    postedTypeOn(host: UnitType, postedTypeId?: string): UnitType | null {
+        const id = host.garrison?.unitTypeId ?? host.wall?.posts?.unitTypeId ?? host.mount?.unitTypeId;
+        if (!id) return null;
+        if (postedTypeId === undefined || postedTypeId === id) return this.byId(id);
+        const alt = this.byId(postedTypeId);
+        return alt?.postAs?.for === id ? alt : null;
+    }
+
+    /** the types that may stand on `host`'s posts instead of its own (UnitType.postAs), in roster order */
+    postAlternatives(host: UnitType): UnitType[] {
+        const id = host.garrison?.unitTypeId ?? host.wall?.posts?.unitTypeId ?? host.mount?.unitTypeId;
+        if (!id) return [];
+        return [...this.all()].filter((t) => t.postAs?.for === id);
     }
 }

@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Arcaș de zid"
   },
+  "wallBallista": {
+    "name": "Balistă de zid"
+  },
   "dragonWhelp": {
     "name": "Pui de dragon"
   },

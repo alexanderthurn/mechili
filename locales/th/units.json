@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "นักธนูบนกำแพง"
   },
+  "wallBallista": {
+    "name": "บัลลิสตากำแพง"
+  },
   "dragonWhelp": {
     "name": "ลูกมังกร"
   },

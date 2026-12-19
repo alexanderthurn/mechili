@@ -162,6 +162,16 @@ export interface Actor {
     scrapeAt?: number;
     /** sticky attack target — held while in range; closest search when not */
     cachedEnemy: Actor | null;
+    /**
+     * Render-only (a pitching turret, ModelSpec.turret.pitch): its last shot — at whom, how much
+     * steeper it left than the straight line to them (the lob), the muzzle's height over the feet —
+     * and the pitch it shows now
+     */
+    shotAim?: { target: Actor; lob: number; muzzleUp: number };
+    shownPitch?: number;
+    shownPitchAt?: number;
+    /** UnitType.impaleKills: sim time until its tusks are free again (one body at a time). Render-only */
+    goreBusyUntil?: number;
     /** walls shut off every foe: the enemy wall in its way, which it attacks until a foe can be reached (see closestEnemy) */
     breachWall?: Actor | null;
     /** on its way over a wall: from where to where, how much of it is done (0–1), and whether it jumps down at the end (not on the way back) */
@@ -217,7 +227,7 @@ export interface Actor {
     fireExposure: number;
     /**
      * Hex / EMP: researched talents stop applying until this sim time.
-     * Innate talents and item runes still work. 0 = not hexed.
+     * Innate talents still work; its runes (stats, elements, Bulwark) are off too. 0 = not hexed.
      */
     empUntil: number;
     /** move-speed multiplier while {@link empUntil} is active (typically 0.6) */

@@ -32,5 +32,10 @@
     // 1, 2, 3, 4 and the front's middle 5), then the front between them (9, 7), the sides by
     // turns (11, 13, 12, 14) and the back (15, 16). A seat alone on its side mans them all;
     // two share them, six each (the last over)
-    "garrison": { "slots": [1, 2, 3, 4, 5, 9, 7, 11, 13, 12, 14, 15, 16], "perSeat": 6, "unitTypeId": "wallArcher", "outwardOnly": true },
+    "garrison": { "slots": [1, 2, 3, 4, 5, 9, 7, 11, 13, 12, 14, 15, 16], "perSeat": 6, "unitTypeId": "wallArcher", "outwardOnly": true, "capacity": 16, // 16: room for four wall ballistas
+        // the ballistas on the four corner pads (the front is +x: pads 1, 5, 2 along it): the first
+        // back from the front, the second a touch in toward the middle, the fourth a touch out
+        // (model units, the keep ~0.7 across)
+        "bigPostNudge": { "1": [-0.05, 0], "2": [-0.015, 0.015], "4": [-0.015, 0.015] },
+    },
 }

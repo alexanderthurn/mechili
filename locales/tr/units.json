@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Sur okçusu"
   },
+  "wallBallista": {
+    "name": "Sur Balistası"
+  },
   "dragonWhelp": {
     "name": "Yavru ejderler"
   },

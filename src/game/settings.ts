@@ -679,8 +679,14 @@ export function postedUnitsRules(raw: unknown): { takesBuy: boolean; scores: boo
 }
 
 /** a post's price on `host` (a wall, a garrisoned building) under the match's mode */
-export function postPrice(types: { postCost(host: UnitType): number }, host: UnitType, mode: unknown): number {
-    const base = types.postCost(host);
+export function postPrice(
+    types: { postCost(host: UnitType, postedTypeId?: string): number },
+    host: UnitType,
+    mode: unknown,
+    /** a type standing in for the post's own (UnitType.postAs) */
+    postedTypeId?: string,
+): number {
+    const base = types.postCost(host, postedTypeId);
     return Number.isFinite(base) ? Math.round(base * postedUnitsRules(mode).priceFactor) : base;
 }
 

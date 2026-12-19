@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Stormoproep",
-    "description": "Markeer ergens een brede cirkel. Kleine onweerswolken pakken zich hoog samen en slingeren bliksem naar willekeurige plekken — de bliksem doet geen schade maar behekst eenheden in een brede straal (talenten vallen uit, tragere beweging), tenzij ze een gouden aura hebben. Beschermkoepels blokkeren de inslagen nog steeds."
+    "description": "Markeer ergens een brede cirkel. Kleine onweerswolken pakken zich hoog samen en slingeren bliksem naar willekeurige plekken — de bliksem doet geen schade maar behekst eenheden in een brede straal (talenten en runen vallen uit, tragere beweging), tenzij ze een gouden aura hebben. Beschermkoepels blokkeren de inslagen nog steeds."
   },
   "meteorShower": {
     "name": "Meteorenregen",

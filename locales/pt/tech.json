@@ -73,12 +73,12 @@
     "produceOffspring": "A prole corresponde ao nível dos pais.",
     "onKill": "Quando esta unidade mata, ergue-se um {{child}}",
     "cleave": "Atinge todos os inimigos dentro de {{radius}} (ao redor desta unidade)",
-    "emp": "Maldição ao acertar: talentos desligados e −{{slow}}% de velocidade durante {{duration}}",
+    "emp": "Maldição ao acertar: talentos e runas desligados e −{{slow}}% de velocidade durante {{duration}}",
     "modRangeAdd": "{{amount}} de alcance"
   },
   "empArrows": {
     "name": "Maldição",
-    "description": "Os golpes amaldiçoam o alvo: os talentos dele desligam-se e move-se 40% mais devagar durante 3,5 s. Aura Dourada / Pedra do Sol resistem."
+    "description": "Os golpes amaldiçoam o alvo: os talentos e runas dele desligam-se e move-se 40% mais devagar durante 3,5 s. Aura Dourada / Pedra do Sol resistem."
   },
   "blightburst": {
     "name": "Explosão pútrida",

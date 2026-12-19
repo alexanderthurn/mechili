@@ -73,12 +73,12 @@
     "produceOffspring": "。子供は親と同じレベル",
     "onKill": "このユニットが倒したとき、{{child}}を呼び出す",
     "cleave": "このユニット周囲 {{radius}} 内の全敵に命中",
-    "emp": "命中時に呪い：才能無効、{{duration}}の間移動速度−{{slow}}%",
+    "emp": "命中時に呪い：才能とルーン無効、{{duration}}の間移動速度−{{slow}}%",
     "modRangeAdd": "射程 {{amount}}"
   },
   "empArrows": {
     "name": "呪縛",
-    "description": "命中した相手を呪う：才能が止まり、3.5秒間移動が40%遅くなる。黄金のオーラ / 太陽石は防ぐ。"
+    "description": "命中した相手を呪う：才能とルーンが止まり、3.5秒間移動が40%遅くなる。黄金のオーラ / 太陽石は防ぐ。"
   },
   "blightburst": {
     "name": "腐敗の爆発",

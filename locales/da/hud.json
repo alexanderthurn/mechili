@@ -315,5 +315,7 @@
   "replayTryRound": "Prøv denne runde",
   "cardUnitLevel": "Niveau {{n}}",
   "cardSkipped": "Intet kort",
-  "cardSkip": "Spring over"
+  "cardSkip": "Spring over",
+  "postAltDesc": "Fylder som {{n}} bueskytter. Skyder mod jord og luft, rammer flyvere hårdt.",
+  "postAltFull": "Kræver {{n}} ledige poster."
 }

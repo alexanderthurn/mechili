@@ -73,12 +73,12 @@
     "produceOffspring": ". Potomstwo ma poziom rodzica",
     "onKill": "Gdy ta jednostka zabija, podnosi {{child}}",
     "cleave": "Trafia każdego wroga w promieniu {{radius}} (wokół tej jednostki)",
-    "emp": "Klątwa przy trafieniu: talenty wyłączone i −{{slow}}% prędkości ruchu przez {{duration}}",
+    "emp": "Klątwa przy trafieniu: talenty i runy wyłączone i −{{slow}}% prędkości ruchu przez {{duration}}",
     "modRangeAdd": "{{amount}} zasięgu"
   },
   "empArrows": {
     "name": "Klątwa",
-    "description": "Trafienia przeklinają cel: jego talenty się wyłączają i przez 3,5 s porusza się o 40% wolniej. Złota Aura / Kamień słoneczny chronią przed tym."
+    "description": "Trafienia przeklinają cel: jego talenty i runy się wyłączają i przez 3,5 s porusza się o 40% wolniej. Złota Aura / Kamień słoneczny chronią przed tym."
   },
   "blightburst": {
     "name": "Zgniły wybuch",

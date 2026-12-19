@@ -92,6 +92,9 @@
   "wallArcher": {
     "name": "Arqueiro da muralha"
   },
+  "wallBallista": {
+    "name": "Balista de muralha"
+  },
   "dragonWhelp": {
     "name": "Dragõezinhos"
   },

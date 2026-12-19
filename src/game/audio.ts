@@ -42,6 +42,7 @@ const UNIT_HURT_COOLDOWN_MS = 450;
 const UNIT_VOICE_ALIAS: Record<string, string> = {
     'stronghold-archer': 'archer',
     wallArcher: 'archer',
+    wallBallista: 'ballista',
     // the big archer speaks with the crossbowman's voice (the unit may become a crossbowman);
     // the wall archers keep the old archer voice above
     archer: 'crossbowman',

@@ -73,12 +73,12 @@
     "produceOffspring": ". Afkomsmatch på forældreniveau",
     "onKill": "Når denne enhed dræber, hæv en {{child}}",
     "cleave": "Rammer alle fjender inden for {{radius}} (omkring denne enhed)",
-    "emp": "Forheksning ved træf: talenter slået fra og −{{slow}}% bevægelseshastighed i {{duration}}",
+    "emp": "Forheksning ved træf: talenter og runer slået fra og −{{slow}}% bevægelseshastighed i {{duration}}",
     "modRangeAdd": "{{amount}} rækkevidde"
   },
   "empArrows": {
     "name": "Forheksning",
-    "description": "Træf forhekser målet: dets talenter slås fra, og det bevæger sig 40% langsommere i 3,5 s. Gylden Aura / Solsten modstår det."
+    "description": "Træf forhekser målet: dets talenter og runer slås fra, og det bevæger sig 40% langsommere i 3,5 s. Gylden Aura / Solsten modstår det."
   },
   "blightburst": {
     "name": "Rådneudbrud",

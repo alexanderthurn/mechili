@@ -37,7 +37,7 @@
   },
   "storm": {
     "name": "Stormanrop",
-    "description": "Markera en bred cirkel var som helst. Små åskmoln samlas högt uppe och slungar blixtar mot slumpmässiga platser — blixtarna gör ingen skada men förhäxar enheter i en bred radie (talanger stängs av, långsammare rörelse), om de inte har gyllene aura. Skyddskupoler blockerar fortfarande nedslagen."
+    "description": "Markera en bred cirkel var som helst. Små åskmoln samlas högt uppe och slungar blixtar mot slumpmässiga platser — blixtarna gör ingen skada men förhäxar enheter i en bred radie (talanger och runor stängs av, långsammare rörelse), om de inte har gyllene aura. Skyddskupoler blockerar fortfarande nedslagen."
   },
   "meteorShower": {
     "name": "Meteorregn",
