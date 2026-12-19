@@ -1211,7 +1211,7 @@ export function describeGameSettings(settings: GameSettings): SettingGroup[] {
             label: t('settings:sheet.preset', { defaultValue: 'Preset' }),
             value: hordeAlgorithmById(settings.hordePreset).describe(),
             note: t('settings:sheet.hordeGrows', {
-                defaultValue: 'a wave every round — what the horde buys stays, so it keeps growing',
+                defaultValue: 'a wave every round — what the Komtur buys stays, so his army keeps growing',
             }),
         });
     }
@@ -1372,8 +1372,8 @@ export function describeGameSettings(settings: GameSettings): SettingGroup[] {
         },
         {
             title: t('settings:sheet.hordeTitle', {
-                horde: DISPLAY.horde,
-                defaultValue: DISPLAY.horde,
+                horde: DISPLAY.hordeShort,
+                defaultValue: DISPLAY.hordeShort,
             }),
             rows: hordeRows,
         },

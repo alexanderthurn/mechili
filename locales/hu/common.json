@@ -10,6 +10,7 @@
     "spells": "Varázslatok",
     "commander": "Parancsnok",
     "commanders": "Parancsnokok",
-    "horde": "A Komtur"
+    "horde": "A Komtur",
+    "hordeShort": "Komtur"
   }
 }

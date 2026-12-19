@@ -3,6 +3,7 @@
  * carries, edited in place. Each change is one draft edit; nothing on the
  * board changes (rules apply when the scenario is tested or played).
  */
+import { DISPLAY } from '../game/displayNames';
 import { AI_DIFFICULTIES, AI_PERSONALITIES, DEFAULT_AI_DIFFICULTY, DEFAULT_AI_PERSONALITY, isAiDifficulty, isAiPersonality } from '../game/aiProfile';
 import type { TypeRegistry } from '../game/content/typeRegistry';
 import { HORDE_ALGORITHMS } from '../game/hordeAlgorithms';
@@ -82,7 +83,7 @@ export function rulesHtml(def: ScenarioDef, types: TypeRegistry): string {
         row(t('editor:ruleDeploy', { defaultValue: 'Packs / extras per round' }), num('deploy.unitsPerRound', r.deploy.unitsPerRound, { min: 0 }) + num('deploy.extrasBudgetPerRound', r.deploy.extrasBudgetPerRound, { min: 0 })) +
         row(t('editor:ruleStrips', { defaultValue: 'Flanks / middle open in round' }), num('flanksOpenFromRound', r.flanksOpenFromRound, { min: 1, placeholder: 'never' }) + num('neutralOpenFromRound', r.neutralOpenFromRound, { min: 1, placeholder: 'never' }), t('editor:ruleStripsTip', { defaultValue: 'Empty = never' })) +
         row(t('editor:ruleRoundCards', { defaultValue: 'Round cards' }), sel('roundCards', ROUND_CARD_ALGORITHMS.map((a) => ({ value: a.id, label: a.id })), r.roundCards)) +
-        row(t('editor:ruleHorde', { defaultValue: 'Horde waves' }), sel('hordeWaves', HORDE_ALGORITHMS.map((a) => ({ value: a.id, label: a.id })), r.hordeWaves)) +
+        row(t('editor:ruleHorde', { name: DISPLAY.hordeShort, defaultValue: 'Waves ({{name}})' }), sel('hordeWaves', HORDE_ALGORITHMS.map((a) => ({ value: a.id, label: a.id })), r.hordeWaves)) +
         row(t('editor:ruleStronghold', { defaultValue: 'Stronghold' }), sel('strongholdMode', plain(STRONGHOLD_MODES), r.strongholdMode)) +
         row(t('editor:ruleIntel', { defaultValue: 'Enemy deployment' }), sel('enemyIntel', [
             { value: 'visible', label: t('editor:visible', { defaultValue: 'visible' }) },

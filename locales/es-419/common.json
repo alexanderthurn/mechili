@@ -10,6 +10,7 @@
     "spells": "Hechizos",
     "commander": "Comandante",
     "commanders": "Comandantes",
-    "horde": "El Komtur"
+    "horde": "El Komtur",
+    "hordeShort": "Komtur"
   }
 }

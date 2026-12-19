@@ -13,6 +13,7 @@
  * so the match always runs as the player. Test battles and board-size changes
  * restart the match — the history, tool and side survive that (module carry).
  */
+import { DISPLAY } from '../game/displayNames';
 import type { TypeRegistry } from '../game/content/typeRegistry';
 import { colorForBattleTeam } from '../game/colors';
 import { t } from '../i18n';
@@ -707,7 +708,7 @@ export class ScenarioEditor {
             ? t('editor:teamPlayer', { defaultValue: 'Player' })
             : team === 'enemy'
               ? t('editor:teamEnemy', { defaultValue: 'Enemy' })
-              : t('editor:teamHorde', { defaultValue: 'Horde' });
+              : t('editor:teamHorde', { defaultValue: DISPLAY.hordeShort });
     }
 
     /** teams as the board shows them, named as the scenario means them */
@@ -881,7 +882,7 @@ export class ScenarioEditor {
             `</div>` +
             `<div class="se-row">` +
             btn('se-clear', t('editor:clearSide', { defaultValue: 'Clear this side' }), { disabled: counts[this.side] === 0 }) +
-            (counts.horde > 0 ? btn('se-clear-horde', t('editor:clearHorde', { defaultValue: 'Clear horde' })) : '') +
+            (counts.horde > 0 ? btn('se-clear-horde', t('editor:clearHorde', { name: DISPLAY.hordeShort, defaultValue: 'Clear: {{name}}' })) : '') +
             `</div>` +
             `</div>` +
             this.grantsHtml(btn) +
@@ -1170,7 +1171,7 @@ export class TestBattleBar {
             `<div class="tb-headline">${headline} · ${summary.seconds.toFixed(1)}s</div>` +
             line('player', t('editor:teamPlayer', { defaultValue: 'Player' })) +
             line('enemy', t('editor:teamEnemy', { defaultValue: 'Enemy' })) +
-            line('horde', t('editor:teamHorde', { defaultValue: 'Horde' })) +
+            line('horde', t('editor:teamHorde', { defaultValue: DISPLAY.hordeShort })) +
             (earlier ? `<div class="tb-earlier-head">${t('editor:earlierTests', { defaultValue: 'Earlier tests' })}</div>${earlier}` : '');
         this.root.classList.add('done');
     }

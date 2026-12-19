@@ -10,6 +10,7 @@
     "spells": "Spells",
     "commander": "Commander",
     "commanders": "Commanders",
-    "horde": "The Komtur"
+    "horde": "The Komtur",
+    "hordeShort": "Komtur"
   }
 }

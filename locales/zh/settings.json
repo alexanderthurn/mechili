@@ -153,7 +153,7 @@
     "startMoney": "初始补给",
     "startMoneyValue": "+{{amount}}",
     "startMoneyNote": "开局时给双方各一次性发放的补给",
-    "hordeGrows": "每回合一波 — 兽群买下的会留下，所以不断壮大",
+    "hordeGrows": "每回合一波 — 骑士团长买下的会留下，所以他的大军不断壮大",
     "commanderHpFixedValue": "{{hp}}",
     "commanderHpFixedNote": "双方均以此生命值开始（忽略指挥官卡的生命值）",
     "flatIncome": "固定收入",

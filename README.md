@@ -45,7 +45,7 @@ Default values from `src/game/settings.ts` (`DEFAULT_SETTINGS` / `DEFAULT_HORDE`
 
 **Round cards** — off by default; from round 2 onward when on, or an explicit round list like `[3, 6, 9]`.
 
-**Horde mode** — default level Medium (waves on round 5 and the final round 10; `low` = final round only, `high` = also rounds 3 & 7, `ultra` = every round, `off` = disabled). Round 1 wave value 300 supply, +200/active round, ×4 on the final round (which always fires, boosted, regardless of level). 65% of a wave is biased toward whoever is currently ahead on HP.
+**The Komtur mode** (internally `horde`) — default level Medium (waves on round 5 and the final round 10; `low` = final round only, `high` = also rounds 3 & 7, `ultra` = every round, `off` = disabled). Round 1 wave value 300 supply, +200/active round, ×4 on the final round (which always fires, boosted, regardless of level). 65% of a wave is biased toward whoever is currently ahead on HP.
 
 **Towers** — losing one of your own towers applies ×0.1 speed, ×0.1 attack, ×2.0 damage taken to that side (stacks multiplicatively) for 10s at tower level 1, −2s per level above that (a new loss adds its duration on top). Upgrading costs 100 supply +50/level, up to level 5.
 

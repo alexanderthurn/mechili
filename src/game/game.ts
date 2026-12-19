@@ -14322,7 +14322,7 @@ export class Game {
      * what the menu handed in (the solo roster's names, retry, reporting).
      */
     private ownerName(team: BattleTeam, seat?: SeatId): string {
-        if (team === 'horde') return DISPLAY.horde;
+        if (team === 'horde') return DISPLAY.hordeShort;
         if (seat === undefined || seat < 0) {
             if (team === 'player') return this.playerNames.local;
             seat = primarySeatOf(this.seats, team);

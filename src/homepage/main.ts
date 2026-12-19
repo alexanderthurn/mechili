@@ -535,7 +535,7 @@ app.innerHTML = `
 
   <section class="mh-section" id="units">
     <h2>${esc(t('homepage:showcase.title'))}</h2>
-    <p class="mh-sub">${esc(t('homepage:showcase.sub', { horde: DISPLAY.horde }))}</p>
+    <p class="mh-sub">${esc(t('homepage:showcase.sub', { horde: DISPLAY.hordeShort }))}</p>
     <div class="mh-showcase">
       <div class="mh-showcase-view">
         <canvas id="mh-unit-canvas" aria-label="${esc(t('homepage:showcase.canvas'))}"></canvas>
@@ -553,7 +553,7 @@ app.innerHTML = `
           <optgroup label="${esc(t('homepage:showcase.units'))}">
             ${UNITS.map((type) => `<option value="${esc(type.id)}"${type.id === first.id ? ' selected' : ''}>${esc(unitName(type.id, type.name))}</option>`).join('')}
           </optgroup>
-          <optgroup label="${esc(DISPLAY.horde)}">
+          <optgroup label="${esc(DISPLAY.hordeShort)}">
             ${HORDE_UNITS.map((type) => `<option value="${esc(type.id)}"${type.id === first.id ? ' selected' : ''}>${esc(unitName(type.id, type.name))}</option>`).join('')}
           </optgroup>
           <optgroup label="${esc(t('homepage:showcase.spells'))}">
@@ -570,7 +570,7 @@ app.innerHTML = `
             <div class="mh-pick-row">${pickButtons(UNITS, first.id)}</div>
           </div>
           <div class="mh-pick-group">
-            <div class="mh-pick-label">${esc(DISPLAY.horde)}</div>
+            <div class="mh-pick-label">${esc(DISPLAY.hordeShort)}</div>
             <div class="mh-pick-row">${pickButtons(HORDE_UNITS, first.id)}</div>
           </div>
           <div class="mh-pick-group">

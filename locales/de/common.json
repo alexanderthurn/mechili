@@ -10,6 +10,7 @@
     "spells": "Zauber",
     "commander": "Kommandant",
     "commanders": "Kommandanten",
-    "horde": "Der Komtur"
+    "horde": "Der Komtur",
+    "hordeShort": "Komtur"
   }
 }

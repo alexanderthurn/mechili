@@ -10,6 +10,7 @@
     "spells": "Jampi",
     "commander": "Komander",
     "commanders": "Komander",
-    "horde": "Komtur"
+    "horde": "Komtur",
+    "hordeShort": "Komtur"
   }
 }

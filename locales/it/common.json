@@ -10,6 +10,7 @@
     "spells": "Incantesimi",
     "commander": "Comandante",
     "commanders": "Comandanti",
-    "horde": "Il Komtur"
+    "horde": "Il Komtur",
+    "hordeShort": "Komtur"
   }
 }

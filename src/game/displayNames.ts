@@ -17,6 +17,7 @@ const FALLBACK = {
     commander: 'Commander',
     commanders: 'Commanders',
     horde: 'The Komtur',
+    hordeShort: 'Komtur',
 } as const;
 
 export const DISPLAY = {
@@ -50,5 +51,9 @@ export const DISPLAY = {
      */
     get horde() {
         return term('horde') || FALLBACK.horde;
+    },
+    /** the same without its article (“Komtur”): tabs, group labels, owners — where the mode's full name is too much */
+    get hordeShort() {
+        return term('hordeShort') || FALLBACK.hordeShort;
     },
 } as const;

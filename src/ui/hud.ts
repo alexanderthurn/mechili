@@ -1121,7 +1121,7 @@ export class Hud {
             for (const [group, label] of [
                 ['all', t('editor:shopAll', { defaultValue: 'All' })],
                 ['units', t('editor:shopUnits', { defaultValue: 'Units' })],
-                ['horde', t('editor:shopHorde', { defaultValue: 'Horde' })],
+                ['horde', t('editor:shopHorde', { defaultValue: DISPLAY.hordeShort })],
                 ['buildings', t('editor:shopBuildings', { defaultValue: 'Buildings' })],
             ] as const) {
                 const tab = document.createElement('button');

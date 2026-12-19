@@ -22,7 +22,8 @@ export function term(
         | 'spells'
         | 'commander'
         | 'commanders'
-        | 'horde',
+        | 'horde'
+        | 'hordeShort',
 ): string {
     const fallback: Record<typeof id, string> = {
         rune: 'Rune',
@@ -34,6 +35,7 @@ export function term(
         commander: 'Commander',
         commanders: 'Commanders',
         horde: 'The Komtur',
+        hordeShort: 'Komtur',
     };
     return t(`common:term.${id}`, { defaultValue: fallback[id] });
 }

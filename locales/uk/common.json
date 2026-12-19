@@ -10,6 +10,7 @@
     "spells": "Заклинання",
     "commander": "Командир",
     "commanders": "Командири",
-    "horde": "Комтур"
+    "horde": "Комтур",
+    "hordeShort": "Комтур"
   }
 }
