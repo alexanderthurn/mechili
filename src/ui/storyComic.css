@@ -144,6 +144,21 @@
 .cm-root a.cm-outro-btn { display: flex; align-items: center; justify-content: center; gap: 0.6em; }
 .cm-root .cm-outro-icon { width: 1.5em; height: 1.5em; flex-shrink: 0; }
 .cm-root .cm-outro-btn:hover { transform: translateY(-1px); border-color: #d4b878; color: #fff; }
+/* the main way out (the wishlist): the website's Steam green, gold rim, a slow glow */
+.cm-root .cm-outro-btn:not(.alt) {
+    border-color: #e0b85a;
+    background: linear-gradient(#3a6b34, #1f4220 55%, #132b14);
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 16px rgba(224, 184, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    animation: cm-outro-glow 2.4s ease-in-out infinite;
+}
+.cm-root .cm-outro-btn:not(.alt):hover { border-color: #ffd98a; background: linear-gradient(#477d3f, #275027 55%, #183419); }
+@keyframes cm-outro-glow {
+    0%, 100% { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 10px rgba(224, 184, 90, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+    50% { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 22px rgba(224, 184, 90, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+}
+@media (prefers-reduced-motion: reduce) { .cm-root .cm-outro-btn:not(.alt) { animation: none; } }
 .cm-root .cm-outro-btn.alt { background: rgba(0, 0, 0, 0.35); border-color: #3a2e24; font-weight: 600; }
 /* under the comic: where the story comes from */
 .cm-root .cm-source {
