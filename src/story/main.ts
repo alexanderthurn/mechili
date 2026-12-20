@@ -10,6 +10,7 @@ import { detectDeviceLanguage } from '../i18n/detect';
 import { isLanguageId, LANGUAGE_IDS, LANGUAGE_NATIVE_NAMES, type LanguageId } from '../i18n/languages';
 import { languageFlag } from '../i18n/flags';
 import { mountStoryComic } from '../ui/storyComic';
+import { loadComicWords } from '../lore/komturStory';
 import musicOgg from '../../assets/audio/music_story_1.ogg?url';
 import musicM4a from '../../assets/lore/komtur/music.m4a?url';
 import steamLogoUrl from '../../assets/marketing/steam-logo-small.png?url';
@@ -68,6 +69,14 @@ const lang = pageLanguage();
 document.documentElement.lang = lang;
 document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 wireLanguage(lang);
+// the heading and the tab in the page's language ("Der Komtur"); the HTML's English stays for link previews
+void loadComicWords(lang).then((words) => {
+    const title = words.title;
+    if (!title) return;
+    const h1 = document.querySelector<HTMLElement>('.st-title');
+    if (h1) h1.textContent = title;
+    document.title = `Melodan – ${title}`;
+});
 wireMusic();
 // after the last panel: on to the game, on Steam
 void mountStoryComic(document.getElementById('st-comic')!, lang, [{ key: 'wishlist', href: 'https://steam.melodan.com', icon: steamLogoUrl }]);
