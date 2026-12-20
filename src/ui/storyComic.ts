@@ -33,7 +33,8 @@ export interface ComicExit {
  */
 export async function mountStoryComic(into: HTMLElement, lang: string, exits: readonly ComicExit[] = []): Promise<() => void> {
     const words = await loadComicWords(lang);
-    const say = (key: string): string => esc(words[key] ?? '').replace(/\n/g, '<br>');
+    // **name** in story.json bolds a name (the Komtur, the Melodan)
+    const say = (key: string): string => esc(words[key] ?? '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 
     const panelHtml = (p: ComicPage, n: number): string => {
         const url = pictureUrl(p);
