@@ -57,7 +57,7 @@ export const KOMTUR_COMIC: readonly ComicPage[] = [
         captions: [{ key: 'p3', at: 'top-left', w: 40 }],
         bubbles: [{ key: 'p3say', x: 60, y: 4, w: 37, to: [53, 22] }],
     },
-    { image: '04-hundred-oaks', captions: [{ key: 'p4', at: 'bottom' }] },
+    { image: '04-hundred-oaks', captions: [{ key: 'p4', at: 'bottom-left', w: 48 }] },
     {
         image: '05-green-hunter',
         captions: [{ key: 'p5', at: 'top-right', w: 50 }],
@@ -73,7 +73,7 @@ export const KOMTUR_COMIC: readonly ComicPage[] = [
     { image: '07-the-spot', captions: [{ key: 'p7b', at: 'bottom-right', w: 46 }] },
     { image: '08-black-spider', captions: [{ key: 'p8', at: 'top-right', w: 46 }] },
     { image: '09-castle-falls', captions: [{ key: 'p9', at: 'bottom' }] },
-    { image: '10-window-post', captions: [{ key: 'p10', at: 'bottom' }] },
+    { image: '10-window-post', captions: [{ key: 'p10', at: 'bottom-right', w: 66 }] },
     {
         image: '11-released',
         captions: [
