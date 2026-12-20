@@ -26,6 +26,7 @@
     "projectileBallistic": true,
     "projectileMaxLoft": 1,
     "projectileGravityMult": 0.35,
+    "flingKills": { "distance": 4, "height": 1.2 }, // a bolt knocks the small ones it kills back (render-only)
     "splashRadius": 1.5,
     "deathWear": "ash",
     "hp": 300,

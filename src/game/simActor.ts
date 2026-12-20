@@ -810,6 +810,13 @@ export type SimEvent =
           squash?: { dx: number; dz: number };
           /** burned to death (flame, burn, ground fire): soot and embers instead of gore, a small scorch */
           charred?: boolean;
+          /** killed frozen solid: it bursts into ice shards instead of gore (`size`: its radius) */
+          frozen?: true;
+          size?: number;
+          /** with {@link charred}: eaten by an acid pool — green fumes, a green husk */
+          acid?: true;
+          /** a heavy body (its radius) falls on the ground: a dust ring as it lands, a little shake */
+          thud?: number;
       }
     /**
      * A Stronghold has come down in `lifeline` and its collapse is rolling

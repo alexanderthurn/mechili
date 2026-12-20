@@ -697,12 +697,43 @@ function makeOrbMaterial(): ShaderMaterial {
  * Visual-only particles — never part of the deterministic sim.
  * Additive sparks for muzzle/explosions; normal-blended blood so hits stay dark.
  */
+/** plate-armoured units: a hit on them strikes a few sparks off the metal, besides the blood */
+const ARMORED: ReadonlySet<string> = new Set(['knight', 'teutonic', 'paladin', 'hordeKnight', 'hordeKomtur', 'dwarf', 'hammerer']);
+
+/** how far the ground is snowed over (0..1): dust off it turns to snow (Game, from the scenery) */
+let groundSnow = 0;
+export function setParticleSnowCover(cover: number): void {
+    groundSnow = Math.min(1, Math.max(0, cover));
+}
+const _snowA = new Color();
+const _snowB = new Color(0xeef2f6);
+/** an earth / dust colour, whitened by the snow lying on the ground */
+function snowed(hex: number): number {
+    if (groundSnow <= 0.05) return hex;
+    return _snowA.setHex(hex).lerp(_snowB, groundSnow * 0.8).getHex();
+}
+
+/** after a heavy body's death, until it lies on the ground (s) — about its tip-over */
+const THUD_DELAY = 0.5;
+/** feathers / fur off a flyer's death: its two colours, by unit type */
+const FLAKE_COLORS: Readonly<Record<string, readonly [number, number]>> = {
+    crowRider: [0x17151a, 0x3a3440],
+    bat: [0x2e2420, 0x4a3a32],
+};
+/** the walking dead: grave dust puffs off them as they drop */
+const GRAVE_DUST: ReadonlySet<string> = new Set(['hordeZombie', 'hordeFarmer']);
+
 export class Particles {
     private readonly sparks: ParticlePool;
     private readonly blood: ParticlePool;
     /** a heal pulse's motes: three times a spark's size, floating up slowly instead of falling */
     private readonly healMotes: SoftParticlePool;
     private readonly darkBlood = new Color();
+    /** feathers and fur tufts: slow, drifting down (a crow's or a bat's death) */
+    private readonly flakes: SoftParticlePool;
+    /** heavy bodies still falling: their dust ring goes up when they land */
+    private readonly thuds: { at: number; x: number; z: number; r: number }[] = [];
+    private clock = 0;
 
     constructor(scene: Scene) {
         this.sparks = new ParticlePool(scene, AdditiveBlending, 1.4);
@@ -715,6 +746,15 @@ export class Particles {
             fadeIn: 0.15,
             fadeStart: 0.6,
             maxParticles: 1024,
+        });
+        this.flakes = new SoftParticlePool(scene, {
+            blending: NormalBlending,
+            size: 2.4,
+            gravity: -2.4, // falls, but the drag holds it to a slow drift
+            drag: 2.6,
+            sizeGrowth: 0,
+            fadeStart: 0.25,
+            maxParticles: 384,
         });
     }
 
@@ -842,10 +882,48 @@ export class Particles {
     }
 
     update(dt: number): void {
+        this.clock += dt;
+        for (let i = this.thuds.length - 1; i >= 0; i--) {
+            const t = this.thuds[i]!;
+            if (t.at > this.clock) continue;
+            this.thuds.splice(i, 1);
+            this.thudDust(t.x, t.z, t.r);
+        }
         this.sparks.update(dt);
         this.blood.update(dt);
         this.healMotes.update(dt);
+        this.flakes.update(dt);
     }
+
+    /** one glowing ember drifting up off the ground (a fire dying down): small, slow, rising */
+    ember(x: number, y: number, z: number, color: number): void {
+        this.healMotes.burst(x, y, z, { count: 1, color, colorEnd: 0x6a1a00, speed: 0.5, life: 1.4 + Math.random() * 0.8, up: 0.9, sizeMul: 0.3 });
+    }
+
+    /** a heavy body landing: dust kicked out in a ring round it, a short low shake */
+    private thudDust(x: number, z: number, r: number): void {
+        const ground = worldHeightAt(x, z);
+        // fell into water: the splash is the water's (no dust off a lake)
+        if (waterGroundAt(x, z) < ground - 0.2) return;
+        const n = Math.round(10 + r * 3);
+        for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+            const cx = Math.cos(a);
+            const cz = Math.sin(a);
+            const at = r * (0.6 + Math.random() * 0.4);
+            this.burst(x + cx * at, ground + 0.2, z + cz * at, {
+                count: 2,
+                color: snowed(i % 3 === 0 ? 0xb8a888 : 0x7a6e5c),
+                speed: 3 + r * 0.6,
+                life: 0.8 + Math.random() * 0.4,
+                up: 1.2,
+                dir: { x: cx, y: 0.12, z: cz },
+                blood: true,
+            });
+        }
+        screenShake({ intensity: Math.min(0.35, 0.08 * r), duration: 0.22, frequency: 28 });
+    }
+
 
     spawnFromEvents(events: readonly SimEvent[]): void {
         for (const e of events) {
@@ -890,7 +968,7 @@ export class Particles {
                         const sod = !!e.sod;
                         this.burst(e.x, e.y, e.z, {
                             count: sod ? 16 : 9,
-                            color: sod ? 0x8a6a42 : 0x9a938a,
+                            color: sod ? snowed(0x8a6a42) : 0x9a938a,
                             speed: sod ? 14 : 11,
                             life: sod ? 0.45 : 0.35,
                             up: sod ? 3.5 : 2,
@@ -900,7 +978,7 @@ export class Particles {
                             // pale grit + a few heavier clods kicked along the shot
                             this.burst(e.x, e.y + 0.05, e.z, {
                                 count: 10,
-                                color: 0xc4b89a,
+                                color: snowed(0xc4b89a),
                                 speed: 8,
                                 life: 0.55,
                                 up: 4,
@@ -909,7 +987,7 @@ export class Particles {
                             });
                             this.burst(e.x, e.y, e.z, {
                                 count: 5,
-                                color: 0x5c4a30,
+                                color: snowed(0x5c4a30),
                                 speed: 6,
                                 life: 0.7,
                                 up: 2.5,
@@ -918,6 +996,10 @@ export class Particles {
                             });
                         }
                         break;
+                    }
+                    if (e.unitTypeId && ARMORED.has(e.unitTypeId)) {
+                        // steel struck: a few quick sparks glance off the plate
+                        this.burst(e.x, e.y, e.z, { count: 4, color: 0xffe2a0, speed: 9, life: 0.18, up: 2, dir, spread: 1.6 });
                     }
                     this.burst(e.x, e.y, e.z, {
                         count: Math.max(2, Math.round(12 * (e.bloodScale ?? 1))),
@@ -958,14 +1040,14 @@ export class Particles {
                     const heavy = e.heavy ? 1.6 : 1;
                     this.burst(e.x, e.y, e.z, {
                         count: Math.round(32 * s * heavy),
-                        color: 0x6e6558,
+                        color: snowed(0x6e6558),
                         speed: 15 * s * heavy,
                         life: 0.5 + (e.heavy ? 0.25 : 0),
                         up: 5 * heavy,
                     });
                     this.burst(e.x, e.y + 0.6, e.z, {
                         count: Math.round(18 * s * heavy),
-                        color: 0x4a4338,
+                        color: snowed(0x4a4338),
                         speed: 9 * s * heavy,
                         life: 0.7 + (e.heavy ? 0.3 : 0),
                         up: 7 * heavy,
@@ -1037,6 +1119,18 @@ export class Particles {
                     }
                     break;
                 case 'death':
+                    if (e.thud) this.thuds.push({ at: this.clock + THUD_DELAY, x: e.x, z: e.z, r: e.thud });
+                    {
+                        // a flyer's feathers (a bat's fur) burst off and drift down
+                        const flake = e.unitTypeId ? FLAKE_COLORS[e.unitTypeId] : undefined;
+                        if (flake) {
+                            this.flakes.burst(e.x, e.y, e.z, { count: 14, color: flake[0], speed: 4, life: 2.4, up: 1.5 });
+                            this.flakes.burst(e.x, e.y, e.z, { count: 8, color: flake[1], speed: 3, life: 2.8, up: 2 });
+                        }
+                        if (e.unitTypeId && GRAVE_DUST.has(e.unitTypeId)) {
+                            this.flakes.burst(e.x, e.y - 0.3, e.z, { count: 10, color: 0x8f8878, speed: 2.2, life: 1.3, up: 1.2, sizeMul: 1.3 });
+                        }
+                    }
                     if (e.wear === 'ash') {
                         if (e.structure) {
                             // A razed building does not crumble in place: the
@@ -1075,6 +1169,10 @@ export class Particles {
                         } else if (e.charred) {
                             // burned to death: nothing thrown — the husk is enough (the blood pool
                             // made its soot and embers look like dripping blood)
+                            if (e.acid) {
+                                // eaten by acid: a breath of glowing green fumes rising off it
+                                this.healMotes.burst(e.x, e.y - 0.4, e.z, { count: 10, color: 0x7fc43a, colorEnd: 0x3d6a1c, speed: 1.6, life: 1.6, up: 1.8 });
+                            }
                         } else {
                             // dark ash / debris — not blood
                             this.burst(e.x, e.y, e.z, {
@@ -1095,6 +1193,13 @@ export class Particles {
                             });
                         }
                     } else if (e.wear === 'none') {
+                        if (e.frozen) {
+                            // killed frozen solid: a burst of frost and glittering ice dust, no gore
+                            // (the tumbling shards themselves: IceTrailFx, see Game)
+                            const r = e.size ?? 1;
+                            this.burst(e.x, e.y, e.z, { count: Math.round(14 + r * 10), color: 0xdff2ff, speed: 5 + r * 2, life: 0.6, up: 3, spread: 1 });
+                            this.burst(e.x, e.y - 0.3, e.z, { count: Math.round(8 + r * 4), color: 0xffffff, speed: 1.5 + r * 0.5, life: 1.0, up: 0.8, spread: 1 });
+                        }
                         break;
                     } else {
                         // gore jets along the killing-blow direction (from knockback)
@@ -1263,7 +1368,12 @@ export class SoftParticlePool {
     private readonly maxLife: Float32Array;
     private readonly geometry = new BufferGeometry();
     private cursor = 0;
+    /** particles alive now — 0: update() does nothing and the pool isn't drawn */
+    private alive = 0;
+    /** every live particle sits below this index: the update walks, uploads and draws only that far */
+    private hi = 0;
     private readonly tmpColor = new Color();
+    private readonly tmpEndColor = new Color();
     /** pool-wide size scalar (blood is smaller/wetter, sparks larger/glowy) */
     private readonly size: number;
     private readonly gravity: number;
@@ -1374,19 +1484,43 @@ export class SoftParticlePool {
             material.uniforms.uScale!.value = bufSize.y * 0.5 * zoom;
         };
         this.points = points;
+        points.visible = false;
+        this.geometry.setDrawRange(0, 0);
         scene.add(points);
         for (let i = 0; i < this.maxParticles; i++) this.positions[i * 3 + 1] = -9999;
     }
 
+    /** uploads the first `this.hi` particles of every attribute (the rest is dead) */
+    private upload(all: boolean): void {
+        const n = this.hi;
+        for (const [name, size] of [['position', 3], ['aColor', 3], ['aSize', 1], ['aOpacity', 1]] as const) {
+            if (!all && (name === 'aColor' || name === 'aSize')) continue;
+            const attr = this.geometry.attributes[name] as BufferAttribute;
+            attr.clearUpdateRanges();
+            attr.addUpdateRange(0, n * size);
+            attr.needsUpdate = true;
+        }
+        this.geometry.setDrawRange(0, n);
+    }
+
+    /** the pool emptied: start again from slot 0 and stop drawing */
+    private settle(): void {
+        this.alive = 0;
+        this.hi = 0;
+        this.cursor = 0;
+        this.points.visible = false;
+        this.geometry.setDrawRange(0, 0);
+    }
+
     /** Hide every live particle (battle end / pool recycle). */
     clear(): void {
-        for (let i = 0; i < this.maxParticles; i++) {
+        for (let i = 0; i < this.hi; i++) {
             this.life[i] = 0;
             this.aOpacity[i] = 0;
             this.positions[i * 3 + 1] = -9999;
         }
-        this.geometry.attributes.position!.needsUpdate = true;
-        this.geometry.attributes.aOpacity!.needsUpdate = true;
+        this.upload(false);
+        this.settle();
     }
 
     dispose(): void {
@@ -1416,13 +1550,15 @@ export class SoftParticlePool {
         },
     ): void {
         this.tmpColor.setHex(opts.color);
-        const endHex = opts.colorEnd ?? opts.color;
-        const endColor = this.tmpColor.clone().setHex(endHex);
+        const endColor = this.tmpEndColor.setHex(opts.colorEnd ?? opts.color);
         const dir = opts.dir;
         const spread = opts.spread ?? 1;
+        if (opts.count > 0) this.points.visible = true;
         for (let n = 0; n < opts.count; n++) {
             const i = this.cursor;
             this.cursor = (this.cursor + 1) % this.maxParticles;
+            if (this.life[i]! <= 0) this.alive++;
+            if (i >= this.hi) this.hi = i + 1;
             const angle = Math.random() * Math.PI * 2;
             const pitch = Math.random() * Math.PI - Math.PI / 2;
             const speed = opts.speed * (0.4 + Math.random() * 0.6);
@@ -1469,12 +1605,14 @@ export class SoftParticlePool {
     update(dt: number): void {
         const vDrag = Math.max(0, 1 - dt * this.drag);
         const hDrag = Math.max(0, 1 - dt * (this.drag + this.lateralDrag));
-        for (let i = 0; i < this.maxParticles; i++) {
+        if (this.alive === 0) return;
+        for (let i = 0; i < this.hi; i++) {
             if (this.life[i]! <= 0) continue;
             this.life[i]! -= dt;
             if (this.life[i]! <= 0) {
                 this.positions[i * 3 + 1] = -9999;
                 this.aOpacity[i] = 0;
+                this.alive--;
                 continue;
             }
             this.velocities[i * 3]! *= hDrag;
@@ -1548,10 +1686,8 @@ export class SoftParticlePool {
                 this.startColors[i * 3 + 2]! +
                 (this.endColors[i * 3 + 2]! - this.startColors[i * 3 + 2]!) * age;
         }
-        this.geometry.attributes.position!.needsUpdate = true;
-        this.geometry.attributes.aColor!.needsUpdate = true;
-        this.geometry.attributes.aSize!.needsUpdate = true;
-        this.geometry.attributes.aOpacity!.needsUpdate = true;
+        this.upload(true);
+        if (this.alive === 0) this.settle();
     }
 }
 
@@ -2283,12 +2419,20 @@ export class StoneChipRenderer {
                 ri++;
             }
         }
+        // only the chips lying about go up, not the whole pool (and nothing while there are none)
+        const wasRound = this.roundMesh.count;
+        const wasBrick = this.brickMesh.count;
         this.roundMesh.count = ri;
         this.brickMesh.count = bi;
-        this.roundMesh.instanceMatrix.needsUpdate = true;
-        this.brickMesh.instanceMatrix.needsUpdate = true;
-        if (this.roundMesh.instanceColor) this.roundMesh.instanceColor.needsUpdate = true;
-        if (this.brickMesh.instanceColor) this.brickMesh.instanceColor.needsUpdate = true;
+        for (const [mesh, n, was] of [[this.roundMesh, ri, wasRound], [this.brickMesh, bi, wasBrick]] as const) {
+            if (n === 0 && was === 0) continue;
+            for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
+                if (!attr) continue;
+                attr.clearUpdateRanges();
+                attr.addUpdateRange(0, n * attr.itemSize);
+                attr.needsUpdate = true;
+            }
+        }
     }
 
     clear(): void {
@@ -2349,6 +2493,9 @@ export class StuckBoltRenderer {
     private syncStamp = 0;
     /** shafts were placed since the last sync — the instance buffer needs its upload */
     private spawned = false;
+    /** the slots written since the last upload: only they go to the GPU (the buffer holds 16k shafts) */
+    private dirtyLo = Infinity;
+    private dirtyHi = -1;
     /** the units looked at in this sync (scratch) */
     private readonly syncRoots: Object3D[] = [];
 
@@ -2471,6 +2618,7 @@ export class StuckBoltRenderer {
             slot.goneAt = afloat ? performance.now() + AFLOAT_MS : undefined;
             // instance i is slot i: placed now, touched again only when its unit moves
             this.mesh.setMatrixAt(this.write, this.matrix);
+            this.markDirty(this.write);
             this.write = (this.write + 1) % cap;
             if (this.filled < cap) this.filled++;
             this.spawned = true;
@@ -2504,6 +2652,7 @@ export class StuckBoltRenderer {
                 // drifted off / sank: drawn at no size from now on
                 slot.goneAt = undefined;
                 this.mesh.setMatrixAt(i, this.matrix.makeScale(0, 0, 0));
+                this.markDirty(i);
                 dirty = true;
                 continue;
             }
@@ -2536,6 +2685,7 @@ export class StuckBoltRenderer {
             (slot.last ??= new Matrix4()).copy(world);
             this.matrix.multiplyMatrices(world, slot.local);
             this.mesh.setMatrixAt(i, this.matrix);
+            this.markDirty(i);
             ud.stuckMoved = true;
             dirty = true;
         }
@@ -2543,7 +2693,20 @@ export class StuckBoltRenderer {
             root.userData.stuckStill = root.userData.stuckMoved ? 0 : (root.userData.stuckStill ?? 0) + 1;
         }
         this.mesh.count = n;
-        if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
+        if (dirty) {
+            const attr = this.mesh.instanceMatrix;
+            attr.clearUpdateRanges();
+            // only the span of slots written (none written: the count changed, all of it)
+            if (this.dirtyHi >= 0) attr.addUpdateRange(this.dirtyLo * 16, (this.dirtyHi - this.dirtyLo + 1) * 16);
+            attr.needsUpdate = true;
+        }
+        this.dirtyLo = Infinity;
+        this.dirtyHi = -1;
+    }
+
+    private markDirty(i: number): void {
+        if (i < this.dirtyLo) this.dirtyLo = i;
+        if (i > this.dirtyHi) this.dirtyHi = i;
     }
 
     clear(): void {
@@ -2970,21 +3133,27 @@ export class ProjectileRenderer {
                 });
             }
         }
+        // (each pool holds MAX_PROJECTILES: the shots in flight go up, not the whole pool —
+        // an empty pool stays as it was)
+        const upload = (attr: InstancedBufferAttribute, n: number): void => {
+            attr.clearUpdateRanges();
+            attr.addUpdateRange(0, n * attr.itemSize);
+            attr.needsUpdate = true;
+        };
         for (const style of Object.keys(this.pools) as ProjectileStyle[]) {
             const mesh = this.pools[style];
             mesh.count = counts[style];
-            mesh.instanceMatrix.needsUpdate = true;
+            if (mesh.count > 0) upload(mesh.instanceMatrix, mesh.count);
         }
         for (const k of ['arrow', 'largeArrow'] as const) {
             const mesh = this.elemArrows[k];
-            const was = mesh.count;
             mesh.count = elemCounts[k];
-            if (mesh.count > 0 || was > 0) {
-                mesh.instanceMatrix.needsUpdate = true;
-                mesh.instanceColor!.needsUpdate = true;
+            if (mesh.count > 0) {
+                upload(mesh.instanceMatrix, mesh.count);
+                upload(mesh.instanceColor!, mesh.count);
             }
         }
-        this.stoneTint.needsUpdate = true;
+        if (counts.stone > 0) upload(this.stoneTint, counts.stone);
         for (let i = this.pendingBlasts.length - 1; i >= 0; i--) {
             const b = this.pendingBlasts[i]!;
             if (b.at > this.clock) continue;

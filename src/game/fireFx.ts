@@ -55,6 +55,8 @@ const ORANGE_EMBER = 0xff6a18;
 const ORANGE_CORE = 0xffd040;
 const ORANGE_HOT = 0xff2200;
 const ORANGE_SPARK = 0xff5510;
+/** embers off a dying fire, most per puff (all of the board's fires together) */
+const EMBER_BUDGET = 6;
 const LIGHT_ORANGE = new Color(0xff7a28);
 
 /**
@@ -100,6 +102,8 @@ export class FireFx {
     private quality: FireVfxQuality = prefs().fireVfx;
     private bloomGain = 1;
     private emitAcc = 0;
+    /** a fire dying down: the clock of its last embers' puff */
+    private emberAcc = 0;
     private burnAcc = 0;
     private readonly flames: FlameRenderer;
     /** high / ultra: flames licking up out of the burning ground */
@@ -707,6 +711,31 @@ export class FireFx {
         this.flames.setSparks(d, this.flameSparkN);
     }
 
+    /**
+     * Where a fire is dying down (its last seconds), a few embers drift up off the glowing
+     * ground — slow, small, a handful for the whole board at a time.
+     */
+    private dyingEmbers(dt: number, field: HazardField, now: number): void {
+        if (this.quality === 'low') return;
+        this.emberAcc += dt;
+        if (this.emberAcc < 0.3) return;
+        this.emberAcc = 0;
+        let n = 0;
+        field.forEachFireCell(now, (x, z, _dps, until) => {
+            if (n >= EMBER_BUDGET) return;
+            const heat = fireHeatLeft(until, now);
+            // only cells nearly out, and only some of them each time
+            if (heat <= 0 || heat > 0.45 || Math.random() > 0.35) return;
+            this.particles.ember(
+                x + (Math.random() - 0.5) * 1.6,
+                groundSupportAt(x, z) + 0.1,
+                z + (Math.random() - 0.5) * 1.6,
+                Math.random() < 0.5 ? 0xff7a2a : 0xffb050,
+            );
+            n++;
+        });
+    }
+
     /** continuous fire visuals on active cells (throttled; visual-only) */
     update(dt: number, field: HazardField | null, now: number): void {
         this.flashClock += dt;
@@ -720,6 +749,7 @@ export class FireFx {
             return;
         }
         this.updateFireLight(dt, field, now);
+        this.dyingEmbers(dt, field, now);
 
         const maxTier = (this.quality === 'high' || this.quality === 'ultra');
         const rich = usesTongues(this.quality);

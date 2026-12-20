@@ -105,7 +105,11 @@ export class BlobShadows {
             this.mesh.setMatrixAt(i++, _dummy.matrix);
         }
         this.mesh.count = i;
-        this.mesh.instanceMatrix.needsUpdate = true;
+        // the discs drawn, not the whole capacity
+        const attr = this.mesh.instanceMatrix;
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, i * 16);
+        attr.needsUpdate = true;
     }
 
     dispose(): void {
@@ -255,7 +259,11 @@ export class BillboardTreeShadows {
             this.mesh.setMatrixAt(i++, _dummy.matrix);
         }
         this.mesh.count = i;
-        this.mesh.instanceMatrix.needsUpdate = true;
+        // the discs drawn, not the whole capacity
+        const attr = this.mesh.instanceMatrix;
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, i * 16);
+        attr.needsUpdate = true;
     }
 
     dispose(): void {

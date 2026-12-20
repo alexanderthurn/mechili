@@ -16,6 +16,7 @@ import {
     Object3D,
     type Scene,
 } from 'three';
+import { uploadFirst } from './instanceUpload';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Actor } from './simActor';
 import { getUnitVisualHeight } from './unitModels';
@@ -231,8 +232,7 @@ export class IceBlocks {
             if (at) this.onShatter?.(at.x, at.y, at.z, at.r, at.h);
         }
         this.mesh.count = n;
-        this.mesh.instanceMatrix.needsUpdate = true;
-        this.fade.needsUpdate = true;
+        uploadFirst(n, this.mesh.instanceMatrix, this.fade);
     }
 
     private grow(atLeast: number): void {

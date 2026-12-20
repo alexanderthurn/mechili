@@ -21,6 +21,7 @@ import {
     type Scene,
     type Texture,
 } from 'three';
+import { uploadFirst } from './instanceUpload';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { colorForUnit } from './colors';
 import type { BloomQuality } from './prefs';
@@ -393,10 +394,7 @@ function placePrismPipe(
 function finishLayer(layer: RayLayer, n: number): void {
     layer.core.count = n;
     layer.glow.count = n;
-    layer.core.instanceMatrix.needsUpdate = true;
-    layer.glow.instanceMatrix.needsUpdate = true;
-    if (layer.core.instanceColor) layer.core.instanceColor.needsUpdate = true;
-    if (layer.glow.instanceColor) layer.glow.instanceColor.needsUpdate = true;
+    uploadFirst(n, layer.core.instanceMatrix, layer.glow.instanceMatrix, layer.core.instanceColor, layer.glow.instanceColor);
 }
 
 /** a lightning bolt (UnitType.lightning) shows this long (s), and this wide */

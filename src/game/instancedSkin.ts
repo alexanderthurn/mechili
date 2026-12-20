@@ -1179,10 +1179,16 @@ export function writeInstancedSkin(mesh: InstancedMesh, index: number, proxy: Ob
     return true;
 }
 
-export function flagInstancedSkinUpload(mesh: InstancedMesh): void {
-    for (const name of [A_ATTR, B_ATTR, FADE_ATTR, TURRET_ATTR, ALT_ATTR, EMBER_ATTR]) {
-        const attr = mesh.geometry.getAttribute(name);
-        if (attr) attr.needsUpdate = true;
+const SKIN_ATTRS = [A_ATTR, B_ATTR, FADE_ATTR, TURRET_ATTR, ALT_ATTR, EMBER_ATTR];
+
+/** uploads the clip state of the first `count` instances (none given: all of the capacity) */
+export function flagInstancedSkinUpload(mesh: InstancedMesh, count?: number): void {
+    for (const name of SKIN_ATTRS) {
+        const attr = mesh.geometry.getAttribute(name) as InstancedBufferAttribute | undefined;
+        if (!attr) continue;
+        attr.clearUpdateRanges();
+        if (count !== undefined) attr.addUpdateRange(0, count * attr.itemSize);
+        attr.needsUpdate = true;
     }
 }
 

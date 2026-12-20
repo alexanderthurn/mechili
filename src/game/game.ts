@@ -176,7 +176,7 @@ import {
     hordeFullTest,
 } from './prefs';
 import { PostFx } from './postFx';
-import { Particles, ProjectileRenderer, StuckBoltRenderer, StoneChipRenderer } from './effects';
+import { Particles, ProjectileRenderer, StuckBoltRenderer, StoneChipRenderer, setParticleSnowCover } from './effects';
 import {
     buildHpDrawSources,
     hpDrawShakeIntensity,
@@ -3900,7 +3900,15 @@ export class Game {
         if (!shadowUsesBlobs()) {
             return;
         }
-        const sources: BlobShadowSource[] = [];
+        // the disc list is kept between frames (no object per unit per frame)
+        const sources = this.blobSources;
+        let n = 0;
+        const add = (x: number, z: number, radius: number): void => {
+            const s = (sources[n++] ??= { x: 0, z: 0, radius: 0 });
+            s.x = x;
+            s.z = z;
+            s.radius = radius;
+        };
         if (this.sim && this.phase === 'battle') {
             for (const a of this.sim.actors) {
                 if (!a.alive) continue;
@@ -3909,11 +3917,7 @@ export class Game {
                 // flyers keep a (smaller) disc projected onto the ground below them
                 const flying = a.altitude > 0;
                 const blobMul = t.blobShadowScale ?? 1;
-                sources.push({
-                    x: a.rx,
-                    z: a.rz,
-                    radius: Math.max(0.35, a.radius * (flying ? 0.9 : 1.15) * blobMul),
-                });
+                add(a.rx, a.rz, Math.max(0.35, a.radius * (flying ? 0.9 : 1.15) * blobMul));
             }
         } else {
             for (const unit of this.placement.allUnits()) {
@@ -3924,16 +3928,16 @@ export class Game {
                 // packs are several mechs — one disc per member, not per pack
                 const blobMul = t.blobShadowScale ?? 1;
                 for (const p of this.placement.visibleMemberWorldPositions(unit)) {
-                    sources.push({
-                        x: p.x,
-                        z: p.z,
-                        radius: Math.max(0.35, t.collisionRadius * 1.15 * blobMul),
-                    });
+                    add(p.x, p.z, Math.max(0.35, t.collisionRadius * 1.15 * blobMul));
                 }
             }
         }
+        sources.length = n;
         this.blobShadows.sync(sources);
     }
+
+    /** {@link updateBlobShadows}' disc list, reused frame to frame */
+    private readonly blobSources: BlobShadowSource[] = [];
 
     /** Throttled shadow-map refresh for the Medium tier. */
     private tickShadowMapUpdate(): void {
@@ -13410,6 +13414,24 @@ export class Game {
                             scale: ev.dripScale,
                             lean: ev.dripLean,
                         });
+                    } else if (ev.kind === 'death' && ev.frozen) {
+                        // shattered ice: shards tumbling off the frozen body before it falls
+                        const r = ev.size ?? 1;
+                        const n = Math.round(8 + r * 6);
+                        for (let i = 0; i < n; i++) {
+                            const a = Math.random() * Math.PI * 2;
+                            const out = 2.5 + Math.random() * 3.5;
+                            this.iceTrailFx.emit(
+                                ev.x + Math.cos(a) * r * 0.4,
+                                ev.y - 0.4 + Math.random() * 0.8,
+                                ev.z + Math.sin(a) * r * 0.4,
+                                Math.cos(a) * out,
+                                2.5 + Math.random() * 3.5,
+                                Math.sin(a) * out,
+                                (0.22 + Math.random() * 0.3) * Math.min(1.6, 0.7 + r * 0.3),
+                                0.7 + Math.random() * 0.35,
+                            );
+                        }
                     } else if (ev.kind === 'convert') {
                         // flash + move instanced mesh into the new team's pool
                         this.particles.burst(ev.x, ev.y, ev.z, {
@@ -13632,6 +13654,7 @@ export class Game {
             this.placement.focusPoint,
         );
         this.postFx.setSnowCover(this.scenery.groundSnowCover);
+        setParticleSnowCover(this.scenery.groundSnowCover);
         this.map.setHazardTime(this.time);
         // Battle already advanced mixers before stuckBolts.sync above.
         if (this.phase !== 'battle') {

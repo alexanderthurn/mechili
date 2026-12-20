@@ -28,6 +28,7 @@
     "projectileLaunchHeightFrac": 0.82,
     "projectileCount": 1, // one ball (Grapeshot: 20 stones)
     "aimSpread": 2, // a ball lands near the mark (Grapeshot: × 3.25 = 6.5, the old mortar scatter)
+    "flingKills": { "distance": 6, "height": 3.5 }, // a stone throws the small ones it kills off (render-only)
     "splashRadius": 4, // (Grapeshot: × 1.375 = 5.5)
     "splashScar": false, // no ground crater stamp per stone
     "sandWeight": 1.05,

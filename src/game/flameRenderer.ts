@@ -7,6 +7,7 @@ import {
     ShaderMaterial,
     type Scene,
 } from 'three';
+import { uploadFirst } from './instanceUpload';
 import type { FireVfxQuality } from './prefs';
 
 /** allocate once at the high-tier ceiling so tier switches don't rebuild the mesh */
@@ -401,9 +402,7 @@ export class FlameRenderer {
         }
 
         this.mesh.count = n;
-        this.mesh.instanceMatrix.needsUpdate = true;
-        this.phases.needsUpdate = true;
-        this.speeds.needsUpdate = true;
+        uploadFirst(n, this.mesh.instanceMatrix, this.phases, this.speeds);
 
         this.updateProjectileTips(sizeScale);
         this.updateBreathTongues(sizeScale);
@@ -446,10 +445,7 @@ export class FlameRenderer {
             n++;
         }
         this.tipMesh.count = n;
-        this.tipMesh.instanceMatrix.needsUpdate = true;
-        this.tipPhases.needsUpdate = true;
-        this.tipSpeeds.needsUpdate = true;
-        this.tipAxes.needsUpdate = true;
+        uploadFirst(n, this.tipMesh.instanceMatrix, this.tipPhases, this.tipSpeeds, this.tipAxes);
     }
 
     private updateBreathTongues(sizeScale: number): void {
@@ -480,9 +476,7 @@ export class FlameRenderer {
             }
         }
         this.breathMesh.count = n;
-        this.breathMesh.instanceMatrix.needsUpdate = true;
-        this.breathPhases.needsUpdate = true;
-        this.breathSpeeds.needsUpdate = true;
+        uploadFirst(n, this.breathMesh.instanceMatrix, this.breathPhases, this.breathSpeeds);
     }
 
     clear(): void {

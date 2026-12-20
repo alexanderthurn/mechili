@@ -1254,6 +1254,8 @@ export class BattleSim {
     private burningKill = false;
     /** kill(): it went under in water — no gore, no body left (see drownFrom) */
     private drowningKill = false;
+    /** the kill in hand is an acid pool's (render only: the husk is drawn eaten green, not black) */
+    private acidKill = false;
     /** scratch points for pushApart's hull spines */
     private readonly spineA = { x: 0, z: 0 };
     private readonly spineB = { x: 0, z: 0 };
@@ -2885,7 +2887,9 @@ export class BattleSim {
             if (!underWard && (building ? this.footprintSome(a, (x, z) => this.hazards.hasAcidAt(x, z)) : this.hazards.hasAcidAt(a.x, a.z))) {
                 const pct = building ? STRUCTURE_ACID_DPS_PERCENT : ACID_DPS_PERCENT;
                 const dealt = ((a.maxHp * pct) / 100) * dt * this.damageTakenMult(a);
+                this.acidKill = true;
                 this.applyBurnDamage(a, dealt);
+                this.acidKill = false;
                 a.corrodedUntil = this.elapsed + CORRODE_LINGER_SECONDS;
             }
 
@@ -5171,8 +5175,10 @@ export class BattleSim {
         const t = target.unit.type;
         // burned to death on the ground: no gore — it chars and slumps flat (see the crush branch)
         const charred = this.burningKill && !t.structure && !t.flying && target.altitude <= 0;
+        // killed frozen solid: no gore — it bursts into ice and an icy body falls (render only)
+        const frozenKill = !t.structure && !charred && !this.drowningKill && this.isFrozen(target);
         // gone under in water: no gore — it lies on the bed (the tip-over below, at the ground there)
-        const wear = charred ? 'ash' : this.drowningKill ? 'none' : resolveDeathWear(t);
+        const wear = charred ? 'ash' : this.drowningKill || frozenKill ? 'none' : resolveDeathWear(t);
         // normalize the killing-blow direction so death gore jets along it
         const klen = knockDir ? hypot(knockDir.x, knockDir.z) : 0;
         const structureHeight = t.structure
@@ -5194,6 +5200,10 @@ export class BattleSim {
             blood: wear === 'blood' ? bloodColorOf(t) : undefined,
             ashScorch: charred ? CHARRED_SCORCH : wear === 'ash' ? t.deathAshScorch : undefined,
             ...(charred ? { charred: true } : {}),
+            ...(charred && this.acidKill ? { acid: true as const } : {}),
+            ...(frozenKill ? { frozen: true as const, size: target.radius } : {}),
+            // a heavy body hits the ground as it falls: a dust ring (render only)
+            ...(!t.structure && target.altitude <= 0 && target.radius >= 2.2 && !this.drowningKill ? { thud: target.radius } : {}),
             dx: klen > 1e-6 ? knockDir!.x / klen : undefined,
             dz: klen > 1e-6 ? knockDir!.z / klen : undefined,
             bloodScale:
@@ -5286,7 +5296,9 @@ export class BattleSim {
             target.mesh.userData.dead = true;
             clearBattleTint(target.mesh);
             // black husk: the dead pool draws it charred (UnitInstanceRenderer) until the round resets
-            if (charred) target.mesh.userData.charred = true;
+            // (eaten by acid: a sickly green husk instead)
+            if (charred) target.mesh.userData[this.acidKill ? 'acidCorpse' : 'charred'] = true;
+            if (frozenKill) target.mesh.userData.frozenCorpse = true;
             if (usesWingFlapModel(t.modelId ?? t.id)) setCrowWingRateOnProxy(target.mesh, 0);
             // setDead after crush flag so pancakes stay visible even if wrecks are hidden
             getUnitInstanceRenderer()?.setDead(target.mesh);
@@ -5341,18 +5353,26 @@ export class BattleSim {
                     driftX = d.driftX;
                     driftZ = d.driftZ;
                 }
+                // A thrown ground body with a death clip of its own: the clip lays it down — tipping
+                // it as well turned it a quarter more, and it landed standing on its head or feet.
+                // It only somersaults on the way, and lies as its clip leaves it.
+                const ownFall =
+                    !isAirFlyer &&
+                    (!!fling || !!carrier) &&
+                    ((!!target.mesh.userData.instancedSkin && !!instancedSkinOf(t.modelId ?? t.id)?.clips.death) ||
+                        (!!target.mesh.userData.animated && hasUnitDeathAnim(target.mesh)));
                 const fall = beginDeathFall(
                     target.mesh,
                     groundY,
                     // a thrown body turns a full somersault on the way before it lies down
-                    fling || carrier ? tips.tipZ + (target.index % 2 ? 1 : -1) * Math.PI * 2 : tips.tipZ,
+                    fling || carrier ? (ownFall ? 0 : tips.tipZ) + (target.index % 2 ? 1 : -1) * Math.PI * 2 : tips.tipZ,
                     -1,
                     target.unit.world.x,
                     target.unit.world.z,
                     driftX,
                     driftZ,
                     fallStartY,
-                    tips.tipX,
+                    ownFall ? 0 : tips.tipX,
                     fling?.height ?? 0,
                 );
                 if (impaler) {
@@ -5438,6 +5458,8 @@ export class BattleSim {
             clearBattleTint(target.mesh);
             // drowned: the dead pool draws it cold and bluish (UnitInstanceRenderer) until the round resets
             if (this.drowningKill) target.mesh.userData.drowned = true;
+            // frozen: the dead pool draws it icy (UnitInstanceRenderer) until the round resets
+            if (frozenKill) target.mesh.userData.frozenCorpse = true;
             if (usesWingFlapModel(t.modelId ?? t.id)) setCrowWingRateOnProxy(target.mesh, 0);
             getUnitInstanceRenderer()?.setDead(target.mesh);
         }
@@ -10417,9 +10439,13 @@ export class BattleSim {
                 // the splash takes cover into account, like any blast; the jet itself does not
                 const dealt = amount * this.damageTakenMult(target) * (where === 'splash' ? this.coverMult(target, 'splash') : 1);
                 if (dealt > 0) {
-                    this.burningKill = true;
+                    // a breath of fire chars what it kills; one of acid leaves a green husk; frost
+                    // and hex kill as any blow (a frozen victim then shatters) — render only
+                    this.burningKill = !frost && !hex;
+                    this.acidKill = !!acid;
                     this.applyDamage(caster.unit, target, dealt, { x: dx, z: dz }, 'direct');
                     this.burningKill = false;
+                    this.acidKill = false;
                 }
                 this.applyBurn(target, profile);
                 if (frost) this.applyFrost(target, frost);

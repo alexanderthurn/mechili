@@ -4,6 +4,7 @@ import {
     InstancedBufferAttribute,
     InstancedMesh,
     Matrix4,
+    type BufferAttribute,
     type Group,
     type MeshStandardMaterial,
     type Object3D,
@@ -87,6 +88,10 @@ interface PoolMeta {
 const CHARRED_SHADE = 0.12;
 /** drowned (BattleSim.kill): a cold, bluish body */
 const DROWNED_TINT = new Color(0.55, 0.75, 1.15);
+/** killed frozen solid (BattleSim.kill): rimed over, pale ice-blue */
+const FROZEN_CORPSE_TINT = new Color(0.95, 1.3, 1.85);
+/** eaten by acid (BattleSim.kill): a dark, sickly green husk */
+const ACID_CORPSE_TINT = new Color(0.3, 0.48, 0.16);
 
 /** a unit's own body colour (UnitInstanceRenderer.setBodyTint), folded into its instance colour */
 function mulBodyTint(c: Color, proxy: Group): void {
@@ -137,6 +142,8 @@ export class UnitInstanceRenderer {
     setAlive(proxy: Group): void {
         delete proxy.userData.charred;
         delete proxy.userData.drowned;
+        delete proxy.userData.frozenCorpse;
+        delete proxy.userData.acidCorpse;
         const meta = this.ownerPool.get(proxy);
         if (!meta || meta.life === 'alive') return;
         this.removeFromPool(meta);
@@ -240,11 +247,10 @@ export class UnitInstanceRenderer {
         _color.b *= _levelMul.b;
         mulBodyTint(_color, proxy);
 
-        for (const mesh of pool.parts) {
-            mesh.setColorAt(meta.index, _color);
-            if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        }
-        this.needsColor = true;
+        // (runs for every unit every battle frame: most hold their colour — no upload then)
+        let recolored = false;
+        for (const mesh of pool.parts) if (writeColor(mesh, meta.index, _color)) recolored = true;
+        if (recolored) this.needsColor = true;
 
         // Added light, so it shows on dark skins too (multiplying a dark texture stays dark).
         // Conversion: cyan-white at the beam's rhythm, from a glimmer to a blaze as it nears flipping.
@@ -296,6 +302,8 @@ export class UnitInstanceRenderer {
         // burned to death (BattleSim.kill): a black husk
         if (proxy.userData.charred) _color.multiplyScalar(CHARRED_SHADE);
         else if (proxy.userData.drowned) _color.multiply(DROWNED_TINT);
+        else if (proxy.userData.frozenCorpse) _color.multiply(FROZEN_CORPSE_TINT);
+        else if (proxy.userData.acidCorpse) _color.multiply(ACID_CORPSE_TINT);
         for (const mesh of pool.parts) {
             mesh.setColorAt(index, _color);
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -306,32 +314,22 @@ export class UnitInstanceRenderer {
     /** Push proxy world matrices into every alive/dead InstancedMesh. */
     sync(dtSeconds = 0, wingFlapActive = true): void {
         if (dtSeconds > 0 && wingFlapActive) updateCrowWingFlap(dtSeconds);
-        const showDead = prefs().renderDeadUnits;
-        for (const [key, pool] of this.pools) {
+        // (wrecks hidden by the pref: their proxies are invisible, writeMatrix hides them;
+        // hammer pancakes stay visible via proxy.visible)
+        for (const pool of this.pools.values()) {
             if (pool.skin) this.syncSkin(pool, pool.skin);
-            if (key.endsWith(':dead') && !showDead) {
-                // Pref hides normal wrecks; hammer pancakes stay visible via proxy.visible.
-                for (let i = 0; i < pool.owners.length; i++) {
-                    const proxy = pool.owners[i]!;
-                    const meta = this.ownerPool.get(proxy);
-                    this.writeMatrix(proxy, pool, i, meta?.typeId);
-                }
-                for (const mesh of pool.parts) {
-                    mesh.count = pool.owners.length;
-                    mesh.instanceMatrix.needsUpdate = true;
-                    if (this.needsColor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-                }
-                continue;
-            }
-            for (let i = 0; i < pool.owners.length; i++) {
+            const n = pool.owners.length;
+            // a slot whose matrix is unchanged is not written: a pool standing still (wrecks,
+            // a deployed army) is not uploaded again
+            for (let i = 0; i < n; i++) {
                 const proxy = pool.owners[i]!;
                 const meta = this.ownerPool.get(proxy);
                 this.writeMatrix(proxy, pool, i, meta?.typeId);
             }
             for (const mesh of pool.parts) {
-                mesh.count = pool.owners.length;
-                mesh.instanceMatrix.needsUpdate = true;
+                mesh.count = n;
                 if (this.needsColor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+                limitUploads(mesh, n);
             }
         }
         this.needsColor = false;
@@ -344,7 +342,7 @@ export class UnitInstanceRenderer {
             for (let i = 0; i < pool.owners.length; i++) {
                 if (writeInstancedSkin(mesh, i, pool.owners[i]!, skin)) changed = true;
             }
-            if (changed) flagInstancedSkinUpload(mesh);
+            if (changed) flagInstancedSkinUpload(mesh, pool.owners.length);
         }
     }
 
@@ -444,7 +442,12 @@ export class UnitInstanceRenderer {
             team,
             life,
         });
-        for (const mesh of pool.parts) mesh.count = pool.owners.length;
+        for (const mesh of pool.parts) {
+            mesh.count = pool.owners.length;
+            // a new slot past the last sync's upload range (a kill or a buy between sync and
+            // the draw): this frame's uploads go whole again
+            fullUploads(mesh);
+        }
         this.writeLevelColor(proxy, pool, index);
     }
 
@@ -484,13 +487,27 @@ export class UnitInstanceRenderer {
         }
     }
 
-    private writeMatrix(proxy: Group, pool: Pool, index: number, typeId?: string): void {
-        if (!isRenderable(proxy)) {
-            for (const mesh of pool.parts) mesh.setMatrixAt(index, HIDE);
-            return;
+    /** writes the slot's matrix; false: it held that matrix already (nothing to upload) */
+    private writeMatrix(proxy: Group, pool: Pool, index: number, typeId?: string): boolean {
+        let m = HIDE;
+        if (isRenderable(proxy)) {
+            proxy.updateWorldMatrix(true, false);
+            m = proxy.matrixWorld;
         }
-        proxy.updateWorldMatrix(true, false);
-        for (const mesh of pool.parts) mesh.setMatrixAt(index, proxy.matrixWorld);
+        // every part holds the same matrix: the first one tells whether it changed
+        const have = pool.parts[0]?.instanceMatrix.array;
+        const e = m.elements;
+        let changed = !have;
+        for (let k = 0, o = index * 16; !changed && k < 16; k++) {
+            if (have![o + k] !== Math.fround(e[k]!)) changed = true;
+        }
+        if (changed) {
+            for (const mesh of pool.parts) {
+                mesh.setMatrixAt(index, m);
+                // (whoever writes — sync, setDead, applyDeadPref — the slot goes up)
+                mesh.instanceMatrix.needsUpdate = true;
+            }
+        }
         if (typeId && usesWingFlapModel(typeId)) {
             const rate = typeof proxy.userData.wingFlapRate === 'number' ? proxy.userData.wingFlapRate : 0;
             const rest = typeof proxy.userData.wingRest === 'number' ? proxy.userData.wingRest : 0;
@@ -501,6 +518,7 @@ export class UnitInstanceRenderer {
                 setCrowWingBodyRoll(mesh, index, roll);
             }
         }
+        return changed;
     }
 
     private pool(typeId: string, team: BattleTeam, life: 'alive' | 'dead'): Pool {
@@ -594,6 +612,49 @@ function attachInstanceGlow(mesh: InstancedMesh, material: MeshStandardMaterial,
         return (prevKey ? prevKey.call(this) : '') + '|iglow';
     };
     material.needsUpdate = true;
+}
+
+/** each per-instance buffer's version at its last upload (see limitUploads) */
+const uploadedVersion = new WeakMap<BufferAttribute, number>();
+
+/**
+ * A pool holds POOL_CAPACITY slots; whatever per-instance buffer is due for upload this frame
+ * (matrices, colours, glow, clip state, wing flaps) sends its first `n` slots only — the
+ * ones drawn — instead of all of them.
+ */
+function limitUploads(mesh: InstancedMesh, n: number): void {
+    forInstanceBuffers(mesh, (attr) => {
+        if (uploadedVersion.get(attr) === attr.version) return;
+        uploadedVersion.set(attr, attr.version);
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, n * attr.itemSize);
+    });
+}
+
+/** drops the upload ranges: whatever is flagged goes up whole (see moveTo) */
+function fullUploads(mesh: InstancedMesh): void {
+    forInstanceBuffers(mesh, (attr) => {
+        attr.clearUpdateRanges();
+        uploadedVersion.delete(attr);
+    });
+}
+
+function forInstanceBuffers(mesh: InstancedMesh, fn: (attr: BufferAttribute) => void): void {
+    fn(mesh.instanceMatrix);
+    if (mesh.instanceColor) fn(mesh.instanceColor);
+    for (const attr of Object.values(mesh.geometry.attributes)) {
+        if ((attr as InstancedBufferAttribute).isInstancedBufferAttribute) fn(attr as BufferAttribute);
+    }
+}
+
+/** an instance's colour, set only when it differs (as stored: float32); true = written */
+function writeColor(mesh: InstancedMesh, index: number, c: Color): boolean {
+    const have = mesh.instanceColor?.array;
+    const o = index * 3;
+    if (have && have[o] === Math.fround(c.r) && have[o + 1] === Math.fround(c.g) && have[o + 2] === Math.fround(c.b)) return false;
+    mesh.setColorAt(index, c);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    return true;
 }
 
 function writeGlow(mesh: InstancedMesh, index: number, c: Color): void {
