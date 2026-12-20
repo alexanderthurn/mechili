@@ -123,52 +123,22 @@
     "point-yaw": "nokta + karşı karşıya",
     "own-unit": "kendi Packi"
   },
-  "roundCards": {
-    "title": "Tur kartları",
-    "sub": "İkinci turdan itibaren, maç havuzundan çekilen çeşitli {{items}} kartlarından birini seçin.",
-    "select": "Bir tur kartı seçin"
-  },
   "music": {
-    "title": "Müzik",
-    "sub": "Yıl’ın atmosfer turunu izleyen mevsimlik parçalar — sahne başına bir dağıtım ve bir savaş parçası, ayrıca menü ve yedek savaş parçası.",
-    "select": "Bir parça seç",
-    "play": "Çal",
-    "stop": "Durdur",
-    "menu": "Menü",
-    "fallback": "Savaş (yedek)",
-    "deploy": "Dağıtım",
-    "battle": "Savaş",
-    "story": "Hikâye"
-  },
-  "matchSettings": {
-    "title": "Maç ayarları",
-    "sub": "Maç için varsayılan kurallar, oyunun ayarlar kodundan doğrudan alınmıştır, bu nedenle gerçekte piyasaya sürülenlerden sapması mümkün değildir. Buradaki her şey ayarlanabilir; açık kaynaklıdır."
+    "title": "Müzik"
   },
   "contribute": {
-    "title": "Katkı yapmak",
-    "sub1": "Melodan tek bir kişi tarafından, yani benim tarafımdan geliştirildi. Bu oyuna tutkuyla bağlıyım, ancak AAA kalitesinde bir oyun yapıp her şeyi mükemmel, dengeli ve kusursuz tutamam. Buradaki fikir, herkesin katkıda bulunabileceği açık uçlu bir oyun yaratmak.",
-    "sub2": "Bunu birlikte yapalım. Denge, hatalar, özellikler, sanat fikirleri {{sep}} kısa bir not gönderin, okuyacağım. Daha fazlasını yapmak isterseniz, hoş geldiniz!",
-    "play": "Tarayıcıda test edin",
-    "feedback": "Geri bildirim gönder",
-    "discord": "Discord",
-    "waysTitle": "Yardım etmenin yolları",
-    "way1": "Fikirlerinizi ve hata raporlarınızı paylaşın.",
-    "way2": "{{github}} (GPL-3.0) üzerinde açık çekme istekleri oluşturun.",
-    "way3": "3 boyutlu modeller oluşturun veya geliştirin.",
-    "way4": "Dengelemeye dikkat edin, yeni büyüler, kartlar, fikirler icat edin.",
-    "way5": "Oyuncuları karşılayın, rehberler yazın, isterseniz moderasyona yardımcı olun."
+    "discord": "Discord"
   },
   "about": {
     "title": "Hakkında",
-    "lead": "MELODAN, Alexander Thurn (Feuerware) tarafından geliştirildi. Bonn, Almanya’da yaşıyor.",
-    "inspired": "Bu oyun, türün en iyi oyunu olan {{mechabellum}}'dan esinlenilmiştir. MELODAN bağımsız bir fantastik kurgudur; lütfen orijinal oyunu destekleyin ve Mechabellum'u satın alın. Teşekkürler!",
-    "openSource": "Oyun {{github}} (GPL-3.0) lisanslıdır. Telif hakkı Alexander Thurn / Feuerware'e aittir. Oyunu özel olarak çatallayabilir, yeni birimler icat edebilir ve çekme istekleri açabilirsiniz. Daha büyük bir şey, ticari olmayan veya ticari olmayan bir yan ürün, tam bir yeniden markalama vb. için bana yazabilirsiniz: {{email}}.",
+    "lead": "MELODAN, Bonn, Almanya merkezli Feuerware tarafından geliştiriliyor.",
+    "inspired": "Türün en iyi oyunu olan {{mechabellum}}'dan esinlenilmiştir. MELODAN bağımsız bir fantastik kurgudur; lütfen orijinal oyunu destekleyin ve Mechabellum'u satın alın. Teşekkürler!",
+    "openSource": "Oyun {{github}} (GPL-3.0) lisanslıdır. Telif hakkı Alexander Thurn / Feuerware'e aittir. Oyunu özel olarak çatallayabilir, yeni birimler icat edebilir ve çekme istekleri açabilirsiniz. Daha büyük bir şey, ticari olmayan veya ticari olmayan bir yan ürün, tam bir yeniden markalama vb. için bize yazabilirsiniz: {{email}}.",
     "openSourceLink": "GitHub'da açık kaynak kodlu"
   },
   "footer": {
     "play": "Oynamak",
     "steam": "Steam",
-    "feedback": "Geri bildirim",
     "press": "Basın",
     "imprint": "Künye",
     "privacy": "Veri gizliliği",

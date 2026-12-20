@@ -5,7 +5,7 @@
   "p2": "1225. Rycerze Zakonu Krzyżackiego rządzą doliną. Ich pana nazywają Komturem.",
   "p3": "Najokrutniejszy z nich wszystkich: Hans von Stoffeln.",
   "p3say": "Macie miesiąc, by przynieść mi sto dębów na moje wzgórze.",
-  "p4": "Dęby rosną trzy godziny drogi stąd. Jedno drzewo to cały dzień pracy całej wsi. Każde brakujące drzewo będzie kosztować dziesięć istnień.",
+  "p4": "Dęby rosną trzy godziny drogi stąd. Jedno drzewo to cały dzień pracy całej wsi. Każde brakujące drzewo będzie kosztować dziesięć istnień. Tę udrękę nazywają Melodan.",
   "p5": "Wtedy z lasu wychodzi myśliwy w zieleni.",
   "p5say": "Przyniosę wam dęby. Moja cena: jedno nieochrzczone dziecko.",
   "p6": "Mężczyźni uciekają. Zostaje tylko Christine i przybija targu. On pieczętuje go pocałunkiem w jej policzek.",
@@ -17,9 +17,9 @@
   "p10": "Pewna matka chwyta go gołą ręką, zamyka w otworze w słupie okna i zatyka poświęconym kołkiem. Płaci za to życiem. Dolina jest uratowana.",
   "p11": "Dwieście lat później. Szlachta z doliny ucztuje w starym domu.",
   "p11b": "Pijany parobek wyciąga kołek.",
-  "end": "Pająk jest wolny, a Komtur znów rusza w drogę. Oszczędza tylko tych, którzy dają mu dęby.",
+  "end": "Pająk jest wolny, a Komtur znów rusza w drogę. Oszczędza tylko tych, którzy dają mu dęby. Melodan zaczyna się od nowa.",
   "source": "Według Jeremiasa Gotthelfa, „Czarny pająk” (1842).",
-  "end2": "Ale dębów jest mało, a każdy pan chce żyć.\nZaczyna się wojna o Melodan.",
+  "end2": "Ale dębów jest mało, a każdy pan chce żyć.\nZaczyna się wojna.",
   "toMenu": "Wróć do menu głównego",
   "wishlist": "Dodaj teraz do listy życzeń"
 }

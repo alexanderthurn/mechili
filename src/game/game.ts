@@ -24,8 +24,7 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setAerialHazeBoard, setDeployShade, setHeightFogStrength } from '../engine/heightFog'; // patches three's fog chunks on import
 import { EffectToggles } from './effectToggles';
-import { DISPLAY } from './displayNames';
-import { t, techName, unitName } from '../i18n';
+import { t, techName, term, unitName } from '../i18n';
 import { THEME } from '../theme';
 import { CameraRig, type RigState } from '../engine/cameraRig';
 import { CAMERA_SMOOTHING_TUNING, CameraControls } from '../engine/cameraControls';
@@ -3188,7 +3187,7 @@ export class Game {
             if (!unit || this.phase !== 'build' || unit.team !== 'player' || (!unit.type.wall && !unit.type.mount)) return;
             this.dispatchPlayer({ kind: 'buyWallPost', team: 'player', unitId: unit.id });
         };
-        this.hud.onGroupAction = (id) => this.runGroupAction(id);
+        this.hud.onGroupAction = (id, typeId) => this.runGroupAction(id, typeId);
         this.hud.onMakeGate = () => {
             const unit = this.placement.selectedUnit;
             if (!unit || this.phase !== 'build' || unit.team !== 'player' || !unit.type.wall?.makeGate) return;
@@ -11278,10 +11277,11 @@ export class Game {
      * number (one Undo takes all of them back) — only when all of it can be
      * paid. Walls that became gates stay selected as their gates.
      */
-    private runGroupAction(id: GroupActionId): void {
+    private runGroupAction(id: GroupActionId, typeId?: string): void {
         if (id === 'sellNew') return this.sellNewSelected();
         const units = this.placement.selectionGroup;
-        const step = this.groupStepsFor(units).find((s) => s.id === id);
+        // 'postAlt' comes once per type that stands in for archers: the tile names its type
+        const step = this.groupStepsFor(units).find((s) => s.id === id && (s.typeId ?? undefined) === typeId);
         if (!step) return;
         const d = this.deployState;
         const buysLeft = (d.limit[this.humanSeat] ?? 0) + (d.extra[this.humanSeat] ?? 0) - (d.used[this.humanSeat] ?? 0);
@@ -14322,7 +14322,7 @@ export class Game {
      * what the menu handed in (the solo roster's names, retry, reporting).
      */
     private ownerName(team: BattleTeam, seat?: SeatId): string {
-        if (team === 'horde') return DISPLAY.hordeShort;
+        if (team === 'horde') return term('hordeShort');
         if (seat === undefined || seat < 0) {
             if (team === 'player') return this.playerNames.local;
             seat = primarySeatOf(this.seats, team);

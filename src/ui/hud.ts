@@ -419,7 +419,8 @@ export class Hud {
     onBuyWallPost: (() => void) | null = null;
     onMakeGate: (() => void) | null = null;
     /** a group panel tile (groupActions.ts) */
-    onGroupAction: ((id: GroupTileInfo['id']) => void) | null = null;
+    /** typeId: which 'postAlt' step (one per type that stands in for archers) */
+    onGroupAction: ((id: GroupTileInfo['id'], typeId?: string) => void) | null = null;
     /** the selected enemy wall's Target switch */
     onToggleTargetMark: (() => void) | null = null;
     onBuySellAbility: (() => void) | null = null;
@@ -1244,7 +1245,7 @@ export class Hud {
             else if (button.dataset.moat) this.onDigMoat?.();
             else if (button.dataset.wallpost) this.onBuyWallPost?.();
             else if (button.dataset.makegate) this.onMakeGate?.();
-            else if (button.dataset.group) this.onGroupAction?.(button.dataset.group as GroupTileInfo['id']);
+            else if (button.dataset.group) this.onGroupAction?.(button.dataset.group as GroupTileInfo['id'], button.dataset.grouptype);
             else if (button.dataset.targetmark) this.onToggleTargetMark?.();
             else if (button.dataset.sellability) this.onBuySellAbility?.();
             else if (button.dataset.rallyroute) this.onBuyRallyRouteAbility?.();
@@ -1842,7 +1843,7 @@ export class Hud {
         this.setPanelItemDropReady(false);
         const tiles: ActionTile[] = info.tiles.map((g) => {
             const base = {
-                data: `data-group="${g.id}"`,
+                data: `data-group="${g.id}"${g.typeId ? ` data-grouptype="${g.typeId}"` : ''}`,
                 cost: g.cost,
                 state: g.affordable ? ('buy' as const) : ('locked' as const),
                 ...(g.note ? { note: g.note } : {}),

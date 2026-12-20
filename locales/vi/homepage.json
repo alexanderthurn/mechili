@@ -123,52 +123,22 @@
     "point-yaw": "điểm + hướng",
     "own-unit": "Pack riêng"
   },
-  "roundCards": {
-    "title": "Thẻ vòng",
-    "sub": "Từ vòng hai trở đi, hãy chọn một trong số các lá bài {{items}} được cung cấp từ bộ bài của trận đấu.",
-    "select": "Chọn một thẻ vòng"
-  },
   "music": {
-    "title": "Âm nhạc",
-    "sub": "Nhạc nền theo mùa đi cùng vòng bầu không khí của Một Năm — mỗi cảnh một bản triển khai và một bản trận chiến, thêm bản menu và bản trận chiến dự phòng.",
-    "select": "Chọn một bản nhạc",
-    "play": "Phát",
-    "stop": "Dừng",
-    "menu": "Menu",
-    "fallback": "Trận chiến (dự phòng)",
-    "deploy": "Triển khai",
-    "battle": "Trận chiến",
-    "story": "Câu chuyện"
-  },
-  "matchSettings": {
-    "title": "Cài đặt trận đấu",
-    "sub": "Các quy tắc mặc định cho một trận đấu được lấy trực tiếp từ mã cài đặt của trò chơi, vì vậy chúng không thể khác biệt so với phiên bản chính thức. Mọi thứ ở đây đều có thể tùy chỉnh — đây là mã nguồn mở."
+    "title": "Âm nhạc"
   },
   "contribute": {
-    "title": "Đóng góp",
-    "sub1": "Melodan được phát triển bởi một người duy nhất, chính là tôi. Tôi rất đam mê trò chơi này, nhưng tôi không thể tạo ra một tựa game AAA và đảm bảo mọi thứ đều hoàn hảo, cân bằng, v.v. Ý tưởng là tạo ra một trò chơi mở, nơi bất cứ ai cũng có thể đóng góp.",
-    "sub2": "Chúng ta cùng nhau làm điều này nhé! Cân bằng, lỗi, tính năng, ý tưởng nghệ thuật {{sep}} hãy gửi một ghi chú ngắn và tôi sẽ đọc. Nếu bạn muốn đóng góp thêm, rất hoan nghênh!",
-    "play": "Kiểm tra trong trình duyệt",
-    "feedback": "Gửi phản hồi",
-    "discord": "Discord",
-    "waysTitle": "Các cách để giúp đỡ",
-    "way1": "Chia sẻ ý tưởng và báo cáo lỗi",
-    "way2": "Mở các yêu cầu kéo (pull request) trên {{github}} (GPL-3.0)",
-    "way3": "Tạo hoặc cải thiện mô hình 3D",
-    "way4": "Hãy chú trọng đến việc cân bằng, sáng tạo ra những phép thuật, lá bài và ý tưởng mới.",
-    "way5": "Chào mừng người chơi, hãy viết hướng dẫn, hoặc hỗ trợ điều hành nếu bạn muốn."
+    "discord": "Discord"
   },
   "about": {
     "title": "Về",
-    "lead": "MELODAN do Alexander Thurn (Feuerware) làm. Ông ở Bonn, Đức.",
-    "inspired": "Trò chơi này lấy cảm hứng từ {{mechabellum}}, tựa game hay nhất trong thể loại này. MELODAN là một tác phẩm giả tưởng độc lập; hãy ủng hộ bản gốc và mua Mechabellum nhé! Cảm ơn!",
-    "openSource": "Trò chơi này là {{github}} (GPL-3.0). Bản quyền thuộc về Alexander Thurn / Feuerware. Bạn có thể tự do sao chép (fork) nó, tạo ra các đơn vị mới và mở các yêu cầu kéo (pull request). Đối với những dự án lớn hơn, một phiên bản phái sinh phi thương mại hoặc thương mại, một sự thay đổi thương hiệu hoàn toàn, v.v., vui lòng liên hệ với tôi: {{email}}.",
+    "lead": "MELODAN được làm bởi Feuerware, có trụ sở tại Bonn, Đức.",
+    "inspired": "Nó lấy cảm hứng từ {{mechabellum}}, tựa game hay nhất trong thể loại này. MELODAN là một tác phẩm giả tưởng độc lập; hãy ủng hộ bản gốc và mua Mechabellum nhé! Cảm ơn!",
+    "openSource": "Trò chơi này là {{github}} (GPL-3.0). Bản quyền thuộc về Alexander Thurn / Feuerware. Bạn có thể tự do sao chép (fork) nó, tạo ra các đơn vị mới và mở các yêu cầu kéo (pull request). Đối với những dự án lớn hơn, một phiên bản phái sinh phi thương mại hoặc thương mại, một sự thay đổi thương hiệu hoàn toàn, v.v., vui lòng liên hệ với chúng tôi: {{email}}.",
     "openSourceLink": "mã nguồn mở trên GitHub"
   },
   "footer": {
     "play": "Chơi",
     "steam": "Steam",
-    "feedback": "Nhận xét",
     "press": "Báo chí",
     "imprint": "Thông tin in ấn",
     "privacy": "Bảo mật dữ liệu",

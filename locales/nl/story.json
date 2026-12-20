@@ -5,7 +5,7 @@
   "p2": "1225. De ridders van de Duitse Orde heersen over het dal. Hun meester heet de Komtur.",
   "p3": "De wreedste van allemaal: Hans von Stoffeln.",
   "p3say": "Jullie hebben één maand om mij honderd eiken voor mijn heuvel te brengen.",
-  "p4": "De eiken groeien drie uur verderop. Eén boom kost een heel dorp een hele dag. Elke ontbrekende boom kost tien levens.",
+  "p4": "De eiken groeien drie uur verderop. Eén boom kost een heel dorp een hele dag. Elke ontbrekende boom kost tien levens. Ze noemen deze kwelling de Melodan.",
   "p5": "Dan stapt er een jager in het groen uit het bos.",
   "p5say": "Ik breng jullie eiken. Mijn prijs: één ongedoopt kind.",
   "p6": "De mannen vluchten. Alleen Christine blijft en sluit de deal. Hij bezegelt die met een kus op haar wang.",
@@ -17,9 +17,9 @@
   "p10": "Een moeder grijpt haar met blote hand, sluit haar op in een gat in de raampost en verzegelt het met een gewijde pin. Het kost haar het leven. Het dal is gered.",
   "p11": "Tweehonderd jaar later. De edelen van het dal feesten in het oude huis.",
   "p11b": "Een dronken knecht trekt de pin eruit.",
-  "end": "De spin is vrij, en de Komtur rijdt weer uit. Hij spaart alleen wie hem eiken geeft.",
+  "end": "De spin is vrij, en de Komtur rijdt weer uit. Hij spaart alleen wie hem eiken geeft. De Melodan begint opnieuw.",
   "source": "Naar Jeremias Gotthelf, ‘De zwarte spin’ (1842).",
-  "end2": "Maar er zijn weinig eiken, en elke heer wil leven.\nDe oorlog om Melodan begint.",
+  "end2": "Maar er zijn weinig eiken, en elke heer wil leven.\nDe oorlog begint.",
   "toMenu": "Terug naar het hoofdmenu",
   "wishlist": "Nu op je verlanglijstje zetten"
 }

@@ -123,52 +123,22 @@
     "point-yaw": "punkt + vendt",
     "own-unit": "egen pakke"
   },
-  "roundCards": {
-    "title": "Rundekort",
-    "sub": "Fra runde to og utover, draft ett av flere tilbudte {{items}}-kort trukket fra kamppotten.",
-    "select": "Velg et rundekort"
-  },
   "music": {
-    "title": "Musikk",
-    "sub": "Årstidsmusikk som følger stemningsturen i Året — ett oppstillings- og ett kampspor per scene, pluss menyen og reservekampsporet.",
-    "select": "Velg et spor",
-    "play": "Spill av",
-    "stop": "Stopp",
-    "menu": "Meny",
-    "fallback": "Kamp (reserve)",
-    "deploy": "Oppstilling",
-    "battle": "Kamp",
-    "story": "Historien"
-  },
-  "matchSettings": {
-    "title": "Kampinnstillinger",
-    "sub": "Standardreglene for en kamp, hentet rett fra spillets innstillingskode, slik at dette ikke kan avvike fra det som faktisk leveres. Alt her er justerbart – det er åpen kildekode."
+    "title": "Musikk"
   },
   "contribute": {
-    "title": "Medvirke",
-    "sub1": "Melodan er utviklet av én person, meg. Jeg brenner for dette spillet, men jeg kan ikke lage en AAA-tittel og holde alt perfekt, balansert og så videre. Tanken er å ha et åpent spill der alle kan bidra.",
-    "sub2": "La oss lage dette sammen. Balanse, feil, funksjoner, kunstideer {{sep}} send en kort melding, så leser jeg den. Hvis du vil gjøre mer, er du velkommen!",
-    "play": "Test i nettleser",
-    "feedback": "Send tilbakemelding",
-    "discord": "Discord",
-    "waysTitle": "Måter å hjelpe på",
-    "way1": "Del ideer og feilrapporter",
-    "way2": "Åpne pull-forespørsler på {{github}} (GPL-3.0)",
-    "way3": "Lag eller forbedre 3D-modeller",
-    "way4": "Ta vare på balansen, finn opp nye trollformler, kort, ideer.",
-    "way5": "Ønsk spillere velkommen, skriv guider, hjelp til med moderering hvis du vil ta på deg det."
+    "discord": "Discord"
   },
   "about": {
     "title": "Om",
-    "lead": "MELODAN er laget av Alexander Thurn (Feuerware). Han holder til i Bonn, Tyskland.",
-    "inspired": "Dette spillet er inspirert av {{mechabellum}}, det beste spillet i sjangeren. MELODAN er en uavhengig fantasy-versjon; støtt originalen og kjøp Mechabellum. Takk!",
-    "openSource": "Spillet er {{github}} (GPL-3.0). Opphavsretten tilhører Alexander Thurn / Feuerware. Du kan gjerne forke det privat, finne opp nye enheter og åpne pull requests. For noe større, en ikke-kommersiell spin-off, en fullstendig rebranding osv., kan du gjerne skrive til meg: {{email}}.",
+    "lead": "MELODAN er laget av Feuerware, som holder til i Bonn, Tyskland.",
+    "inspired": "Det er inspirert av {{mechabellum}}, det beste spillet i sjangeren. MELODAN er en uavhengig fantasy-versjon; støtt originalen og kjøp Mechabellum. Takk!",
+    "openSource": "Spillet er {{github}} (GPL-3.0). Opphavsretten tilhører Alexander Thurn / Feuerware. Du kan gjerne forke det privat, finne opp nye enheter og åpne pull requests. For noe større, en ikke-kommersiell spin-off, en fullstendig rebranding osv., kan du gjerne skrive til oss: {{email}}.",
     "openSourceLink": "åpen kildekode på GitHub"
   },
   "footer": {
     "play": "Spille",
     "steam": "Steam",
-    "feedback": "Tilbakemelding",
     "press": "Presse",
     "imprint": "Avtrykk",
     "privacy": "Databeskyttelse",

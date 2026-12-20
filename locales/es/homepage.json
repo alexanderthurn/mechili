@@ -123,52 +123,22 @@
     "point-yaw": "apuntar + mirando",
     "own-unit": "Pack propio"
   },
-  "roundCards": {
-    "title": "Cartas de ronda",
-    "sub": "A partir de la segunda ronda, elige una de las varias cartas {{items}} ofrecidas, extraídas del conjunto de cartas disponibles.",
-    "select": "Elige una carta de ronda"
-  },
   "music": {
-    "title": "Música",
-    "sub": "Ambientes por estación que siguen el recorrido atmosférico de El Año: una pista de despliegue y una de batalla por escena, más la del menú y la de batalla de reserva.",
-    "select": "Elegir una pista",
-    "play": "Reproducir",
-    "stop": "Parar",
-    "menu": "Menú",
-    "fallback": "Batalla (reserva)",
-    "deploy": "Despliegue",
-    "battle": "Batalla",
-    "story": "La historia"
-  },
-  "matchSettings": {
-    "title": "Ajustes de coincidencia",
-    "sub": "Las reglas predeterminadas para una partida, extraídas directamente del código de configuración del juego, por lo que no pueden diferir de la versión final. Todo es configurable; es de código abierto."
+    "title": "Música"
   },
   "contribute": {
-    "title": "Contribuir",
-    "sub1": "Melodan es un juego desarrollado por una sola persona: yo. Me apasiona, pero no puedo crear un título AAA y mantener todo perfecto, equilibrado, etc. La idea es tener un juego abierto donde cualquiera pueda contribuir.",
-    "sub2": "Vamos a hacerlo juntos. Equilibrio, errores, características, ideas artísticas {{sep}} Envía una nota breve y la leeré. Si quieres hacer más, ¡bienvenido!",
-    "play": "Prueba en el navegador",
-    "feedback": "Enviar comentarios",
-    "discord": "Discord",
-    "waysTitle": "Formas de ayudar",
-    "way1": "Comparta ideas e informes de errores.",
-    "way2": "Se aceptan solicitudes de extracción en {{github}} (GPL-3.0)",
-    "way3": "Crear o mejorar modelos 3D",
-    "way4": "Encárgate del equilibrio, inventa nuevos hechizos, cartas, ideas.",
-    "way5": "Bienvenidos jugadores, escriban guías, ayuden con la moderación si quieren encargarse de ello."
+    "discord": "Discord"
   },
   "about": {
     "title": "Acerca de",
-    "lead": "MELODAN está hecho por Alexander Thurn (Feuerware). Reside en Bonn, Alemania.",
-    "inspired": "Este juego está inspirado en {{mechabellum}}, el mejor del género. MELODAN es una versión fantástica independiente; apoya el original y compra Mechabellum. ¡Gracias!",
-    "openSource": "El juego es {{github}} (GPL-3.0). Los derechos de autor pertenecen a Alexander Thurn / Feuerware. Puedes bifurcarlo de forma privada, crear nuevas unidades y enviar solicitudes de extracción. Para proyectos más ambiciosos, como un spin-off comercial o no comercial, un cambio de marca completo, etc., puedes escribirme a: {{email}}.",
+    "lead": "MELODAN está hecho por Feuerware, con sede en Bonn, Alemania.",
+    "inspired": "Está inspirado en {{mechabellum}}, el mejor del género. MELODAN es una versión fantástica independiente; apoya el original y compra Mechabellum. ¡Gracias!",
+    "openSource": "El juego es {{github}} (GPL-3.0). Los derechos de autor pertenecen a Alexander Thurn / Feuerware. Puedes bifurcarlo de forma privada, crear nuevas unidades y enviar solicitudes de extracción. Para proyectos más ambiciosos, como un spin-off comercial o no comercial, un cambio de marca completo, etc., puedes escribirnos a: {{email}}.",
     "openSourceLink": "código abierto en GitHub"
   },
   "footer": {
     "play": "Jugar",
     "steam": "Steam",
-    "feedback": "Comentario",
     "press": "Prensa",
     "imprint": "Imprimir",
     "privacy": "Privacidad de datos",

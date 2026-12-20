@@ -123,52 +123,22 @@
     "point-yaw": "punct + orientare",
     "own-unit": "propriul Pack"
   },
-  "roundCards": {
-    "title": "Cărți de rundă",
-    "sub": "Din runda a doua încolo, alege una dintre cărțile {{items}} oferite, trase din rezerva de potrivire.",
-    "select": "Alege o carte de rundă"
-  },
   "music": {
-    "title": "Muzică",
-    "sub": "Fundaluri sezoniere care urmează turul de atmosferă al Anului — pe scenă o piesă de desfășurare și una de bătălie, plus meniul și piesa de rezervă.",
-    "select": "Alege o piesă",
-    "play": "Redă",
-    "stop": "Oprește",
-    "menu": "Meniu",
-    "fallback": "Bătălie (rezervă)",
-    "deploy": "Desfășurare",
-    "battle": "Bătălie",
-    "story": "Povestea"
-  },
-  "matchSettings": {
-    "title": "Setările meciului",
-    "sub": "Regulile implicite pentru un meci, extrase direct din codul setărilor jocului, astfel încât să nu se abate de la ceea ce este inclus în realitate. Totul aici este reglabil - este open source."
+    "title": "Muzică"
   },
   "contribute": {
-    "title": "Contribui",
-    "sub1": "Melodan este dezvoltat de o singură persoană, eu. Sunt pasionat de acest joc, dar nu pot face un titlu AAA și să păstrez totul perfect, echilibrat și așa mai departe. Ideea este de a avea un joc deschis în care oricine poate contribui.",
-    "sub2": "Hai să facem asta împreună. Echilibru, erori, funcții, idei artistice {{sep}} trimiteți un scurt mesaj și îl voi citi. Dacă doriți să faceți mai mult, bine ați venit!",
-    "play": "Test în browser",
-    "feedback": "Trimite feedback",
-    "discord": "Discord",
-    "waysTitle": "Modalități de a ajuta",
-    "way1": "Distribuiți idei și raportați erori",
-    "way2": "Deschideți cererile de extragere pe {{github}} (GPL-3.0)",
-    "way3": "Creați sau îmbunătățiți modele 3D",
-    "way4": "Ai grijă de echilibru, inventează noi vrăji, cărți, idei.",
-    "way5": "Urez bun venit jucătorilor, scrieți ghiduri, ajutați cu moderarea dacă doriți să preluați această responsabilitate."
+    "discord": "Discord"
   },
   "about": {
     "title": "Despre",
-    "lead": "MELODAN este făcut de Alexander Thurn (Feuerware). Locuiește în Bonn, Germania.",
-    "inspired": "Acest joc este inspirat de {{mechabellum}}, cel mai bun joc din gen. MELODAN este o versiune independentă a jocului fantasy; vă rugăm să susțineți originalul și să cumpărați Mechabellum. Mulțumesc!",
-    "openSource": "Jocul este {{github}} (GPL-3.0). Drepturile de autor rămân la Alexander Thurn / Feuerware. Nu ezitați să îl creați în privat, să inventați noi unități și să deschideți cereri de extragere. Pentru ceva mai mare, un spin-off non-comercial sau comercial, un rebranding complet etc., nu ezitați să-mi scrieți: {{email}}.",
+    "lead": "MELODAN este făcut de Feuerware, cu sediul în Bonn, Germania.",
+    "inspired": "Este inspirat de {{mechabellum}}, cel mai bun joc din gen. MELODAN este o versiune independentă a jocului fantasy; vă rugăm să susțineți originalul și să cumpărați Mechabellum. Mulțumesc!",
+    "openSource": "Jocul este {{github}} (GPL-3.0). Drepturile de autor rămân la Alexander Thurn / Feuerware. Nu ezitați să îl creați în privat, să inventați noi unități și să deschideți cereri de extragere. Pentru ceva mai mare, un spin-off non-comercial sau comercial, un rebranding complet etc., nu ezitați să ne scrieți: {{email}}.",
     "openSourceLink": "sursă deschisă pe GitHub"
   },
   "footer": {
     "play": "Juca",
     "steam": "Steam",
-    "feedback": "Feedback",
     "press": "Presă",
     "imprint": "Imprima",
     "privacy": "Confidențialitatea datelor",

@@ -123,52 +123,22 @@
     "point-yaw": "piste + päin",
     "own-unit": "oma pakkaus"
   },
-  "roundCards": {
-    "title": "Kierroskortit",
-    "sub": "Toisesta kierroksesta eteenpäin nosta yksi useista tarjotuista {{items}}-korteista otteluvarastosta.",
-    "select": "Valitse kierroskortti"
-  },
   "music": {
-    "title": "Musiikki",
-    "sub": "Vuodenaikojen taustat seuraavat Vuoden tunnelmakierrosta — kohtausta kohden yksi käyttöönotto- ja yksi taisteluraita, lisäksi valikko ja varataisteluraita.",
-    "select": "Valitse raita",
-    "play": "Toista",
-    "stop": "Pysäytä",
-    "menu": "Valikko",
-    "fallback": "Taistelu (vara)",
-    "deploy": "Käyttöönotto",
-    "battle": "Taistelu",
-    "story": "Tarina"
-  },
-  "matchSettings": {
-    "title": "Otteluasetukset",
-    "sub": "Ottelun oletussäännöt, jotka on otettu suoraan pelin asetuskoodista, joten ne eivät voi poiketa alkuperäisestä sisällöstä. Kaikki täällä on viritettävää – se on avoimen lähdekoodin ohjelmistoa."
+    "title": "Musiikki"
   },
   "contribute": {
-    "title": "Osallistu",
-    "sub1": "Melodanin on kehittänyt yksi ihminen, minä. Olen intohimoinen tätä peliä kohtaan, mutta en voi tehdä AAA-peliä ja pitää kaiken täydellisenä, tasapainoisena ja niin edelleen. Ajatuksena on tehdä pelistä avoin, johon kuka tahansa voi osallistua.",
-    "sub2": "Tehdään tämä yhdessä. Tasapaino, bugit, ominaisuudet, taideideat {{sep}} Lähetä lyhyt viesti, niin luen sen. Jos haluat tehdä lisää, tervetuloa!",
-    "play": "Testaa selaimessa",
-    "feedback": "Lähetä palautetta",
-    "discord": "Discord",
-    "waysTitle": "Auttamiskeinoja",
-    "way1": "Jaa ideoita ja bugiraportteja",
-    "way2": "Avoimet pull-pyynnöt {{github}}:ssa (GPL-3.0)",
-    "way3": "Tee tai paranna 3D-malleja",
-    "way4": "Huolehdi tasapainottamisesta, keksi uusia loitsuja, kortteja, ideoita.",
-    "way5": "Toivota pelaajat tervetulleiksi, kirjoita oppaita ja auta moderoinnissa, jos haluat ottaa sen tehtäväksesi."
+    "discord": "Discord"
   },
   "about": {
     "title": "Tietoa",
-    "lead": "MELODANin tekee Alexander Thurn (Feuerware). Hän asuu Bonnissa, Saksassa.",
-    "inspired": "Tämä peli on saanut inspiraationsa genren parhaasta pelistä {{mechabellum}}. MELODAN on itsenäinen fantasiapeli; tue alkuperäistä peliä ja osta Mechabellum. Kiitos!",
-    "openSource": "Peli on {{github}} (GPL-3.0). Tekijänoikeudet pysyvät Alexander Thurnilla / Feuerwarella. Voit vapaasti forkata pelin yksityisesti, keksiä uusia yksiköitä ja avata pull-pyyntöjä. Jos haluat jotain suurempaa, ei-kaupallisen tai spin-offin, täydellisen uudelleenbrändäyksen jne., kirjoita minulle: {{email}}.",
+    "lead": "MELODANin tekee Feuerware, jonka kotipaikka on Bonn, Saksa.",
+    "inspired": "Se on saanut inspiraationsa genren parhaasta pelistä {{mechabellum}}. MELODAN on itsenäinen fantasiapeli; tue alkuperäistä peliä ja osta Mechabellum. Kiitos!",
+    "openSource": "Peli on {{github}} (GPL-3.0). Tekijänoikeudet pysyvät Alexander Thurnilla / Feuerwarella. Voit vapaasti forkata pelin yksityisesti, keksiä uusia yksiköitä ja avata pull-pyyntöjä. Jos haluat jotain suurempaa, ei-kaupallisen tai spin-offin, täydellisen uudelleenbrändäyksen jne., kirjoita meille: {{email}}.",
     "openSourceLink": "avoimen lähdekoodin GitHubissa"
   },
   "footer": {
     "play": "Pelata",
     "steam": "Steam",
-    "feedback": "Palaute",
     "press": "Lehdistö",
     "imprint": "Painatus",
     "privacy": "Tietosuoja",

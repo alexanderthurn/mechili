@@ -151,6 +151,8 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
     const story = overlay.querySelector<HTMLElement>('[data-pane="komtur"]')!;
     let storyLoaded = false;
     let disposeStory: (() => void) | null = null;
+    /** set by close(): the window still fades out (connected) but is done with */
+    let closed = false;
     const showPage = (p: AboutPage): void => {
         const pane = p in LEGAL_DOCS ? 'legal' : p;
         for (const el of overlay.querySelectorAll<HTMLElement>('[data-pane]')) el.hidden = el.dataset.pane !== pane;
@@ -168,8 +170,8 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
             void import('./storyComic').then(async ({ mountStoryComic }) => {
                 // after the last panel: back to the main menu (this window closes)
                 const dispose = await mountStoryComic(story, getLanguage(), [{ key: 'toMenu', onClick: () => close() }]);
-                if (overlay.isConnected) disposeStory = dispose;
-                else dispose();
+                if (closed) dispose();
+                else disposeStory = dispose;
             });
         }
     };
@@ -179,6 +181,8 @@ export function openAbout(parent: HTMLElement, page: AboutPage = 'komtur'): void
     showPage(page);
 
     const close = (): void => {
+        if (closed) return;
+        closed = true;
         disposeStory?.();
         if (overlay.classList.contains('is-story')) playMenuMusic();
         removeWithDialogFade(overlay, () => overlay.remove());

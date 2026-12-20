@@ -5,7 +5,7 @@
   "p2": "1225. Los caballeros de la Orden Teutónica gobiernan el valle. Su señor se llama el Komtur.",
   "p3": "El más cruel de todos: Hans von Stoffeln.",
   "p3say": "Tenéis un mes para traerme cien robles para mi colina.",
-  "p4": "Los robles crecen a tres horas de camino. Un solo árbol le cuesta a todo un pueblo un día entero. Cada árbol que falte costará diez vidas.",
+  "p4": "Los robles crecen a tres horas de camino. Un solo árbol le cuesta a todo un pueblo un día entero. Cada árbol que falte costará diez vidas. A este tormento lo llaman el Melodan.",
   "p5": "Entonces un cazador vestido de verde sale del bosque.",
   "p5say": "Os traeré los robles. Mi precio: un niño sin bautizar.",
   "p6": "Los hombres huyen. Solo Christine se queda y cierra el trato. Él lo sella con un beso en su mejilla.",
@@ -17,9 +17,9 @@
   "p10": "Una madre la agarra con la mano desnuda, la encierra en un agujero del poste de la ventana y lo sella con una cuña bendita. Le cuesta la vida. El valle se salva.",
   "p11": "Doscientos años después. Los nobles del valle celebran un banquete en la vieja casa.",
   "p11b": "Un mozo borracho saca la cuña.",
-  "end": "La araña está libre y el Komtur cabalga de nuevo. Solo perdona a quien le entrega robles.",
+  "end": "La araña está libre y el Komtur cabalga de nuevo. Solo perdona a quien le entrega robles. El Melodan comienza de nuevo.",
   "source": "Según Jeremias Gotthelf, «La araña negra» (1842).",
-  "end2": "Pero los robles son pocos, y todo señor quiere vivir.\nComienza la guerra por Melodan.",
+  "end2": "Pero los robles son pocos, y todo señor quiere vivir.\nComienza la guerra.",
   "toMenu": "Volver al menú principal",
   "wishlist": "Lista de deseos ahora"
 }

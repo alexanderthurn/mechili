@@ -5,7 +5,7 @@
   "p2": "1225. Os cavaleiros da Ordem Teutónica dominam o vale. O seu senhor chama-se Komtur.",
   "p3": "O mais cruel de todos: Hans von Stoffeln.",
   "p3say": "Têm um mês para me trazer cem carvalhos para a minha colina.",
-  "p4": "Os carvalhos crescem a três horas de distância. Uma só árvore custa a uma aldeia inteira um dia inteiro. Cada árvore em falta custará dez vidas.",
+  "p4": "Os carvalhos crescem a três horas de distância. Uma só árvore custa a uma aldeia inteira um dia inteiro. Cada árvore em falta custará dez vidas. Chamam a este tormento o Melodan.",
   "p5": "Então um caçador vestido de verde sai da floresta.",
   "p5say": "Eu trago os vossos carvalhos. O meu preço: uma criança por batizar.",
   "p6": "Os homens fogem. Só Christine fica e fecha o negócio. Ele sela-o com um beijo na sua face.",
@@ -17,9 +17,9 @@
   "p10": "Uma mãe agarra-a com a mão nua, prende-a num buraco do poste da janela e sela-o com uma cavilha benzida. Custa-lhe a vida. O vale está salvo.",
   "p11": "Duzentos anos depois. Os nobres do vale banqueteiam-se na velha casa.",
   "p11b": "Um criado bêbedo arranca a cavilha.",
-  "end": "A aranha está livre, e o Komtur volta a cavalgar. Só poupa quem lhe dá carvalhos.",
+  "end": "A aranha está livre, e o Komtur volta a cavalgar. Só poupa quem lhe dá carvalhos. O Melodan recomeça.",
   "source": "Segundo Jeremias Gotthelf, «A Aranha Negra» (1842).",
-  "end2": "Mas os carvalhos são poucos, e todo o senhor quer viver.\nComeça a guerra por Melodan.",
+  "end2": "Mas os carvalhos são poucos, e todo o senhor quer viver.\nComeça a guerra.",
   "toMenu": "Voltar ao menu principal",
   "wishlist": "Adicione agora à sua lista de desejos"
 }

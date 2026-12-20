@@ -5,7 +5,7 @@
   "p2": "1225. Riddere av Den tyske orden hersker over dalen. Herren deres kalles Komturen.",
   "p3": "Den grusomste av dem alle: Hans von Stoffeln.",
   "p3say": "Dere har én måned på å bringe meg hundre eiker til haugen min.",
-  "p4": "Eikene vokser tre timer unna. Ett tre koster en hel landsby en hel dag. Hvert tre som mangler, vil koste ti liv.",
+  "p4": "Eikene vokser tre timer unna. Ett tre koster en hel landsby en hel dag. Hvert tre som mangler, vil koste ti liv. De kaller denne plagen Melodan.",
   "p5": "Da trer en jeger i grønt ut av skogen.",
   "p5say": "Jeg skaffer eikene deres. Prisen min: ett udøpt barn.",
   "p6": "Mennene flykter. Bare Christine blir igjen og slår til. Han besegler avtalen med et kyss på kinnet hennes.",
@@ -17,9 +17,9 @@
   "p10": "En mor griper den med bare hånden, stenger den inne i et hull i vindusstolpen og forsegler det med en vigslet plugg. Det koster henne livet. Dalen er reddet.",
   "p11": "To hundre år senere. Dalens adelsfolk fester i det gamle huset.",
   "p11b": "En full gårdsgutt drar ut pluggen.",
-  "end": "Edderkoppen er fri, og Komturen rir igjen. Han skåner bare dem som gir ham eiker.",
+  "end": "Edderkoppen er fri, og Komturen rir igjen. Han skåner bare dem som gir ham eiker. Melodan begynner på nytt.",
   "source": "Etter Jeremias Gotthelf, «Den svarte edderkoppen» (1842).",
-  "end2": "Men eikene er få, og hver herre vil leve.\nKrigen om Melodan begynner.",
+  "end2": "Men eikene er få, og hver herre vil leve.\nKrigen begynner.",
   "toMenu": "Tilbake til hovedmenyen",
   "wishlist": "Ønskeliste nå"
 }

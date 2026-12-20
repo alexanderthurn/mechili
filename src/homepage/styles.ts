@@ -229,13 +229,6 @@ html, body {
     display: block;
     transform: scale(1.18);
 }
-.mh-play-note {
-    font-size: 12px;
-    line-height: 1.35;
-    color: ${u.phase};
-    opacity: 0.95;
-    text-align: center;
-}
 
 .mh-sticky-play {
     display: flex;
@@ -798,13 +791,7 @@ html, body {
     height: 100%;
     display: block;
 }
-.mh-showcase-view canvas.mh-draggable {
-    cursor: grab;
-    touch-action: none;
-}
-.mh-showcase-view canvas.mh-draggable.dragging {
-    cursor: grabbing;
-}
+
 .mh-showcase-hint {
     position: absolute;
     left: 50%;
@@ -852,50 +839,6 @@ html, body {
     flex-direction: column;
     gap: 14px;
     min-height: 0;
-}
-
-.mh-music-player {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 14px;
-    align-items: center;
-    max-width: 640px;
-    margin: 8px auto 0;
-    padding: 16px 18px;
-    border: 1px solid ${u.divider};
-    border-radius: 10px;
-    background: rgba(18, 28, 14, 0.55);
-}
-.mh-music-select {
-    flex: 1 1 280px;
-    min-width: 0;
-    padding: 11px 14px;
-    border-radius: 8px;
-    border: 1.5px solid ${u.border};
-    background: ${u.panelBgDark};
-    color: ${u.text};
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-}
-.mh-music-select:hover,
-.mh-music-select:focus-visible {
-    border-color: ${u.brass};
-    outline: none;
-}
-.mh-music-select option {
-    color: ${u.cream};
-    background: #1a2818;
-}
-.mh-music-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-.mh-music-actions .mh-suggest-btn {
-    min-width: 5.5rem;
-    padding: 10px 16px;
 }
 
 .mh-card-select {
@@ -1312,6 +1255,80 @@ html, body {
     background: rgba(0, 0, 0, 0.28);
 }
 
+/* the heading centred as everywhere, the music toggle at the right on its line */
+.mh-story-head {
+    position: relative;
+    margin-bottom: 18px;
+}
+.mh-story-head h2 { margin: 0; line-height: 38px; }
+.mh-story-head .mh-story-music {
+    position: absolute;
+    right: 0;
+    top: 0;
+}
+.mh-story-music {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 4px;
+    border: 1.5px solid ${u.border};
+    background: ${u.panelBgDark};
+    color: ${u.phase};
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mh-story-music:hover { color: ${u.text}; border-color: ${u.brassLight}; }
+.mh-story-music.on { color: ${u.brassLight}; border-color: ${u.brassLight}; }
+.mh-story-note {
+    position: relative;
+    display: inline-block;
+    font-size: 1.5em;
+    line-height: 0.8;
+}
+/* off (as it starts): the note struck through, and an arrow nudging toward the button */
+.mh-story-music:not(.on) .mh-story-note::after {
+    content: '';
+    position: absolute;
+    left: -3px;
+    right: -3px;
+    top: 50%;
+    height: 2px;
+    background: currentColor;
+    transform: rotate(-35deg);
+}
+.mh-story-music:not(.on)::before {
+    content: '';
+    position: absolute;
+    right: calc(100% + 8px);
+    top: 50%;
+    width: 18px;
+    height: 12px;
+    margin-top: -6px;
+    background: ${u.brassLight};
+    clip-path: polygon(0 30%, 55% 30%, 55% 0, 100% 50%, 55% 100%, 55% 70%, 0 70%);
+    animation: mh-story-nudge 1.1s ease-in-out infinite;
+}
+@keyframes mh-story-nudge {
+    0%, 100% { transform: translateX(-6px); opacity: 0.55; }
+    50% { transform: translateX(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .mh-story-music:not(.on)::before { animation: none; }
+}
+@media (max-width: 720px) {
+    /* the note alone on a phone, so it stays clear of the heading */
+    .mh-story-music-word { display: none; }
+    /* edge to edge on a phone, as on story.html */
+    .mh-about-story { margin-inline: -16px; }
+    .mh-about-story .cm-sheet { gap: 3px; padding: 0; border: none; }
+    .mh-about-story .cm-panel { border: none; box-shadow: none; }
+}
+
 .mh-about {
     max-width: 42rem;
     margin: 0 auto;
@@ -1353,115 +1370,6 @@ html, body {
     font-weight: 800;
 }
 
-.mh-together-cta {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 12px;
-    margin: 8px 0 4px;
-}
-.mh-together-cta .mh-suggest-btn {
-    text-decoration: none;
-}
-.mh-community-body {
-    max-width: 520px;
-    margin: 28px auto 0;
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 16px;
-    text-align: start;
-}
-.mh-community-block {
-    padding: 20px 22px;
-    border-radius: 14px;
-    border: 1.5px solid rgba(255, 208, 64, 0.28);
-    background: rgba(12, 18, 14, 0.55);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-.mh-community-block h3 {
-    margin: 0 0 12px;
-    font-size: 1.05rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: ${u.brass};
-    text-align: center;
-}
-.mh-community-block p {
-    margin: 0 0 10px;
-    font-size: 0.95rem;
-    line-height: 1.6;
-    color: ${u.phase};
-}
-.mh-community-block p:last-child { margin-bottom: 0; }
-.mh-community-block a {
-    color: ${u.brassLight};
-    font-weight: 700;
-    text-decoration: none;
-}
-.mh-community-block a:hover { text-decoration: underline; }
-.mh-community-block strong {
-    color: ${u.text};
-    font-weight: 800;
-}
-.mh-help-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    font-size: 0.95rem;
-    line-height: 1.55;
-    color: ${u.phase};
-}
-.mh-help-list li::before {
-    content: '⬢ ';
-    color: ${u.brass};
-    font-size: 0.75em;
-}
-.mh-suggest-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: 6px;
-    padding: 14px 28px;
-    border-radius: 14px;
-    border: 2px solid ${u.player};
-    background: linear-gradient(180deg, ${u.alliedBtnHover}, ${u.alliedBtnBg});
-    color: ${u.text};
-    font-weight: 900;
-    font-size: 1.1rem;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    transition: transform 0.12s, border-color 0.12s, filter 0.12s;
-}
-.mh-suggest-btn:hover {
-    border-color: ${u.hover};
-    transform: translateY(-2px);
-    filter: brightness(1.05);
-}
-.mh-suggest-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(255, 216, 64, 0.35);
-}
-.mh-discord-btn {
-    border-color: #5865f2;
-    background: linear-gradient(180deg, #5865f2, #404eed);
-    color: #f0f1ff;
-    text-decoration: none;
-    gap: 10px;
-}
-.mh-discord-btn:hover {
-    border-color: #7289da;
-}
-.mh-discord-icon {
-    display: block;
-    flex-shrink: 0;
-    width: 1.35em;
-    height: 1.05em;
-}
-
 .mh-footer {
     margin-top: 56px;
     padding: 28px 0 8px;
@@ -1498,58 +1406,6 @@ html, body {
 }
 .mh-lang-footer .mh-lang-select {
     background: transparent;
-}
-
-.mh-settings-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
-    margin-top: 8px;
-}
-.mh-settings-card {
-    padding: 14px 16px 16px;
-    border-radius: 14px;
-    border: 2px solid ${u.border};
-    background: ${u.panelBgDark};
-}
-.mh-settings-card h3 {
-    margin: 0 0 8px;
-    color: ${u.brassLight};
-    font-size: 1rem;
-}
-.mh-settings-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-}
-.mh-settings-table th,
-.mh-settings-table td {
-    text-align: start;
-    padding: 5px 0;
-    vertical-align: top;
-}
-.mh-settings-table tr:not(:last-child) th,
-.mh-settings-table tr:not(:last-child) td {
-    border-bottom: 1px solid ${u.divider};
-}
-.mh-settings-table th {
-    color: ${u.textMuted};
-    font-weight: 600;
-    padding-inline-end: 12px;
-    white-space: nowrap;
-}
-.mh-settings-table td {
-    color: ${u.text};
-    font-variant-numeric: tabular-nums;
-}
-.mh-settings-desc {
-    display: block;
-    color: ${u.textMuted};
-    font-size: 11.5px;
-    font-weight: 400;
-    font-variant-numeric: normal;
-    margin-top: 2px;
-    white-space: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {

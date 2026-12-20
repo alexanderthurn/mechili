@@ -5,7 +5,7 @@
   "p2": "1225. The Knights of the Teutonic Order rule the valley. Their master is called the Komtur.",
   "p3": "The cruellest of them all: Hans von Stoffeln.",
   "p3say": "You have one month to bring me a hundred oaks for my hill.",
-  "p4": "The oaks grow three hours away. One tree takes a whole village a whole day. Every missing tree will cost ten lives.",
+  "p4": "The oaks grow three hours away. One tree takes a whole village a whole day. Every missing tree will cost ten lives. They call this torment the Melodan.",
   "p5": "Then a hunter in green steps out of the forest.",
   "p5say": "I'll bring your oaks. My price: one unbaptised child.",
   "p6": "The men run. Only Christine stays and strikes the deal. He seals it with a kiss on her cheek.",
@@ -17,9 +17,9 @@
   "p10": "A mother grabs it with her bare hand, traps it in a hole in the window post and seals it with a blessed peg. It costs her life. The valley is saved.",
   "p11": "Two hundred years later. The nobles of the valley feast in the old house.",
   "p11b": "A drunken farmhand pulls out the peg.",
-  "end": "The spider is free, and the Komtur rides again. He spares only those who give him oaks.",
+  "end": "The spider is free, and the Komtur rides again. He spares only those who give him oaks. The Melodan begins anew.",
   "source": "After Jeremias Gotthelf, “The Black Spider” (1842).",
-  "end2": "But the oaks are few, and every lord wants to live.\nThe war for Melodan begins.",
+  "end2": "But the oaks are few, and every lord wants to live.\nThe war begins.",
   "toMenu": "Back to the main menu",
   "wishlist": "Wishlist now"
 }

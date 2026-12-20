@@ -123,52 +123,22 @@
     "point-yaw": "单点 + 朝向",
     "own-unit": "自己的部队"
   },
-  "roundCards": {
-    "title": "回合卡",
-    "sub": "从第二回合起，从对局卡池抽出的数张{{items}}卡中选择一张。",
-    "select": "选择回合卡"
-  },
   "music": {
-    "title": "音乐",
-    "sub": "跟随一年氛围之旅的季节配乐——每个场景各有一首部署曲和一首战斗曲，另加菜单曲与备用战斗曲。",
-    "select": "选择曲目",
-    "play": "播放",
-    "stop": "停止",
-    "menu": "菜单",
-    "fallback": "战斗（备用）",
-    "deploy": "部署",
-    "battle": "战斗",
-    "story": "故事"
-  },
-  "matchSettings": {
-    "title": "对局设置",
-    "sub": "一局对战的默认规则，直接取自游戏的设置代码，因此不会与实际发布的版本产生偏差。这里的一切都可以调整——本作开源。"
+    "title": "音乐"
   },
   "contribute": {
-    "title": "参与贡献",
-    "sub1": "Melodan 由一个人开发，就是我。我热爱这款游戏，但我做不出 AAA 级作品，也无法把一切都做到完美、平衡等等。我的想法是做一款开放的游戏，任何人都能参与其中。",
-    "sub2": "让我们一起来做这件事。平衡、缺陷、功能、美术创意 {{sep}} 写几句话发给我，我都会读。想做得更多，也非常欢迎！",
-    "play": "在浏览器中试玩",
-    "feedback": "发送反馈",
-    "discord": "Discord",
-    "waysTitle": "可以怎样帮忙",
-    "way1": "分享想法与缺陷报告",
-    "way2": "在 {{github}} 上提交拉取请求（GPL-3.0）",
-    "way3": "制作或改进 3D 模型",
-    "way4": "负责平衡性，构思新的法术、卡牌与创意。",
-    "way5": "欢迎新玩家、撰写攻略，若你愿意接手，也可以帮忙做社区管理"
+    "discord": "Discord"
   },
   "about": {
     "title": "关于",
-    "lead": "MELODAN 由 Alexander Thurn（Feuerware）制作，他居住在德国波恩。",
-    "inspired": "本作受 {{mechabellum}} 启发——它是该类型中最好的游戏。MELODAN 是独立的奇幻演绎；也请支持原作，购买 Mechabellum。谢谢！",
-    "openSource": "本作{{github}}（GPL-3.0）。版权仍归 Alexander Thurn / Feuerware 所有。欢迎私下 fork、设计新单位并提交拉取请求。若想做更大的事——非商业或商业衍生作品、彻底改头换面等——欢迎写信给我：{{email}}。",
+    "lead": "MELODAN 由位于德国波恩的 Feuerware 制作。",
+    "inspired": "它受 {{mechabellum}} 启发——它是该类型中最好的游戏。MELODAN 是独立的奇幻演绎；也请支持原作，购买 Mechabellum。谢谢！",
+    "openSource": "本作{{github}}（GPL-3.0）。版权仍归 Alexander Thurn / Feuerware 所有。欢迎私下 fork、设计新单位并提交拉取请求。若想做更大的事——非商业或商业衍生作品、彻底改头换面等——欢迎写信给我们：{{email}}。",
     "openSourceLink": "在 GitHub 上开源"
   },
   "footer": {
     "play": "开始游戏",
     "steam": "Steam",
-    "feedback": "反馈",
     "press": "媒体",
     "imprint": "法律声明",
     "privacy": "隐私政策",

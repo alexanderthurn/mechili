@@ -123,52 +123,22 @@
     "point-yaw": "hrot + obklad",
     "own-unit": "vlastní Pack"
   },
-  "roundCards": {
-    "title": "Karty kola",
-    "sub": "Od druhého kola si draftujte jednu z několika nabízených karet {{items}} vylosovaných z herního poolu.",
-    "select": "Vyberte kartu kola"
-  },
   "music": {
-    "title": "Hudba",
-    "sub": "Sezónní podkresy sledující náladovou pouť Roku — na scénu jedna skladba nasazení a jedna bitevní, plus menu a záložní bitevní.",
-    "select": "Vyber skladbu",
-    "play": "Přehrát",
-    "stop": "Zastavit",
-    "menu": "Menu",
-    "fallback": "Bitva (záloha)",
-    "deploy": "Nasazení",
-    "battle": "Bitva",
-    "story": "Příběh"
-  },
-  "matchSettings": {
-    "title": "Nastavení zápasu",
-    "sub": "Výchozí pravidla pro zápas, převzatá přímo z kódu nastavení hry, takže se nemohou lišit od toho, co je skutečně součástí hry. Všechno zde je laditelné – je to open source."
+    "title": "Hudba"
   },
   "contribute": {
-    "title": "Přispět",
-    "sub1": "Melodan vyvíjím jeden člověk, já. Jsem pro tuto hru nadšený, ale nedokážu vytvořit AAA titul a přitom udržet vše perfektní, vyvážené a tak dále. Cílem je mít otevřenou hru, kde může přispět kdokoli.",
-    "sub2": "Pojďme to udělat společně. Vyvažování, chyby, funkce, nápady na grafiku {{sep}} pošlete krátkou zprávu a já si ji přečtu. Pokud chcete udělat víc, vítejte!",
-    "play": "Test v prohlížeči",
-    "feedback": "Odeslat zpětnou vazbu",
-    "discord": "Discord",
-    "waysTitle": "Způsoby, jak pomoci",
-    "way1": "Sdílejte nápady a hláste chyby",
-    "way2": "Otevřít žádosti o změny (pull requesty) na {{github}} (GPL-3.0)",
-    "way3": "Vytvářejte nebo vylepšujte 3D modely",
-    "way4": "Starejte se o vyvážení, vymýšlejte nová kouzla, karty, nápady.",
-    "way5": "Vítejte hráče, pište návody, pomáhejte s moderováním, pokud se toho chcete chopit."
+    "discord": "Discord"
   },
   "about": {
     "title": "O hře",
-    "lead": "MELODAN vytváří Alexander Thurn (Feuerware). Sídlí v Bonnu v Německu.",
-    "inspired": "Tato hra je inspirována hrou {{mechabellum}}, nejlepší hrou v žánru. MELODAN je nezávislé fantasy pojetí; prosím podpořte originál a kupte si Mechabellum. Děkujeme!",
-    "openSource": "Hra je licencována pod licencí {{github}} (GPL-3.0). Autorská práva zůstávají u Alexandra Thurna / Feuerware. Nebojte se ji soukromě forkovat, vymýšlet nové jednotky a otevírat pull requesty. Pro něco většího, nekomerční nebo spin-off, kompletní rebrand atd. mi klidně napište: {{email}}.",
+    "lead": "MELODAN vytváří Feuerware se sídlem v Bonnu v Německu.",
+    "inspired": "Je inspirována hrou {{mechabellum}}, nejlepší hrou v žánru. MELODAN je nezávislé fantasy pojetí; prosím podpořte originál a kupte si Mechabellum. Děkujeme!",
+    "openSource": "Hra je licencována pod licencí {{github}} (GPL-3.0). Autorská práva zůstávají u Alexandra Thurna / Feuerware. Nebojte se ji soukromě forkovat, vymýšlet nové jednotky a otevírat pull requesty. Pro něco většího, nekomerční nebo spin-off, kompletní rebrand atd. nám klidně napište: {{email}}.",
     "openSourceLink": "open source na GitHubu"
   },
   "footer": {
     "play": "Hrát",
     "steam": "Steam",
-    "feedback": "Zpětná vazba",
     "press": "Tisk",
     "imprint": "Otisk",
     "privacy": "Ochrana osobních údajů",

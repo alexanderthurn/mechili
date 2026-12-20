@@ -123,52 +123,22 @@
     "point-yaw": "pont + nézőpont",
     "own-unit": "saját Pack"
   },
-  "roundCards": {
-    "title": "Körkártyák",
-    "sub": "A második körtől kezdve húzz egyet a felkínált {{items}} lapok közül a meccskészletből.",
-    "select": "Válassz egy körkártyát"
-  },
   "music": {
-    "title": "Zene",
-    "sub": "Évszakos aláfestés, amely Az Év hangulattúráját követi — jelenetenként egy telepítési és egy csatazene, plusz a menü és a tartalék csatazene.",
-    "select": "Válassz zenét",
-    "play": "Lejátszás",
-    "stop": "Leállítás",
-    "menu": "Menü",
-    "fallback": "Csata (tartalék)",
-    "deploy": "Telepítés",
-    "battle": "Csata",
-    "story": "A történet"
-  },
-  "matchSettings": {
-    "title": "Mérkőzésbeállítások",
-    "sub": "A meccs alapértelmezett szabályai, közvetlenül a játék beállítási kódjából átvéve, így ezek nem térhetnek el a tényleges eredeti állapottól. Minden itt hangolható – nyílt forráskódú."
+    "title": "Zene"
   },
   "contribute": {
-    "title": "Hozzájárul",
-    "sub1": "A Melodant egyetlen ember, én fejlesztettem. Szenvedélyesen rajongok ezért a játékért, de nem tudok úgy AAA címet készíteni, hogy minden tökéletes, kiegyensúlyozott és így tovább maradjon. Az ötlet az, hogy egy nyílt játékot hozzunk létre, ahová bárki hozzájárulhat.",
-    "sub2": "Alkossuk meg együtt. Egyensúly, hibák, funkciók, művészeti ötletek {{sep}} Küldj egy rövid üzenetet, és elolvasom. Ha szeretnél még többet csinálni, szívesen látunk!",
-    "play": "Tesztelés böngészőben",
-    "feedback": "Visszajelzés küldése",
-    "discord": "Discord",
-    "waysTitle": "Segítő módok",
-    "way1": "Ötletek és hibajelentések megosztása",
-    "way2": "Nyílt pull requestek a {{github}} oldalon (GPL-3.0)",
-    "way3": "3D modellek készítése vagy fejlesztése",
-    "way4": "Gondoskodj az egyensúlyozásról, találj ki új varázslatokat, kártyákat, ötleteket.",
-    "way5": "Üdvözöljük a játékosokat, írjunk útmutatókat, segítsünk a moderálásban, ha ezt el akarjuk vállalni."
+    "discord": "Discord"
   },
   "about": {
     "title": "Névjegy",
-    "lead": "A MELODAN-t Alexander Thurn (Feuerware) készíti. Bonnban, Németországban él.",
-    "inspired": "Ezt a játékot a műfaj legjobb játéka, a {{mechabellum}} ihlette. A MELODAN egy független fantasy feldolgozás; kérlek támogasd az eredeti játékot és vásárold meg a Mechabellumot. Köszönöm!",
-    "openSource": "A játék {{github}} (GPL-3.0). A szerzői jogok Alexander Thurn / Feuerware tulajdonában maradnak. Nyugodtan forkold privátban, találj ki új egységeket és tegyél közzé pull requesteket. Valami nagyobbért, nem kereskedelmi célú spin-offért, teljes átnevezésért stb. nyugodtan írj nekem: {{email}}.",
+    "lead": "A MELODAN-t a bonni (Németország) Feuerware készíti.",
+    "inspired": "A műfaj legjobb játéka, a {{mechabellum}} ihlette. A MELODAN egy független fantasy feldolgozás; kérlek támogasd az eredeti játékot és vásárold meg a Mechabellumot. Köszönöm!",
+    "openSource": "A játék {{github}} (GPL-3.0). A szerzői jogok Alexander Thurn / Feuerware tulajdonában maradnak. Nyugodtan forkold privátban, találj ki új egységeket és tegyél közzé pull requesteket. Valami nagyobbért, nem kereskedelmi célú spin-offért, teljes átnevezésért stb. nyugodtan írj nekünk: {{email}}.",
     "openSourceLink": "nyílt forráskódú a GitHubon"
   },
   "footer": {
     "play": "Játék",
     "steam": "Steam",
-    "feedback": "Visszacsatolás",
     "press": "Sajtó",
     "imprint": "Impresszum",
     "privacy": "Adatvédelem",

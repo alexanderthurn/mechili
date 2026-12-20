@@ -15,11 +15,6 @@ import { COMIC_SOURCE_KEY, KOMTUR_COMIC, loadComicWords, pictureUrl, type ComicP
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/**
- * the comic into `into` (the game's Story pane, the website's story page), in `lang`
- * (English where it has no words); returns a disposer. Nothing of the game's own runs here
- * — the website loads it without the game.
- */
 /** a way out after the last panel: a key in story.json, and where it goes */
 export interface ComicExit {
     key: string;
@@ -31,6 +26,11 @@ export interface ComicExit {
     icon?: string;
 }
 
+/**
+ * the comic into `into` (the game's Story pane, the website's story page), in `lang`
+ * (English where it has no words); returns a disposer. Nothing of the game's own runs here
+ * — the website loads it without the game.
+ */
 export async function mountStoryComic(into: HTMLElement, lang: string, exits: readonly ComicExit[] = []): Promise<() => void> {
     const words = await loadComicWords(lang);
     const say = (key: string): string => esc(words[key] ?? '').replace(/\n/g, '<br>');

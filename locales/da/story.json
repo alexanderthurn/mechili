@@ -5,7 +5,7 @@
   "p2": "1225. Riddere af Den Tyske Orden hersker over dalen. Deres herre kaldes Komturen.",
   "p3": "Den grusomste af dem alle: Hans von Stoffeln.",
   "p3say": "I har en måned til at bringe mig hundrede ege til min bakke.",
-  "p4": "Egene vokser tre timer væk. Ét træ koster en hel landsby en hel dag. Hvert manglende træ vil koste ti liv.",
+  "p4": "Egene vokser tre timer væk. Ét træ koster en hel landsby en hel dag. Hvert manglende træ vil koste ti liv. De kalder denne pine for Melodan.",
   "p5": "Så træder en jæger i grønt ud af skoven.",
   "p5say": "Jeg skaffer jeres ege. Min pris: ét udøbt barn.",
   "p6": "Mændene flygter. Kun Christine bliver og indgår handlen. Han besegler den med et kys på hendes kind.",
@@ -17,9 +17,9 @@
   "p10": "En mor griber den med den bare hånd, spærrer den inde i et hul i vinduesstolpen og lukker det med en indviet pløk. Det koster hende livet. Dalen er reddet.",
   "p11": "To hundrede år senere. Dalens adelsfolk fester i det gamle hus.",
   "p11b": "En fuld karl trækker pløkken ud.",
-  "end": "Edderkoppen er fri, og Komturen rider igen. Han skåner kun dem, der giver ham ege.",
+  "end": "Edderkoppen er fri, og Komturen rider igen. Han skåner kun dem, der giver ham ege. Melodan begynder på ny.",
   "source": "Efter Jeremias Gotthelf, »Den sorte edderkop« (1842).",
-  "end2": "Men egene er få, og hver herre vil leve.\nKrigen om Melodan begynder.",
+  "end2": "Men egene er få, og hver herre vil leve.\nKrigen begynder.",
   "toMenu": "Tilbage til hovedmenuen",
   "wishlist": "Ønskeliste nu"
 }

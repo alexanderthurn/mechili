@@ -5,7 +5,7 @@
   "p2": "1225. I cavalieri dell'Ordine Teutonico dominano la valle. Il loro signore si chiama Komtur.",
   "p3": "Il più crudele di tutti: Hans von Stoffeln.",
   "p3say": "Avete un mese per portarmi cento querce per la mia collina.",
-  "p4": "Le querce crescono a tre ore di cammino. Un solo albero costa a un intero villaggio un giorno intero. Ogni albero mancante costerà dieci vite.",
+  "p4": "Le querce crescono a tre ore di cammino. Un solo albero costa a un intero villaggio un giorno intero. Ogni albero mancante costerà dieci vite. Chiamano questo tormento il Melodan.",
   "p5": "Allora un cacciatore vestito di verde esce dalla foresta.",
   "p5say": "Vi porterò le querce. Il mio prezzo: un bambino non battezzato.",
   "p6": "Gli uomini fuggono. Solo Christine resta e stringe il patto. Lui lo suggella con un bacio sulla guancia.",
@@ -17,9 +17,9 @@
   "p10": "Una madre lo afferra a mani nude, lo chiude in un buco nel montante della finestra e lo sigilla con un tappo benedetto. Le costa la vita. La valle è salva.",
   "p11": "Duecento anni dopo. I nobili della valle banchettano nella vecchia casa.",
   "p11b": "Un garzone ubriaco toglie il tappo.",
-  "end": "Il ragno è libero, e il Komtur cavalca di nuovo. Risparmia solo chi gli dona querce.",
+  "end": "Il ragno è libero, e il Komtur cavalca di nuovo. Risparmia solo chi gli dona querce. Il Melodan ricomincia.",
   "source": "Da Jeremias Gotthelf, «Il ragno nero» (1842).",
-  "end2": "Ma le querce sono poche, e ogni signore vuole vivere.\nLa guerra per Melodan comincia.",
+  "end2": "Ma le querce sono poche, e ogni signore vuole vivere.\nLa guerra comincia.",
   "toMenu": "Torna al menu principale",
   "wishlist": "Aggiungi alla lista desideri"
 }

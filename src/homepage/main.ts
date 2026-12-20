@@ -31,6 +31,7 @@ import {
     itemDescription,
     itemName,
     midTerm,
+    term,
     tacticDescription,
     tacticName,
     techName,
@@ -42,8 +43,7 @@ import { hudStyles } from '../styles/hudStyles';
 import { menuStyles } from '../styles/menuStyles';
 import { CardSpellTips, startCardFaceHtml } from '../ui/cardSpellTip';
 import { cssUrl, iconHtml, moneyHtml } from '../ui/iconAtlas';
-import { audio, resolveMusicBed } from '../game/audio';
-import { ATMOSPHERE_SCENES } from '../game/weather';
+import { audio } from '../game/audio';
 import { createShowcaseViewer } from '../ui/modelViewer';
 import { homepageStyles } from './styles';
 import { escapeHtml as esc } from '../ui/escapeHtml';
@@ -176,50 +176,6 @@ function githubLink(label: string): string {
 function startCardFace(c: StartCard): string {
     return startCardFaceHtml(c);
 }
-
-const ATMOSPHERE_LABEL_I18N: Record<string, string> = {
-    'Spring morning': 'hud:atmosphere.springMorning',
-    'Spring rain': 'hud:atmosphere.springRain',
-    'Summer noon': 'hud:atmosphere.summerNoon',
-    'Summer golden': 'hud:atmosphere.summerGolden',
-    'Summer night': 'hud:atmosphere.summerNight',
-    'Autumn dusk': 'hud:atmosphere.autumnDusk',
-    'Autumn storm': 'hud:atmosphere.autumnStorm',
-    'First snow': 'hud:atmosphere.firstSnow',
-    'Deep winter': 'hud:atmosphere.deepWinter',
-};
-
-function musicTrackOptionsHtml(): string {
-    const rows: { cueId: string; label: string }[] = [
-        { cueId: 'music_menu', label: t('homepage:music.menu') },
-        { cueId: 'music_battle', label: t('homepage:music.fallback') },
-        { cueId: 'music_story', label: t('homepage:music.story') },
-    ];
-    for (const scene of ATMOSPHERE_SCENES) {
-        const nameKey = ATMOSPHERE_LABEL_I18N[scene.label];
-        const name = nameKey ? t(nameKey) : scene.label;
-        rows.push({
-            cueId: resolveMusicBed({
-                scene: 'match',
-                atmosphereLabel: scene.label,
-                phase: 'deploy',
-            }),
-            label: `${name} — ${t('homepage:music.deploy')}`,
-        });
-        rows.push({
-            cueId: resolveMusicBed({
-                scene: 'match',
-                atmosphereLabel: scene.label,
-                phase: 'battle',
-            }),
-            label: `${name} — ${t('homepage:music.battle')}`,
-        });
-    }
-    return rows
-        .map((r) => `<option value="${esc(r.cueId)}">${esc(r.label)}</option>`)
-        .join('');
-}
-
 
 function unitFlags(type: UnitType): string[] {
     const flags: string[] = [];
@@ -505,7 +461,7 @@ app.innerHTML = `
 
   <section class="mh-section" id="units">
     <h2>${esc(t('homepage:showcase.title'))}</h2>
-    <p class="mh-sub">${esc(t('homepage:showcase.sub', { horde: DISPLAY.hordeShort }))}</p>
+    <p class="mh-sub">${esc(t('homepage:showcase.sub', { horde: term('hordeShort') }))}</p>
     <div class="mh-showcase">
       <div class="mh-showcase-view">
         <canvas id="mh-unit-canvas" aria-label="${esc(t('homepage:showcase.canvas'))}"></canvas>
@@ -523,7 +479,7 @@ app.innerHTML = `
           <optgroup label="${esc(t('homepage:showcase.units'))}">
             ${UNITS.map((type) => `<option value="${esc(type.id)}"${type.id === first.id ? ' selected' : ''}>${esc(unitName(type.id, type.name))}</option>`).join('')}
           </optgroup>
-          <optgroup label="${esc(DISPLAY.hordeShort)}">
+          <optgroup label="${esc(term('hordeShort'))}">
             ${HORDE_UNITS.map((type) => `<option value="${esc(type.id)}"${type.id === first.id ? ' selected' : ''}>${esc(unitName(type.id, type.name))}</option>`).join('')}
           </optgroup>
           <optgroup label="${esc(t('homepage:showcase.spells'))}">
@@ -540,7 +496,7 @@ app.innerHTML = `
             <div class="mh-pick-row">${pickButtons(UNITS, first.id)}</div>
           </div>
           <div class="mh-pick-group">
-            <div class="mh-pick-label">${esc(DISPLAY.hordeShort)}</div>
+            <div class="mh-pick-label">${esc(term('hordeShort'))}</div>
             <div class="mh-pick-row">${pickButtons(HORDE_UNITS, first.id)}</div>
           </div>
           <div class="mh-pick-group">
@@ -609,18 +565,12 @@ app.innerHTML = `
     </div>
   </section>
 
-  <section class="mh-section" id="music">
-    <h2>${esc(t('homepage:music.title'))}</h2>
-    <p class="mh-sub">${esc(t('homepage:music.sub'))}</p>
-    <div class="mh-music-player">
-      <select class="mh-music-select" id="mh-music-select" aria-label="${esc(t('homepage:music.select'))}">
-        ${musicTrackOptionsHtml()}
-      </select>
-      <div class="mh-music-actions">
-        <button type="button" class="mh-suggest-btn" id="mh-music-play">${esc(t('homepage:music.play'))}</button>
-        <button type="button" class="mh-suggest-btn" id="mh-music-stop">${esc(t('homepage:music.stop'))}</button>
-      </div>
+  <section class="mh-section" id="story">
+    <div class="mh-story-head">
+      <h2>${esc(t('settings:about.story'))}</h2>
+      <button type="button" class="mh-story-music" id="mh-story-music" aria-pressed="false" aria-label="${esc(t('homepage:music.title'))}"><span class="mh-story-note" aria-hidden="true">♪</span><span class="mh-story-music-word"> ${esc(t('homepage:music.title'))}</span></button>
     </div>
+    <div class="mh-about-story"></div>
   </section>
 
   <section class="mh-section mh-about-section" id="about">
@@ -633,14 +583,14 @@ app.innerHTML = `
         ${esc(t('homepage:about.lead'))}
       </p>
       <p>
-        ${t('homepage:about.inspired', {
-            mechabellum: `<a href="https://www.playmechabellum.com/" rel="noopener noreferrer" target="_blank">Mechabellum</a>`,
-        })}
-      </p>
-      <p>
         ${t('homepage:about.openSource', {
             github: githubLink(t('homepage:about.openSourceLink')),
             email: `<a href="mailto:alex@feuerware.com">alex@feuerware.com</a>`,
+        })}
+      </p>
+      <p>
+        ${t('homepage:about.inspired', {
+            mechabellum: `<a href="https://www.playmechabellum.com/" rel="noopener noreferrer" target="_blank">Mechabellum</a>`,
         })}
       </p>
     </div>
@@ -1270,23 +1220,30 @@ if (specialistsSelect) {
     });
 }
 
-const musicSelect = document.getElementById('mh-music-select') as HTMLSelectElement | null;
-const musicPlay = document.getElementById('mh-music-play');
-const musicStop = document.getElementById('mh-music-stop');
-let homepageMusicOn = false;
-musicPlay?.addEventListener('click', () => {
-    const cueId = musicSelect?.value;
-    if (!cueId) return;
+/** the Story section's music toggle: the story tune, off until asked for */
+const storyMusicBtn = document.getElementById('mh-story-music');
+function setStoryMusic(on: boolean): void {
+    storyMusicBtn?.classList.toggle('on', on);
+    storyMusicBtn?.setAttribute('aria-pressed', String(on));
+}
+storyMusicBtn?.addEventListener('click', () => {
+    const on = !storyMusicBtn.classList.contains('on');
     audio.unlock();
-    audio.playMusic(cueId);
-    homepageMusicOn = true;
+    audio.playMusic(on ? 'music_story' : null);
+    setStoryMusic(on);
 });
-musicStop?.addEventListener('click', () => {
-    audio.playMusic(null);
-    homepageMusicOn = false;
-});
-musicSelect?.addEventListener('change', () => {
-    if (!homepageMusicOn || !musicSelect.value) return;
-    audio.playMusic(musicSelect.value);
-});
-
+/** Story: the Komtur's comic — its module, words and pictures load once the section nears the screen */
+const storyComicEl = document.querySelector<HTMLElement>('#story .mh-about-story');
+if (storyComicEl) {
+    const near = new IntersectionObserver(
+        (entries) => {
+            if (!entries.some((e) => e.isIntersecting)) return;
+            near.disconnect();
+            void import('../ui/storyComic').then(({ mountStoryComic }) =>
+                mountStoryComic(storyComicEl, language, [{ key: 'wishlist', href: STEAM_URL, icon: steamLogoSmallUrl }]),
+            );
+        },
+        { rootMargin: '800px 0px' },
+    );
+    near.observe(storyComicEl);
+}

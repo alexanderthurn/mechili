@@ -5,7 +5,7 @@
   "p2": "1225. Riddarna av Tyska orden härskar över dalen. Deras herre kallas Komturen.",
   "p3": "Den grymmaste av dem alla: Hans von Stoffeln.",
   "p3say": "Ni har en månad på er att ge mig hundra ekar till min kulle.",
-  "p4": "Ekarna växer tre timmar bort. Ett enda träd kostar en hel by en hel dag. Varje träd som saknas kommer att kosta tio liv.",
+  "p4": "Ekarna växer tre timmar bort. Ett enda träd kostar en hel by en hel dag. Varje träd som saknas kommer att kosta tio liv. De kallar denna plåga för Melodan.",
   "p5": "Då kliver en jägare i grönt ut ur skogen.",
   "p5say": "Jag ska skaffa era ekar. Mitt pris: ett odöpt barn.",
   "p6": "Männen flyr. Bara Christine stannar och sluter avtalet. Han beseglar det med en kyss på hennes kind.",
@@ -17,9 +17,9 @@
   "p10": "En mor griper den med bara handen, stänger in den i ett hål i fönsterstolpen och försluter det med en vigd plugg. Det kostar henne livet. Dalen är räddad.",
   "p11": "Tvåhundra år senare. Dalens adelsfolk festar i det gamla huset.",
   "p11b": "En berusad dräng drar ut pluggen.",
-  "end": "Spindeln är fri, och Komturen rider igen. Han skonar bara dem som ger honom ekar.",
+  "end": "Spindeln är fri, och Komturen rider igen. Han skonar bara dem som ger honom ekar. Melodan börjar på nytt.",
   "source": "Efter Jeremias Gotthelf, ”Den svarta spindeln” (1842).",
-  "end2": "Men ekarna är få, och varje herre vill leva.\nKriget om Melodan börjar.",
+  "end2": "Men ekarna är få, och varje herre vill leva.\nKriget börjar.",
   "toMenu": "Tillbaka till huvudmenyn",
   "wishlist": "Önskelista nu"
 }

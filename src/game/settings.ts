@@ -4,7 +4,7 @@ import type { LevelRef } from './level';
 import type { ScenarioDef } from './scenario/scenarioDef';
 import { STANDARD_MAP, type MapSize } from './map';
 import { DISPLAY } from './displayNames';
-import { t } from '../i18n';
+import { t, term } from '../i18n';
 import {
     DEFAULT_ROUND_CARD_PRESET_ID,
     ROUND_CARD_ALGORITHMS,
@@ -1372,8 +1372,8 @@ export function describeGameSettings(settings: GameSettings): SettingGroup[] {
         },
         {
             title: t('settings:sheet.hordeTitle', {
-                horde: DISPLAY.hordeShort,
-                defaultValue: DISPLAY.hordeShort,
+                horde: term('hordeShort'),
+                defaultValue: term('hordeShort'),
             }),
             rows: hordeRows,
         },

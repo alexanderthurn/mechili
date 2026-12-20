@@ -123,52 +123,22 @@
     "point-yaw": "punt + tegenover",
     "own-unit": "eigen verpakking"
   },
-  "roundCards": {
-    "title": "Rondekaarten",
-    "sub": "Vanaf ronde twee kies je één van de verschillende aangeboden {{items}}-kaarten uit de wedstrijdpool.",
-    "select": "Kies een rondekaart"
-  },
   "music": {
-    "title": "Muziek",
-    "sub": "Seizoensmuziek die de sfeertour van Het Jaar volgt — per scène een opstellings- en een strijdnummer, plus dat van het menu en het reservenummer voor de strijd.",
-    "select": "Kies een nummer",
-    "play": "Afspelen",
-    "stop": "Stop",
-    "menu": "Menu",
-    "fallback": "Strijd (reserve)",
-    "deploy": "Opstelling",
-    "battle": "Strijd",
-    "story": "Het verhaal"
-  },
-  "matchSettings": {
-    "title": "Wedstrijdinstellingen",
-    "sub": "De standaardregels voor een wedstrijd, rechtstreeks overgenomen uit de instellingen van het spel, zodat deze niet kunnen afwijken van de uiteindelijke versie. Alles is hier aanpasbaar — het is open source."
+    "title": "Muziek"
   },
   "contribute": {
-    "title": "Bijdragen",
-    "sub1": "Melodan is ontwikkeld door één persoon, mijzelf. Ik ben enorm enthousiast over dit spel, maar ik kan geen AAA-titel maken en tegelijkertijd alles perfect, gebalanceerd en dergelijke houden. Het idee is om een open spel te creëren waaraan iedereen kan bijdragen.",
-    "sub2": "Laten we dit samen doen. Balans, bugs, functies, ideeën voor artwork {{sep}} stuur een kort berichtje en ik lees het. Als je meer wilt doen, ben je van harte welkom!",
-    "play": "Testen in de browser",
-    "feedback": "Feedback verzenden",
-    "discord": "Discord",
-    "waysTitle": "Manieren om te helpen",
-    "way1": "Deel ideeën en bugrapporten.",
-    "way2": "Open pull requests op {{github}} (GPL-3.0)",
-    "way3": "3D-modellen maken of verbeteren",
-    "way4": "Zorg voor een goede balans, bedenk nieuwe spreuken, kaarten en ideeën.",
-    "way5": "Welkom spelers, schrijf handleidingen, help met moderatie als je dat wilt."
+    "discord": "Discord"
   },
   "about": {
     "title": "Over",
-    "lead": "MELODAN wordt gemaakt door Alexander Thurn (Feuerware). Hij zit in Bonn, Duitsland.",
-    "inspired": "Dit spel is geïnspireerd op {{mechabellum}}, het beste spel in het genre. MELODAN is een onafhankelijke fantasy-interpretatie; steun het origineel en koop Mechabellum. Dank u wel!",
-    "openSource": "Het spel is {{github}} (GPL-3.0). Het auteursrecht blijft bij Alexander Thurn / Feuerware. Je mag het gerust privé forken, nieuwe eenheden bedenken en pull requests indienen. Voor grotere projecten, zoals een niet-commerciële of commerciële spin-off, een volledige rebranding, enzovoort, kun je contact met me opnemen: {{email}}.",
+    "lead": "MELODAN wordt gemaakt door Feuerware, gevestigd in Bonn, Duitsland.",
+    "inspired": "Het is geïnspireerd op {{mechabellum}}, het beste spel in het genre. MELODAN is een onafhankelijke fantasy-interpretatie; steun het origineel en koop Mechabellum. Dank u wel!",
+    "openSource": "Het spel is {{github}} (GPL-3.0). Het auteursrecht blijft bij Alexander Thurn / Feuerware. Je mag het gerust privé forken, nieuwe eenheden bedenken en pull requests indienen. Voor grotere projecten, zoals een niet-commerciële of commerciële spin-off, een volledige rebranding, enzovoort, kun je contact met ons opnemen: {{email}}.",
     "openSourceLink": "Open source op GitHub"
   },
   "footer": {
     "play": "Toneelstuk",
     "steam": "Steam",
-    "feedback": "Feedback",
     "press": "Pers",
     "imprint": "Impressum",
     "privacy": "Gegevensprivacy",
