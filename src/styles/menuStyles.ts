@@ -937,6 +937,24 @@ ${chatFloatStyles(u, pc, ec)}
 }
 /* card labels may carry an explicit newline (e.g. the number over the name) */
 .mechili-menu .m-toggle-card .m-label { white-space: pre-line; }
+.mechili-menu .m-toggle-card.is-done::after {
+    content: '✓';
+    position: absolute;
+    top: 6px;
+    right: 9px;
+    font-size: 18px;
+    font-weight: 900;
+    color: ${u.brassLight};
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.mechili-menu .m-hint-text {
+    max-width: 420px;
+    margin: 0 auto;
+    font-size: 15px;
+    line-height: 1.45;
+    text-align: center;
+    color: ${u.text};
+}
 .mechili-menu .m-toggle-card .m-ico {
     width: 20px;
     height: 20px;

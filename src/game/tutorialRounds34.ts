@@ -3,9 +3,9 @@
  * lesson boards stay readable).
  */
 import { primarySeatOf, type SeatDef, type SeatId } from './seats';
-import { BASE_ANCHORS, type BattleMap } from './map';
+import { BASE_ANCHORS, type BattleMap, type Cell } from './map';
 import type { SpellStamp } from './tactics';
-import { resolveForge, type ForgeSlot } from './forgeRecipes';
+import type { ForgeSlot } from './forgeRecipes';
 import type { Economy, GameSettings } from './settings';
 import type { TechTree } from './tech';
 import type { Hud } from '../ui/hud';
@@ -26,8 +26,12 @@ import {
     TUTORIAL_3_BOOST_MAX_TIERS,
     TUTORIAL_4_ARCHER_RANGE_TECH,
     TUTORIAL_4_ARCHERS,
-    TUTORIAL_4_FORGE_PRODUCT,
+    TUTORIAL_4_DRAGON_GOBLINS,
+    TUTORIAL_4_DRAGON_RUNES,
+    TUTORIAL_4_FUSED_RUNE,
     TUTORIAL_4_RUNE_LESSON,
+    TUTORIAL_DRAGON_ID,
+    tutorial4DragonCells,
     TUTORIAL_5_ARCHERS,
     TUTORIAL_ARCHER_ID,
     TUTORIAL_BALLISTA_ID,
@@ -65,6 +69,7 @@ export interface TutorialRoundHost {
     readonly armedTactic: string | null;
     readonly recruitLevel: number[];
     readonly itemInventory: string[][];
+    readonly runeWorks: { slots: number[]; picks: string[][] };
     readonly forgeSlots: Record<'player' | 'enemy', (ForgeSlot | null)[]>;
     readonly armedItem: string | null;
     refreshShopHud(): void;
@@ -233,10 +238,17 @@ export function setupTutorial4Round(
     const enemy = primarySeatOf(host.seats, 'enemy');
     host.unlockedUnits[enemy] = [TUTORIAL_DWARF_ID, TUTORIAL_GOBLIN_ID, TUTORIAL_OGRE_ID, TUTORIAL_ARCHER_ID];
     creditSeat(host, enemy, 2500);
+    const spawnOwn = (typeId: string, cell: Cell) => {
+        const type = host.types.byId(typeId);
+        if (type) host.placement.spawn(type, cell, 'player', false, true, human);
+    };
+    // the runes this round hands out (what the rune works would have made); none left over
+    const bag = host.itemInventory[human]!;
+    const giveRunes = (ids: readonly string[]) => bag.splice(0, bag.length, ...ids);
 
     // Force Longbow onto human archer loadout for talent round
     const seatEntry = host.seats[human];
-    if (seatEntry?.loadout && round === 4) {
+    if (seatEntry?.loadout && round === 5) {
         const archerTechs = [...(seatEntry.loadout.techs.archer ?? [])];
         if (!archerTechs.includes(TUTORIAL_4_ARCHER_RANGE_TECH)) {
             host.seats[human] = {
@@ -251,61 +263,46 @@ export function setupTutorial4Round(
         }
     }
 
+    host.unlockedUnits[human] = [];
+    host.deployState.limit[human] = 0;
+    host.hud.setShopColumnVisible(false);
+    host.hud.setShopRunesVisible(false);
     if (round === 1) {
         clearStructures(host);
-        for (const pack of tutorial4MirroredArmy(host.map, 'player')) {
-            const type = host.types.byId(pack.typeId);
-            if (type) host.placement.spawn(type, pack.cell, 'player', false, true, human);
-        }
-        host.unlockedUnits[human] = [];
-        host.deployState.limit[human] = 0;
+        for (const pack of tutorial4MirroredArmy(host.map, 'player')) spawnOwn(pack.typeId, pack.cell);
+        giveRunes(TUTORIAL_4_RUNE_LESSON.map((l) => l.runeId));
         host.deployState.limit[enemy] = 2;
-        host.hud.setShopColumnVisible(true);
-        host.hud.setShopRunesVisible(true);
-        creditSeat(host, human, 800);
     } else if (round === 2) {
         clearFieldUnits(host);
         clearStructures(host);
-        spawnPlayerStronghold(host, stronghold);
-        // Pre-stage mirrored army again for forge context (optional visual)
-        for (const pack of tutorial4MirroredArmy(host.map, 'player')) {
-            const type = host.types.byId(pack.typeId);
-            if (type) host.placement.spawn(type, pack.cell, 'player', false, true, human);
-        }
-        host.unlockedUnits[human] = [];
-        host.deployState.limit[human] = 0;
-        host.deployState.limit[enemy] = 2;
-        host.hud.setShopColumnVisible(true);
-        host.hud.setShopRunesVisible(true);
-        creditSeat(host, human, 600);
+        const dragon = host.types.byId(TUTORIAL_DRAGON_ID);
+        if (dragon) for (const cell of tutorial4DragonCells(host.map, dragon.footprint)) spawnOwn(TUTORIAL_DRAGON_ID, cell);
+        giveRunes(TUTORIAL_4_DRAGON_RUNES);
+        host.deployState.limit[enemy] = TUTORIAL_4_DRAGON_GOBLINS;
     } else if (round === 3) {
         clearFieldUnits(host);
-        // Keep the Stronghold from R2 — clearing it looked empty/odd.
+        clearStructures(host);
         spawnPlayerStronghold(host, stronghold);
-        const ogre = host.types.byId(TUTORIAL_OGRE_ID);
-        if (ogre) {
-            host.placement.spawn(ogre, tutorial4OgreCell(host.map, 'player'), 'player', false, true, human);
-        }
-        host.unlockedUnits[human] = [];
-        host.deployState.limit[human] = 0;
-        host.deployState.limit[enemy] = 1;
-        host.hud.setShopColumnVisible(false);
-        host.hud.setShopRunesVisible(false);
-        creditSeat(host, human, 200);
+        for (const pack of tutorial4MirroredArmy(host.map, 'player')) spawnOwn(pack.typeId, pack.cell);
+        giveRunes([]);
+        // the rune works as a match starts it: one free slot; the lesson buys the second
+        const free = host.settings.runeWorks.slotCosts.filter((c) => c === 0).length;
+        host.runeWorks.slots[human] = free;
+        host.deployState.limit[enemy] = 2;
+        creditSeat(host, human, host.settings.runeWorks.slotCosts[free] ?? 300);
     } else if (round === 4) {
         clearFieldUnits(host);
+        // Keep the Stronghold from R3 — its rune works made the two Fire runes
+        spawnPlayerStronghold(host, stronghold);
+        spawnOwn(TUTORIAL_OGRE_ID, tutorial4OgreCell(host.map, 'player'));
+        giveRunes(['fire', 'fire']);
+        host.deployState.limit[enemy] = 1;
+    } else if (round === 5) {
+        clearFieldUnits(host);
         clearStructures(host);
-        const type = host.types.byId(TUTORIAL_ARCHER_ID);
-        if (type) {
-            for (const cell of tutorial4CenterArcherCells(host.map, 'player', TUTORIAL_4_ARCHERS)) {
-                host.placement.spawn(type, cell, 'player', false, true, human);
-            }
-        }
-        host.unlockedUnits[human] = [];
-        host.deployState.limit[human] = 0;
+        for (const cell of tutorial4CenterArcherCells(host.map, 'player', TUTORIAL_4_ARCHERS)) spawnOwn(TUTORIAL_ARCHER_ID, cell);
+        giveRunes([]);
         host.deployState.limit[enemy] = TUTORIAL_4_ARCHERS;
-        host.hud.setShopColumnVisible(false);
-        host.hud.setShopRunesVisible(false);
         creditSeat(host, human, 400);
     }
     host.refreshShopHud();
@@ -399,10 +396,7 @@ export function boardState3(
 
 export function boardState4(host: TutorialRoundHost, strongholdType: UnitType): Tutorial4BoardState {
     const human = host.humanSeat;
-    const own = host.placement
-        .allUnits()
-        .filter((u) => u.seat === human && !u.type.structure)
-        .sort((a, b) => a.cell.col - b.cell.col || a.cell.row - b.cell.row);
+    const own = host.placement.allUnits().filter((u) => u.seat === human && !u.type.structure);
     const selected = host.placement.selectedUnit;
     const keep = host.placement
         .allUnits()
@@ -411,33 +405,25 @@ export function boardState4(host: TutorialRoundHost, strongholdType: UnitType): 
     const runeAssigned = TUTORIAL_4_RUNE_LESSON.map((step) => {
         const expected = army[step.packIndex];
         if (!expected) return false;
-        const pack = own.find(
-            (u) => u.type.id === expected.typeId && cellEq(u.cell, expected.cell),
-        );
+        const pack = own.find((u) => u.type.id === expected.typeId && cellEq(u.cell, expected.cell));
         return !!pack?.items.includes(step.runeId);
     });
-    const oven = host.forgeSlots?.player ?? [];
-    const forgeInserts = oven.filter(Boolean).length;
-    const product = resolveForge(host.types, oven, 'all').product;
-    const forgeReady = product?.id === TUTORIAL_4_FORGE_PRODUCT;
     const bag = host.itemInventory?.[human] ?? [];
-    const forgedOwned = bag.includes(TUTORIAL_4_FORGE_PRODUCT);
-    const ogreCell = tutorial4OgreCell(host.map, 'player');
-    const ogre = own.find((u) => u.type.id === TUTORIAL_OGRE_ID && cellEq(u.cell, ogreCell));
-    const forgedApplied = !!ogre?.items.includes(TUTORIAL_4_FORGE_PRODUCT);
+    const ogre = own.find((u) => u.type.id === TUTORIAL_OGRE_ID);
+    const fusedApplied = !!ogre?.items.includes(TUTORIAL_4_FUSED_RUNE);
+    const slots = host.runeWorks.slots[human] ?? 0;
+    const picks = (host.runeWorks.picks[human] ?? []).slice(0, slots);
     return {
         round: host.round,
         runeAssigned,
-        armedRuneId: host.armedItem,
-        itemBag: [...bag],
-        forgeReady,
-        forgeInserts,
-        forgedOwned,
-        forgedApplied,
-        archerSelected:
-            !!selected && selected.seat === human && selected.type.id === TUTORIAL_ARCHER_ID,
-        longbowOwned: host.techTree.has(human, TUTORIAL_ARCHER_ID, TUTORIAL_4_ARCHER_RANGE_TECH),
+        dragonsRuned: own.filter((u) => u.type.id === TUTORIAL_DRAGON_ID && u.items.length > 0).length,
         keepSelected: !!keep && selected?.id === keep.id,
+        runeSlots: slots,
+        fireSlots: picks.filter((id) => id === 'fire').length,
+        fused: fusedApplied || bag.includes(TUTORIAL_4_FUSED_RUNE),
+        fusedApplied,
+        archerSelected: !!selected && selected.seat === human && selected.type.id === TUTORIAL_ARCHER_ID,
+        longbowOwned: host.techTree.has(human, TUTORIAL_ARCHER_ID, TUTORIAL_4_ARCHER_RANGE_TECH),
     };
 }
 

@@ -1,3 +1,4 @@
+import { dismissTutorialHint, doneTutorialLessons, shouldOfferTutorial } from './game/tutorialProgress';
 import { isBenignBrowserError, setDiagnosticsMode } from './game/diagnostics';
 import { Application, Assets, Container, Sprite, Text } from 'pixi.js';
 import { retryFailedUnitModels } from './game/unitModels';
@@ -1004,8 +1005,16 @@ menu.innerHTML = `
             <button class="m-btn m-toggle-card" data-mode="tutorial-2">${iconHtml('ui-deploy-cap', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:tutorial2"></span></button>
             <button class="m-btn m-toggle-card" data-mode="tutorial-3">${iconHtml('ui-supply', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:tutorial3"></span></button>
             <button class="m-btn m-toggle-card" data-mode="tutorial-4">${iconHtml('ui-unit', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:tutorial4"></span></button>
+            <button class="m-btn m-toggle-card" data-mode="tutorial-6">${iconHtml('ui-lock', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:tutorial6"></span></button>
+            <button class="m-btn m-toggle-card" data-mode="tutorial-7">${iconHtml('ui-damage', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:tutorial7"></span></button>
         </div>
         <button class="m-btn m-small" data-mode="tutorial-back" data-i18n="menu:back"></button>
+    </div>
+    <div class="m-view m-spmode" data-view="sp-hint">
+        <div class="m-spmode-title" data-i18n="menu:tutorialHintTitle"></div>
+        <div class="m-hint-text" data-i18n="menu:tutorialHintBody"></div>
+        <button class="m-btn" data-mode="sp-hint-tutorial">${iconHtml('ui-unit', 'm-ico mask-ico')}<span class="m-label" data-i18n="menu:tutorialHintPlay"></span></button>
+        <button class="m-btn m-small" data-mode="sp-hint-skip" data-i18n="menu:tutorialHintSkip"></button>
     </div>
     <div class="m-view m-spmode" data-view="sp">
         <div class="m-spmode-title" data-i18n="menu:singlePlayer"></div>
@@ -1367,6 +1376,7 @@ const MENU_PAGE_MODES = new Set([
     'sp-campaigns-back',
     'sp-practice-back',
     'sp-back',
+    'sp-hint-skip',
     'mms-back',
     'mm-back',
     'cg-back',
@@ -1700,11 +1710,12 @@ wrapper.appendChild(loadoutPanel.el);
 
 /** Exclusive menu screens — only one is active at a time. Session owns
  *  connecting / lobby / waiting UI so main never stacks under it. */
-type MenuViewId = 'main' | 'mp' | 'sp' | 'sp-editor' | 'sp-campaigns' | 'tutorial' | 'matchmaking' | 'mm-simple' | 'session';
+type MenuViewId = 'main' | 'mp' | 'sp' | 'sp-hint' | 'sp-editor' | 'sp-campaigns' | 'tutorial' | 'matchmaking' | 'mm-simple' | 'session';
 const menuViews: Record<MenuViewId, HTMLElement> = {
     main: mainButtonsEl,
     mp: menu.querySelector<HTMLDivElement>('[data-view="mp"]')!,
     sp: spModeEl,
+    'sp-hint': menu.querySelector<HTMLDivElement>('[data-view="sp-hint"]')!,
     'sp-editor': spScenariosEl,
     'sp-campaigns': spCampaignsEl,
     tutorial: tutorialEl,
@@ -2355,6 +2366,15 @@ async function teardownForNextMatch(): Promise<void> {
  * "Next" on a finished lesson: same teardown as a retry, then boot the next
  * tutorial the way the menu would — fresh match, no carried state.
  */
+/** the lesson buttons of the Tutorial page: a tick on each lesson already won */
+function markDoneLessons(view: HTMLElement): void {
+    const done = new Set(doneTutorialLessons());
+    for (const btn of view.querySelectorAll<HTMLButtonElement>('.m-btn[data-mode^="tutorial-"]')) {
+        const id = Number(btn.dataset.mode!.slice('tutorial-'.length));
+        btn.classList.toggle('is-done', done.has(id));
+    }
+}
+
 async function startTutorialLesson(lesson: number): Promise<void> {
     await teardownForNextMatch();
     startGame(localMatchSettings({ tutorial: lesson }));
@@ -5275,6 +5295,8 @@ menu.addEventListener('click', (e) => {
             mode === 'tutorial-2' ||
             mode === 'tutorial-3' ||
             mode === 'tutorial-4' ||
+            mode === 'tutorial-6' ||
+            mode === 'tutorial-7' ||
             mode === 'sp-practice' ||
             mode === 'sp-editor' ||
             mode === 'sp-campaigns' ||
@@ -5295,7 +5317,16 @@ menu.addEventListener('click', (e) => {
 
     switch (mode) {
         case 'tutorial':
+            markDoneLessons(tutorialEl);
             showMenuView('tutorial');
+            break;
+        case 'sp-hint-tutorial':
+            showMenuView('main', { quiet: true });
+            startLocalMatch({ tutorial: 1 });
+            break;
+        case 'sp-hint-skip':
+            dismissTutorialHint();
+            openPracticeLobby(loadPracticeConfig().mode);
             break;
         case 'about':
             openAbout(wrapper);
@@ -5319,9 +5350,19 @@ menu.addEventListener('click', (e) => {
             showMenuView('main', { quiet: true });
             startLocalMatch({ tutorial: 4 });
             break;
+        case 'tutorial-6':
+            showMenuView('main', { quiet: true });
+            startLocalMatch({ tutorial: 6 });
+            break;
+        case 'tutorial-7':
+            showMenuView('main', { quiet: true });
+            startLocalMatch({ tutorial: 7 });
+            break;
         case 'single':
             // the campaign and the editor are dev tools: players go straight to Practice
             if (debugEnabled()) showMenuView('sp');
+            // new players first hear about the tutorial (once, until they played the basics)
+            else if (shouldOfferTutorial()) showMenuView('sp-hint');
             else openPracticeLobby(loadPracticeConfig().mode);
             break;
         case 'multiplayer':

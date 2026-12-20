@@ -1,3 +1,5 @@
+import { scriptLesson } from './tutorialScripts';
+import { markTutorialLessonDone } from './tutorialProgress';
 import type { Application } from 'pixi.js';
 import {
     ACESFilmicToneMapping,
@@ -1954,6 +1956,8 @@ export class Game {
         }
         // always available: read-only look at this round's horde camps
         (window as unknown as { mechiliHorde?: () => unknown }).mechiliHorde = () => this.hordeDebugInfo();
+        // dev server (or ?mechiliTest): the running match, for scripted checks (the tutorial walkthrough test)
+        if (import.meta.env.DEV || location.search.includes('mechiliTest')) (window as unknown as { mechiliGame?: Game }).mechiliGame = this;
         // console-callable graphics benchmark: mechiliBenchmark() or mechiliBenchmark({ stepMs: 3000 })
         (window as unknown as { mechiliBenchmark?: (opts?: BenchmarkOptions) => Promise<unknown> }).mechiliBenchmark =
             (opts) => {
@@ -3033,7 +3037,7 @@ export class Game {
             // one of the same kind fuses with it; any other slot re-arms there
             this.armedItemPressed = this.armedItem === itemId && this.armedItemIndex === index;
             if (this.armedItemPressed) return;
-            if (this.armedItem && !this.tutorial && fusedRuneId(this.armedItem, itemId)) {
+            if (this.armedItem && (!this.tutorial || this.tutorial.allowsFuse) && fusedRuneId(this.armedItem, itemId)) {
                 const held = this.armedItem;
                 this.armedItem = null;
                 this.armedItemIndex = null;
@@ -4128,6 +4132,7 @@ export class Game {
         this.onStarRematch = null;
         this.onStarRematchStart = null;
         (window as unknown as { mechiliHorde?: (() => unknown) | undefined }).mechiliHorde = undefined;
+        if ((window as unknown as { mechiliGame?: Game }).mechiliGame === this) (window as unknown as { mechiliGame?: Game }).mechiliGame = undefined;
         this.editorSession?.dispose();
         this.editorSession = null;
         this.onConnectionLost = null;
@@ -5550,7 +5555,16 @@ export class Game {
         // stamp explicitly: actorSeat's fallback (primarySeatOf(team)) only
         // equals humanSeat when the human is their side's FIRST seat — false
         // for a star guest assigned to seat 1/2/3
-        const stamped: Action = action.seat === this.humanSeat ? action : { ...action, seat: this.humanSeat };
+        let stamped: Action = action.seat === this.humanSeat ? action : { ...action, seat: this.humanSeat };
+        // a lesson that sets out where things go snaps them there (or refuses)
+        if (this.tutorial) {
+            const adjusted = this.tutorial.adjustAction(stamped);
+            if (!adjusted) {
+                audio.playPlayerAction(stamped.kind, false);
+                return false;
+            }
+            stamped = adjusted;
+        }
         // a buy adds a pack: remember who was there to find it afterwards (landing effect)
         const before = stamped.kind === 'buy' ? new Set(this.placement.allUnits().map((u) => u.id)) : null;
         if (!this.dispatcher.dispatch(stamped)) {
@@ -5630,13 +5644,19 @@ export class Game {
             stamped.kind === 'recruitLevel' ||
             stamped.kind === 'buyDeploySlot' ||
             stamped.kind === 'upgradeTower' ||
-            stamped.kind === 'placeSpell'
+            stamped.kind === 'placeSpell' ||
+            stamped.kind === 'buyRuneSlot' ||
+            stamped.kind === 'setRuneSlot' ||
+            stamped.kind === 'fuseRunes'
         ) {
             this.tutorial?.sync3();
             this.tutorial?.sync4();
         }
         if (stamped.kind === 'endDeployment') {
             this.tutorial?.onPlayerEndedDeployment();
+        } else {
+            // the scripted lessons read any change (wall posts, gates, marks …)
+            this.tutorial?.syncX();
         }
         return true;
     }
@@ -6426,6 +6446,9 @@ export class Game {
             },
             get itemInventory() {
                 return game.itemInventory;
+            },
+            get runeWorks() {
+                return game.runeWorks;
             },
             get forgeSlots() {
                 return game.forgeSlots;
@@ -10311,7 +10334,7 @@ export class Game {
 
     /** the old forge is on offer (the tutorials teach it) */
     private get fusingForge(): boolean {
-        return FUSING_FORGE || this.tutorial !== null;
+        return FUSING_FORGE;
     }
 
     /** armed rune → shared Stronghold forge (any seat on this side) */
@@ -10350,7 +10373,7 @@ export class Game {
     /** drops one rune of my bag on another: the same kind becomes one, levels added */
     private fuseRunes(itemId: string, ontoId: string): void {
         const fused = fusedRuneId(itemId, ontoId);
-        if (!fused || !this.playerCanAct || this.tutorial) return;
+        if (!fused || !this.playerCanAct || (this.tutorial && !this.tutorial.allowsFuse)) return;
         const bag = this.itemInventory[this.humanSeat]!;
         if (!this.dispatchPlayer({ kind: 'fuseRunes', team: 'player', itemId, ontoId })) return;
         // the one it landed on (its place shifts when the other lay before it: any equal one looks the same)
@@ -10445,7 +10468,8 @@ export class Game {
 
     /** the side has a building with the rune works (not in the tutorials: their lessons deal the runes) */
     private hasRuneWorks(team: Team): boolean {
-        return !this.tutorial && this.placement.allUnits().some((u) => u.team === team && hasAbility(u.type, 'runeWorks'));
+        if (this.tutorial && !this.tutorial.allowsRuneWorks) return false;
+        return this.placement.allUnits().some((u) => u.team === team && hasAbility(u.type, 'runeWorks'));
     }
 
     /** the side has a building with the commander's spells (the Stronghold, a Siege's Tent); tutorials set their own */
@@ -11022,14 +11046,18 @@ export class Game {
      */
     private humanBoardExtraIds(): readonly string[] | null {
         if (this.settings.scenario?.mode === 'author') return null; // the editor places anything
-        if (isTutorial(this.settings)) return [];
+        if (isTutorial(this.settings)) {
+            // a scripted lesson sells the extras its rounds teach (walls); the others none
+            const script = scriptLesson(this.settings.tutorial?.id ?? null);
+            return [...new Set(script?.rounds.flatMap((r) => r.extras ?? []) ?? [])];
+        }
         return boardExtrasFor(isSiege(this.settings) ? this.yearAttackerTeam() : null, 'player', wallsModeOption(this.settings.walls));
     }
 
     private humanMayBuyExtra(type: UnitType): boolean {
         if (!type.extra) return true;
         if (this.settings.scenario?.mode === 'author') return true; // the editor places anything
-        if (isTutorial(this.settings)) return false;
+        if (isTutorial(this.settings)) return this.tutorial?.allowsExtra(type.id) ?? false;
         return yearBoardExtraAllowed(
             isSiege(this.settings) ? this.yearAttackerTeam() : null,
             'player',
@@ -12859,6 +12887,8 @@ export class Game {
         this.matchOver = true;
         audio.playMatchEnd(result);
         if (result === 'victory') {
+            // a lesson won: its tick on the Tutorial page
+            if (this.settings.tutorial && !this.watching) markTutorialLessonDone(this.settings.tutorial.id);
             const card = this.starterCardOfSeat(this.humanSeat);
             if (card) audio.playCommanderVictory(card.id);
         } else if (result === 'defeat') {

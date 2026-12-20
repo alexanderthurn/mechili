@@ -36,8 +36,11 @@ import {
     tutorial4CenterArcherCells,
     tutorial4MirroredArmy,
     tutorial4OgreCell,
+    TUTORIAL_4_DRAGON_GOBLINS,
+    TUTORIAL_GOBLIN_ID,
 } from './tutorial';
 import { setUnitLevel } from './tutorialRounds34';
+import { scriptLesson } from './tutorialScripts';
 
 /**
  * Tutorial-mode opponent. One file owns every lesson's AI behaviour so later
@@ -77,7 +80,9 @@ export class TutorialAi implements Opponent {
                     ? TUTORIAL_4_START_CARD_ID
                     : this.tutorialLessonId === TUTORIAL_5_ID
                       ? TUTORIAL_5_START_CARD_ID
-                      : TUTORIAL_START_CARD_ID;
+                      : scriptLesson(this.tutorialLessonId)
+                        ? TUTORIAL_3_START_CARD_ID
+                        : TUTORIAL_START_CARD_ID;
         this.ctx.dispatch({
             kind: 'chooseCard',
             team: this.team,
@@ -96,6 +101,21 @@ export class TutorialAi implements Opponent {
     }
 
     onBuildPhase(round: number): void {
+        const script = scriptLesson(this.tutorialLessonId);
+        if (script) {
+            const r = script.rounds[Math.min(script.rounds.length, Math.max(1, round)) - 1];
+            for (const pack of r?.enemy ?? []) {
+                const type = this.ctx.types.byId(pack.typeId);
+                if (!type) continue;
+                if (pack.cells) {
+                    for (const at of pack.cells(this.ctx.placement.map).slice(0, pack.count)) this.buyAt(type, at.cell, at.rotated);
+                } else {
+                    this.placeNearCenter(type, pack.count);
+                }
+            }
+            this.ctx.dispatch({ kind: 'endDeployment', team: this.team, seat: this.seat });
+            return;
+        }
         if (this.tutorialLessonId === TUTORIAL_1_ID) {
             this.runTutorial1(round);
             return;
@@ -204,15 +224,19 @@ export class TutorialAi implements Opponent {
 
     private runTutorial4(round: number): void {
         const archer = this.ctx.types.byId(TUTORIAL_ARCHER_ID);
-        if (round === 1 || round === 2) {
+        if (round === 1 || round === 3) {
             for (const pack of tutorial4MirroredArmy(this.ctx.placement.map, 'enemy')) {
                 const type = this.ctx.types.byId(pack.typeId);
                 if (type) this.buyAt(type, pack.cell);
             }
-        } else if (round === 3) {
+        } else if (round === 2) {
+            // what the four dragons try their breaths on
+            const goblin = this.ctx.types.byId(TUTORIAL_GOBLIN_ID);
+            if (goblin) this.placeNearCenter(goblin, TUTORIAL_4_DRAGON_GOBLINS);
+        } else if (round === 4) {
             const ogre = this.ctx.types.byId(TUTORIAL_OGRE_ID);
             if (ogre) this.buyAt(ogre, tutorial4OgreCell(this.ctx.placement.map, 'enemy'));
-        } else if (round === 4) {
+        } else if (round === 5) {
             for (const cell of tutorial4CenterArcherCells(this.ctx.placement.map, 'enemy')) {
                 if (archer) this.buyAt(archer, cell);
             }

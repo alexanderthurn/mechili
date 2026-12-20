@@ -32,6 +32,7 @@ export type Tutorial3Step =
     | 'r2SelectVanguard'
     | 'r2BoostAttack'
     | 'r2BoostHp'
+    | 'r2More'
     | 'r2End'
     | 'r3Intro'
     | 'r3SelectGarrison'
@@ -40,6 +41,7 @@ export type Tutorial3Step =
     | 'r3SelectGarrisonAgain'
     | 'r3DeploySlot'
     | 'r3BuyThird'
+    | 'r3More'
     | 'r3End'
     | 'r4Intro'
     | 'r4SelectTower'
@@ -78,7 +80,9 @@ const READ_STEPS: readonly Tutorial3Step[] = [
     'r1Intro',
     'r1DebuffExplain',
     'r2Intro',
+    'r2More',
     'r3Intro',
+    'r3More',
     'r4Intro',
 ];
 
@@ -139,7 +143,7 @@ export class TutorialGuide3 extends TutorialPanel {
             } else if (this.step === 'r2BoostAttack' && state.boostAttack >= state.boostMax) {
                 this.step = 'r2BoostHp';
             } else if (this.step === 'r2BoostHp' && state.boostHp >= state.boostMax) {
-                this.step = 'r2End';
+                this.step = 'r2More';
             }
         } else if (state.round === 3) {
             if (this.step === 'r3SelectGarrison' && state.garrisonSelected) {
@@ -153,7 +157,7 @@ export class TutorialGuide3 extends TutorialPanel {
             } else if (this.step === 'r3DeploySlot' && state.deployExtra >= 1) {
                 this.step = 'r3BuyThird';
             } else if (this.step === 'r3BuyThird' && state.r3PadsFilled >= TUTORIAL_3_R3_DWARVES) {
-                this.step = 'r3End';
+                this.step = 'r3More';
             }
         } else if (state.round === 4) {
             if (this.step === 'r4SelectTower' && state.garrisonSelected) {
@@ -231,6 +235,12 @@ export class TutorialGuide3 extends TutorialPanel {
             case 'r2Intro':
                 this.step = 'r2SelectVanguard';
                 break;
+            case 'r2More':
+                this.step = 'r2End';
+                break;
+            case 'r3More':
+                this.step = 'r3End';
+                break;
             case 'r3Intro':
                 this.step = 'r3SelectGarrison';
                 break;
@@ -305,6 +315,14 @@ export class TutorialGuide3 extends TutorialPanel {
                 highlight = 'boost-hp';
                 break;
             }
+            case 'r2More':
+                this.titleEl.textContent = t('tutorial:tutorial3R2MoreTitle');
+                this.bodyEl.textContent = t('tutorial:tutorial3R2MoreBody');
+                break;
+            case 'r3More':
+                this.titleEl.textContent = t('tutorial:tutorial3R3MoreTitle');
+                this.bodyEl.textContent = t('tutorial:tutorial3R3MoreBody');
+                break;
             case 'r2End':
                 this.titleEl.textContent = t('tutorial:tutorial3R2EndTitle');
                 this.bodyEl.textContent = t('tutorial:tutorial3R2EndBody');

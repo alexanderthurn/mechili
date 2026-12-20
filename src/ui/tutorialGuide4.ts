@@ -1,10 +1,6 @@
 import { t } from '../i18n';
 import { TutorialPanel } from './tutorialPanel';
-import {
-    TUTORIAL_4_ARCHERS,
-    TUTORIAL_4_FORGE_PRODUCT,
-    TUTORIAL_4_RUNE_LESSON,
-} from '../game/tutorial';
+import { TUTORIAL_4_ARCHERS, TUTORIAL_4_DRAGON_RUNES, TUTORIAL_4_RUNE_LESSON } from '../game/tutorial';
 
 export type Tutorial4Highlight =
     | 'runes'
@@ -15,55 +11,58 @@ export type Tutorial4Highlight =
     | 'stronghold'
     | 'tech-barrel'
     | 'end-deploy'
+    /** the rune works' next slot to buy */
+    | 'runeslot-buy'
+    /** the rune works' second slot (click to change its element) */
+    | 'runeslot-1'
+    /** a Fire rune in the bag */
+    | 'bag-fire'
     | null;
 
 export type Tutorial4Step =
     | 'r1Intro'
-    | 'r1Buy0'
     | 'r1Assign0'
-    | 'r1Buy1'
     | 'r1Assign1'
-    | 'r1Buy2'
     | 'r1Assign2'
-    | 'r1Buy3'
     | 'r1Assign3'
     | 'r1End'
     | 'r2Intro'
-    | 'r2SelectKeep'
-    | 'r2Forge'
+    | 'r2Dragons'
     | 'r2End'
     | 'r3Intro'
-    | 'r3Apply'
+    | 'r3SelectKeep'
+    | 'r3BuySlot'
+    | 'r3SetFire'
     | 'r3End'
     | 'r4Intro'
-    | 'r4SelectArcher'
-    | 'r4BuyLongbow'
+    | 'r4Fuse'
+    | 'r4Apply'
     | 'r4End'
+    | 'r5Intro'
+    | 'r5SelectArcher'
+    | 'r5BuyLongbow'
+    | 'r5End'
     | 'done';
 
 export interface Tutorial4BoardState {
     round: number;
     /** whether each guided-rune step's pack already holds that rune */
     runeAssigned: boolean[];
-    /** bag currently holds the armed shop rune id (after buy) */
-    armedRuneId: string | null;
-    /** bag contents — so buy→assign advances even if the rune was disarmed */
-    itemBag: string[];
-    forgeReady: boolean;
-    forgeInserts: number;
-    forgedOwned: boolean;
-    forgedApplied: boolean;
+    /** dragons that carry a rune (round 2) */
+    dragonsRuned: number;
+    keepSelected: boolean;
+    /** rune works slots owned / how many of them make Fire */
+    runeSlots: number;
+    fireSlots: number;
+    /** the fused Fire II is in the bag or on the ogre */
+    fused: boolean;
+    /** the ogre carries Fire II */
+    fusedApplied: boolean;
     archerSelected: boolean;
     longbowOwned: boolean;
-    keepSelected: boolean;
 }
 
-const READ_STEPS: readonly Tutorial4Step[] = [
-    'r1Intro',
-    'r2Intro',
-    'r3Intro',
-    'r4Intro',
-];
+const READ_STEPS: readonly Tutorial4Step[] = ['r1Intro', 'r2Intro', 'r3Intro', 'r4Intro', 'r5Intro'];
 
 const RUNE_HIGHLIGHT: Record<string, Tutorial4Highlight> = {
     fire: 'rune-fire',
@@ -73,7 +72,8 @@ const RUNE_HIGHLIGHT: Record<string, Tutorial4Highlight> = {
 };
 
 /**
- * Soft-hint overlay for Tutorial 4 (Units: runes, forge, talent).
+ * Soft-hint overlay for Tutorial 4 (Units): runes on packs, runes on breathing
+ * shooters (four dragons), the Stronghold's rune works, fusing in the bag, a talent.
  */
 export class TutorialGuide4 extends TutorialPanel {
     private step: Tutorial4Step = 'r1Intro';
@@ -102,74 +102,41 @@ export class TutorialGuide4 extends TutorialPanel {
 
     startRound(round: number): void {
         if (this.destroyed) return;
-        if (round === 2) this.step = 'r2Intro';
-        else if (round === 3) this.step = 'r3Intro';
-        else if (round === 4) this.step = 'r4Intro';
-        else return;
+        if (round < 2 || round > 5) return;
+        this.step = `r${round}Intro` as Tutorial4Step;
         this.paint();
     }
 
     syncFromBoard(state: Tutorial4BoardState): void {
         if (this.destroyed || this.step === 'done') return;
         this.lastState = state;
-
+        const s = this.step;
         if (state.round === 1) {
-            for (let i = 0; i < TUTORIAL_4_RUNE_LESSON.length; i++) {
-                const buy = `r1Buy${i}` as Tutorial4Step;
-                const assign = `r1Assign${i}` as Tutorial4Step;
-                const runeId = TUTORIAL_4_RUNE_LESSON[i]!.runeId;
-                const haveRune =
-                    state.armedRuneId === runeId ||
-                    state.itemBag.includes(runeId) ||
-                    state.runeAssigned[i];
-                if (this.step === buy && haveRune) {
-                    this.step = state.runeAssigned[i]
-                        ? (i + 1 < TUTORIAL_4_RUNE_LESSON.length
-                            ? (`r1Buy${i + 1}` as Tutorial4Step)
-                            : 'r1End')
-                        : assign;
-                } else if (this.step === assign && state.runeAssigned[i]) {
-                    this.step = (i + 1 < TUTORIAL_4_RUNE_LESSON.length
-                        ? (`r1Buy${i + 1}` as Tutorial4Step)
-                        : 'r1End');
-                }
+            const m = /^r1Assign(\d)$/.exec(s);
+            if (m) {
+                let i = Number(m[1]);
+                while (i < TUTORIAL_4_RUNE_LESSON.length && state.runeAssigned[i]) i++;
+                this.step = i < TUTORIAL_4_RUNE_LESSON.length ? (`r1Assign${i}` as Tutorial4Step) : 'r1End';
             }
         } else if (state.round === 2) {
-            if (this.step === 'r2SelectKeep' && state.keepSelected) {
-                this.step = 'r2Forge';
-            } else if (this.step === 'r2Forge' && state.forgeReady) {
-                this.step = 'r2End';
-            }
+            if (s === 'r2Dragons' && state.dragonsRuned >= TUTORIAL_4_DRAGON_RUNES.length) this.step = 'r2End';
         } else if (state.round === 3) {
-            if (this.step === 'r3Apply' && state.forgedApplied) {
-                this.step = 'r3End';
-            }
+            if (s === 'r3SelectKeep' && state.keepSelected) this.step = 'r3BuySlot';
+            if (this.step === 'r3BuySlot' && state.runeSlots >= 2) this.step = 'r3SetFire';
+            if (this.step === 'r3SetFire' && state.fireSlots >= 2) this.step = 'r3End';
         } else if (state.round === 4) {
-            if (this.step === 'r4SelectArcher' && state.archerSelected) {
-                this.step = 'r4BuyLongbow';
-            } else if (this.step === 'r4BuyLongbow' && state.longbowOwned) {
-                this.step = 'r4End';
-            }
+            if (s === 'r4Fuse' && state.fused) this.step = 'r4Apply';
+            if (this.step === 'r4Apply' && state.fusedApplied) this.step = 'r4End';
+        } else if (state.round === 5) {
+            if (s === 'r5SelectArcher' && state.archerSelected) this.step = 'r5BuyLongbow';
+            if (this.step === 'r5BuyLongbow' && state.longbowOwned) this.step = 'r5End';
         }
-
         this.paint();
     }
 
     canEndDeploy(state: Tutorial4BoardState): boolean {
         if (this.destroyed || this.step === 'done') return true;
-        if (state.round === 1) {
-            return this.step === 'r1End' && state.runeAssigned.every(Boolean);
-        }
-        if (state.round === 2) {
-            return this.step === 'r2End' && state.forgeReady;
-        }
-        if (state.round === 3) {
-            return this.step === 'r3End' && state.forgedApplied;
-        }
-        if (state.round === 4) {
-            return this.step === 'r4End' && state.longbowOwned;
-        }
-        return false;
+        return this.step === (`r${state.round}End` as Tutorial4Step);
     }
 
     onPlayerEndedDeployment(): void {
@@ -184,118 +151,102 @@ export class TutorialGuide4 extends TutorialPanel {
     }
 
     protected override onNext(): void {
-        switch (this.step) {
-            case 'r1Intro':
-                this.step = 'r1Buy0';
-                break;
-            case 'r2Intro':
-                this.step = 'r2SelectKeep';
-                break;
-            case 'r3Intro':
-                this.step = 'r3Apply';
-                break;
-            case 'r4Intro':
-                this.step = 'r4SelectArcher';
-                break;
-            default:
-                return;
-        }
-        this.paint();
+        const next: Partial<Record<Tutorial4Step, Tutorial4Step>> = {
+            r1Intro: 'r1Assign0',
+            r2Intro: 'r2Dragons',
+            r3Intro: 'r3SelectKeep',
+            r4Intro: 'r4Fuse',
+            r5Intro: 'r5SelectArcher',
+        };
+        const to = next[this.step];
+        if (!to) return;
+        this.step = to;
+        // the board may already be past it
+        if (this.lastState) this.syncFromBoard(this.lastState);
+        else this.paint();
     }
 
     private paint(): void {
         this.setNextVisible((READ_STEPS as readonly string[]).includes(this.step));
-
+        const say = (key: string, vars?: Record<string, unknown>) => {
+            this.titleEl.textContent = t(`tutorial:tut4${key}Title`);
+            this.bodyEl.textContent = t(`tutorial:tut4${key}Body`, vars);
+        };
         let highlight: Tutorial4Highlight = null;
-        const lesson = TUTORIAL_4_RUNE_LESSON;
-
+        const st = this.lastState;
         switch (this.step) {
             case 'r1Intro':
-                this.titleEl.textContent = t('tutorial:tutorial4R1IntroTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R1IntroBody');
+                say('R1Intro');
                 break;
-            case 'r1Buy0':
-            case 'r1Buy1':
-            case 'r1Buy2':
-            case 'r1Buy3': {
-                const i = Number(this.step.slice(-1));
-                const runeId = lesson[i]!.runeId;
-                this.titleEl.textContent = t(`tutorial:tutorial4R1Buy${runeId}Title`);
-                this.bodyEl.textContent = t(`tutorial:tutorial4R1Buy${runeId}Body`);
-                highlight = RUNE_HIGHLIGHT[runeId] ?? 'runes';
-                break;
-            }
             case 'r1Assign0':
             case 'r1Assign1':
             case 'r1Assign2':
             case 'r1Assign3': {
-                const i = Number(this.step.slice(-1));
-                const runeId = lesson[i]!.runeId;
-                this.titleEl.textContent = t(`tutorial:tutorial4R1Assign${runeId}Title`);
-                this.bodyEl.textContent = t(`tutorial:tutorial4R1Assign${runeId}Body`);
+                const runeId = TUTORIAL_4_RUNE_LESSON[Number(this.step.slice(-1))]!.runeId;
+                say(`R1Assign${runeId}`);
+                highlight = RUNE_HIGHLIGHT[runeId] ?? 'runes';
                 break;
             }
             case 'r1End':
-                this.titleEl.textContent = t('tutorial:tutorial4R1EndTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R1EndBody');
+                say('R1End');
                 highlight = 'end-deploy';
                 break;
             case 'r2Intro':
-                this.titleEl.textContent = t('tutorial:tutorial4R2IntroTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R2IntroBody');
+                say('R2Intro');
                 break;
-            case 'r2SelectKeep':
-                this.titleEl.textContent = t('tutorial:tutorial4R2SelectTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R2SelectBody');
-                highlight = 'stronghold';
+            case 'r2Dragons':
+                say('R2Dragons', { n: st?.dragonsRuned ?? 0, need: TUTORIAL_4_DRAGON_RUNES.length });
+                highlight = 'runes';
                 break;
-            case 'r2Forge': {
-                const n = this.lastState?.forgeInserts ?? 0;
-                this.titleEl.textContent = t('tutorial:tutorial4R2ForgeTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R2ForgeBody', {
-                    n,
-                    need: 3,
-                    product: TUTORIAL_4_FORGE_PRODUCT,
-                });
-                highlight = 'rune-fire';
-                break;
-            }
             case 'r2End':
-                this.titleEl.textContent = t('tutorial:tutorial4R2EndTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R2EndBody');
+                say('R2End');
                 highlight = 'end-deploy';
                 break;
             case 'r3Intro':
-                this.titleEl.textContent = t('tutorial:tutorial4R3IntroTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R3IntroBody');
+                say('R3Intro');
                 break;
-            case 'r3Apply':
-                this.titleEl.textContent = t('tutorial:tutorial4R3ApplyTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R3ApplyBody');
+            case 'r3SelectKeep':
+                say('R3Select');
+                highlight = 'stronghold';
+                break;
+            case 'r3BuySlot':
+                say('R3BuySlot');
+                highlight = 'runeslot-buy';
+                break;
+            case 'r3SetFire':
+                say('R3SetFire', { n: st?.fireSlots ?? 0, need: 2 });
+                highlight = 'runeslot-1';
                 break;
             case 'r3End':
-                this.titleEl.textContent = t('tutorial:tutorial4R3EndTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R3EndBody');
+                say('R3End');
                 highlight = 'end-deploy';
                 break;
             case 'r4Intro':
-                this.titleEl.textContent = t('tutorial:tutorial4R4IntroTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R4IntroBody', {
-                    packs: TUTORIAL_4_ARCHERS,
-                });
+                say('R4Intro');
                 break;
-            case 'r4SelectArcher':
-                this.titleEl.textContent = t('tutorial:tutorial4R4SelectTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R4SelectBody');
+            case 'r4Fuse':
+                say('R4Fuse');
+                highlight = 'bag-fire';
                 break;
-            case 'r4BuyLongbow':
-                this.titleEl.textContent = t('tutorial:tutorial4R4LongbowTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R4LongbowBody');
-                highlight = 'tech-barrel';
+            case 'r4Apply':
+                say('R4Apply');
                 break;
             case 'r4End':
-                this.titleEl.textContent = t('tutorial:tutorial4R4EndTitle');
-                this.bodyEl.textContent = t('tutorial:tutorial4R4EndBody');
+                say('R4End');
+                highlight = 'end-deploy';
+                break;
+            case 'r5Intro':
+                say('R5Intro', { packs: TUTORIAL_4_ARCHERS });
+                break;
+            case 'r5SelectArcher':
+                say('R5Select');
+                break;
+            case 'r5BuyLongbow':
+                say('R5Longbow');
+                highlight = 'tech-barrel';
+                break;
+            case 'r5End':
+                say('R5End');
                 highlight = 'end-deploy';
                 break;
             case 'done':
@@ -303,7 +254,6 @@ export class TutorialGuide4 extends TutorialPanel {
                 this.onHighlight(null);
                 return;
         }
-
         this.onHighlight(highlight);
         this.setPanelVisible(true);
     }

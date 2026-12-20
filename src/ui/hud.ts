@@ -516,6 +516,10 @@ export class Hud {
     private readonly shopGrid: HTMLDivElement;
     private readonly unlockTile: HTMLButtonElement;
     private readonly shopUnitTiles = new Map<string, HTMLButtonElement>();
+    /** a scripted lesson's panel highlight waiting for its tile to be drawn */
+    private tutSpecRetry: number | null = null;
+    /** the scripted lesson's highlight on screen (re-framed when its element is redrawn) */
+    private tutSpec: TutorialHighlightSpec | null = null;
     private shopUnlocked: string[] = [];
     private shopUnlockAvailable = false;
     /** the local commander pick has happened (the unlock slot may show) */
@@ -3205,6 +3209,49 @@ export class Hud {
         this.mountTutorialCallouts(elements);
     }
 
+    /**
+     * The scripted lessons' highlight: a shop or board-extra tile by unit type, a control of
+     * the open details panel by CSS selector, a spell of the tactics strip, End Deployment.
+     */
+    setTutorialHighlightSpec(spec: TutorialHighlightSpec | null, tries = 0): void {
+        this.clearTutorialHighlight();
+        if (this.tutSpecRetry !== null) {
+            window.cancelAnimationFrame(this.tutSpecRetry);
+            this.tutSpecRetry = null;
+        }
+        if (!spec) return;
+        const elements: HTMLElement[] = [];
+        if (spec.kind === 'end') {
+            elements.push(this.endButton);
+        } else if (spec.kind === 'shop') {
+            this.setPhoneTab('shop');
+            const tile =
+                this.shopUnitTiles.get(spec.typeId) ??
+                this.boardExtraButtons.find((el) => el.dataset.typeId === spec.typeId && !el.hidden);
+            elements.push(tile ?? this.shopPanel);
+        } else if (spec.kind === 'panel') {
+            this.openUnitDetails();
+            const tile = this.panel.querySelector<HTMLElement>(spec.selector);
+            if (!tile) {
+                // the panel of a pack just selected is drawn a frame later: look again (for a second)
+                if (tries < 60) this.tutSpecRetry = window.requestAnimationFrame(() => this.setTutorialHighlightSpec(spec, tries + 1));
+                return;
+            }
+            elements.push(tile);
+        } else if (spec.kind === 'spell') {
+            this.setPhoneTab('tactics');
+            const btn = this.inventoryEl.querySelector<HTMLElement>(`.inv-item[data-tactic="${spec.tacticId}"]`);
+            elements.push(btn ?? this.inventoryEl);
+        } else if (spec.kind === 'bag') {
+            // a rune in the bag (the first of its kind), or the whole bag
+            this.setPhoneTab('tactics');
+            const btn = spec.itemId ? this.inventoryEl.querySelector<HTMLElement>(`.inv-item[data-item="${spec.itemId}"]`) : null;
+            elements.push(btn ?? this.inventoryEl);
+        }
+        this.mountTutorialCallouts(elements);
+        this.tutSpec = spec;
+    }
+
     /** Frame each target with a pulsating callout and keep them tracking layout. */
     private mountTutorialCallouts(elements: readonly HTMLElement[]): void {
         this.tutCalloutTargets = elements.filter((el) => el.isConnected);
@@ -3217,6 +3264,12 @@ export class Hud {
         }
         this.syncTutorialCallouts();
         const tick = () => {
+            // a scripted lesson's target redrawn (the panel re-renders after a buy): frame the new one
+            const spec = this.tutSpec;
+            if (spec && this.tutCalloutTargets.some((el) => !el.isConnected)) {
+                this.setTutorialHighlightSpec(spec);
+                return;
+            }
             this.syncTutorialCallouts();
             this.tutCalloutRaf = window.requestAnimationFrame(tick);
         };
@@ -3224,6 +3277,7 @@ export class Hud {
     }
 
     private clearTutorialHighlight(): void {
+        this.tutSpec = null;
         if (this.tutCalloutRaf !== null) {
             window.cancelAnimationFrame(this.tutCalloutRaf);
             this.tutCalloutRaf = null;
@@ -5988,3 +6042,11 @@ export class Hud {
         // HUD stylesheet stays permanent (see ensureHudStyleSheet)
     }
 }
+
+/** what a scripted lesson step frames on screen (see Hud.setTutorialHighlightSpec) */
+export type TutorialHighlightSpec =
+    | { kind: 'end' }
+    | { kind: 'shop'; typeId: string }
+    | { kind: 'panel'; selector: string }
+    | { kind: 'spell'; tacticId: string }
+    | { kind: 'bag'; itemId: string | null };

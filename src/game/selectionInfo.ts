@@ -581,7 +581,7 @@ export class SelectionInfoBuilder {
         const fogged = this.host.placement.isIntelFogged(u);
 
         // the rune works: my own slots only — what a foe makes stays their secret
-        if (has('runeWorks') && u.team === 'player' && !this.host.tutorial) {
+        if (has('runeWorks') && u.team === 'player' && (!this.host.tutorial || this.host.tutorial.allowsRuneWorks)) {
             const seat = this.host.humanSeat;
             const costs = this.host.settings.runeWorks.slotCosts;
             const owned = this.host.runeWorks.slots[seat]!;

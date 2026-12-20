@@ -1,6 +1,6 @@
 import type { Action } from './actions';
 import type { Opponent } from './ai';
-import type { BattleMap } from './map';
+import type { BattleMap, Cell } from './map';
 import type { PlacementController } from './placement';
 import type { SeatDef, SeatId } from './seats';
 import type { Economy, GameSettings } from './settings';
@@ -19,6 +19,8 @@ import { TutorialGuide2 } from '../ui/tutorialGuide2';
 import { TutorialGuide3 } from '../ui/tutorialGuide3';
 import { TutorialGuide4 } from '../ui/tutorialGuide4';
 import { TutorialGuide5 } from '../ui/tutorialGuide5';
+import { TutorialGuideScript } from '../ui/tutorialGuideScript';
+import { scriptLesson, type ScriptBoard, type ScriptLesson, type ScriptLessonStep, type ScriptPad, type ScriptRound } from './tutorialScripts';
 import {
     TUTORIAL_2_START_CARD_ID,
     TUTORIAL_3_START_CARD_ID,
@@ -30,6 +32,7 @@ import { BASE_ANCHORS } from './map';
 import { DRAGON_ID, OIL_SPILL_ID, SPAWN_DWARVES_ID } from './tactics';
 import {
     isFixture,
+    isTargetMarked,
     type Team,
     type Unit,
     type UnitType,
@@ -75,6 +78,8 @@ import {
     TUTORIAL_4_ID,
     TUTORIAL_4_ROUNDS,
     TUTORIAL_4_RUNE_LESSON,
+    TUTORIAL_4_FUSED_RUNE,
+    TUTORIAL_DRAGON_ID,
     TUTORIAL_5_ID,
     TUTORIAL_5_ROUNDS,
     TUTORIAL_ARCHER_ID,
@@ -133,6 +138,7 @@ export interface TutorialHost {
     readonly tacticDraftStart: { x: number; z: number } | null;
     readonly recruitLevel: number[];
     readonly itemInventory: string[][];
+    readonly runeWorks: { slots: number[]; picks: string[][] };
     readonly forgeSlots: Record<'player' | 'enemy', (import('./forgeRecipes').ForgeSlot | null)[]>;
     readonly armedItem: string | null;
     /** live camera pose for Tutorial 1's pan / orbit / zoom lesson */
@@ -187,6 +193,10 @@ export class TutorialRuntime {
     private guide4: TutorialGuide4 | null = null;
     /** Soft-hint overlay for Tutorial 5; null outside that lesson. */
     private guide5: TutorialGuide5 | null = null;
+    /** Soft-hint overlay for the scripted lessons (tutorialScripts.ts); null outside them. */
+    private guideX: TutorialGuideScript<ScriptBoard> | null = null;
+    /** the scripted lesson this match plays, if it is one */
+    private readonly script: ScriptLesson | null;
     /** Tutorial 1 forced pads (exact cell + rotation). */
     private placeSlots1: TutorialPlaceSlot[] = [];
     /** Tutorial 3 round-1 forced pads: [0] = dwarf (left), [1] = ballista (right). */
@@ -200,6 +210,7 @@ export class TutorialRuntime {
         if (problems.length > 0) throw new Error(`[tutorial] content changed under the lessons: ${problems.join('; ')}`);
         this.host = host;
         this.lesson = tutorialId(host.settings);
+        this.script = scriptLesson(this.lesson);
     }
 
     // ---------------------------------------------------------------- setup
@@ -234,7 +245,9 @@ export class TutorialRuntime {
                     ? TUTORIAL_4_START_CARD_ID
                     : this.lesson === TUTORIAL_5_ID
                       ? TUTORIAL_5_START_CARD_ID
-                      : TUTORIAL_START_CARD_ID;
+                      : this.script
+                        ? TUTORIAL_3_START_CARD_ID
+                        : TUTORIAL_START_CARD_ID;
         host.dispatchPlayer({
             kind: 'chooseCard',
             team: 'player',
@@ -262,10 +275,17 @@ export class TutorialRuntime {
     maybeStartGuide(): void {
         const host = this.host;
         if (host.watching) return;
-        if (this.guide1 || this.guide2 || this.guide3 || this.guide4 || this.guide5) return;
+        if (this.guide1 || this.guide2 || this.guide3 || this.guide4 || this.guide5 || this.guideX) return;
         // Wait until build chrome is up (after intro / starter assign).
         if (host.introActive || host.round < 1) return;
         const mount = this.mount();
+        if (this.script) {
+            host.placement.deselect();
+            this.guideX = new TutorialGuideScript<ScriptBoard>(mount, (spec) => host.hud.setTutorialHighlightSpec(spec));
+            const round = this.scriptRound();
+            if (round) this.guideX.startRound(round.steps, this.boardX());
+            return;
+        }
         if (this.lesson === TUTORIAL_1_ID) {
             this.placeSlots1 = tutorial1PlaceSlots(host.map);
             this.guide1 = new TutorialGuide(
@@ -317,6 +337,8 @@ export class TutorialRuntime {
         this.guide4 = null;
         this.guide5?.destroy();
         this.guide5 = null;
+        this.guideX?.destroy();
+        this.guideX = null;
         this.host.placement.clearTutorialTargets();
     }
 
@@ -379,19 +401,32 @@ export class TutorialRuntime {
         this.refresh3Zones();
     }
 
-    /** Longbow / forge steps need the right panel open. */
+    /** Longbow / rune works steps need the right panel open; the rest frame the bag. */
     private onGuide4Highlight(target: Tutorial4Highlight): void {
         const host = this.host;
         if (target === 'tech-barrel') {
             this.ensurePlayerArcherSelected();
             const archer = this.playerArcher();
             if (archer) host.hud.setSelection(host.unitInfo(archer));
-        } else if (target === 'stronghold') {
-            // world click — no UI frame
+            host.hud.setTutorial3Highlight(target);
+        } else if (target === 'end-deploy' || target === 'stronghold' || target === null) {
+            host.hud.setTutorial3Highlight(target === 'stronghold' ? null : target);
+        } else if (target === 'runeslot-buy' || target === 'runeslot-1') {
+            // the slot that still makes something else than Fire
+            const human = host.humanSeat;
+            const picks = host.runeWorks.picks[human]!.slice(0, host.runeWorks.slots[human]!);
+            const slot = Math.max(0, picks.findIndex((id) => id !== 'fire'));
+            host.hud.setTutorialHighlightSpec({
+                kind: 'panel',
+                selector: target === 'runeslot-buy' ? '[data-buyruneslot]' : `[data-runeslot="${slot}"]`,
+            });
+        } else {
+            const itemId = target === 'bag-fire' ? 'fire' : target === 'runes' ? null : target.slice('rune-'.length);
+            host.hud.setTutorialHighlightSpec({ kind: 'bag', itemId });
         }
-        host.hud.setTutorial3Highlight(target);
         this.refresh4Zones();
     }
+
 
     // ------------------------------------------------------------- per-round
 
@@ -407,6 +442,15 @@ export class TutorialRuntime {
 
     /** Tutorial 1: the player is capped at 2 packs (1 in R4); enemy cap per round. */
     applyDeployCaps(): void {
+        const round = this.scriptRound();
+        if (round) {
+            const host = this.host;
+            for (let seat = 0; seat < host.seats.length; seat++) {
+                host.deployState.limit[seat] =
+                    host.seats[seat]!.team === 'player' ? round.deployLimit : round.enemy.reduce((n, p) => n + p.count, 0);
+            }
+            return;
+        }
         if (this.lesson !== TUTORIAL_1_ID) return;
         const host = this.host;
         const enemyCap =
@@ -427,6 +471,17 @@ export class TutorialRuntime {
 
     /** Tutorial 1: top up purses so the scripted armies are affordable. */
     topUpRoundIncome(): void {
+        const round = this.scriptRound();
+        if (round) {
+            const host = this.host;
+            const topUp = (seat: SeatId, need: number) => {
+                const have = host.economy.balance(seat);
+                if (have < need) host.economy.credit(seat, need - have);
+            };
+            topUp(primarySeatOf(host.seats, 'enemy'), 5000);
+            topUp(host.humanSeat, round.supply);
+            return;
+        }
         if (this.lesson !== TUTORIAL_1_ID) return;
         const host = this.host;
         const enemySeat = primarySeatOf(host.seats, 'enemy');
@@ -448,6 +503,10 @@ export class TutorialRuntime {
 
     /** Stage the board for a deployment round (clears leftovers, re-arms the guide). */
     onBuildPhase(round: number): void {
+        if (this.script) {
+            this.setupScriptRound(round);
+            return;
+        }
         if (this.lesson === TUTORIAL_1_ID && round >= 2) {
             this.clearFieldUnits();
             this.setupRound1(round);
@@ -558,6 +617,7 @@ export class TutorialRuntime {
 
     /** A pack was clicked: the panel-driven lessons re-read the board. */
     onUnitSelected(): void {
+        this.syncX();
         this.sync1();
         this.sync2();
         this.sync3();
@@ -1162,7 +1222,7 @@ export class TutorialRuntime {
             this.host.placement.deselect();
         }
         const step = this.guide3.currentStep;
-        if (step === 'r2BoostAttack' || step === 'r2BoostHp' || step === 'r2End') {
+        if (step === 'r2BoostAttack' || step === 'r2BoostHp' || step === 'r2More' || step === 'r2End') {
             this.ensurePlayerCommandTowerSelected();
         } else if (
             step === 'r3Recruit' ||
@@ -1241,7 +1301,7 @@ export class TutorialRuntime {
                 host.placement.setTutorialPlaceTargets(
                     r3PadTargets(this.placeSlots3, state.r3PadsFilled, 2),
                 );
-            } else if (step === 'r3BuyThird' || step === 'r3End') {
+            } else if (step === 'r3BuyThird' || step === 'r3More' || step === 'r3End') {
                 host.placement.setTutorialPlaceTargets(
                     r3PadTargets(this.placeSlots3, state.r3PadsFilled, 3),
                 );
@@ -1310,9 +1370,19 @@ export class TutorialRuntime {
             host.placement.clearTutorialTargets();
             return;
         }
-        if (host.round === 3) {
+        if (host.round === 2) {
+            // the dragons still without a rune glow
+            const targets = host.placement
+                .allUnits()
+                .filter((u) => u.seat === host.humanSeat && u.type.id === TUTORIAL_DRAGON_ID && u.items.length === 0)
+                .map((u) => ({ anchor: u.cell, cols: u.type.footprint.cols, rows: u.type.footprint.rows, filled: false }));
+            if (targets.length && guide.currentStep === 'r2Dragons') host.placement.setTutorialPlaceTargets(targets);
+            else host.placement.clearTutorialTargets();
+            return;
+        }
+        if (host.round === 4) {
             const step = guide.currentStep;
-            if (step === 'r3Apply' || step === 'r3End') {
+            if (step === 'r4Apply') {
                 const cell = tutorial4OgreCell(host.map, 'player');
                 const type = host.types.byId(TUTORIAL_OGRE_ID);
                 const fp = type?.footprint ?? { cols: 2, rows: 2 };
@@ -1349,7 +1419,7 @@ export class TutorialRuntime {
         if (this.lesson !== TUTORIAL_3_ID || this.host.round !== 2) return null;
         const step = this.guide3?.currentStep;
         if (step === 'r2BoostHp') return ['hp'];
-        if (step === 'r2End') return ['attack', 'hp'];
+        if (step === 'r2More' || step === 'r2End') return ['attack', 'hp'];
         // intro / select / attack / default — only attack is buyable
         return ['attack'];
     }
@@ -1397,11 +1467,12 @@ export class TutorialRuntime {
                 step === 'r3SelectGarrisonAgain' ||
                 step === 'r3DeploySlot' ||
                 step === 'r3BuyThird' ||
+                step === 'r3More' ||
                 step === 'r3End';
             return {
                 recruit: step === 'r3Recruit' || afterRecruit,
                 deploySlot:
-                    step === 'r3DeploySlot' || step === 'r3BuyThird' || step === 'r3End',
+                    step === 'r3DeploySlot' || step === 'r3BuyThird' || step === 'r3More' || step === 'r3End',
                 extras: false,
                 upgrade: false,
             };
@@ -1451,17 +1522,196 @@ export class TutorialRuntime {
 
     soleTechFor(unit: Unit): string | null {
         return this.lesson === TUTORIAL_4_ID &&
-            this.host.round === 4 &&
+            this.host.round === 5 &&
             unit.type.id === TUTORIAL_ARCHER_ID
             ? TUTORIAL_4_ARCHER_RANGE_TECH
             : null;
     }
 
     private nudge(message: string): void {
-        (this.guide1 ?? this.guide2 ?? this.guide3 ?? this.guide4 ?? this.guide5)?.nudge(message);
+        (this.guide1 ?? this.guide2 ?? this.guide3 ?? this.guide4 ?? this.guide5 ?? this.guideX)?.nudge(message);
+    }
+
+    // ------------------------------------------------------------ scripted lessons
+
+    /** this round of the scripted lesson (the last one again past its end) */
+    private scriptRound(): ScriptRound | null {
+        const rounds = this.script?.rounds;
+        if (!rounds || rounds.length === 0) return null;
+        return rounds[Math.min(rounds.length, Math.max(1, this.host.round)) - 1]!;
+    }
+
+    private scriptStep(): ScriptLessonStep | null {
+        const round = this.scriptRound();
+        const id = this.guideX?.currentStep;
+        return round?.steps.find((s) => s.id === id) ?? null;
+    }
+
+    /** whether this lesson's round sells that board extra (walls, towers) */
+    allowsExtra(typeId: string): boolean {
+        return !!this.scriptRound()?.extras?.includes(typeId);
+    }
+
+    private setupScriptRound(_round: number): void {
+        const host = this.host;
+        const round = this.scriptRound();
+        if (!round) return;
+        // every round starts on an empty board: packs, walls, gates and their posts go
+        for (const u of [...host.placement.allUnits()]) {
+            // (a posted archer goes with its wall)
+            if (u.baseAnchored || (isFixture(u) && u.hostUnitId === null)) continue;
+            host.placement.removeUnit(u);
+        }
+        host.unlockedUnits[host.humanSeat] = [...round.units];
+        const enemySeat = primarySeatOf(host.seats, 'enemy');
+        host.unlockedUnits[enemySeat] = [...new Set(round.enemy.map((p) => p.typeId))];
+        host.hud.setShopColumnVisible(true);
+        host.hud.setShopRunesVisible(false);
+        host.refreshShopHud();
+        host.placement.deselect();
+        if (this.guideX) this.guideX.startRound(round.steps, this.boardX());
+        this.refreshXPads();
+    }
+
+    private boardX(): ScriptBoard {
+        const host = this.host;
+        const me = host.humanSeat;
+        const own: Record<string, number> = {};
+        let posts = 0;
+        let marks = 0;
+        for (const u of host.placement.allUnits()) {
+            if (u.destroyed) continue;
+            if (u.seat === me) {
+                if (u.hostUnitId !== null) posts++;
+                else if (!u.type.structure || u.type.extra) own[u.type.id] = (own[u.type.id] ?? 0) + 1;
+            } else if (u.team !== 'player' && isTargetMarked(u, me)) {
+                marks++;
+            }
+        }
+        const sel = host.placement.selectedUnit;
+        const target = this.scriptRound()?.target?.(host.map) ?? null;
+        const atTarget = (u: Unit | null) => !!u && !!target && u.team !== 'player' && !u.destroyed && cellEq(u.cell, target);
+        return {
+            round: host.round,
+            own,
+            posts,
+            marks,
+            selectedType: sel?.type.id ?? null,
+            selectedTeam: sel?.team ?? null,
+            targetSelected: atTarget(sel),
+            targetMarked: host.placement.allUnits().some((u) => atTarget(u) && isTargetMarked(u, me)),
+        };
+    }
+
+    syncX(): void {
+        if (!this.guideX || !this.script) return;
+        this.guideX.sync(this.boardX());
+        this.refreshXPads();
+    }
+
+    /** this round's pads (the player's packs and walls) */
+    private scriptPads(): ScriptPad[] {
+        const host = this.host;
+        const fp = (typeId: string) => host.types.byId(typeId)?.footprint ?? { cols: 2, rows: 2 };
+        return this.scriptRound()?.pads?.(host.map, fp) ?? [];
+    }
+
+    /** the own pack or wall standing on a pad (a wall turned gate still fills it) */
+    private padHolder(pad: ScriptPad, except?: Unit): Unit | null {
+        const me = this.host.humanSeat;
+        return (
+            this.host.placement
+                .allUnits()
+                .find(
+                    (u) =>
+                        u !== except &&
+                        !u.destroyed &&
+                        u.seat === me &&
+                        u.hostUnitId === null &&
+                        (u.type.id === pad.typeId || (pad.typeId === 'wall' && !!u.type.wall)) &&
+                        cellEq(u.cell, pad.anchor),
+                ) ?? null
+        );
+    }
+
+    /** glowing pads for what this step buys, or the enemy piece it points at */
+    private refreshXPads(): void {
+        const host = this.host;
+        const step = this.scriptStep();
+        if (!step || this.guideX?.currentStep === null) {
+            host.placement.clearTutorialTargets();
+            return;
+        }
+        const footprint = (typeId: string, rotated?: boolean) => {
+            const fp = host.types.byId(typeId)?.footprint ?? { cols: 2, rows: 2 };
+            return rotated ? { cols: fp.rows, rows: fp.cols } : fp;
+        };
+        const targets: { anchor: Cell; cols: number; rows: number; filled?: boolean }[] = [];
+        const buys = step.buy ?? [];
+        for (const pad of this.scriptPads()) {
+            if (!buys.includes(pad.typeId)) continue;
+            targets.push({ anchor: pad.anchor, ...footprint(pad.typeId, pad.rotated), filled: !!this.padHolder(pad) });
+        }
+        const target = step.showTarget ? this.scriptRound()?.target?.(host.map) : undefined;
+        if (target) targets.push({ anchor: target, ...footprint('wall'), filled: false });
+        if (targets.length) host.placement.setTutorialPlaceTargets(targets);
+        else host.placement.clearTutorialTargets();
+    }
+
+    /**
+     * The scripted lessons set out where the player's packs and walls go: a buy or move of a
+     * type with pads lands on the nearest free one (a wall drawn anywhere snaps into the line);
+     * with all of them taken it is refused. Null: refused.
+     */
+    adjustAction(action: Action): Action | null {
+        if (!this.script) return action;
+        const pads = this.scriptPads();
+        if (pads.length === 0) return action;
+        const host = this.host;
+        const nearestFree = (typeId: string, at: Cell, self?: Unit): ScriptPad | null => {
+            let best: ScriptPad | null = null;
+            let bestD = Infinity;
+            for (const pad of pads) {
+                if (pad.typeId !== typeId || this.padHolder(pad, self)) continue;
+                const d = Math.hypot(pad.anchor.col - at.col, pad.anchor.row - at.row);
+                if (d < bestD) {
+                    bestD = d;
+                    best = pad;
+                }
+            }
+            return best;
+        };
+        const padded = (typeId: string) => pads.some((p) => p.typeId === typeId);
+        if (action.kind === 'buy' && padded(action.typeId)) {
+            const pad = nearestFree(action.typeId, action.anchor);
+            if (!pad) {
+                this.guideX?.nudge(t('tutorial:tutScriptNudgePads'));
+                return null;
+            }
+            return { ...action, anchor: pad.anchor, rotated: !!pad.rotated };
+        }
+        if (action.kind === 'move' || action.kind === 'rotate') {
+            const unit = host.placement.unitById(action.unitId);
+            if (!unit || !padded(unit.type.id)) return action;
+            if (action.kind === 'rotate') {
+                // turning a wall's front round is fine; standing it the other way is not
+                return action.turn && action.turn.rotated === unit.rotated ? action : null;
+            }
+            const pad = nearestFree(unit.type.id, action.anchor, unit);
+            return pad ? { ...action, anchor: pad.anchor } : null;
+        }
+        if (action.kind === 'moveGroup') {
+            const anyPadded = action.unitIds.some((id) => {
+                const u = host.placement.unitById(id);
+                return !!u && padded(u.type.id);
+            });
+            return anyPadded ? null : action;
+        }
+        return action;
     }
 
     syncFromBoard(): void {
+        this.syncX();
         this.sync1();
         this.sync2();
         this.sync3();
@@ -1475,10 +1725,18 @@ export class TutorialRuntime {
         this.guide3?.onPlayerEndedDeployment();
         this.guide4?.onPlayerEndedDeployment();
         this.guide5?.onPlayerEndedDeployment();
+        this.guideX?.onPlayerEndedDeployment();
         this.host.placement.clearTutorialTargets();
     }
 
     tryEndDeploy(): boolean {
+        if (this.script && this.guideX && !this.guideX.atLastStep) {
+            this.syncX();
+            if (!this.guideX.atLastStep) {
+                this.guideX.nudge(t('tutorial:tutorial2NudgeFinishStep'));
+                return false;
+            }
+        }
         if (this.lesson === TUTORIAL_1_ID && this.guide1) {
             const board = this.board1();
             if (!this.guide1.canEndDeploy(board)) {
@@ -1561,9 +1819,9 @@ export class TutorialRuntime {
         if (this.lesson === TUTORIAL_4_ID && this.guide4) {
             const state = this.board4();
             if (!this.guide4.canEndDeploy(state)) {
-                if (state.round === 1) this.guide4.nudge(t('tutorial:tutorial4NudgeRune'));
-                else if (state.round === 2) this.guide4.nudge(t('tutorial:tutorial4NudgeForge'));
-                else if (state.round === 3) this.guide4.nudge(t('tutorial:tutorial4NudgeApply'));
+                if (state.round === 1 || state.round === 2) this.guide4.nudge(t('tutorial:tut4NudgeRune'));
+                else if (state.round === 3) this.guide4.nudge(t('tutorial:tut4NudgeWorks'));
+                else if (state.round === 4) this.guide4.nudge(t('tutorial:tut4NudgeApply'));
                 else this.guide4.nudge(t('tutorial:tutorial4NudgeLongbow'));
                 return false;
             }
@@ -1579,6 +1837,12 @@ export class TutorialRuntime {
     }
 
     blocksBuyEarly(_type: UnitType): boolean {
+        if (this.script) {
+            const step = this.scriptStep();
+            if (step?.buy?.includes(_type.id)) return false;
+            this.guideX?.nudge(t('tutorial:tutScriptNudgeStep'));
+            return true;
+        }
         if (this.lesson === TUTORIAL_2_ID && this.host.round < 3) {
             this.guide2?.nudge(t('tutorial:tutorial2NudgeNoShop'));
             return true;
@@ -1601,7 +1865,7 @@ export class TutorialRuntime {
                     this.guide3?.nudge(t('tutorial:tutorial3NudgeGarrison'));
                     return true;
                 }
-                if (step === 'r3BuyTwo' || step === 'r3BuyThird' || step === 'r3End') {
+                if (step === 'r3BuyTwo' || step === 'r3BuyThird' || step === 'r3More' || step === 'r3End') {
                     if (_type.id !== TUTORIAL_DWARF_ID) {
                         this.guide3?.nudge(t('tutorial:tutorial3NudgeDwarfOnly'));
                         return true;
@@ -1669,12 +1933,9 @@ export class TutorialRuntime {
             }
         }
         if (this.lesson === TUTORIAL_4_ID) {
-            const round = this.host.round;
-            if (round === 1 || round === 2) return false; // rune shop
-            if (round >= 3) {
-                this.guide4?.nudge(t('tutorial:tutorial3NudgeNoShop'));
-                return true;
-            }
+            // the packs are set out for you: runes and talents only
+            this.guide4?.nudge(t('tutorial:tutorial3NudgeNoShop'));
+            return true;
         }
         return false;
     }
@@ -1710,42 +1971,47 @@ export class TutorialRuntime {
         return false;
     }
 
-    blocksBuyRune(itemId?: string): boolean {
-        if (this.lesson === TUTORIAL_4_ID && this.host.round === 2) return false;
-        if (this.lesson === TUTORIAL_4_ID && this.host.round === 1) {
-            const step = this.guide4?.currentStep ?? '';
-            const buy = /^r1Buy(\d)$/.exec(step);
-            const assign = /^r1Assign(\d)$/.exec(step);
-            const i = buy ? Number(buy[1]) : assign ? Number(assign[1]) : -1;
-            const want = i >= 0 ? TUTORIAL_4_RUNE_LESSON[i]?.runeId : undefined;
-            if (want && itemId === want) return false;
-            this.guide4?.nudge(t('tutorial:tutorial4NudgeRune'));
-            return true;
-        }
-        this.nudge(t('tutorial:tutorialNudgeRunes'));
+    blocksBuyRune(_itemId?: string): boolean {
+        // runes come from the Stronghold's rune works (in Tutorial 4: handed out), not the shop
+        if (this.lesson === TUTORIAL_4_ID) this.guide4?.nudge(t('tutorial:tut4NudgeRune'));
+        else this.nudge(t('tutorial:tutorialNudgeRunes'));
         return true;
     }
 
+    /** Tutorial 4 R3: the Stronghold's rune works (hidden in the other lessons and rounds) */
+    get allowsRuneWorks(): boolean {
+        return this.lesson === TUTORIAL_4_ID && this.host.round === 3;
+    }
+
+    /** Tutorial 4 R4: one rune dropped on another of its kind fuses */
+    get allowsFuse(): boolean {
+        return this.lesson === TUTORIAL_4_ID && this.host.round === 4;
+    }
+
     /**
-     * Tutorial 4 R1: each base rune may only land on its scripted pack
-     * (Goblin gets fire/wind, Dwarf gets earth/water) so a mis-drop can't
-     * fill the wrong pack's two slots.
+     * Tutorial 4: R1 each base rune only onto its scripted pack (Goblin fire/wind,
+     * Dwarf earth/water); R2 one rune per dragon; R4 Fire II onto the ogre.
      */
     allowsItemDrop(unit: Unit, itemId: string): boolean {
-        if (this.lesson !== TUTORIAL_4_ID || this.host.round !== 1) return true;
-        const lesson = TUTORIAL_4_RUNE_LESSON.find((s) => s.runeId === itemId);
-        if (!lesson) return true;
-        const expected = tutorial4MirroredArmy(this.host.map, 'player')[lesson.packIndex];
-        if (!expected) return false;
-        const ok = unit.type.id === expected.typeId && cellEq(unit.cell, expected.cell);
-        if (!ok) this.guide4?.nudge(t('tutorial:tutorial4NudgeRune'));
+        if (this.lesson !== TUTORIAL_4_ID) return true;
+        let ok = true;
+        if (this.host.round === 1) {
+            const lesson = TUTORIAL_4_RUNE_LESSON.find((s) => s.runeId === itemId);
+            const expected = lesson ? tutorial4MirroredArmy(this.host.map, 'player')[lesson.packIndex] : undefined;
+            ok = !!expected && unit.type.id === expected.typeId && cellEq(unit.cell, expected.cell);
+        } else if (this.host.round === 2) {
+            ok = unit.type.id === TUTORIAL_DRAGON_ID && unit.items.length === 0;
+        } else if (this.host.round === 4) {
+            ok = unit.type.id === TUTORIAL_OGRE_ID && itemId === TUTORIAL_4_FUSED_RUNE;
+        }
+        if (!ok) this.guide4?.nudge(t('tutorial:tut4NudgeRune'));
         return ok;
     }
 
     blocksBuyTech(techId: string): boolean {
         if (
             this.lesson !== TUTORIAL_4_ID ||
-            this.host.round !== 4 ||
+            this.host.round !== 5 ||
             techId === TUTORIAL_4_ARCHER_RANGE_TECH
         ) {
             return false;
@@ -1758,6 +2024,7 @@ export class TutorialRuntime {
 
     /** Battles this lesson must win to finish (Tutorial 1 is a single round). */
     private get roundsToWin(): number {
+        if (this.script) return this.script.rounds.length;
         if (this.lesson === TUTORIAL_5_ID) return TUTORIAL_5_ROUNDS;
         if (this.lesson === TUTORIAL_4_ID) return TUTORIAL_4_ROUNDS;
         if (this.lesson === TUTORIAL_3_ID) return TUTORIAL_3_ROUNDS;

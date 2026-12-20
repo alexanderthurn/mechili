@@ -3,8 +3,10 @@
   "tutorial": "Tutorial",
   "tutorial1": "1\nBasics",
   "tutorial2": "2\nStronghold",
-  "tutorial3": "3\nTowers",
+  "tutorial3": "3\nBuildings",
   "tutorial4": "4\nUnits",
+  "tutorial6": "5\nWalls & Siege",
+  "tutorial7": "6\nTactics",
   "campaign": "The Year",
   "yearAnyRole": "Any",
   "practice": "Practice",
@@ -240,5 +242,9 @@
     "waitingFor": "Waiting for {{names}} ({{ready}} of {{total}} ready)"
   },
   "scenarioPlay": "Play",
-  "scenarioUnavailable": "This match uses a scenario that is not available."
+  "scenarioUnavailable": "This match uses a scenario that is not available.",
+  "tutorialHintTitle": "New to Melodan?",
+  "tutorialHintBody": "The Basics lesson shows you how a match works in about five minutes. The other lessons on the Tutorial page explain the rest whenever you like.",
+  "tutorialHintPlay": "Play the Basics",
+  "tutorialHintSkip": "Play without it"
 }

@@ -10,6 +10,7 @@ import {
 import type { GameSettings, TutorialSettings } from './settings';
 import type { BattleMap, Cell } from './map';
 import { BASE_ANCHORS, CELL } from './map';
+import { scriptLesson, TUTORIAL_TACTICS_ID, TUTORIAL_WALLS_ID } from './tutorialScripts';
 import { OIL_SPILL_ID, DRAGON_ID, SPAWN_DWARVES_ID, TACTIC_MAX_SPAN, TACTIC_SAFE_ZONE_MARGIN, clampTacticPoint } from './tactics';
 
 /** Tutorial 1: camera + placement, income, closest-target, height. */
@@ -34,14 +35,14 @@ export const TUTORIAL_3_ROUNDS = 4;
 /** Tutorial 4: Units — runes, forge, forged apply, Longbow. */
 export const TUTORIAL_4_ID = 4;
 
-export const TUTORIAL_4_ROUNDS = 4;
+export const TUTORIAL_4_ROUNDS = 5;
 /** Tutorial 5: Terrain — high ground (unwired; not in the menu yet). */
 export const TUTORIAL_5_ID = 5;
 
 export const TUTORIAL_5_ROUNDS = 1;
 
 /** Lesson order, as the Tutorial menu lists them. */
-export const TUTORIAL_LESSON_IDS = [TUTORIAL_1_ID, TUTORIAL_2_ID, TUTORIAL_3_ID, TUTORIAL_4_ID] as const;
+export const TUTORIAL_LESSON_IDS = [TUTORIAL_1_ID, TUTORIAL_2_ID, TUTORIAL_3_ID, TUTORIAL_4_ID, TUTORIAL_WALLS_ID, TUTORIAL_TACTICS_ID] as const;
 
 /** The lesson that follows this one, or null when it was the last. */
 export function nextTutorialId(id: number | null): number | null {
@@ -68,7 +69,7 @@ export const TUTORIAL_4_ARCHERS = 5;
 /** Tutorial 5 height round: same center archer line-up. */
 export const TUTORIAL_5_ARCHERS = 5;
 
-/** Tutorial 4 round 1: shop rune → pack assign (goblin fire/wind, dwarf earth/water). */
+/** Tutorial 4 round 1: bag rune → pack assign (goblin fire/wind, dwarf earth/water). */
 export const TUTORIAL_4_RUNE_LESSON = [
     { runeId: 'fire', packIndex: 1 },
     { runeId: 'wind', packIndex: 1 },
@@ -76,8 +77,16 @@ export const TUTORIAL_4_RUNE_LESSON = [
     { runeId: 'water', packIndex: 0 },
 ] as const;
 
-/** Tutorial 4 forge product id. */
-export const TUTORIAL_4_FORGE_PRODUCT = 'fire:3';
+/** Tutorial 4 round 4: two Fire runes from the rune works fused in the bag. */
+export const TUTORIAL_4_FUSED_RUNE = 'fire:2';
+
+/** Tutorial 4 round 2: one dragon per element — what each rune does to its breath. */
+export const TUTORIAL_4_DRAGON_RUNES = ['fire', 'water', 'earth', 'wind'] as const;
+
+/** Tutorial 4 round 2: the goblin packs the dragons try their breaths on. */
+export const TUTORIAL_4_DRAGON_GOBLINS = 6;
+
+export const TUTORIAL_DRAGON_ID = 'dragon';
 
 /** Tutorial 5 height shelf (world units) — player high ground. */
 export const TUTORIAL_5_SHELF_HEIGHT = 22;
@@ -167,6 +176,12 @@ export function applyTutorialMode(settings: GameSettings, id: number): void {
             ...settings.economy,
             startingSupply: 4000,
         };
+    } else if (scriptLesson(id)) {
+        // the scripted lessons: a purse and a roster per round (tutorialScripts.ts)
+        settings.strongholdMode = 'none';
+        lesson.roundsToWin = scriptLesson(id)!.rounds.length;
+        settings.deploy = { ...settings.deploy, unitsPerRound: 0 };
+        settings.economy = { ...settings.economy, startingSupply: 0 };
     } else if (id === TUTORIAL_5_ID) {
         settings.strongholdMode = 'none';
         lesson.roundsToWin = TUTORIAL_5_ROUNDS;
@@ -398,7 +413,20 @@ export function tutorial4MirroredArmy(
     return packs;
 }
 
-/** Tutorial 4 round 3: single centered ogre on the border, mirrored per team. */
+/** Tutorial 4 round 2: the four dragons side by side across the middle of the player's zone. */
+export function tutorial4DragonCells(map: BattleMap, fp: { cols: number; rows: number }): Cell[] {
+    const n = TUTORIAL_4_DRAGON_RUNES.length;
+    const gap = 2;
+    let col = Math.floor((map.cols - (n * fp.cols + (n - 1) * gap)) / 2);
+    const near = !map.ownAtFar;
+    const { rimCells, zoneRows } = map.size;
+    const row = near ? rimCells + Math.floor((zoneRows - fp.rows) / 2) : map.rows - rimCells - Math.floor((zoneRows + fp.rows) / 2);
+    const cells: Cell[] = [];
+    for (let i = 0; i < n; i++, col += fp.cols + gap) cells.push({ col, row });
+    return cells;
+}
+
+/** Tutorial 4 round 4: single centered ogre on the border, mirrored per team. */
 export function tutorial4OgreCell(map: BattleMap, team: 'player' | 'enemy'): Cell {
     const fp = TUTORIAL_FOOTPRINTS[TUTORIAL_OGRE_ID]!;
     const near = team === 'player' ? !map.ownAtFar : map.ownAtFar;
