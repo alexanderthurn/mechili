@@ -332,5 +332,10 @@
   "escortOn": "Packs of yours within {{radius}} tiles follow it: {{count}}. They keep their place around it, at its pace, and cross the wall by it. Click for a bigger circle (after the biggest: off).",
   "escortOff": "Off. Click to have the packs of yours around it follow it: they keep their place around it, at its pace, and cross the wall by it.",
   "escortTiles": "{{n}} tiles",
-  "escortNone": "Off"
+  "escortNone": "Off",
+  "aimMode": "Aim",
+  "aimDefault": "Normal",
+  "aimSiege": "Siege",
+  "aimDefaultDesc": "Normal: it picks its targets as everyone does. Click: Siege (walls and buildings in its reach first).",
+  "aimSiegeDesc": "Siege: walls and buildings in its reach first — marked ones first, then manned ones, then the rest; else as normal. Click: Normal."
 }

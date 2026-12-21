@@ -140,6 +140,7 @@ export function captureScene(
                 ? { marked: true }
                 : {}),
             ...(unit.type.escort && unit.escortStep > 0 ? { escort: unit.escortStep } : {}),
+            ...(unit.aimMode && unit.aimMode !== 'default' ? { aimMode: unit.aimMode } : {}),
         });
         unitOf.push(unit);
     }

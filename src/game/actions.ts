@@ -77,6 +77,7 @@ import {
     isMarkable,
     isTargetMarked,
     type Team,
+    type AimMode,
     type Unit,
     type UnitType,
 } from './units';
@@ -228,6 +229,13 @@ export interface SetEscortAction {
     team: Team;
     unitId: number;
     step: number;
+}
+/** how one of my units chooses its target (UnitType.aimModes) — free, any round */
+export interface SetAimModeAction {
+    kind: 'setAimMode';
+    team: Team;
+    unitId: number;
+    mode: AimMode;
 }
 /** experiment: a walkway behind one of my walls (archers' place later) */
 export interface BuildWallWalkAction {
@@ -554,7 +562,8 @@ type ActionVariant =
     | RemoveOilSpillAction
     | PlaceSpellAction
     | RemoveSpellAction
-    | SetEscortAction;
+    | SetEscortAction
+    | SetAimModeAction;
 
 /**
  * Every action carries its acting SEAT alongside the side (`team`). Omitted
@@ -651,6 +660,8 @@ interface LogEntry extends LoggedAction {
     markBefore?: boolean;
     /** setEscort: the step before */
     escortBefore?: number;
+    /** setAimMode: the mode before */
+    aimModeBefore?: AimMode;
     /** buyStrongholdArcher: the archer that was raised (for undo) */
     strongholdArcherUnit?: Unit;
     /** buy / buyStrongholdArcher / buyWallPost: what it bought was sold the same round (and paid back) */
@@ -1448,6 +1459,14 @@ export class ActionDispatcher {
                 if (!Number.isInteger(action.step) || action.step < 0 || action.step >= ESCORT_RADII.length || action.step === unit.escortStep) return false;
                 entry.escortBefore = unit.escortStep;
                 unit.escortStep = action.step;
+                return true;
+            }
+            case 'setAimMode': {
+                const unit = placement.unitById(action.unitId);
+                if (!unit || unit.team !== action.team || unit.seat !== seat) return false;
+                if (!unit.type.aimModes?.includes(action.mode) || action.mode === unit.aimMode) return false;
+                entry.aimModeBefore = unit.aimMode;
+                unit.aimMode = action.mode;
                 return true;
             }
             case 'makeGate': {
@@ -2326,6 +2345,11 @@ export class ActionDispatcher {
             case 'setEscort': {
                 const unit = placement.unitById(action.unitId);
                 if (unit) unit.escortStep = e.escortBefore ?? 0;
+                break;
+            }
+            case 'setAimMode': {
+                const unit = placement.unitById(action.unitId);
+                if (unit) unit.aimMode = e.aimModeBefore ?? 'default';
                 break;
             }
             case 'makeGate': {

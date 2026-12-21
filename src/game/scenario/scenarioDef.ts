@@ -46,6 +46,8 @@ export interface SceneUnit {
     marked?: boolean;
     /** a siege engine (UnitType.escort): its escort circle's step (Unit.escortStep; omitted = off) */
     escort?: number;
+    /** how it chooses its target (Unit.aimMode, one of its UnitType.aimModes; omitted = the default) */
+    aimMode?: 'default' | 'siege';
     /** hooks for objectives */
     tags?: string[];
 }

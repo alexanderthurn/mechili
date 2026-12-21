@@ -704,6 +704,13 @@
           "type": "boolean",
           "description": "A siege engine that takes packs along (escort.ts): its owner switches a circle round it (Unit.escortStep); the packs of that seat in it follow behind it, at its pace, and cross the wall by it (a tower's bridge) or go through its breach (a ram's)."
         },
+        "aimModes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AimMode"
+          },
+          "description": "Its owner picks how it chooses its target (Unit.aimMode, the setAimMode action), from these — the first is the default: 'default' as everyone, 'siege' walls and buildings in its reach first (a manned wall before a bare one), else as ever."
+        },
         "projectileLaunchAngleDeg": {
           "type": "number",
           "description": "Ballistic launch elevation in degrees (e.g. 40). When set, muzzle speed is derived from range so the lob angle stays constant."
@@ -1555,6 +1562,14 @@
       "type": "object",
       "additionalProperties": {},
       "description": "Per-talent fine-tune on a unit (UnitType.talentMod), keyed by talent id. Free-form object that mirrors that talent's numeric field paths — matching numbers are multiplied at apply time (see applyTalentMod)."
+    },
+    "AimMode": {
+      "type": "string",
+      "enum": [
+        "default",
+        "siege"
+      ],
+      "description": "how a unit chooses its target (UnitType.aimModes): as everyone, or walls and buildings first"
     },
     "FireProfile": {
       "type": "object",

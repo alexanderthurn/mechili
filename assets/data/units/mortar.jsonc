@@ -43,6 +43,7 @@
     "minRange": 42, // larger dead zone than ballista
     // a siege weapon: × its damage against buildings and walls (Grapeshot: × 0.2 = 1)
     "buildingDamageMult": 10,
+    "aimModes": ["default", "siege"], // its owner's switch: as everyone, or walls and buildings in reach first
     "attackInterval": 4.2,
     // the throw leaves 0.45 s after the attack starts: the fire clip's arm whips up first
     // (models/mortar.jsonc fire.hitAt) — the stone in the bucket and the flying one stay one

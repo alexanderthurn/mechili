@@ -10331,6 +10331,8 @@ export class BattleSim {
             if (a.unit !== unit || !a.alive) continue;
             const target = this.closestEnemy(a);
             if (!target) continue;
+            // a shooter with it in reach from where it stands walks nowhere: its shot is shown (previewAims)
+            if (rangedWeapon(a.unit.type) && this.inReachOf(a, target, this.statsOf(a).range) && this.attackLineOpen(a, target)) continue;
             const goal = this.aimAt(target, a.x, a.z);
             const corners = this.walksRoundWalls(a) ? this.previewWallPath(a, goal.x, goal.z) : [];
             const key = `${target.unit.id}:` + corners.map((c) => `${Math.round(c.x)},${Math.round(c.z)}`).join(';');
@@ -10345,6 +10347,34 @@ export class BattleSim {
             targetId: w.targetId,
             points: [{ x: w.sx / w.n, z: w.sz / w.n }, ...w.corners, { x: w.goal.x, z: w.goal.z }],
         }));
+    }
+
+    /**
+     * The aim-preview (deployment overlay, on a probe sim after previewRoutes): what `unit`'s
+     * shooters fire at from where they stand when the battle starts. Only foes in reach from the
+     * start: a shooter that walks first shows its way instead. Members aiming at the same foe
+     * share it, drawn from their middle; `at` is where the shot lands (a wall: the point it aims at).
+     */
+    previewAims(unit: Unit): { from: { x: number; z: number }; at: { x: number; z: number; y: number } }[] {
+        const out = new Map<Actor, { sx: number; sz: number; n: number; at: { x: number; z: number; y: number } }>();
+        for (const a of this.actors) {
+            if (a.unit !== unit || !a.alive || !rangedWeapon(a.unit.type)) continue;
+            a.cachedEnemy = null;
+            const t = this.closestEnemy(a);
+            if (!t || !this.inReachOf(a, t, this.statsOf(a).range) || !this.attackLineOpen(a, t)) continue;
+            const o = out.get(t);
+            if (o) {
+                o.sx += a.x;
+                o.sz += a.z;
+                o.n++;
+                continue;
+            }
+            const p = this.aimAt(t, a.x, a.z, true);
+            const wall = t.unit.type.wall;
+            const y = wall ? (wall.crown ?? WALL_CROWN) * wall.height * t.unit.visualHeightScale() * 0.6 : t.altitude + 1;
+            out.set(t, { sx: a.x, sz: a.z, n: 1, at: { x: p.x, z: p.z, y } });
+        }
+        return [...out.values()].map((o) => ({ from: { x: o.sx / o.n, z: o.sz / o.n }, at: o.at }));
     }
 
     /** the corners of the shortest way round the walls to the goal (none: straight; see planWallRoute) */
@@ -12374,6 +12404,35 @@ export class BattleSim {
         a.shutUntilStep = undefined;
     }
 
+    /**
+     * Aim mode 'siege' (Unit.aimMode): the enemy wall or building it can hit from where it stands
+     * — a wall (or tower) its seat marked first, then one with its archers up, then a bare one
+     * or a building, the nearest of each; null = none in its reach (it picks as everyone then).
+     */
+    private siegeAimTarget(from: Actor, canHit: (t: Actor) => boolean): Actor | null {
+        const team = actorTeam(from);
+        let manned: Set<number> | null = null;
+        let best: Actor | null = null;
+        let bestRank = Infinity;
+        let bestD = Infinity;
+        for (const t of this.structures) {
+            if (!t.alive || t.gateOpen || actorTeam(t) === team || this.unaimable(t) || !canHit(t)) continue;
+            if (!manned) {
+                manned = new Set();
+                for (const a of this.actors) if (a.alive && a.unit.hostUnitId != null) manned.add(a.unit.hostUnitId);
+            }
+            // a wall or tower its seat marked first (a markable one is only a target when marked)
+            const rank = isMarkable(t.unit.type) && this.targetFor(t, from) ? 0 : manned.has(t.unit.id) ? 1 : 2;
+            const d = this.gap2(from, t);
+            if (rank < bestRank || (rank === bestRank && (d < bestD || (d === bestD && best !== null && t.index < best.index)))) {
+                best = t;
+                bestRank = rank;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
     /** what a ram goes for ({@link UnitType.siege}): a marked wall, else the nearest wall or gate, else a building; null = none it can walk to */
     private siegeTarget(from: Actor): Actor | null {
         const view = this.walkView(from);
@@ -12451,6 +12510,23 @@ export class BattleSim {
             if (!this.attackLineOpen(from, cached)) return false;
             return true;
         };
+
+        // aim mode 'siege' (Unit.aimMode): a wall or building in its reach first — kept while it
+        // stands and can be hit, asked again on each refresh (a manned wall may have come in reach)
+        if (!anyLayer && from.unit.aimMode === 'siege') {
+            const kept = from.cachedEnemy;
+            if (!refresh && kept && kept.alive && kept.unit.type.structure && !kept.gateOpen && actorTeam(kept) !== actorTeam(from) && inWeaponRange(kept)) return kept;
+            const s = this.siegeAimTarget(from, inWeaponRange);
+            if (s) {
+                if (from.cachedEnemy !== s) {
+                    from.approachOx = 0;
+                    from.approachOz = 0;
+                    from.approachOffsetUntil = 0;
+                }
+                from.cachedEnemy = s;
+                return s;
+            }
+        }
 
         if (!anyLayer) {
             const cached = from.cachedEnemy;

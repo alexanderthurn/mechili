@@ -1052,6 +1052,12 @@ export interface UnitType {
      */
     escort?: boolean;
     /**
+     * Its owner picks how it chooses its target (Unit.aimMode, the setAimMode action), from
+     * these — the first is the default: 'default' as everyone, 'siege' walls and buildings in
+     * its reach first (a manned wall before a bare one), else as ever.
+     */
+    aimModes?: AimMode[];
+    /**
      * Ballistic launch elevation in degrees (e.g. 40). When set, muzzle speed
      * is derived from range so the lob angle stays constant.
      */
@@ -2292,6 +2298,8 @@ export class Unit {
     targetBy: (boolean | undefined)[] = [];
     /** a siege engine's escort circle (UnitType.escort): 0 = off, else a step of ESCORT_RADII (setEscort) */
     escortStep = 0;
+    /** how it chooses its target (UnitType.aimModes; setAimMode) */
+    aimMode: AimMode = 'default';
     /**
      * A wall turned the other way round: its back — the walkway, its archer —
      * on the side it would face otherwise. With `rotated`, its four quarter
@@ -3063,6 +3071,10 @@ export function breathElement(type: UnitType, items: readonly string[]): 'heat' 
     const b = breathOf(type, items);
     return b?.frost ? 'frost' : b?.acid ? 'acid' : b?.hex ? 'hex' : b?.fire ? 'fire' : 'heat';
 }
+
+/** how a unit chooses its target (UnitType.aimModes): as everyone, or walls and buildings first */
+export type AimMode = 'default' | 'siege';
+export const AIM_MODES: readonly AimMode[] = ['default', 'siege'];
 
 /** tints a mech during battle — golden > hex > debuff > frozen > acid > burn > chill > spawning > normal */
 export type BattleTint =

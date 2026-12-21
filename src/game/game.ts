@@ -359,6 +359,7 @@ import { applyScenario, type AppliedScene, type ScenarioHost } from './scenario/
 import { testedSide, type TestBattleSummary } from '../ui/scenarioEditor';
 import { getUnitInstanceRenderer } from './unitInstances';
 import { nextEscortStep } from './escort';
+import { AIM_MODES } from './units';
 
 /** scratch for hoofprint foot positions */
 const _domeAt = new Vector3();
@@ -3212,6 +3213,13 @@ export class Game {
             const unit = this.placement.selectedUnit;
             if (!unit || this.phase !== 'build' || unit.team !== 'player' || unit.seat !== this.humanSeat || !unit.type.escort) return;
             this.dispatchPlayer({ kind: 'setEscort', team: 'player', unitId: unit.id, step: nextEscortStep(unit.escortStep) });
+        };
+        this.hud.onCycleAimMode = () => {
+            const unit = this.placement.selectedUnit;
+            const modes = unit?.type.aimModes;
+            if (!unit || !modes || modes.length < 2 || this.phase !== 'build' || unit.team !== 'player' || unit.seat !== this.humanSeat) return;
+            const mode = modes[(modes.indexOf(unit.aimMode) + 1) % modes.length]!;
+            this.dispatchPlayer({ kind: 'setAimMode', team: 'player', unitId: unit.id, mode });
         };
         this.hud.onToggleTargetMark = () => {
             const unit = this.placement.selectedUnit;
@@ -8709,6 +8717,8 @@ export class Game {
             mix(a.unit.level);
             // a siege engine's escort circle (setEscort): who follows it hangs on it
             mix(a.unit.escortStep);
+            // how it chooses its target (setAimMode)
+            mix(AIM_MODES.indexOf(a.unit.aimMode));
             // target marks (setTargetMark): which seats attack it — a bit per
             // canonical seat rank and value, so each peer's own seat numbering
             // doesn't matter and no two mark sets mix the same

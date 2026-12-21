@@ -317,6 +317,8 @@ export interface SelectionInfo {
     targetMark?: { on: boolean };
     /** a siege engine of mine: its escort circle's step (0 = off), its radius and how many packs follow (escort.ts) */
     escort?: { step: number; radius: number; following: number };
+    /** one of mine that picks how it aims (UnitType.aimModes): its mode, switched by a free button */
+    aimMode?: 'default' | 'siege';
     /** the once-per-round level-2 recruit switch (Research Center only) */
     recruit?: { cost: number; active: boolean; affordable: boolean };
     /** +1 deployment for the running round (Command Tower only) */
@@ -433,6 +435,7 @@ export class Hud {
     onToggleTargetMark: (() => void) | null = null;
     /** the escort switch with the talents: its next step */
     onCycleEscort: (() => void) | null = null;
+    onCycleAimMode: (() => void) | null = null;
     onBuySellAbility: (() => void) | null = null;
     onBuyRallyRouteAbility: (() => void) | null = null;
     onBuyForgeSpell: ((tacticId: string) => void) | null = null;
@@ -1216,6 +1219,10 @@ export class Hud {
             }
             if ((e.target as HTMLElement).closest('[data-escort]')) {
                 this.onCycleEscort?.();
+                return;
+            }
+            if ((e.target as HTMLElement).closest('[data-aimmode]')) {
+                this.onCycleAimMode?.();
                 return;
             }
             const button = (e.target as HTMLElement).closest<HTMLButtonElement>('.action-tile');
@@ -4101,10 +4108,30 @@ export class Hud {
                   );
               })()
             : '';
+        // how it picks its target (UnitType.aimModes): the same kind of free button
+        const aim = info.aimMode;
+        const aimButton = aim
+            ? (() => {
+                  const name = t('hud:aimMode', { defaultValue: 'Aim' });
+                  const value = aim === 'siege' ? t('hud:aimSiege', { defaultValue: 'Siege' }) : t('hud:aimDefault', { defaultValue: 'Normal' });
+                  const desc =
+                      aim === 'siege'
+                          ? t('hud:aimSiegeDesc', { defaultValue: 'Siege: walls and buildings in its reach first — marked ones first, then manned ones, then the rest; else as normal. Click: Normal.' })
+                          : t('hud:aimDefaultDesc', { defaultValue: 'Normal: it picks its targets as everyone does. Click: Siege (walls and buildings in its reach first).' });
+                  return (
+                      `<button type="button" class="escort-btn${aim !== 'default' ? ' on' : ''}" data-aimmode="1"` +
+                      ` data-ttitle="${escapeAttr(name)}" data-tdesc="${escapeAttr(desc)}" data-ticon="tech-ground-targeting">` +
+                      `<span class="escort-ico m-icon" style="${escapeAttr(iconCss('tech-ground-targeting'))}"></span>` +
+                      `<span class="escort-txt"><span class="escort-name">${escapeHtml(name)}</span>` +
+                      `<span class="escort-val">${escapeHtml(value)}</span></span></button>`
+                  );
+              })()
+            : '';
+        const switches = aimButton || escortButton ? `<span class="hud-switches">${aimButton}${escortButton}</span>` : '';
         const itemSquares =
             info.structure || itemSlotCount <= 0
-                ? escortButton
-                    ? `<div class="item-row">${escortButton}</div>`
+                ? switches
+                    ? `<div class="item-row">${switches}</div>`
                     : ''
                 : `<div class="item-row">${Array.from({ length: itemSlotCount }, (_, i) => {
                       const item = info.items?.[i];
@@ -4135,7 +4162,7 @@ export class Hud {
                                   : ''
                           }>${lvl.badge}</span>`
                       );
-                  }).join('')}${escortButton}</div>`;
+                  }).join('')}${switches}</div>`;
         const forge = info.forge;
         const forgeSquares = !forge
             ? ''

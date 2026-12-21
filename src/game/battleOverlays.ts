@@ -17,6 +17,7 @@ import { seatIdsOf, type SeatDef, type SeatId } from './seats';
 import type { Economy, GameSettings } from './settings';
 import { BattleSim, actorTeam, type Actor, type SimConfig } from './sim';
 import { TargetLine, type TargetLineSegment } from './targetLine';
+import { AimPreview, type AimPreviewShot } from './aimPreview';
 import { TargetPreviewVisuals, type TargetPreviewRoute } from './targetPreviewVisuals';
 import { THEME } from '../theme';
 import { TargetMarkers, type TargetMarkerView } from './targetMarkers';
@@ -85,6 +86,9 @@ export class BattleOverlays {
     /** the ways shown, and for which selection and board */
     private routeKey = '';
     private routes: TargetPreviewRoute[] = [];
+    /** what the selected shooters fire at from the start (aimPreview.ts) */
+    private readonly aimPreview: AimPreview;
+    private aims: AimPreviewShot[] = [];
     private routesAt = -Infinity;
     /** the selected shooter's — or each of a selected group's shooters' — coverage (pooled) */
     private readonly fireCoverages: FireCoverage[];
@@ -102,6 +106,7 @@ export class BattleOverlays {
         this.battleRangeMesh = createRangeRing(scene);
         this.fireCoverages = [new FireCoverage(scene)];
         this.routePreview = new TargetPreviewVisuals(scene);
+        this.aimPreview = new AimPreview(scene);
         this.targetMarkers = new TargetMarkers(scene);
         this.targetLine = new TargetLine(scene);
         this.battleFovMesh = createFovWedge(scene);
@@ -345,8 +350,10 @@ export class BattleOverlays {
         const movers = this.escortMovers(spots).filter((s) => !s.unit.destroyed && !s.unit.type.structure && placement.asSeen(s.unit) !== null);
         if (movers.length === 0) {
             this.routePreview.clear();
+            this.aimPreview.clear();
             this.routeKey = '';
             this.routes = [];
+            this.aims = [];
             return;
         }
         // the board as this player sees it: enemy packs from intel (fogged: as last seen)
@@ -364,12 +371,13 @@ export class BattleOverlays {
         const key =
             movers.map((s) => `${s.unit.id}:${s.dx.toFixed(1)},${s.dz.toFixed(1)}`).join(';') +
             '#' +
-            board.map((u) => `${u.id}:${u.world.x.toFixed(1)},${u.world.z.toFixed(1)},${u.level},${u.rotated ? 1 : 0}`).join('|');
+            board.map((u) => `${u.id}:${u.world.x.toFixed(1)},${u.world.z.toFixed(1)},${u.level},${u.rotated ? 1 : 0},${u.aimMode}`).join('|');
         const now = performance.now();
         if (key !== this.routeKey) {
             if (now - this.routesAt < ROUTE_PREVIEW_MS) {
                 // not yet: no old ways meanwhile
                 this.routePreview.clear();
+                this.aimPreview.clear();
                 return;
             }
             this.routeKey = key;
@@ -383,6 +391,7 @@ export class BattleOverlays {
             );
         }
         this.routePreview.sync(this.routes, now / 1000, THEME.select);
+        this.aimPreview.sync(this.aims, now / 1000);
     }
 
     /**
@@ -427,6 +436,17 @@ export class BattleOverlays {
         const routes: TargetPreviewRoute[] = [];
         // (each way from the middle of the members taking it — where they would land, carried)
         for (const m of shifted) for (const r of sim.previewRoutes(m.seen)) routes.push({ points: r.points });
+        // …and what the shooters among them fire at from where they stand
+        const ground = (x: number, z: number) => this.host.map.heightAt(x, z);
+        this.aims = [];
+        for (const m of shifted) {
+            for (const s of sim.previewAims(m.seen)) {
+                this.aims.push({
+                    from: { x: s.from.x, y: ground(s.from.x, s.from.z) + 2.5, z: s.from.z },
+                    to: { x: s.at.x, y: ground(s.at.x, s.at.z) + s.at.y, z: s.at.z },
+                });
+            }
+        }
         return routes;
     }
 

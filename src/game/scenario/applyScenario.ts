@@ -123,6 +123,7 @@ export function applyScenario(host: ScenarioHost, def: ScenarioDef): AppliedScen
                 const postedType = postedId ? host.types.byId(postedId) : null;
                 for (let i = 0; postedType && i < (placed.posts ?? 0); i++) if (!postOne(postedType)) break;
             }
+            if (placed.aimMode && type.aimModes?.includes(placed.aimMode)) unit.aimMode = placed.aimMode;
             if (type.escort && placed.escort) {
                 unit.escortStep = Math.max(0, Math.min(ESCORT_RADII.length - 1, Math.floor(placed.escort)));
             }

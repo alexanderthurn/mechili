@@ -287,6 +287,9 @@ export class SelectionInfoBuilder {
                           following: [...escortHosts(this.host.placement.allUnits()).values()].filter((h) => h === u).length,
                       }
                     : undefined,
+            // one of mine that picks how it aims (UnitType.aimModes): switched while I deploy
+            aimMode:
+                ownInteractive && (u.type.aimModes?.length ?? 0) > 1 && u.seat === this.host.humanSeat && this.host.phase === 'build' ? u.aimMode : undefined,
             // an enemy wall or tower: my Target switch, while I deploy
             targetMark:
                 isMarkable(u.type) && u.team === 'enemy' && this.host.phase === 'build' && this.host.playerCanAct

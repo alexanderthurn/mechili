@@ -2004,8 +2004,8 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     cursor: help;
 }
 /* a siege engine's escort switch (escort.ts): free — a plain button, right of the runes */
+.mechili-panel .hud-switches { margin-left: auto; display: inline-flex; gap: 6px; flex: 0 0 auto; }
 .mechili-panel .escort-btn {
-    margin-left: auto;
     flex: 0 0 auto;
     height: 44px;
     display: inline-flex;
