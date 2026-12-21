@@ -8617,6 +8617,8 @@ export class BattleSim {
                 for (const b of this.nearby(a)) {
                     if (b.index <= a.index || !b.alive || b.climb || b.unit.type.structure || b.unit.pinnedY != null) continue;
                     if (a.unit.type.freeFlight || b.unit.type.freeFlight) continue; // ghost pierce
+                    // dragons (strafing flyers) fly through one another: their runs cross, no shove
+                    if (a.unit.type.strafe && b.unit.type.strafe && a.altitude > 0 && b.altitude > 0) continue;
                     if ((b.altitude > 0) !== (a.altitude > 0)) continue; // air passes over ground
                     // a wall crawler up on the stone is in nobody's way below (nor they in its)
                     if ((a.crawlY !== undefined || b.crawlY !== undefined) && Math.abs(a.footY - b.footY) > CRAWL_REACH_Y) continue;

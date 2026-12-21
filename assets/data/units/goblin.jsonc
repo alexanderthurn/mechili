@@ -3,8 +3,8 @@
     "name": "Goblin",
     "cost": 100,
     "unlockCost": 0,
-    "footprint": { "cols": 4, "rows": 2 },
-    "formation": { "cols": 8, "rows": 3 }, // 24 — same headcount as dwarf, denser in the 4×2 pad
+    "footprint": { "cols": 5, "rows": 2 },
+    "formation": { "cols": 8, "rows": 3 }, // 24 — same headcount as dwarf, spread over the 5×2 pad
     "meshScale": 1,
     "walkAnimRate": 0.238, // walk playback at ground speed 1.0 — × the current speed (speed changes need no retune)
     "burn": { "takenMult": 1.05 },
