@@ -433,7 +433,7 @@ export interface BoostSettings {
 export interface RuneWorksSettings {
     /** price of slot 1, slot 2, ... (0 = everyone has it; also defines how many slots exist) */
     slotCosts: number[];
-    /** a slot's next level (the level of rune it makes, up to RUNE_MAX_LEVEL) costs its level now × this */
+    /** the works' next level (the level of rune every slot makes, up to RUNE_MAX_LEVEL) costs its level now × this */
     levelCostStep: number;
 }
 

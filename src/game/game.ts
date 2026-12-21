@@ -2463,7 +2463,7 @@ export class Game {
         this.runeWorks = {
             slots: this.seats.map(() => this.freshRuneWorks().slots),
             picks: this.seats.map(() => this.freshRuneWorks().picks),
-            levels: this.seats.map(() => this.freshRuneWorks().picks.map(() => 1)),
+            levels: this.seats.map(() => 1),
         };
         this.roundBoosts = { range: this.seats.map(() => false), speed: this.seats.map(() => false) };
         this.unlockedUnits = this.seats.map(() => []);
@@ -3230,9 +3230,9 @@ export class Game {
             if (this.phase !== 'build' || !this.playerCanAct) return;
             this.dispatchPlayer({ kind: 'buyRuneSlot', team: 'player' });
         };
-        this.hud.onUpgradeRuneSlot = (slot) => {
+        this.hud.onUpgradeRuneWorks = () => {
             if (this.phase !== 'build' || !this.playerCanAct) return;
-            this.dispatchPlayer({ kind: 'upgradeRuneSlot', team: 'player', slot });
+            this.dispatchPlayer({ kind: 'upgradeRuneWorks', team: 'player' });
         };
         this.hud.onSetRuneSlot = (slot, itemId) => {
             if (this.phase !== 'build' || !this.playerCanAct) return;
@@ -4541,7 +4541,7 @@ export class Game {
                 const forge = bought.forge ?? [];
                 this.runeWorks.slots[seat] = Math.min(picks.length, Math.max(slots, forge.length));
                 this.runeWorks.picks[seat] = picks.map((id, i) => forge[i] ?? id);
-                this.runeWorks.levels[seat] = picks.map(() => 1);
+                this.runeWorks.levels[seat] = 1;
                 this.boostState.attack[seat] = bought.attackBoost ?? 0;
                 this.boostState.hp[seat] = bought.hpBoost ?? 0;
             },
@@ -5652,7 +5652,7 @@ export class Game {
             stamped.kind === 'placeSpell' ||
             stamped.kind === 'buyRuneSlot' ||
             stamped.kind === 'setRuneSlot' ||
-            stamped.kind === 'upgradeRuneSlot' ||
+            stamped.kind === 'upgradeRuneWorks' ||
             stamped.kind === 'fuseRunes'
         ) {
             this.tutorial?.sync3();
@@ -10492,15 +10492,15 @@ export class Game {
         for (const team of ['player', 'enemy'] as const) {
             if (!this.hasRuneWorks(team)) continue;
             for (const seat of seatIdsOf(this.seats, team)) {
-                this.itemInventory[seat]!.push(...this.runeWorks.picks[seat]!.slice(0, this.runeWorks.slots[seat]!).map((id, slot) => this.forgedRuneId(seat, id, slot)));
+                this.itemInventory[seat]!.push(...this.runeWorks.picks[seat]!.slice(0, this.runeWorks.slots[seat]!).map((id) => this.forgedRuneId(seat, id)));
             }
         }
     }
 
-    /** what a slot set to this rune makes: the rune at the slot's level, higher still by a commander's forgeLevelBonus */
-    private forgedRuneId(seat: SeatId, id: string, slot: number): string {
+    /** what a slot set to this rune makes: the rune at the works' level, higher still by a commander's forgeLevelBonus */
+    private forgedRuneId(seat: SeatId, id: string): string {
         let out = id;
-        const up = (this.runeWorks.levels[seat]?.[slot] ?? 1) - 1 + (this.starterCardOfSeat(seat)?.effects?.forgeLevelBonus ?? 0);
+        const up = (this.runeWorks.levels[seat] ?? 1) - 1 + (this.starterCardOfSeat(seat)?.effects?.forgeLevelBonus ?? 0);
         for (let n = up; n > 0; n--) out = nextLevelId(out) ?? out;
         return out;
     }
@@ -10532,7 +10532,7 @@ export class Game {
     private runesInTheMaking(unit: Unit): string[] {
         if (this.tutorial || unit.destroyed || unit.team === 'horde' || !hasAbility(unit.type, 'runeWorks')) return [];
         return this.seatsServedBy(unit, 'runeWorks').flatMap((seat) =>
-            (this.runeWorks.picks[seat] ?? []).slice(0, this.runeWorks.slots[seat] ?? 0).map((id, slot) => this.forgedRuneId(seat, id, slot)),
+            (this.runeWorks.picks[seat] ?? []).slice(0, this.runeWorks.slots[seat] ?? 0).map((id) => this.forgedRuneId(seat, id)),
         );
     }
 
@@ -14224,7 +14224,7 @@ export class Game {
             get itemInventory() { return game.itemInventory; },
             get forgeSlots() { return game.forgeSlots; },
             get runeWorks() { return game.runeWorks; },
-            forgedRuneId: (seat: SeatId, id: string, slot: number) => game.forgedRuneId(seat, id, slot),
+            forgedRuneId: (seat: SeatId, id: string) => game.forgedRuneId(seat, id),
             get fusingForge() { return game.fusingForge; },
             get forgeSpellOwned() { return game.forgeSpellOwned; },
             get buildingIntelSnapshot() { return game.buildingIntelSnapshot; },

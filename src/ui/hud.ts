@@ -352,16 +352,15 @@ export interface SelectionInfo {
         nextRune: Record<string, string>;
         toBuy: { cost: number; affordable: boolean }[];
         editable: boolean;
+        /** the level of rune all the slots make (1 = base runes), and the next one's price (null: at the top) */
+        level: number;
+        up: { cost: number; affordable: boolean } | null;
     };
 }
 
 export interface RuneWorksRune {
-    /** what comes out: the same rune at the slot's level, raised further by some commanders */
+    /** what comes out: the same rune at the works' level, raised further by some commanders */
     makes: string;
-    /** the slot's level (1 = base runes) */
-    level: number;
-    /** its next level: price and the rune it would make; null at the top */
-    up: { cost: number; affordable: boolean; name: string; desc: string } | null;
     id: string;
     icon: string;
     name: string;
@@ -451,7 +450,7 @@ export class Hud {
     onSendSupply: ((amount: number) => void) | null = null;
     onBuyRuneSlot: (() => void) | null = null;
     onSetRuneSlot: ((slot: number, itemId: string) => void) | null = null;
-    onUpgradeRuneSlot: ((slot: number) => void) | null = null;
+    onUpgradeRuneWorks: (() => void) | null = null;
     /** pick up a pack item for placement onto a unit (press / drag) */
     onArmItem: ((itemId: string, index: number) => void) | null = null;
     /** drop the armed inventory item onto the selected pack (panel empty slots) */
@@ -1269,7 +1268,7 @@ export class Hud {
             else if (button.dataset.credit) this.onBuyCredit?.();
             else if (button.dataset.sendsupply) this.onSendSupply?.(100);
             else if (button.dataset.buyruneslot) this.onBuyRuneSlot?.();
-            else if (button.dataset.runeslotup) this.onUpgradeRuneSlot?.(Number(button.dataset.runeslotup));
+            else if (button.dataset.runeworksup) this.onUpgradeRuneWorks?.();
             else if (button.dataset.runeslot) {
                 this.onSetRuneSlot?.(Number(button.dataset.runeslot), button.dataset.runenext ?? '');
             }
@@ -3863,6 +3862,24 @@ export class Hud {
                 on,
             });
         }
+        // the rune works' level, one tile for all the slots (like the church's army boosts)
+        const works = info.runeWorks;
+        if (works) {
+            const up = works.up;
+            tiles.push({
+                data: 'data-runeworksup="1"',
+                icon: 'ability-forge',
+                title: up
+                    ? t('hud:runeWorksUp', { level: works.level + 1, defaultValue: 'Rune level {{level}}' })
+                    : t('hud:runeWorksMax', { level: works.level, defaultValue: 'Rune level {{level}} (max)' }),
+                desc: t('hud:runeWorksUpDesc', {
+                    level: works.level,
+                    defaultValue: 'Every slot makes its rune one level higher, every round, for the rest of the match. Now: level {{level}}.',
+                }),
+                ...(up ? { cost: up.cost } : {}),
+                state: !up ? 'owned' : up.affordable && works.editable ? 'buy' : 'locked',
+            });
+        }
         for (const b of info.boosts ?? []) {
             tiles.push({
                 data: `data-boost="${b.id}"`,
@@ -4180,9 +4197,6 @@ export class Hud {
             levelActions +
             `</div>` +
             itemSquares +
-            this.renderRuneWorks(info.runeWorks) +
-            forgeSquares +
-            spellBlock +
             liveRow(t('hud:hp'), `${Math.max(0, Math.round(info.hp))} / ${Math.round(info.maxHp)}`, 'hp') +
             // A building that cannot shoot has no damage, reload, range or
             // speed worth four rows of zeroes — what its owner actually needs
@@ -4202,6 +4216,10 @@ export class Hud {
             (!combatless
                 ? `<div class="row"><span class="v">${escapeHtml(info.strengths ? `${info.hits}, ${info.strengths}` : info.hits)}</span></div>`
                 : '') +
+            // the Stronghold's works under its stats
+            this.renderRuneWorks(info.runeWorks) +
+            forgeSquares +
+            spellBlock +
             tileRow +
             `<div class="action-info" style="display:none"></div>` +
             // its record so far, one compact line along the bottom: icon + number, named on hover
@@ -4319,29 +4337,12 @@ export class Hud {
                 ...(i > 0 ? { note: t('hud:runeSlotOrder', { defaultValue: 'Buy the slot before it first.' }) } : {}),
             }),
         );
-        // under each slot it owns: its next level, at a price
-        const upButton = (i: number): string => {
-            const rune = works.slots[i];
-            if (!rune) return '';
-            const up = rune.up;
-            if (!up) return `<span class="rune-up maxed" aria-hidden="true">${escapeHtml(t('hud:runeSlotMax', { defaultValue: 'Max' }))}</span>`;
-            const state = up.affordable && works.editable ? 'buy' : 'locked';
-            const title = t('hud:runeSlotUp', { n: i + 1, level: rune.level + 1, defaultValue: 'Slot {{n}}: level {{level}}' });
-            const desc =
-                t('hud:runeSlotUpDesc', { rune: up.name, defaultValue: 'From now on this slot makes {{rune}} every round, for the rest of the match.' }) + `\n${up.desc}`;
-            return (
-                `<button class="action-tile rune-up ${state}" data-runeslotup="${i}"` +
-                ` data-ttitle="${escapeAttr(title)}" data-tdesc="${escapeAttr(desc)}" data-ticon="" data-tcost="${up.cost}" data-tstate="${state}" data-tnote="">` +
-                `<span class="ru-arrow" aria-hidden="true">▲</span>${up.cost}</button>`
-            );
-        };
         return (
             `<div class="forge-block rune-works">` +
             `<div class="forge-label">${escapeHtml(t('hud:runeWorksLabel', { defaultValue: 'Forge · Production' }))}</div>` +
             `<div class="rune-row">${tiles
                 .map(
-                    (tile, i) =>
-                        `<div class="rune-col">` +
+                    (tile) =>
                         `<button class="action-tile rune-slot ${tile.icon ? 'filled' : 'to-buy'} ${tile.state}" ${tile.data}` +
                         ` data-ttitle="${escapeAttr(tile.title)}" data-tdesc="${escapeAttr(tile.desc)}"` +
                         ` data-ticon="${escapeAttr(tile.icon)}" data-tcost="${tile.cost ?? ''}"` +
@@ -4349,9 +4350,7 @@ export class Hud {
                         (tile.icon
                             ? `<span class="at-icon m-icon" style="${escapeAttr(iconCss(tile.icon))}"></span>${this.runeLevelMark(tile.runeId).badge}`
                             : `<span class="rs-plus" aria-hidden="true">+</span><span class="rs-price">${tile.cost}</span>`) +
-                        `</button>` +
-                        upButton(i) +
-                        `</div>`,
+                        `</button>`,
                 )
                 .join('')}</div>` +
             `</div>`

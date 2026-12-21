@@ -57,6 +57,6 @@
   },
   "rune_works": {
     "name": "Forge",
-    "description": "Makes a base rune of your choice every round, for free. Up to {{slots}} slots, one rune each; the first is yours from the start, the others cost {{costs}}. Each slot can be raised up to level {{maxLevel}} to make stronger runes: {{step}}, {{step2}}, {{step3}} … a level."
+    "description": "Makes a base rune of your choice every round, for free. Up to {{slots}} slots, one rune each; the first is yours from the start, the others cost {{costs}}. The works can be raised up to level {{maxLevel}}, and every slot makes stronger runes: {{step}}, {{step2}}, {{step3}} … a level."
   }
 }

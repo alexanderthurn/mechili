@@ -57,6 +57,6 @@
   },
   "rune_works": {
     "name": "Schmiede",
-    "description": "Stellt jede Runde kostenlos eine Basisrune deiner Wahl her. Bis zu {{slots}} Plätze mit je einer Rune; der erste gehört dir von Anfang an, die anderen kosten {{costs}}. Jeder Platz lässt sich bis Stufe {{maxLevel}} aufwerten und stellt dann stärkere Runen her: {{step}}, {{step2}}, {{step3}} … je Stufe."
+    "description": "Stellt jede Runde kostenlos eine Basisrune deiner Wahl her. Bis zu {{slots}} Plätze mit je einer Rune; der erste gehört dir von Anfang an, die anderen kosten {{costs}}. Die Schmiede lässt sich bis Stufe {{maxLevel}} aufwerten, dann stellt jeder Platz stärkere Runen her: {{step}}, {{step2}}, {{step3}} … je Stufe."
   }
 }

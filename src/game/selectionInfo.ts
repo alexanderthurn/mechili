@@ -8,7 +8,7 @@
 
 import { itemDescription, itemName, t, tacticDescription, tacticName, techName, unitName } from '../i18n';
 import type { Phase, PostAltInfo, SelectionInfo } from '../ui/hud';
-import { buildingMaxLevel, buildingUpgradeFor, garrisonSeatCapacity, garrisonSeatManned, garrisonSeatSlots, postSize, postedLoad, runeSlotLevelCost, type RuneWorksState } from './actions';
+import { buildingMaxLevel, buildingUpgradeFor, garrisonSeatCapacity, garrisonSeatManned, garrisonSeatSlots, postSize, postedLoad, runeWorksLevelCost, type RuneWorksState } from './actions';
 import type { TypeRegistry } from './content/typeRegistry';
 import { type ForgeSlot, forgeHintText, forgeIngredientIcons, forgeProductInfo, forgeRecipesCraftableFromBag, resolveForge } from './forgeRecipes';
 import { itemSlotLimit } from './items';
@@ -81,7 +81,7 @@ export interface SelectionInfoHost {
     readonly forgeSlots: Record<Team, (ForgeSlot | null)[]>;
     readonly runeWorks: RuneWorksState;
     /** the rune a slot set to `id` really makes (its level by the seat's commander) */
-    forgedRuneId(seat: SeatId, id: string, slot: number): string;
+    forgedRuneId(seat: SeatId, id: string): string;
     /** the old forge (fusing runes) is on offer */
     readonly fusingForge: boolean;
     readonly forgeSpellOwned: readonly (readonly string[])[];
@@ -586,29 +586,23 @@ export class SelectionInfoBuilder {
             const seat = this.host.humanSeat;
             const costs = this.host.settings.runeWorks.slotCosts;
             const owned = this.host.runeWorks.slots[seat]!;
-            const rune = (id: string, slot: number) => {
-                const makes = this.host.forgedRuneId(seat, id, slot);
+            const rune = (id: string) => {
+                const makes = this.host.forgedRuneId(seat, id);
                 const def = this.host.types.rune(makes);
-                const level = this.host.runeWorks.levels[seat]![slot] ?? 1;
-                const upCost = runeSlotLevelCost(level, this.host.settings.runeWorks);
-                // (a commander's bonus may have it at the top already: then nothing to raise)
-                const upId = upCost === null ? null : nextLevelId(makes);
-                const upTo = upId ? this.host.types.rune(upId) : undefined;
-                return {
-                    id,
-                    makes,
-                    icon: def?.icon ?? '?',
-                    name: itemName(makes, def?.name ?? makes),
-                    desc: itemDescription(makes, def?.description ?? '', def?.mods),
-                    level,
-                    up: upCost === null || !upTo ? null : { cost: upCost, affordable: canBuy && this.host.economy.balance(seat) >= upCost, name: itemName(upTo.id, upTo.name), desc: itemDescription(upTo.id, upTo.description, upTo.mods) },
-                };
+                return { id, makes, icon: def?.icon ?? '?', name: itemName(makes, def?.name ?? makes), desc: itemDescription(makes, def?.description ?? '', def?.mods) };
             };
+            // the works' level: what all its slots make — the next one at a price (none at the top,
+            // nor when a commander's bonus has its runes there already)
+            const level = this.host.runeWorks.levels[seat]!;
+            const sample = this.host.forgedRuneId(seat, this.host.types.baseRuneIds[0]!);
+            const upCost = nextLevelId(sample) ? runeWorksLevelCost(level, this.host.settings.runeWorks) : null;
             out.runeWorks = {
-                slots: this.host.runeWorks.picks[seat]!.slice(0, owned).map((id, slot) => rune(id, slot)),
+                slots: this.host.runeWorks.picks[seat]!.slice(0, owned).map(rune),
                 nextRune: Object.fromEntries(this.host.types.baseRuneIds.map((id, i, all) => [id, all[(i + 1) % all.length]!])),
                 toBuy: costs.slice(owned).map((cost, i) => ({ cost, affordable: i === 0 && canBuy && this.host.economy.balance(seat) >= cost })),
                 editable: canBuy,
+                level,
+                up: upCost === null ? null : { cost: upCost, affordable: canBuy && this.host.economy.balance(seat) >= upCost },
             };
         }
 

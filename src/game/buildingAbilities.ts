@@ -62,7 +62,7 @@ export function buildingAbilities(type: UnitType): BuildingAbility[] {
             description: buildingAbilityDescription(
                 'rune_works',
                 `Makes a base rune of your choice every round, for free. Up to ${slots} slots, one rune each; the first is yours from the start, the others cost ${costs}. ` +
-                    `Each slot can be raised up to level ${RUNE_MAX_LEVEL} to make stronger runes: ${step}, ${step * 2}, ${step * 3} … a level.`,
+                    `The works can be raised up to level ${RUNE_MAX_LEVEL}, and every slot makes stronger runes: ${step}, ${step * 2}, ${step * 3} … a level.`,
                 { slots, costs, step, step2: step * 2, step3: step * 3, maxLevel: RUNE_MAX_LEVEL },
             ),
         });
