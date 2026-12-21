@@ -690,7 +690,7 @@
         },
         "siege": {
           "type": "boolean",
-          "description": "A ram: goes for the enemy's walls and buildings, not for units — first a wall its seat marked, then the nearest wall or gate it can walk to, then buildings. Only when none of these is left does it turn on units."
+          "description": "A ram: goes for the enemy's walls and buildings, not for units — first a wall (or a wall-shop tower) its seat marked, then the nearest wall, gate or such tower it can walk to, then buildings. Only when none of these is left does it turn on units."
         },
         "boat": {
           "type": "boolean",

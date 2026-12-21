@@ -2003,6 +2003,29 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     overflow: hidden;
     cursor: help;
 }
+/* a siege engine's escort switch (escort.ts): free — a plain button, right of the runes */
+.mechili-panel .escort-btn {
+    margin-left: auto;
+    flex: 0 0 auto;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px 0 6px;
+    background: linear-gradient(#2c2418, #1a140c);
+    border: 1.5px solid #5a4c38;
+    border-radius: 8px;
+    color: #e8dcc0;
+    font: inherit;
+    cursor: pointer;
+}
+.mechili-panel .escort-btn:hover { filter: brightness(1.2); }
+.mechili-panel .escort-btn.on { border-color: #6bff5a; box-shadow: 0 0 6px rgba(107, 255, 90, 0.45); }
+.mechili-panel .escort-btn .escort-ico { width: 30px; height: 30px; flex: 0 0 auto; }
+.mechili-panel .escort-btn .escort-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.mechili-panel .escort-btn .escort-name { font-size: 11px; opacity: 0.75; }
+.mechili-panel .escort-btn .escort-val { font-size: 14px; font-weight: 700; }
+.mechili-panel .escort-btn.on .escort-val { color: #b8ffab; }
 .mechili-panel .item-sq.empty {
     background: radial-gradient(circle at 50% 40%, #2a1d12 0%, #170f08 100%);
     border: 1.5px solid #3a342e;

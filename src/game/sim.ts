@@ -76,6 +76,7 @@ import {
     levelBasisOf,
     walkRateAtFullSpeed,
     strongholdArcherSlotWorld,
+    isMarkable,
 } from './units';
 import { getUnitInstanceRenderer } from './unitInstances';
 import type { TypeRegistry } from './content/typeRegistry';
@@ -612,7 +613,13 @@ const CLIMB_MAX_RADIUS = 1.25;
 const ESCORT_CLEAR = 1.5;
 /** an engine with no wall to go for this long lets its escort go (it has nothing to besiege) */
 const ESCORT_IDLE_SECONDS = 3;
-/** …and stands still within this of its place by it */
+/** a follower helps its ram within this of where the ram strikes the stone */
+const ESCORT_RAM_NEAR = 6;
+/** a follower aims where its place will be this many seconds on (the engine's pace) */
+const ESCORT_LEAD = 0.5;
+/** …and closes its lag at this much speed per unit of it, on top of the engine's pace */
+const ESCORT_CATCH_UP = 0.8;
+/** …and stands still within this of its place by it, the engine standing */
 const ESCORT_AT = 0.6;
 
 /** up to which wall level this pack's ladder reaches (its rune's or talent's); 0 = it has none, or is too big to carry one */
@@ -6011,6 +6018,16 @@ export class BattleSim {
             const ramming = follow ? this.escortRamming(a) : null;
             if (ramming) {
                 follow = null;
+                // …where the ram strikes: first to its spot on the stone, then blows there
+                const h = a.escortHost!;
+                const spot = this.aimAt(ramming, h.x, h.z);
+                const sx = spot.x;
+                const sz = spot.z;
+                const sd = hypot(sx - a.x, sz - a.z) || 1e-6;
+                if (sd > ESCORT_RAM_NEAR + a.radius) {
+                    this.steerToward(a, (sx - a.x) / sd, (sz - a.z) / sd, sd, dt, stats, d, null, bigs, ESCORT_RAM_NEAR * 0.5);
+                    continue;
+                }
                 target = ramming;
                 canAttack = true;
             }
@@ -6102,14 +6119,13 @@ export class BattleSim {
                     }
                 }
 
+                if (follow) {
+                    this.stepEscortFollow(a, follow, dt, stats, d, target, bigs);
+                    continue;
+                }
                 const dx = destX - a.x;
                 const dz = destZ - a.z;
                 const dist = hypot(dx, dz) || 1e-6;
-                // (at its place by the engine: it waits there, facing the way the engine goes)
-                if (follow && dist < ESCORT_AT) {
-                    faceToward(a, a.escortHost!.facing, dt);
-                    continue;
-                }
                 this.steerToward(a, dx / dist, dz / dist, dist, dt, stats, d, target, bigs);
                 continue;
             }
@@ -11759,6 +11775,40 @@ export class BattleSim {
         return { x: h.x + fx * u - fz * v, z: h.z + fz * u + fx * v };
     }
 
+    /**
+     * A follower (escort) on its way by its engine: at the engine's pace, plus a little to close
+     * what it lags (ESCORT_CATCH_UP per unit of lag, never past its own pace) — aiming where its
+     * place will be a moment on — so it walks along evenly instead of dashing up and stopping.
+     */
+    private stepEscortFollow(
+        a: Actor,
+        goal: { x: number; z: number },
+        dt: number,
+        stats: ResolvedStats,
+        d: { speedMult: number; attackMult: number },
+        target: Actor | null,
+        bigs: Actor[],
+    ): void {
+        const h = a.escortHost!;
+        const vx = (h.x - h.prevX) / BattleSim.STEP;
+        const vz = (h.z - h.prevZ) / BattleSim.STEP;
+        const hostSpeed = hypot(vx, vz);
+        const gx = goal.x + vx * ESCORT_LEAD;
+        const gz = goal.z + vz * ESCORT_LEAD;
+        const dx = gx - a.x;
+        const dz = gz - a.z;
+        const dist = hypot(dx, dz) || 1e-6;
+        const want = hostSpeed + ESCORT_CATCH_UP * dist;
+        // (at its place, the engine standing: it waits there, facing the way the engine goes)
+        if (dist < ESCORT_AT && hostSpeed < 0.2) {
+            faceToward(a, h.facing, dt);
+            return;
+        }
+        const own = stats.speed * this.moveSpeedFactor(a, d.speedMult);
+        const k = own > 1e-6 ? Math.min(1, want / own) : 1;
+        this.steerToward(a, dx / dist, dz / dist, dist, dt, k < 1 ? { ...stats, speed: stats.speed * k } : stats, d, target, bigs);
+    }
+
     /** a follower's ram (escort) at the wall it goes for, ramming it: that wall, else null */
     private escortRamming(a: Actor): Actor | null {
         const h = a.escortHost;
@@ -12340,7 +12390,8 @@ export class BattleSim {
                 const type = t.unit.type;
                 if (!type.structure || !open(t) || this.unaimable(t)) return;
                 if (from.unit.type.bridge && (!type.wall || type.wall.gate || this.crossings.some((c) => c.wall === t))) return;
-                if (type.wall) found.push({ t, rank: this.targetFor(t, from) ? 0 : 1, d });
+                // a wall-shop tower (a markable extra) is one of the wall's pieces to it
+                if (type.wall || isMarkable(type)) found.push({ t, rank: this.targetFor(t, from) ? 0 : 1, d });
                 else if (!type.extra && this.targetFor(t, from)) found.push({ t, rank: 2, d });
             },
             () => Infinity,

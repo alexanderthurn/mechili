@@ -122,8 +122,6 @@ interface ActionTile {
     note?: string;
     /** a switch that is on (shows ✓ but stays clickable, to switch it off) */
     on?: boolean;
-    /** shown in the corner instead of ✓ / the price (the escort switch: its radius in tiles) */
-    label?: string;
 }
 
 /** how long the bag shows its raised and new runes at a round's start (hudStyles' rune-raised / rune-new) */
@@ -1166,7 +1164,7 @@ export class Hud {
         this.panel = document.createElement('div');
         this.panel.className = 'mechili-panel';
         this.panel.style.display = 'none';
-        const infoSel = '.action-tile, .item-sq, .panel-record .rec';
+        const infoSel = '.action-tile, .item-sq, .escort-btn, .panel-record .rec';
         this.panel.addEventListener('pointerdown', (e) => {
             if (e.button !== 0) return;
             const rem = (e.target as HTMLElement).closest<HTMLElement>('.item-sq.removable');
@@ -3858,29 +3856,6 @@ export class Hud {
                 state: mg.affordable ? 'buy' : 'locked',
             });
         }
-        // a siege engine's escort switch, with its talents: off, then three circle sizes (escort.ts)
-        const esc = info.escort;
-        if (esc) {
-            const tiles_ = Math.round(esc.radius / CELL);
-            tiles.push({
-                data: 'data-escort="1"',
-                icon: 'tech-throng-banner',
-                title: t('hud:escort', { defaultValue: 'Escort' }),
-                desc:
-                    esc.step > 0
-                        ? t('hud:escortOn', {
-                              radius: tiles_,
-                              count: esc.following,
-                              defaultValue: 'Packs of yours within {{radius}} tiles follow it: {{count}}. They keep their place around it, at its pace, and cross the wall by it. Click for a bigger circle (after the biggest: off).',
-                          })
-                        : t('hud:escortOff', {
-                              defaultValue: 'Off. Click to have the packs of yours around it follow it: they keep their place around it, at its pace, and cross the wall by it.',
-                          }),
-                state: 'buy',
-                on: esc.step > 0,
-                label: esc.step > 0 ? String(tiles_) : undefined,
-            });
-        }
         if (info.targetMark) {
             const on = info.targetMark.on;
             tiles.push({
@@ -4100,9 +4075,37 @@ export class Hud {
         const levelActions = this.renderActionTiles(levelTiles, 'level-actions');
         // packs show that type's item slots (empty = dark circle); structures hide them
         const itemSlotCount = info.itemSlotCount ?? 0;
+        // a siege engine's escort switch (escort.ts): free, at the runes' height, on the right —
+        // a plain button with its circle's size, nothing like a rune or a talent to buy
+        const esc = info.escort;
+        const escortButton = esc
+            ? (() => {
+                  const tiles = Math.round(esc.radius / CELL);
+                  const value = esc.step > 0 ? t('hud:escortTiles', { n: tiles, defaultValue: '{{n}} tiles' }) : t('hud:escortNone', { defaultValue: 'Off' });
+                  const desc =
+                      esc.step > 0
+                          ? t('hud:escortOn', {
+                                radius: tiles,
+                                count: esc.following,
+                                defaultValue: 'Packs of yours within {{radius}} tiles follow it: {{count}}. They keep their place around it, at its pace, and cross the wall by it. Click for a bigger circle (after the biggest: off).',
+                            })
+                          : t('hud:escortOff', {
+                                defaultValue: 'Off. Click to have the packs of yours around it follow it: they keep their place around it, at its pace, and cross the wall by it.',
+                            });
+                  return (
+                      `<button type="button" class="escort-btn${esc.step > 0 ? ' on' : ''}" data-escort="1"` +
+                      ` data-ttitle="${escapeAttr(t('hud:escort', { defaultValue: 'Escort' }))}" data-tdesc="${escapeAttr(desc)}" data-ticon="tech-throng-banner">` +
+                      `<span class="escort-ico m-icon" style="${escapeAttr(iconCss('tech-throng-banner'))}"></span>` +
+                      `<span class="escort-txt"><span class="escort-name">${escapeHtml(t('hud:escort', { defaultValue: 'Escort' }))}</span>` +
+                      `<span class="escort-val">${escapeHtml(value)}</span></span></button>`
+                  );
+              })()
+            : '';
         const itemSquares =
             info.structure || itemSlotCount <= 0
-                ? ''
+                ? escortButton
+                    ? `<div class="item-row">${escortButton}</div>`
+                    : ''
                 : `<div class="item-row">${Array.from({ length: itemSlotCount }, (_, i) => {
                       const item = info.items?.[i];
                       if (!item) {
@@ -4132,7 +4135,7 @@ export class Hud {
                                   : ''
                           }>${lvl.badge}</span>`
                       );
-                  }).join('')}</div>`;
+                  }).join('')}${escortButton}</div>`;
         const forge = info.forge;
         const forgeSquares = !forge
             ? ''
@@ -4412,9 +4415,8 @@ export class Hud {
         return (
             tiles
                 .map((t) => {
-                    const badge = t.label
-                        ? `<span class="at-cost at-label">${escapeHtml(t.label)}</span>`
-                        : t.state === 'owned' || t.on
+                    const badge =
+                        t.state === 'owned' || t.on
                             ? `<span class="at-badge">✓</span>`
                             : t.cost !== undefined
                               ? `<span class="at-cost${t.cost < 0 ? ' refund' : ''}">${t.cost < 0 ? `+${-t.cost}` : t.cost}</span>`

@@ -330,5 +330,7 @@
   "postAltFull": "Braucht {{n}} freie Posten.",
   "escort": "Gefolge",
   "escortOn": "Deine Packs im Umkreis von {{radius}} Feldern folgen ihm: {{count}}. Sie behalten ihren Platz um ihn herum, in seinem Tempo, und gehen mit ihm über die Mauer. Klick für einen größeren Kreis (nach dem größten: aus).",
-  "escortOff": "Aus. Klick, damit deine Packs um ihn herum ihm folgen: Sie behalten ihren Platz um ihn herum, in seinem Tempo, und gehen mit ihm über die Mauer."
+  "escortOff": "Aus. Klick, damit deine Packs um ihn herum ihm folgen: Sie behalten ihren Platz um ihn herum, in seinem Tempo, und gehen mit ihm über die Mauer.",
+  "escortTiles": "{{n}} Felder",
+  "escortNone": "Aus"
 }
