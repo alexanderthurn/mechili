@@ -170,6 +170,9 @@ export interface Actor {
     digDirtAt?: number;
     /** render: when digShown was last eased */
     digClock?: number;
+    /** render: a breathing flyer's nose dipped toward where its breath comes down (rad, eased), and when last eased */
+    breathPitch?: number;
+    breathPitchAt?: number;
     /** a charger's momentum (UnitType.charge): 0 standing … 1 at full gallop */
     chargeMomentum?: number;
     /** a vehicle's last scrape against a wall or building (bricks fall every SCRAPE_BRICKS_EVERY) */

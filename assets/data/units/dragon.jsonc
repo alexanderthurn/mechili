@@ -23,7 +23,10 @@
     "colliders": [{ "y": 0.3, "r": 0.4 }],
     "hp": 2000,
     "damage": 60, // per second to everything the breath touches
-    "range": 36, // centre to target, ahead of it (the mouth is ≈ 8 out: the AttackNode)
+    "range": 42, // centre to target, ahead of it (the mouth is ≈ 8 out: the AttackNode); was 36, longer for the minRange
+    // nothing nearer than this (surface to surface: ≈ 18 from its centre, 10 ahead of its mouth) —
+    // so it breathes forward and down (at most ≈ 60°), never straight down from 18 up
+    "minRange": 10,
     "attackInterval": 1, // not used by the flame
     "flame": { "halfAngleDeg": 6, "headArcDeg": 20, "headTurnRate": 0.8, "braceSec": 0.2 },
     "splashRadius": 5,

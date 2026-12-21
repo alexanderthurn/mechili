@@ -544,6 +544,10 @@ const DIG_UP_AHEAD = 1.5;
 const DIG_UP_SECONDS = 0.4;
 /** …and stays up this long after it last fought (s); tweak live */
 const DIG_STAY_UP_SECONDS = 1.2;
+/** render: a breathing strafer dips its nose this share of its breath's slope, at most this much (rad), eased over this long (s) */
+const BREATH_PITCH_SHARE = 0.6;
+const BREATH_PITCH_MAX = 0.6;
+const BREATH_PITCH_EASE = 0.35;
 /** render: a dug-in digger is sunk this share of its height, goes down in this long (s, up in DIG_UP_SECONDS), throws up earth this often (s) */
 const DIG_SINK = 0.72;
 const DIG_SINK_SECONDS = 0.35;
@@ -4936,6 +4940,10 @@ export class BattleSim {
                 const pitch =
                     a.prevFlightPitch + (a.flightPitch - a.prevFlightPitch) * this.alpha;
                 a.mesh.rotation.x = pitch;
+            } else if (a.unit.type.strafe && a.unit.type.flame) {
+                // (about its own crosswise axis, whichever way it flies)
+                a.mesh.rotation.order = 'YXZ';
+                a.mesh.rotation.x = this.breathPitchOf(a, timeSeconds);
             }
         }
 
@@ -5040,6 +5048,23 @@ export class BattleSim {
             a.digDirtAt = timeSeconds;
             this.digDirt.push({ x, y: worldHeightAt(x, z), z, big: false });
         }
+    }
+
+    /**
+     * Render: a strafing flyer breathing (UnitType.flame) dips its nose toward where its breath comes
+     * down — BREATH_PITCH_SHARE of the way's slope, eased in and out; level again when it stops.
+     */
+    private breathPitchOf(a: Actor, timeSeconds: number): number {
+        const dt = Math.max(0, Math.min(0.1, timeSeconds - (a.breathPitchAt ?? timeSeconds)));
+        a.breathPitchAt = timeSeconds;
+        let want = 0;
+        if (a.alive && a.flameStart >= 0 && this.elapsed >= a.flameStart && a.flameDist > 0) {
+            const out = Math.max(1, a.flameDist - this.flameSnout(a));
+            want = -Math.min(BREATH_PITCH_MAX, Math.atan2(a.altitude, out) * BREATH_PITCH_SHARE);
+        }
+        const was = a.breathPitch ?? 0;
+        a.breathPitch = was + (want - was) * Math.min(1, dt / BREATH_PITCH_EASE);
+        return a.breathPitch;
     }
 
     /** render: where diggers threw up earth since the game last took it (takeDigDirt) */
