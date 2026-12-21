@@ -59,7 +59,8 @@ export function escortHosts(units: readonly Unit[], posOf: (u: Unit) => { x: num
             const dx = at.x - hat.x;
             const dz = at.z - hat.z;
             const d2 = dx * dx + dz * dz;
-            if (d2 <= r * r && d2 < bestD) {
+            // (a tie: the lower id — the same on every peer, whatever order the units came in)
+            if (d2 <= r * r && (d2 < bestD || (d2 === bestD && best !== null && h.id < best.id))) {
                 best = h;
                 bestD = d2;
             }

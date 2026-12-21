@@ -6015,16 +6015,19 @@ export class BattleSim {
             }
             // its ram at the stone, ramming: it comes up and helps — the wall its blows, while no
             // foe is in its own reach (that one it fights first, above)
-            const ramming = follow ? this.escortRamming(a) : null;
+            // (only one that can hit stone: no healer, converter or wall crawler)
+            const ramming =
+                follow && stats.damage > 0 && this.nativeTargets(a).ground && !a.unit.type.convertRay && !a.unit.type.wallCrawler ? this.escortRamming(a) : null;
             if (ramming) {
                 follow = null;
-                // …where the ram strikes: first to its spot on the stone, then blows there
+                // …where the ram strikes: first to its spot on the stone (a melee one), then blows
+                // there — a shooter fires from its own reach
                 const h = a.escortHost!;
                 const spot = this.aimAt(ramming, h.x, h.z);
                 const sx = spot.x;
                 const sz = spot.z;
                 const sd = hypot(sx - a.x, sz - a.z) || 1e-6;
-                if (sd > ESCORT_RAM_NEAR + a.radius) {
+                if (!rangedWeapon(a.unit.type) && sd > ESCORT_RAM_NEAR + a.radius) {
                     this.steerToward(a, (sx - a.x) / sd, (sz - a.z) / sd, sd, dt, stats, d, null, bigs, ESCORT_RAM_NEAR * 0.5);
                     continue;
                 }
@@ -11779,7 +11782,8 @@ export class BattleSim {
     private escortGoal(a: Actor): { x: number; z: number } | null {
         const h = a.escortHost;
         if (!h) return null;
-        let free = !h.alive || !!h.docked;
+        // (a monk turned one of the two: they are no longer on one side)
+        let free = !h.alive || !!h.docked || actorTeam(h) !== actorTeam(a);
         // a ram: once the first piece of wall it went for is down (or a gate open) — through the gap
         const wall = a.escortWall;
         if (wall && (!wall.alive || wall.gateOpen)) free = true;
@@ -11820,8 +11824,9 @@ export class BattleSim {
         bigs: Actor[],
     ): void {
         const h = a.escortHost!;
-        const vx = (h.x - h.prevX) / BattleSim.STEP;
-        const vz = (h.z - h.prevZ) / BattleSim.STEP;
+        // (its move of the last step: the same whichever of the two is stepped first)
+        const vx = h.mvX / BattleSim.STEP;
+        const vz = h.mvZ / BattleSim.STEP;
         const hostSpeed = hypot(vx, vz);
         const gx = goal.x + vx * ESCORT_LEAD;
         const gz = goal.z + vz * ESCORT_LEAD;
@@ -11842,7 +11847,7 @@ export class BattleSim {
     /** a follower's ram (escort) at the wall it goes for, ramming it: that wall, else null */
     private escortRamming(a: Actor): Actor | null {
         const h = a.escortHost;
-        if (!h || h.unit.type.bridge || !h.alive) return null;
+        if (!h || h.unit.type.bridge || !h.alive || actorTeam(h) !== actorTeam(a)) return null;
         const wall = h.cachedEnemy;
         if (!wall || !wall.alive || !wall.unit.type.structure || wall.gateOpen) return null;
         return this.inReachOf(h, wall, this.statsOf(h).range) ? wall : null;
