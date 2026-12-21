@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Každé kolo o jednu runu zdarma víc, až do konce zápasu.",
   "runeSlotOrder": "Nejdřív kupte předchozí místo.",
   "invRuneFuse": "Přetáhněte ji na runu stejného druhu, nebo vyberte nejdřív jednu a pak druhou, a splynou: jejich úrovně se sečtou.",
-  "invRuneRises": "Zůstane-li v brašně, příští kolo: {{next}}",
   "sellNew": "Prodat",
   "sellNewDesc": "Koupeno v tomto kole: prodejte to za plnou cenu bez použití prodejního náboje. Vrátí se i runy a nákup. Klávesa: Delete.",
   "groupSellNew": "Prodat ({{n}})",

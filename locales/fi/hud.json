@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Yksi ilmainen riimu lisää joka kierros ottelun loppuun asti.",
   "runeSlotOrder": "Osta ensin edellinen paikka.",
   "invRuneFuse": "Vedä se samanlaisen riimun päälle, tai valitse ensin toinen ja sitten toinen, niin ne sulautuvat: tasot lasketaan yhteen.",
-  "invRuneRises": "Jos se jää laukkuun, seuraavalla kierroksella: {{next}}",
   "sellNew": "Myy",
   "sellNewDesc": "Ostettu tällä kierroksella: myy se täydellä ostohinnalla käyttämättä myyntilatausta. Myös riimut ja ostokerta palautuvat. Näppäin: Delete.",
   "groupSellNew": "Myy ({{n}})",

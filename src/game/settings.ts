@@ -433,6 +433,8 @@ export interface BoostSettings {
 export interface RuneWorksSettings {
     /** price of slot 1, slot 2, ... (0 = everyone has it; also defines how many slots exist) */
     slotCosts: number[];
+    /** a slot's next level (the level of rune it makes, up to RUNE_MAX_LEVEL) costs its level now × this */
+    levelCostStep: number;
 }
 
 /** how many unit-pack purchases a deployment phase allows */
@@ -938,7 +940,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
         hpTiers: [0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2, 1.35],
     },
     // the first slot is everyone's
-    runeWorks: { slotCosts: [0, 300, 600] },
+    runeWorks: { slotCosts: [0, 300, 600], levelCostStep: 200 },
     leveling: {
         statBonusPerLevel: 1,
         xpThresholdFactor: 1,

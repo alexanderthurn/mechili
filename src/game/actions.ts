@@ -16,7 +16,7 @@ import {
     type HazardPour,
 } from './fire';
 import { itemSlotLimit } from './items';
-import { fusedRuneId } from './runeMix';
+import { fusedRuneId, RUNE_MAX_LEVEL } from './runeMix';
 import {
     FORGE_SLOTS_PER_PLAYER,
     forgeProductCost,
@@ -123,6 +123,13 @@ export interface MoveGroupAction {
 export interface RuneWorksState {
     slots: number[];
     picks: string[][];
+    /** the level of rune each slot makes (1 = base), an entry for every slot there is */
+    levels: number[][];
+}
+
+/** what a rune works slot at this level costs to raise a level; null at the top */
+export function runeSlotLevelCost(level: number, settings: RuneWorksSettings): number | null {
+    return level < RUNE_MAX_LEVEL ? level * settings.levelCostStep : null;
 }
 
 /** one unit's turn, set outright, and the anchor it stands on with it */
@@ -320,6 +327,12 @@ export interface BuyRuneSlotAction {
     kind: 'buyRuneSlot';
     team: Team;
 }
+/** Stronghold: one of the seat's slots makes its runes a level higher, for the rest of the match */
+export interface UpgradeRuneSlotAction {
+    kind: 'upgradeRuneSlot';
+    team: Team;
+    slot: number;
+}
 /** Stronghold: which base rune one of the seat's slots makes (until changed) */
 export interface SetRuneSlotAction {
     kind: 'setRuneSlot';
@@ -512,6 +525,7 @@ type ActionVariant =
     | BuyBoostAction
     | BuyRuneSlotAction
     | SetRuneSlotAction
+    | UpgradeRuneSlotAction
     | FuseRunesAction
     | SendSupplyAction
     | ChooseCardAction
@@ -1644,6 +1658,16 @@ export class ActionDispatcher {
                 slots[seat]!++;
                 return true;
             }
+            case 'upgradeRuneSlot': {
+                if (!this.ctx.hasRuneWorks(action.team)) return false;
+                if (!Number.isInteger(action.slot) || action.slot < 0 || action.slot >= this.ctx.runeWorks.slots[seat]!) return false;
+                const levels = this.ctx.runeWorks.levels[seat]!;
+                const cost = runeSlotLevelCost(levels[action.slot] ?? 1, this.ctx.runeWorksSettings);
+                if (cost === null || !economy.spend(seat, cost)) return false;
+                entry.paid = cost;
+                levels[action.slot] = (levels[action.slot] ?? 1) + 1;
+                return true;
+            }
             case 'setRuneSlot': {
                 if (!this.ctx.hasRuneWorks(action.team)) return false;
                 if (!Number.isInteger(action.slot) || action.slot < 0 || action.slot >= this.ctx.runeWorks.slots[seat]!) return false;
@@ -2390,6 +2414,10 @@ export class ActionDispatcher {
                 break;
             case 'buyRuneSlot':
                 this.ctx.runeWorks.slots[seat]!--;
+                economy.credit(seat, e.paid!);
+                break;
+            case 'upgradeRuneSlot':
+                this.ctx.runeWorks.levels[seat]![action.slot]!--;
                 economy.credit(seat, e.paid!);
                 break;
             case 'setRuneSlot':

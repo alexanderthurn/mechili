@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "本场剩余时间内，每回合多获得一个免费符文。",
   "runeSlotOrder": "请先购买前一个槽位。",
   "invRuneFuse": "拖到同类符文上，或先后点选两个，即可融合：等级相加。",
-  "invRuneRises": "留在背包中，下回合变为：{{next}}",
   "sellNew": "出售",
   "sellNewDesc": "本回合购买：按全额售出，不消耗出售次数。其符文和购买次数也会返还。按键：Delete。",
   "groupSellNew": "出售（{{n}}）",

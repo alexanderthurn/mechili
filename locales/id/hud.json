@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Satu rune gratis lagi setiap ronde sampai akhir pertandingan.",
   "runeSlotOrder": "Beli dulu slot sebelumnya.",
   "invRuneFuse": "Seret ke rune sejenis, atau pilih satu lalu yang lain, untuk meleburnya: level keduanya dijumlahkan.",
-  "invRuneRises": "Jika disimpan di tas, ronde berikutnya: {{next}}",
   "sellNew": "Jual",
   "sellNewDesc": "Dibeli ronde ini: jual dengan harga penuh yang kamu bayar, tanpa memakai jatah penjualan. Rune dan jatah belinya juga kembali. Tombol: Delete.",
   "groupSellNew": "Jual ({{n}})",

@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Jedna darmowa runa więcej co rundę, do końca meczu.",
   "runeSlotOrder": "Najpierw kup poprzednie miejsce.",
   "invRuneFuse": "Przeciągnij ją na runę tego samego rodzaju albo wybierz najpierw jedną, potem drugą, aby je połączyć: ich poziomy się sumują.",
-  "invRuneRises": "Jeśli zostanie w torbie, w następnej rundzie: {{next}}",
   "sellNew": "Sprzedaj",
   "sellNewDesc": "Kupione w tej rundzie: sprzedaj za całą zapłaconą cenę, bez zużywania ładunku sprzedaży. Wracają też runy i zakup. Klawisz: Delete.",
   "groupSellNew": "Sprzedaj ({{n}})",

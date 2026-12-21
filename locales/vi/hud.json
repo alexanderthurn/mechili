@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Thêm một rune miễn phí mỗi vòng cho đến hết trận.",
   "runeSlotOrder": "Hãy mua ô trước đó trước.",
   "invRuneFuse": "Kéo nó lên một rune cùng loại, hoặc chọn lần lượt từng rune, để hợp nhất: cấp của chúng được cộng lại.",
-  "invRuneRises": "Nếu giữ trong túi, vòng sau: {{next}}",
   "sellNew": "Bán",
   "sellNewDesc": "Mua trong vòng này: bán lại đúng số đã trả mà không tốn lượt bán. Rune và lượt mua cũng được hoàn lại. Phím: Delete.",
   "groupSellNew": "Bán ({{n}})",

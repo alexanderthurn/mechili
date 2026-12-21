@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Maçın sonuna kadar her tur bir ücretsiz rün daha.",
   "runeSlotOrder": "Önce bir önceki yuvayı satın al.",
   "invRuneFuse": "Birleştirmek için aynı türden bir rünün üzerine sürükle ya da önce birini, sonra diğerini seç: seviyeleri toplanır.",
-  "invRuneRises": "Çantada kalırsa sonraki tur: {{next}}",
   "sellNew": "Sat",
   "sellNewDesc": "Bu tur alındı: satış hakkı harcamadan ödediğin tutarın tamamına sat. Rünleri ve alım hakkı da geri gelir. Tuş: Delete.",
   "groupSellNew": "Sat ({{n}})",

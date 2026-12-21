@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Én gratis rune mere hver runde, resten af kampen.",
   "runeSlotOrder": "Køb pladsen før den først.",
   "invRuneFuse": "Træk den over på en rune af samme slags, eller vælg først den ene og så den anden, for at smelte dem sammen: deres niveauer lægges sammen.",
-  "invRuneRises": "Bliver den i tasken, næste runde: {{next}}",
   "sellNew": "Sælg",
   "sellNewDesc": "Købt i denne runde: sælg det for alt, hvad du betalte, uden at bruge en salgsladning. Dets runer og købet kommer også tilbage. Tast: Delete.",
   "groupSellNew": "Sælg ({{n}})",

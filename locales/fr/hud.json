@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Une rune gratuite de plus à chaque manche, jusqu’à la fin du match.",
   "runeSlotOrder": "Achetez d’abord l’emplacement précédent.",
   "invRuneFuse": "Faites-la glisser sur une rune du même type, ou choisissez l’une puis l’autre, pour les fusionner : leurs niveaux s’additionnent.",
-  "invRuneRises": "Gardée dans le sac, à la prochaine manche : {{next}}",
   "sellNew": "Vendre",
   "sellNewDesc": "Acheté cette manche : revendez-le au prix payé, sans utiliser de charge de vente. Ses runes et son achat sont aussi rendus. Touche : Suppr.",
   "groupSellNew": "Vendre ({{n}})",

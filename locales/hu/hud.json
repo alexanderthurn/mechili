@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Eggyel több ingyenes rúna minden körben, a meccs végéig.",
   "runeSlotOrder": "Előbb vedd meg az előző helyet.",
   "invRuneFuse": "Húzd egy ugyanolyan fajta rúnára, vagy válaszd ki előbb az egyiket, majd a másikat, és összeolvadnak: a szintjeik összeadódnak.",
-  "invRuneRises": "Ha a táskában marad, a következő körben: {{next}}",
   "sellNew": "Eladás",
   "sellNewDesc": "Ebben a körben vetted: add el teljes áron, eladási töltet nélkül. A rúnái és a vásárlás is visszajár. Billentyű: Delete.",
   "groupSellNew": "Eladás ({{n}})",

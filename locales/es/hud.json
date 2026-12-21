@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Una runa gratis más cada ronda, durante el resto de la partida.",
   "runeSlotOrder": "Compra primero el espacio anterior.",
   "invRuneFuse": "Arrástrala sobre una runa del mismo tipo, o elige una y luego la otra, para fusionarlas: sus niveles se suman.",
-  "invRuneRises": "Si se queda en la bolsa, la próxima ronda: {{next}}",
   "sellNew": "Vender",
   "sellNewDesc": "Comprado esta ronda: véndelo por todo lo que pagaste, sin gastar una carga de venta. También recuperas sus runas y su compra. Tecla: Supr.",
   "groupSellNew": "Vender ({{n}})",

@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "매치가 끝날 때까지 매 라운드 무료 룬 하나 추가.",
   "runeSlotOrder": "앞의 슬롯을 먼저 구매하세요.",
   "invRuneFuse": "같은 종류의 룬 위로 끌거나 하나씩 차례로 고르면 융합되며 레벨이 합쳐집니다.",
-  "invRuneRises": "가방에 두면 다음 라운드: {{next}}",
   "sellNew": "판매",
   "sellNewDesc": "이번 라운드에 구매함: 판매 충전을 쓰지 않고 지불한 전액에 판매합니다. 룬과 구매 횟수도 돌아옵니다. 키: Delete.",
   "groupSellNew": "판매 ({{n}})",

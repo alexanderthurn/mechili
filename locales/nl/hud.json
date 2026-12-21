@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Elke ronde één gratis rune extra, voor de rest van de wedstrijd.",
   "runeSlotOrder": "Koop eerst de plek ervoor.",
   "invRuneFuse": "Sleep hem op een rune van dezelfde soort, of kies eerst de ene en dan de andere, om ze samen te smelten: hun niveaus worden opgeteld.",
-  "invRuneRises": "Blijft hij in de tas, volgende ronde: {{next}}",
   "sellNew": "Verkopen",
   "sellNewDesc": "Deze ronde gekocht: verkoop het voor alles wat je betaalde, zonder een verkooplading te gebruiken. De runen en de aankoop komen ook terug. Toets: Delete.",
   "groupSellNew": "Verkopen ({{n}})",

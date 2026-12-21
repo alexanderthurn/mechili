@@ -356,8 +356,12 @@ export interface SelectionInfo {
 }
 
 export interface RuneWorksRune {
-    /** what comes out: the same rune, its level raised by some commanders */
+    /** what comes out: the same rune at the slot's level, raised further by some commanders */
     makes: string;
+    /** the slot's level (1 = base runes) */
+    level: number;
+    /** its next level: price and the rune it would make; null at the top */
+    up: { cost: number; affordable: boolean; name: string; desc: string } | null;
     id: string;
     icon: string;
     name: string;
@@ -447,6 +451,7 @@ export class Hud {
     onSendSupply: ((amount: number) => void) | null = null;
     onBuyRuneSlot: (() => void) | null = null;
     onSetRuneSlot: ((slot: number, itemId: string) => void) | null = null;
+    onUpgradeRuneSlot: ((slot: number) => void) | null = null;
     /** pick up a pack item for placement onto a unit (press / drag) */
     onArmItem: ((itemId: string, index: number) => void) | null = null;
     /** drop the armed inventory item onto the selected pack (panel empty slots) */
@@ -1264,6 +1269,7 @@ export class Hud {
             else if (button.dataset.credit) this.onBuyCredit?.();
             else if (button.dataset.sendsupply) this.onSendSupply?.(100);
             else if (button.dataset.buyruneslot) this.onBuyRuneSlot?.();
+            else if (button.dataset.runeslotup) this.onUpgradeRuneSlot?.(Number(button.dataset.runeslotup));
             else if (button.dataset.runeslot) {
                 this.onSetRuneSlot?.(Number(button.dataset.runeslot), button.dataset.runenext ?? '');
             }
@@ -2363,7 +2369,7 @@ export class Hud {
                           defaultValue:
                               `Press and drag onto a pack (or click to pick up, then click a pack). ` +
                               `Free ${DISPLAY.item} slot required.`,
-                      }) + (next ? `\n${t('hud:invRuneFuse', { defaultValue: 'Drag it onto a rune of the same kind, or pick one and then the other, to fuse them: their levels add up.' })}\n${t('hud:invRuneRises', { next: itemDescription(next.id, next.description, next.mods), defaultValue: 'Kept in the bag, next round: {{next}}' })}` : '');
+                      }) + (next ? `\n${t('hud:invRuneFuse', { defaultValue: 'Drag it onto a rune of the same kind, or pick one and then the other, to fuse them: their levels add up.' })}` : '');
                       const tip =
                           def
                               ? ` data-spell-tip="1" data-rune-id="${escapeAttr(i.id)}" data-ttitle="${escapeAttr(itemName(i.id, def.name))}" ` +
@@ -4313,12 +4319,29 @@ export class Hud {
                 ...(i > 0 ? { note: t('hud:runeSlotOrder', { defaultValue: 'Buy the slot before it first.' }) } : {}),
             }),
         );
+        // under each slot it owns: its next level, at a price
+        const upButton = (i: number): string => {
+            const rune = works.slots[i];
+            if (!rune) return '';
+            const up = rune.up;
+            if (!up) return `<span class="rune-up maxed" aria-hidden="true">${escapeHtml(t('hud:runeSlotMax', { defaultValue: 'Max' }))}</span>`;
+            const state = up.affordable && works.editable ? 'buy' : 'locked';
+            const title = t('hud:runeSlotUp', { n: i + 1, level: rune.level + 1, defaultValue: 'Slot {{n}}: level {{level}}' });
+            const desc =
+                t('hud:runeSlotUpDesc', { rune: up.name, defaultValue: 'From now on this slot makes {{rune}} every round, for the rest of the match.' }) + `\n${up.desc}`;
+            return (
+                `<button class="action-tile rune-up ${state}" data-runeslotup="${i}"` +
+                ` data-ttitle="${escapeAttr(title)}" data-tdesc="${escapeAttr(desc)}" data-ticon="" data-tcost="${up.cost}" data-tstate="${state}" data-tnote="">` +
+                `<span class="ru-arrow" aria-hidden="true">▲</span>${up.cost}</button>`
+            );
+        };
         return (
             `<div class="forge-block rune-works">` +
             `<div class="forge-label">${escapeHtml(t('hud:runeWorksLabel', { defaultValue: 'Forge · Production' }))}</div>` +
             `<div class="rune-row">${tiles
                 .map(
-                    (tile) =>
+                    (tile, i) =>
+                        `<div class="rune-col">` +
                         `<button class="action-tile rune-slot ${tile.icon ? 'filled' : 'to-buy'} ${tile.state}" ${tile.data}` +
                         ` data-ttitle="${escapeAttr(tile.title)}" data-tdesc="${escapeAttr(tile.desc)}"` +
                         ` data-ticon="${escapeAttr(tile.icon)}" data-tcost="${tile.cost ?? ''}"` +
@@ -4326,7 +4349,9 @@ export class Hud {
                         (tile.icon
                             ? `<span class="at-icon m-icon" style="${escapeAttr(iconCss(tile.icon))}"></span>${this.runeLevelMark(tile.runeId).badge}`
                             : `<span class="rs-plus" aria-hidden="true">+</span><span class="rs-price">${tile.cost}</span>`) +
-                        `</button>`,
+                        `</button>` +
+                        upButton(i) +
+                        `</div>`,
                 )
                 .join('')}</div>` +
             `</div>`

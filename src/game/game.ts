@@ -2463,6 +2463,7 @@ export class Game {
         this.runeWorks = {
             slots: this.seats.map(() => this.freshRuneWorks().slots),
             picks: this.seats.map(() => this.freshRuneWorks().picks),
+            levels: this.seats.map(() => this.freshRuneWorks().picks.map(() => 1)),
         };
         this.roundBoosts = { range: this.seats.map(() => false), speed: this.seats.map(() => false) };
         this.unlockedUnits = this.seats.map(() => []);
@@ -3228,6 +3229,10 @@ export class Game {
         this.hud.onBuyRuneSlot = () => {
             if (this.phase !== 'build' || !this.playerCanAct) return;
             this.dispatchPlayer({ kind: 'buyRuneSlot', team: 'player' });
+        };
+        this.hud.onUpgradeRuneSlot = (slot) => {
+            if (this.phase !== 'build' || !this.playerCanAct) return;
+            this.dispatchPlayer({ kind: 'upgradeRuneSlot', team: 'player', slot });
         };
         this.hud.onSetRuneSlot = (slot, itemId) => {
             if (this.phase !== 'build' || !this.playerCanAct) return;
@@ -4536,6 +4541,7 @@ export class Game {
                 const forge = bought.forge ?? [];
                 this.runeWorks.slots[seat] = Math.min(picks.length, Math.max(slots, forge.length));
                 this.runeWorks.picks[seat] = picks.map((id, i) => forge[i] ?? id);
+                this.runeWorks.levels[seat] = picks.map(() => 1);
                 this.boostState.attack[seat] = bought.attackBoost ?? 0;
                 this.boostState.hp[seat] = bought.hpBoost ?? 0;
             },
@@ -5116,12 +5122,11 @@ export class Game {
         this.techIntelSnapshot = this.techTree.snapshotOwned();
         this.buildingIntelSnapshot = this.captureBuildingIntelSnapshot();
         // burn AFTER intel capture so the enemy fog still shows last round's oven
-        const raised = this.levelKeptRunes();
         const kept = this.itemInventory[this.humanSeat]!.length;
         this.burnForges();
         this.deliverRunes();
         // (a resume or a replay rebuilding itself has nothing to show)
-        if (!this.hydrating && !this.watching) this.hud.announceRunes(raised, kept, this.itemInventory[this.humanSeat]!.length);
+        if (!this.hydrating && !this.watching) this.hud.announceRunes([], kept, this.itemInventory[this.humanSeat]!.length);
         this.tutorial?.onBuildPhase(this.round);
 
         // replay applies every action from the log — only run live AI when not rebuilding
@@ -5647,6 +5652,7 @@ export class Game {
             stamped.kind === 'placeSpell' ||
             stamped.kind === 'buyRuneSlot' ||
             stamped.kind === 'setRuneSlot' ||
+            stamped.kind === 'upgradeRuneSlot' ||
             stamped.kind === 'fuseRunes'
         ) {
             this.tutorial?.sync3();
@@ -10478,26 +10484,6 @@ export class Game {
     }
 
     /**
-     * Start of deploy: a rune still in the bag from last round is one level
-     * higher (the same elements; advanced runes have no levels). Before the new
-     * ones arrive. Never in the action log, so it runs while hydrating too.
-     * Returns the places in my own bag that rose.
-     */
-    private levelKeptRunes(): number[] {
-        const mine: number[] = [];
-        if (this.round <= 1 || this.tutorial) return mine;
-        this.itemInventory.forEach((bag, seat) => {
-            for (let i = 0; i < bag.length; i++) {
-                const next = nextLevelId(bag[i]!);
-                if (!next) continue;
-                bag[i] = next;
-                if (seat === this.humanSeat) mine.push(i);
-            }
-        });
-        return mine;
-    }
-
-    /**
      * Start of deploy: every slot's rune, as chosen last round, into its seat's
      * bag. Never in the action log, so it runs while hydrating too.
      */
@@ -10506,15 +10492,16 @@ export class Game {
         for (const team of ['player', 'enemy'] as const) {
             if (!this.hasRuneWorks(team)) continue;
             for (const seat of seatIdsOf(this.seats, team)) {
-                this.itemInventory[seat]!.push(...this.runeWorks.picks[seat]!.slice(0, this.runeWorks.slots[seat]!).map((id) => this.forgedRuneId(seat, id)));
+                this.itemInventory[seat]!.push(...this.runeWorks.picks[seat]!.slice(0, this.runeWorks.slots[seat]!).map((id, slot) => this.forgedRuneId(seat, id, slot)));
             }
         }
     }
 
-    /** what a slot set to this rune makes: the rune itself, or higher levels of it (a commander's forgeLevelBonus) */
-    private forgedRuneId(seat: SeatId, id: string): string {
+    /** what a slot set to this rune makes: the rune at the slot's level, higher still by a commander's forgeLevelBonus */
+    private forgedRuneId(seat: SeatId, id: string, slot: number): string {
         let out = id;
-        for (let n = this.starterCardOfSeat(seat)?.effects?.forgeLevelBonus ?? 0; n > 0; n--) out = nextLevelId(out) ?? out;
+        const up = (this.runeWorks.levels[seat]?.[slot] ?? 1) - 1 + (this.starterCardOfSeat(seat)?.effects?.forgeLevelBonus ?? 0);
+        for (let n = up; n > 0; n--) out = nextLevelId(out) ?? out;
         return out;
     }
 
@@ -10545,7 +10532,7 @@ export class Game {
     private runesInTheMaking(unit: Unit): string[] {
         if (this.tutorial || unit.destroyed || unit.team === 'horde' || !hasAbility(unit.type, 'runeWorks')) return [];
         return this.seatsServedBy(unit, 'runeWorks').flatMap((seat) =>
-            (this.runeWorks.picks[seat] ?? []).slice(0, this.runeWorks.slots[seat] ?? 0).map((id) => this.forgedRuneId(seat, id)),
+            (this.runeWorks.picks[seat] ?? []).slice(0, this.runeWorks.slots[seat] ?? 0).map((id, slot) => this.forgedRuneId(seat, id, slot)),
         );
     }
 
@@ -14237,7 +14224,7 @@ export class Game {
             get itemInventory() { return game.itemInventory; },
             get forgeSlots() { return game.forgeSlots; },
             get runeWorks() { return game.runeWorks; },
-            forgedRuneId: (seat: SeatId, id: string) => game.forgedRuneId(seat, id),
+            forgedRuneId: (seat: SeatId, id: string, slot: number) => game.forgedRuneId(seat, id, slot),
             get fusingForge() { return game.fusingForge; },
             get forgeSpellOwned() { return game.forgeSpellOwned; },
             get buildingIntelSnapshot() { return game.buildingIntelSnapshot; },

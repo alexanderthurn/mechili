@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Încă o rună gratuită în fiecare rundă, până la sfârșitul meciului.",
   "runeSlotOrder": "Cumpără mai întâi locul dinainte.",
   "invRuneFuse": "Trage-o peste o rună de același fel, sau alege întâi una, apoi pe cealaltă, ca să le contopești: nivelurile se adună.",
-  "invRuneRises": "Dacă rămâne în geantă, runda următoare: {{next}}",
   "sellNew": "Vinde",
   "sellNewDesc": "Cumpărat în această rundă: vinde-l cu tot ce ai plătit, fără să folosești o încărcare de vânzare. Revin și runele, și cumpărarea. Tastă: Delete.",
   "groupSellNew": "Vinde ({{n}})",

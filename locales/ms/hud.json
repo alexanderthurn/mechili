@@ -286,7 +286,6 @@
   "runeSlotBuyDesc": "Satu lagi rune percuma setiap pusingan hingga tamat perlawanan.",
   "runeSlotOrder": "Beli slot sebelumnya dahulu.",
   "invRuneFuse": "Seret ke atas rune yang sama jenis, atau pilih satu dan kemudian yang lain, untuk menggabungkannya: tahap kedua-duanya dijumlahkan.",
-  "invRuneRises": "Jika disimpan dalam beg, pusingan seterusnya: {{next}}",
   "sellNew": "Jual",
   "sellNewDesc": "Dibeli pusingan ini: jual dengan harga penuh yang anda bayar tanpa menggunakan cas jualan. Rune dan belian juga dikembalikan. Kekunci: Delete.",
   "groupSellNew": "Jual ({{n}})",

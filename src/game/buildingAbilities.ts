@@ -1,3 +1,4 @@
+import { RUNE_MAX_LEVEL } from './runeMix';
 import { DEFAULT_SETTINGS } from './settings';
 import { hasAbility, type UnitType } from './units';
 import { buildingAbilityDescription, buildingAbilityName } from '../i18n';
@@ -54,13 +55,15 @@ export function buildingAbilities(type: UnitType): BuildingAbility[] {
     if (hasAbility(type, 'runeWorks')) {
         const costs = s.runeWorks.slotCosts.filter((c) => c > 0).join(', ');
         const slots = s.runeWorks.slotCosts.length;
+        const step = s.runeWorks.levelCostStep;
         out.push({
             icon: 'item-earth',
             name: buildingAbilityName('rune_works', 'Forge'),
             description: buildingAbilityDescription(
                 'rune_works',
-                `Makes a base rune of your choice every round, for free. Up to ${slots} slots, one rune each; the first is yours from the start, the others cost ${costs}.`,
-                { slots, costs },
+                `Makes a base rune of your choice every round, for free. Up to ${slots} slots, one rune each; the first is yours from the start, the others cost ${costs}. ` +
+                    `Each slot can be raised up to level ${RUNE_MAX_LEVEL} to make stronger runes: ${step}, ${step * 2}, ${step * 3} … a level.`,
+                { slots, costs, step, step2: step * 2, step3: step * 3, maxLevel: RUNE_MAX_LEVEL },
             ),
         });
     }

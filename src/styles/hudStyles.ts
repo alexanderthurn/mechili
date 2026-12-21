@@ -1822,7 +1822,20 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     flex: 0 0 auto;
 }
 .mechili-panel .forge-block { margin: 4px 0 10px; }
-.mechili-panel .rune-works .rune-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mechili-panel .rune-works .rune-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+/* a slot and, under it, its next level at a price */
+.mechili-panel .rune-works .rune-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mechili-panel .rune-works .action-tile.rune-up {
+    width: auto; min-width: 44px; height: 18px; padding: 0 5px;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+    font-size: 10px; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums;
+    color: #fff; background: linear-gradient(180deg, #8e2418 0%, #6c160e 100%);
+    border: 1px solid ${u.brassLight}; border-radius: 4px; box-shadow: none;
+}
+.mechili-panel .rune-works .action-tile.rune-up.buy:hover { filter: brightness(1.18); }
+.mechili-panel .rune-works .action-tile.rune-up.locked { opacity: 0.55; cursor: default; border-color: #3a342e; }
+.mechili-panel .rune-works .rune-up .ru-arrow { font-size: 8px; }
+.mechili-panel .rune-works .rune-up.maxed { font-size: 10px; font-weight: bold; color: ${u.brassLight}; height: 18px; line-height: 18px; }
 /* round like the rune slots of a pack: the rune fills its slot, one still to buy is an empty hole with its price */
 .mechili-panel .action-tile.rune-slot { border-radius: 50%; flex: 0 0 auto; }
 .mechili-panel .action-tile.rune-slot.filled { border: none; background: none; box-shadow: none; }
