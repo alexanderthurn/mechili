@@ -28,6 +28,6 @@
     "speed": 5,
     "turnRate": 1.6,
     "proceduralModel": "ram",
-    "talents": ["armor"],
+    "talents": ["armor", "rollingWard"],
     "talentSlots": 1,
 }

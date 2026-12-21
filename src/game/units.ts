@@ -178,6 +178,12 @@ export interface TechDef {
      * while it fights, and digs in again once it walks on. Ladders it needs none.
      */
     burrow?: { takenMult: number };
+    /**
+     * Owning it, each of the pack's bodies carries a ward dome over it (like the Shield extra's, it
+     * moves along): shots and spells from outside below its `height` are soaked into its pool of
+     * `hp` until it breaks — refilled each battle. World units.
+     */
+    carriedShield?: { radius: number; height: number; hp: number };
     /** `true` = never in a bot's talent picks */
     noAi?: boolean;
     /** Owning it gives every mech of the pack a shield pool equal to its max HP (Aegis). */

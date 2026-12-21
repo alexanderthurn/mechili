@@ -125,7 +125,7 @@ import { OilDripFx } from './oilDripFx';
 import { BlobShadows, type BlobShadowSource } from './blobShadows';
 import { AcidFx } from './acidFx';
 import { FireFx, fireGroundPatchesFine, fireUsesTongues } from './fireFx';
-import { clearWardDomes, updateWardDomes, wardDomeSpawnFromEvents } from './wardDomeFx';
+import { clearWardDomes, createWardDomeMesh, updateWardDomes, wardDomeSpawnFromEvents } from './wardDomeFx';
 import { ForgeFx, forgeGlowMode } from './forgeFx';
 import { GarrisonFx } from './garrisonFx';
 import { hasFlagNode, StrongholdFlags } from './strongholdFlags';
@@ -360,6 +360,7 @@ import { testedSide, type TestBattleSummary } from '../ui/scenarioEditor';
 import { getUnitInstanceRenderer } from './unitInstances';
 
 /** scratch for hoofprint foot positions */
+const _domeAt = new Vector3();
 const _hoof = new Vector3();
 
 /** base runes in the shop: hidden for now, the Stronghold's rune works makes them (the buying itself is all still there) */
@@ -709,6 +710,8 @@ export class Game {
     private hpDrawAfterMatchOver = false;
     /** Seconds left before HP-draw souls launch (death settle beat). */
     private hpDrawSettleRemaining = 0;
+    /** the dome meshes over engines carrying a Rolling Ward (syncCarriedDomes) */
+    private readonly carriedDomes = new Map<Actor, import('three').Mesh>();
     /** rings, fire coverage, target arrows and debug lines for the selected unit (see BattleOverlays) */
     private readonly overlays: BattleOverlays;
     /** the unit details pane's contents (see SelectionInfoBuilder) */
@@ -13555,6 +13558,7 @@ export class Game {
                     if (a.unit.type.shield) wardRoots.push(a.mesh);
                 }
             }
+            this.syncCarriedDomes(wardRoots);
             updateWardDomes(gameDt, wardRoots);
         }
         this.acidFx.update(
@@ -13981,6 +13985,38 @@ export class Game {
             }
         }
         return true;
+    }
+
+    /**
+     * The ward domes engines carry (Rolling Ward, Actor.dome): one dome mesh over each while its
+     * pool lasts, following it; gone when it breaks, the engine falls or the battle ends.
+     */
+    private syncCarriedDomes(wardRoots: import('three').Object3D[]): void {
+        const keep = new Set<Actor>();
+        if (this.sim) {
+            for (const a of this.sim.actors) {
+                const dome = a.dome;
+                if (!dome || !a.alive || dome.hp <= 0) continue;
+                keep.add(a);
+                let mesh = this.carriedDomes.get(a);
+                if (!mesh) {
+                    const team = a.unit.team === 'horde' ? 'horde' : a.unit.team === 'enemy' ? 'enemy' : 'player';
+                    mesh = createWardDomeMesh(dome.radius, dome.height / dome.radius, team);
+                    this.scene.add(mesh);
+                    this.carriedDomes.set(a, mesh);
+                }
+                a.mesh.getWorldPosition(_domeAt);
+                mesh.position.set(_domeAt.x, worldHeightAt(_domeAt.x, _domeAt.z), _domeAt.z);
+                wardRoots.push(mesh);
+            }
+        }
+        for (const [a, mesh] of this.carriedDomes) {
+            if (keep.has(a)) continue;
+            // (its geometry is the shared one of that radius: only the material is its own)
+            this.scene.remove(mesh);
+            (mesh.material as import('three').Material).dispose();
+            this.carriedDomes.delete(a);
+        }
     }
 
     /** Blood under hits/kills, scorch under blasts — same wear mask as sand. */

@@ -187,5 +187,9 @@
   "grapeshot": {
     "name": "Grapeshot",
     "description": "Throws 20 small stones instead of one big ball: strong against troops, weak against walls and buildings."
+  },
+  "rollingWard": {
+    "name": "Rolling Ward",
+    "description": "A ward dome rides along over it. Shots and spells from outside are soaked into the dome’s 1500 points until it breaks; it is whole again each battle."
   }
 }

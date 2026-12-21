@@ -187,5 +187,9 @@
   "grapeshot": {
     "name": "Schrot",
     "description": "Wirft 20 kleine Steine statt einer großen Kugel: stark gegen Truppen, schwach gegen Mauern und Gebäude."
+  },
+  "rollingWard": {
+    "name": "Fahrender Schild",
+    "description": "Eine Schutzkuppel fährt über ihr mit. Schüsse und Zauber von außen fängt die Kuppel mit 1500 Punkten ab, bis sie bricht; jede Schlacht ist sie wieder ganz."
   }
 }

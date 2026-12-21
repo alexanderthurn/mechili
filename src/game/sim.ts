@@ -1468,6 +1468,16 @@ export class BattleSim {
                 if (tech.burrow && (t.innateTechs?.includes(tech.id) || this.config.hasTech(a.unit.seat, t.id, tech.id))) a.digTaken = tech.burrow.takenMult;
             }
         }
+        // a carried ward dome (Rolling Ward): over each body of a pack that owns it, whole each battle
+        for (const a of this.actors) {
+            const t = a.unit.type;
+            for (const tech of this.config.types.talentsOf(t)) {
+                const spec = tech.carriedShield;
+                if (spec && (t.innateTechs?.includes(tech.id) || this.config.hasTech(a.unit.seat, t.id, tech.id))) {
+                    a.dome = { radius: spec.radius, height: spec.height, hp: spec.hp, maxHp: spec.hp };
+                }
+            }
+        }
 
         // summons start DORMANT (not alive → excluded from every system,
         // hidden) and awaken one by one: appearAt is staggered per member so
@@ -4119,12 +4129,10 @@ export class BattleSim {
                 }
                 const px = z.x + ox;
                 const pz = z.z + oz;
-                const dome = this.actors.find(
-                    (d) =>
-                        d.alive &&
-                        d.unit.type.shield &&
-                        hypot(px - d.x, pz - d.z) <= d.unit.type.shield.radius,
-                );
+                const dome = this.actors.find((d) => {
+                    const spec = this.domeOf(d);
+                    return !!spec && hypot(px - d.x, pz - d.z) <= spec.radius;
+                });
                 if (dome) {
                     this.events.push({
                         kind: 'impact',
@@ -4140,12 +4148,10 @@ export class BattleSim {
                 for (const a of this.actors) {
                     if (!a.alive || a.unit.type.extra || a.unit.type.structure) continue;
                     if (hypot(a.x - px, a.z - pz) > splash + a.radius) continue;
-                    const underWard = this.actors.some(
-                        (d) =>
-                            d.alive &&
-                            d.unit.type.shield &&
-                            hypot(a.x - d.x, a.z - d.z) <= d.unit.type.shield.radius,
-                    );
+                    const underWard = this.actors.some((d) => {
+                        const spec = this.domeOf(d);
+                        return !!spec && hypot(a.x - d.x, a.z - d.z) <= spec.radius;
+                    });
                     if (underWard) continue;
                     this.applyStormHex(a);
                 }
@@ -4284,15 +4290,10 @@ export class BattleSim {
      * roof (meteors / hammers do not pass through).
      */
     private resolveStrike(s: SpellStrike): void {
-        const domes = this.actors.filter((a) => a.alive && a.unit.type.shield);
-        const intercept = domes.find(
-            (d) =>
-                hypot(s.x - d.x, s.z - d.z) <= d.unit.type.shield!.radius,
-        );
+        const domes = this.actors.filter((a) => this.domeOf(a) !== null);
+        const intercept = domes.find((d) => hypot(s.x - d.x, s.z - d.z) <= this.domeOf(d)!.radius);
         if (intercept) {
-            intercept.hp -= s.damage;
-            intercept.hurtTimer = HURT_BAR_SECONDS;
-            if (intercept.hp <= 0) this.breakShield(intercept);
+            this.hurtDome(intercept, s.damage);
             this.events.push({
                 kind: 'impact',
                 x: intercept.x,
@@ -4414,7 +4415,7 @@ export class BattleSim {
     ): void {
         this.hitSeq++;
         if (damage <= 0) return;
-        const domes = this.actors.filter((a) => a.alive && a.unit.type.shield);
+        const domes = this.actors.filter((a) => this.domeOf(a) !== null);
         const hitDomes = new Set<Actor>();
         for (const a of this.actors) {
             if (!a.alive || a.unit.type.extra) continue;
@@ -4443,9 +4444,7 @@ export class BattleSim {
                     : hypot(a.x - x, a.z - z) <= radius + a.radius;
             }
             if (!inArea) continue;
-            const dome = domes.find(
-                (d) => hypot(a.x - d.x, a.z - d.z) <= d.unit.type.shield!.radius,
-            );
+            const dome = domes.find((d) => hypot(a.x - d.x, a.z - d.z) <= this.domeOf(d)!.radius);
             if (dome) {
                 hitDomes.add(dome);
                 continue;
@@ -4458,11 +4457,7 @@ export class BattleSim {
                 : hypot(d.x - x, d.z - z) <= radius;
             if (domeHit) hitDomes.add(d);
         }
-        for (const d of hitDomes) {
-            d.hp -= damage;
-            d.hurtTimer = HURT_BAR_SECONDS;
-            if (d.hp <= 0) this.breakShield(d);
-        }
+        for (const d of hitDomes) this.hurtDome(d, damage);
     }
 
     /**
@@ -7066,8 +7061,8 @@ export class BattleSim {
     ): { shield: Actor; t: number; x: number; y: number; z: number } | null {
         let best: { shield: Actor; t: number } | null = null;
         for (const s of this.actors) {
-            const spec = s.unit.type.shield;
-            if (!spec || !s.alive || actorTeam(s) === team) continue;
+            const spec = this.domeOf(s);
+            if (!spec || actorTeam(s) === team) continue;
             const cx = ox - s.x;
             const cz = oz - s.z;
             const r2 = spec.radius * spec.radius;
@@ -7143,6 +7138,34 @@ export class BattleSim {
     ): { shield: Actor; t: number } | null {
         const hit = this.enemyShieldHitOnSegment(p.x, p.y, p.z, sx, sy, sz, p.team);
         return hit ? { shield: hit.shield, t: hit.t } : null;
+    }
+
+    /**
+     * The ward dome an actor holds up now: a Shield extra's (its own HP the pool), or one it
+     * carries (Rolling Ward, while its pool lasts) — null when none, or it is gone.
+     */
+    private domeOf(a: Actor): { radius: number; height: number } | null {
+        if (!a.alive) return null;
+        if (a.unit.type.shield) return a.unit.type.shield;
+        return a.dome && a.dome.hp > 0 ? a.dome : null;
+    }
+
+    /** a dome takes `amount` into its pool, breaking when it runs dry (see domeOf) */
+    private hurtDome(d: Actor, amount: number): void {
+        if (d.unit.type.shield) {
+            d.hp -= amount;
+            d.hurtTimer = HURT_BAR_SECONDS;
+            if (d.hp <= 0) this.breakShield(d);
+            return;
+        }
+        const dome = d.dome;
+        if (!dome || dome.hp <= 0) return;
+        dome.hp -= amount;
+        if (dome.hp <= 0) {
+            // the carried dome bursts; the engine under it goes on
+            dome.hp = 0;
+            this.events.push({ kind: 'impact', x: d.x, y: dome.height * 0.5, z: d.z, ward: true, scar: false });
+        }
     }
 
     private breakShield(s: Actor): void {
@@ -8015,8 +8038,7 @@ export class BattleSim {
             const crossing = this.shieldCrossing(p, sx, sy, sz);
             if (crossing && (!hit || crossing.t < hitT)) {
                 const shield = crossing.shield;
-                shield.hp -= p.damage;
-                shield.hurtTimer = HURT_BAR_SECONDS;
+                this.hurtDome(shield, p.damage);
                 this.events.push({
                     kind: 'impact',
                     x: p.x + sx * crossing.t,
@@ -8025,7 +8047,6 @@ export class BattleSim {
                     ward: true,
                     scar: false,
                 });
-                if (shield.hp <= 0) this.breakShield(shield);
                 continue; // bullet absorbed
             }
 
@@ -10683,10 +10704,8 @@ export class BattleSim {
             const block = this.enemyShieldHitOnSegment(fx, fy, fz, sx, sy, sz, team);
             const base = this.hitDamage(a, t, stats.damage, attackMult) * mult;
             if (block) {
-                block.shield.hp -= base;
-                block.shield.hurtTimer = HURT_BAR_SECONDS;
+                this.hurtDome(block.shield, base);
                 this.emitWardImpact(block.shield, block.x, block.y, block.z);
-                if (block.shield.hp <= 0) this.breakShield(block.shield);
                 this.events.push({ kind: 'lightningBolt', caster: a.index, leap, ...frostMark, x0: fx, y0: fy, z0: fz, x1: block.x, y1: block.y, z1: block.z });
                 return null;
             }
@@ -10823,10 +10842,8 @@ export class BattleSim {
                         tipSet = true;
                         tipBlocked = true;
                     }
-                    block.shield.hp -= intensity * dt;
-                    block.shield.hurtTimer = HURT_BAR_SECONDS;
+                    this.hurtDome(block.shield, intensity * dt);
                     this.emitWardImpact(block.shield, block.x, block.y, block.z);
-                    if (block.shield.hp <= 0) this.breakShield(block.shield);
                     continue;
                 }
 
@@ -10976,10 +10993,8 @@ export class BattleSim {
                         caster.convertRayTipZ = block.z;
                         tipSet = true;
                     }
-                    block.shield.hp -= intensity * dt;
-                    block.shield.hurtTimer = HURT_BAR_SECONDS;
+                    this.hurtDome(block.shield, intensity * dt);
                     this.emitWardImpact(block.shield, block.x, block.y, block.z);
-                    if (block.shield.hp <= 0) this.breakShield(block.shield);
                     continue;
                 }
 
@@ -11151,10 +11166,8 @@ export class BattleSim {
                     // a ward soaks the flame — once per dome per step, however many it covers
                     if (soaked.has(block.shield)) continue;
                     soaked.add(block.shield);
-                    block.shield.hp -= amount;
-                    block.shield.hurtTimer = HURT_BAR_SECONDS;
+                    this.hurtDome(block.shield, amount);
                     this.emitWardImpact(block.shield, block.x, block.y, block.z);
-                    if (block.shield.hp <= 0) this.breakShield(block.shield);
                     continue;
                 }
                 // the splash takes cover into account, like any blast; the jet itself does not

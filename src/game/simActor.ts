@@ -159,6 +159,11 @@ export interface Actor {
     crawlShownY?: number;
     /** × damage taken while dug in — set at battle start for a pack that owns a burrow talent (TechDef.burrow); unset = it doesn't dig */
     digTaken?: number;
+    /**
+     * a ward dome it carries (TechDef.carriedShield, set at battle start): soaks shots and spells
+     * from outside like a Shield extra's, its pool `hp` until it breaks (0 = broken)
+     */
+    dome?: { radius: number; height: number; hp: number; maxHp: number };
     /** it digs along under the ground now (sim) */
     burrowed?: boolean;
     /** when it last came up (sim time): it fights only once it is out (BattleSim.stepBurrow) */

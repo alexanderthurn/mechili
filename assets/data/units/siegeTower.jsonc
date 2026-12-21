@@ -31,6 +31,6 @@
     "turnRate": 1.2,
     "walkLean": 0,
     "proceduralModel": "siegeTower",
-    "talents": ["armor"],
+    "talents": ["armor", "rollingWard"],
     "talentSlots": 1,
 }
