@@ -31,6 +31,7 @@
     "splashRadius": 1.5,
     "deathWear": "ash",
     "hp": 300,
+    "elementTaken": { "fire": 1.5 }, // timber (× that element's hits; see UnitType.elementTaken)
     "damage": 300,
     "range": 54,
     "minRange": 15, // a dead zone below its post, like the ballista's

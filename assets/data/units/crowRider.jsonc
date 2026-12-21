@@ -18,6 +18,7 @@
     "splashRadius": 3,
     "buildingDamageMult": 5, // stones: × damage against buildings and walls
     "hp": 45,
+    "elementTaken": { "fire": 1.5 }, // feathers (× that element's hits; see UnitType.elementTaken)
     "damage": 35,
     "range": 12,
     "attackInterval": 1.1,

@@ -35,6 +35,7 @@
     "corrodeOnHit": { "seconds": 6 },
     "innateTechs": ["spiderMother"],
     "hp": 4500, // 5× prior
+    "elementTaken": { "acid": 0.5 }, // it spits acid itself (× that element's hits; see UnitType.elementTaken)
     "damage": 200,
     "range": 44,
     "attackInterval": 0.4,

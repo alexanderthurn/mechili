@@ -40,6 +40,7 @@
     "soundSize": "large",
     "colliders": [], // nothing aims at it — its solid box (wall.crown) stops shots instead
     "hp": 3000, // wooden: half a wall's; the stone gate has all of it (stoneGate.hpFactor)
+    "elementTaken": { "fire": 1.5 }, // its wooden doors; none once it is stone (stoneGate) (× that element's hits; see UnitType.elementTaken)
     "damage": 0,
     "range": 0,
     "attackInterval": 1,

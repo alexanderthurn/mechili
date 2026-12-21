@@ -17,6 +17,7 @@
     "soundSize": "medium",
     "colliders": [{ "y": 2.0, "r": 1.4 }],
     "hp": 630, // 420 × 1.5 (five riders, each tougher)
+    "elementTaken": { "hex": 1.25 }, // plate armour draws the lightning (× that element's hits; see UnitType.elementTaken)
     "damage": 120, // at a full gallop; 24 standing (charge.standMult)
     "range": 3,
     "attackInterval": 1.0,

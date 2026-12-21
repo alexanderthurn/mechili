@@ -7,6 +7,35 @@ import type { UnitType } from '../game/units';
 import { packHeadcount } from '../game/formationCount';
 import { t } from '../i18n';
 
+/**
+ * The details' "Takes" line: its weaknesses and resistances against the elements
+ * (UnitType.elementTaken), e.g. "Fire 1.5x, Hex 0.5x" — and how hard it burns (UnitType.burn)
+ * where that is far from 1 and it can burn at all (flyers don't). '' when it has none.
+ */
+export function elementTakenLabel(type: UnitType, level = 1): string {
+    const r = (v: number) => Math.round(v * 100) / 100;
+    const el = { ...type.elementTaken };
+    // a gate grown to stone no longer burns like its wooden doors (as the sim has it)
+    const stone = type.wall?.stoneGate;
+    if (stone && level >= stone.level) delete el.fire;
+    const parts: string[] = [];
+    const names: [keyof NonNullable<UnitType['elementTaken']>, string, string][] = [
+        ['fire', 'hud:elFire', 'Fire'],
+        ['acid', 'hud:elAcid', 'Acid'],
+        ['frost', 'hud:elFrost', 'Ice'],
+        ['hex', 'hud:elHex', 'Hex'],
+    ];
+    for (const [k, key, def] of names) {
+        const v = el[k];
+        if (v !== undefined && v !== 1) parts.push(`${t(key, { defaultValue: def })} ${r(v)}x`);
+    }
+    const burn = type.burn?.takenMult;
+    if (!type.flying && burn !== undefined && burn > 0 && Math.abs(burn - 1) >= 0.25) {
+        parts.push(t('hud:elBurns', { mult: r(burn), defaultValue: 'burns {{mult}}x' }));
+    }
+    return parts.join(', ');
+}
+
 /** a hover tip's title with how many you get for the price: "24× Dwarf" */
 export function packTitle(type: UnitType, name: string): string {
     return `${packHeadcount(type)}× ${name}`;
@@ -45,6 +74,8 @@ export function unitStatRows(type: UnitType, opts: { cost?: boolean } = {}): { l
     const walls = type.buildingDamageMult ?? 1;
     const strengths = walls !== 1 ? t('hud:vsWalls', { mult: Math.round(walls * 10) / 10, defaultValue: '{{mult}}x vs walls' }) : '';
     rows.push({ label: '', value: strengths ? `${targetsLabel(type)}, ${strengths}` : targetsLabel(type) });
+    const takes = elementTakenLabel(type);
+    if (takes) rows.push({ label: t('hud:takes', { defaultValue: 'Takes' }), value: takes });
     return rows;
 }
 

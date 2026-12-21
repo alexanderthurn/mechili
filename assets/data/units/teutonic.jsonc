@@ -18,6 +18,7 @@
     "soundSize": "medium",
     "colliders": [{ "y": 1.2, "r": 0.8 }], // the archer's, a touch bigger
     "hp": 900,
+    "elementTaken": { "acid": 1.25 }, // mail eaten by acid (× that element's hits; see UnitType.elementTaken)
     "damage": 100,
     "range": 3, // melee reach past his own body
     "attackInterval": 0.7,

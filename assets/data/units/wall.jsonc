@@ -50,6 +50,7 @@
     "soundSize": "large",
     "colliders": [], // nothing aims at it — its solid box (wall.crown) stops shots instead
     "hp": 6000,
+    "elementTaken": { "fire": 0.5 }, // stone (× that element's hits; see UnitType.elementTaken)
     "damage": 0,
     "range": 0,
     "attackInterval": 1,

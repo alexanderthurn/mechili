@@ -18,6 +18,7 @@
     },
     "colliders": [{ "y": 0.35, "r": 0.55 }],
     "hp": 40,
+    "elementTaken": { "fire": 0.75 }, // forge folk (× that element's hits; see UnitType.elementTaken)
     "damage": 8,
     "range": 2,
     "attackInterval": 0.7,

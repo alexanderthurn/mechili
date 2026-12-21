@@ -33,6 +33,7 @@
     "deathAshScorch": { "radius": 1, "strength": 0.2 },
     "burn": { "takenMult": 4.0 }, // timber siege — burns hard once lit
     "hp": 500,
+    "elementTaken": { "fire": 1.5 }, // timber (× that element's hits; see UnitType.elementTaken)
     "damage": 500,
     "range": 84,
     "minRange": 30, // siege dead zone — can't hit foes that close in

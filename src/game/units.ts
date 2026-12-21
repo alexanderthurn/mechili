@@ -1352,6 +1352,14 @@ export interface UnitType {
     /** how hard burn DoT hits this type (omit = 1; 0 = immune). Air is skipped regardless. */
     burn?: BurnAffinity;
     /**
+     * Its weaknesses (> 1) and resistances (< 1) against the four elements (omit = 1): × the damage
+     * of every hit that carries the element (a flame or breath of it, a shot with its rune, fire
+     * talents' shots) — and for acid / ice / hex × how long its corrosion / freeze and chill / hex
+     * lasts, for acid × its pools too. Burning and standing fire stay `burn` (wood burns hard). Shown
+     * in the details (elementTakenLabel).
+     */
+    elementTaken?: { fire?: number; acid?: number; frost?: number; hex?: number };
+    /**
      * On projectile/splash hit: apply the corroded (acid) debuff to non-horde
      * victims for this many seconds (refreshes).
      */

@@ -26,6 +26,7 @@
         { "y": 1.8, "r": 0.7 },
     ],
     "hp": 2400,
+    "elementTaken": { "fire": 0.25, "hex": 1.5 }, // bronze: fire inside, lightning runs through it (× that element's hits; see UnitType.elementTaken)
     "damage": 50, // per second to everything the flame touches — it is the area that kills
     "range": 37.8, // centre to target: ≈ 27 past the snout (42 − 10%)
     "minRange": 5, // a small dead zone: what gets right up under his head he can't pour onto

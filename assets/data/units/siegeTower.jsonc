@@ -23,6 +23,7 @@
     "deathAshScorch": { "radius": 1, "strength": 0.2 },
     "burn": { "takenMult": 3 }, // timber
     "hp": 4000,
+    "elementTaken": { "fire": 1.5 }, // timber (× that element's hits; see UnitType.elementTaken)
     "damage": 0, // it never fights
     "range": 1,
     "attackInterval": 3,

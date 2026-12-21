@@ -21,6 +21,7 @@
     "splashRadius": 4,
     "buildingDamageMult": 5, // stones: × damage against buildings and walls
     "hp": 700,
+    "elementTaken": { "fire": 2 }, // cloth and hot air (× that element's hits; see UnitType.elementTaken)
     "damage": 120,
     "range": 4, // drops on what is (almost) right below it
     "attackInterval": 2.5,

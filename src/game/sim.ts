@@ -1724,6 +1724,9 @@ export class BattleSim {
         // siege weapons: × their damage against buildings and walls (UnitType.buildingDamageMult,
         // talents may change it — the catapult's grapeshot)
         if (target.unit.type.structure) amount *= this.resolved.get(source)?.buildingDamageMult ?? source.type.buildingDamageMult ?? 1;
+        // its element's weakness / resistance (UnitType.elementTaken)
+        const el = this.hitElement(source);
+        if (el) amount *= this.elementTakenOf(target, el);
         // Shield soaks the whole hit and breaks — no HP spills over, so the
         // shield always eats exactly one more attack than its pool covers.
         // Hex shuts off talent shields (Aegis); item runes (Bulwark) still soak.
@@ -2051,7 +2054,7 @@ export class BattleSim {
         if (target.unit.type.structure || target.unit.type.extra) return;
         if (this.isDebuffImmune(target) || this.runeWard(target, 'wind')) return; // its Storm rune: no hex
         const already = target.empUntil > this.elapsed + 1e-9;
-        target.empUntil = Math.max(target.empUntil, this.elapsed + profile.duration);
+        target.empUntil = Math.max(target.empUntil, this.elapsed + profile.duration * this.elementTakenOf(target, 'hex'));
         target.empSpeedMult = already
             ? Math.min(target.empSpeedMult, profile.speedMult)
             : profile.speedMult;
@@ -2139,14 +2142,15 @@ export class BattleSim {
                 target.iceFallVel = 0;
             }
             const freeze = frost.freeze * (target.radius >= BIG_RADIUS ? FROZEN_BIG_MULT : 1);
-            target.frozenUntil = this.elapsed + freeze;
-            target.chillUntil = target.frozenUntil + frost.chill;
+            const w = this.elementTakenOf(target, 'frost');
+            target.frozenUntil = this.elapsed + freeze * w;
+            target.chillUntil = target.frozenUntil + frost.chill * w;
             // a blow wound up when the ice took it never lands
             target.meleePendingDamage = 0;
             target.meleePendingAt = 0;
         } else if (this.airborne(target) || frost.freeze <= 0 || this.runeWard(target, 'water')) {
             // not frozen (a flyer still chilled, a chill-only hit): each hit keeps it chilled
-            target.chillUntil = Math.max(target.chillUntil, this.elapsed + frost.chill);
+            target.chillUntil = Math.max(target.chillUntil, this.elapsed + frost.chill * this.elementTakenOf(target, 'frost'));
         }
         // a ground unit already chilled keeps its chill as it was: hits then don't push it on, so
         // under steady fire it freezes again as soon as the chill wears off (every freeze + chill s)
@@ -2208,6 +2212,26 @@ export class BattleSim {
             if (id === rune || id.startsWith(rune + ':')) return true;
         }
         return false;
+    }
+
+    /** the element a unit's hits carry (UnitType.elementTaken): its breath's (runes; a flame with none: fire), else fire if its shots set fires */
+    private hitElement(source: Unit): 'fire' | 'acid' | 'frost' | 'hex' | null {
+        if (source.type.breath) {
+            const b = this.breathOf(source);
+            if (b?.frost) return 'frost';
+            if (b?.acid) return 'acid';
+            if (b?.hex) return 'hex';
+            return b?.fire || source.type.flame ? 'fire' : null;
+        }
+        if (source.type.corrodeOnHit) return 'acid';
+        return source.type.flame || this.fireProfileOf(source)?.burn ? 'fire' : null;
+    }
+
+    /** × an element's hits (and acid / ice / hex durations) on this unit: UnitType.elementTaken */
+    private elementTakenOf(a: Actor, el: 'fire' | 'acid' | 'frost' | 'hex'): number {
+        // a gate grown to stone (UnitType.wall.stoneGate) no longer burns like its wooden doors
+        if (el === 'fire' && stoneGate(a)) return 1;
+        return a.unit.type.elementTaken?.[el] ?? 1;
     }
 
     /** Fire on a frozen unit: the ice melts off at once (it stays chilled). */
@@ -3042,7 +3066,7 @@ export class BattleSim {
             // A building: anywhere on its footprint, at a gentler rate
             if (!underWard && !this.runeWard(a, 'earth') && (building ? this.footprintSome(a, (x, z) => this.hazards.hasAcidAt(x, z)) : this.hazards.hasAcidAt(a.x, a.z))) {
                 const pct = building ? STRUCTURE_ACID_DPS_PERCENT : ACID_DPS_PERCENT;
-                const dealt = ((a.maxHp * pct) / 100) * dt * this.damageTakenMult(a);
+                const dealt = ((a.maxHp * pct) / 100) * dt * this.damageTakenMult(a) * this.elementTakenOf(a, 'acid');
                 this.acidKill = true;
                 this.applyBurnDamage(a, dealt);
                 this.acidKill = false;
@@ -3780,7 +3804,7 @@ export class BattleSim {
         if (!source.type.breath || source.type.flame) return;
         const acid = this.breathOf(source)?.acid;
         if (!acid || actorTeam(hit) === 'horde' || this.runeWard(hit, 'earth')) return;
-        hit.corrodedUntil = Math.max(hit.corrodedUntil, this.elapsed + acid.corrodeSeconds);
+        hit.corrodedUntil = Math.max(hit.corrodedUntil, this.elapsed + acid.corrodeSeconds * this.elementTakenOf(hit, 'acid'));
     }
 
     /**
@@ -3808,7 +3832,7 @@ export class BattleSim {
         const spec = source.type.corrodeOnHit;
         if (!spec) return;
         if (actorTeam(hit) === 'horde' || this.runeWard(hit, 'earth')) return;
-        hit.corrodedUntil = Math.max(hit.corrodedUntil, this.elapsed + spec.seconds);
+        hit.corrodedUntil = Math.max(hit.corrodedUntil, this.elapsed + spec.seconds * this.elementTakenOf(hit, 'acid'));
     }
 
     /** advances every scheduled spell effect whose time has come: one-shot
@@ -4628,7 +4652,7 @@ export class BattleSim {
     private applyStormHex(actor: Actor): void {
         if (this.isDebuffImmune(actor) || this.runeWard(actor, 'wind') || actor.unit.type.structure || actor.unit.type.extra) return;
         const already = actor.empUntil > this.elapsed + 1e-9;
-        actor.empUntil = Math.max(actor.empUntil, this.elapsed + STORM_HEX_SEC);
+        actor.empUntil = Math.max(actor.empUntil, this.elapsed + STORM_HEX_SEC * this.elementTakenOf(actor, 'hex'));
         actor.empSpeedMult = already
             ? Math.min(actor.empSpeedMult, STORM_HEX_SPEED_MULT)
             : STORM_HEX_SPEED_MULT;
@@ -11053,7 +11077,7 @@ export class BattleSim {
                 }
                 this.applyBurn(target, profile);
                 if (frost) this.applyFrost(target, frost);
-                if (acid && actorTeam(target) !== 'horde' && !this.runeWard(target, 'earth')) target.corrodedUntil = Math.max(target.corrodedUntil, this.elapsed + acid.corrodeSeconds);
+                if (acid && actorTeam(target) !== 'horde' && !this.runeWard(target, 'earth')) target.corrodedUntil = Math.max(target.corrodedUntil, this.elapsed + acid.corrodeSeconds * this.elementTakenOf(target, 'acid'));
                 if (hex) this.applyEmp(caster.unit, target);
             }
             if (!land) continue;

@@ -38,6 +38,7 @@
     "deathWear": "ash",
     "deathAshScorch": { "radius": 1.5, "strength": 0.3 },
     "hp": 4800,
+    "elementTaken": { "fire": 0.5, "acid": 1.5 }, // iron: it does not burn, it corrodes (× that element's hits; see UnitType.elementTaken)
     "damage": 220,
     "range": 70, // past the prism (52), short of the ballista (84) and mortar (92)
     "minRange": 18, // too close for the gun: what gets under its barrel gets the tracks instead

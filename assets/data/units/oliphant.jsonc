@@ -25,6 +25,7 @@
     ],
     "sandWeight": 1.4,
     "hp": 4500,
+    "elementTaken": { "frost": 1.5 }, // a beast of the heat (× that element's hits; see UnitType.elementTaken)
     "damage": 330, // 220 × 1.5
     "range": 4, // the tusks reach past its circle (the head ends 8.5 ahead of its centre)
     "attackInterval": 1.5,

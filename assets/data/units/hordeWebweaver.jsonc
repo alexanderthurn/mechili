@@ -31,6 +31,7 @@
     "projectileStyle": "bolt",
     "corrodeOnHit": { "seconds": 5 },
     "hp": 210,
+    "elementTaken": { "acid": 0.5 }, // it spits acid itself (× that element's hits; see UnitType.elementTaken)
     "damage": 100,
     "range": 16,
     "attackInterval": 0.9,
