@@ -1,3 +1,4 @@
+import { setRoutePreviewWinter } from './targetPreviewVisuals';
 import { updateWindStrength, WIND_CACHE_KEY, WIND_GLSL, windStrengthUniform, windTimeUniform } from './wind';
 import {
     AdditiveBlending,
@@ -1781,6 +1782,7 @@ export class Scenery {
      * Atmosphere already lerps on its own clock; foliage uses the same {@link TRANSITION_TAU}.
      */
     setSeason(season: Season, immediate = false): void {
+        setRoutePreviewWinter(season === 'winter');
         if (immediate) snapVegetationSeason(season);
         else setVegetationSeason(season);
         this.flowerOpacityTarget =

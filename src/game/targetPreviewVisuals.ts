@@ -11,6 +11,12 @@ const CHEVRON_SPACING = 14;
 const CHEVRON_SPEED = 22;
 const CHEVRON_W = 5.2;
 const CHEVRON_D = 3.6;
+/** on snow (winter) the yellow chevrons are drawn stronger — they wash out otherwise */
+let winter = false;
+export function setRoutePreviewWinter(on: boolean): void {
+    winter = on;
+}
+
 /** chevrons made up front (the pool grows past it when many ways show) */
 const POOL = 48;
 
@@ -111,7 +117,8 @@ export class TargetPreviewVisuals {
             const uz = (b.z - a.z) / sl;
             const t = Math.min(sl, along - start);
             // drapeChevronGeometry: local +Z → world (-sin(yaw), cos(yaw))
-            this.placeChevron(a.x + ux * t, a.z + uz * t, Math.atan2(-ux, uz), color, 0.35 + 0.5 * (along / len), 1);
+            const tip = along / len;
+            this.placeChevron(a.x + ux * t, a.z + uz * t, Math.atan2(-ux, uz), color, winter ? 0.75 + 0.25 * tip : 0.35 + 0.5 * tip, 1);
         }
     }
 
