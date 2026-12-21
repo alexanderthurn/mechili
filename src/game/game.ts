@@ -10498,9 +10498,10 @@ export class Game {
     }
 
     /** what a slot set to this rune makes: the rune at the works' level, higher still by a commander's forgeLevelBonus */
-    private forgedRuneId(seat: SeatId, id: string): string {
+    /** what the works make of rune `id`: at its level now, or at `level` (a foe's, as last seen) */
+    private forgedRuneId(seat: SeatId, id: string, level?: number): string {
         let out = id;
-        const up = (this.runeWorks.levels[seat] ?? 1) - 1 + (this.starterCardOfSeat(seat)?.effects?.forgeLevelBonus ?? 0);
+        const up = (level ?? this.runeWorks.levels[seat] ?? 1) - 1 + (this.starterCardOfSeat(seat)?.effects?.forgeLevelBonus ?? 0);
         for (let n = up; n > 0; n--) out = nextLevelId(out) ?? out;
         return out;
     }
@@ -14227,7 +14228,7 @@ export class Game {
             get itemInventory() { return game.itemInventory; },
             get forgeSlots() { return game.forgeSlots; },
             get runeWorks() { return game.runeWorks; },
-            forgedRuneId: (seat: SeatId, id: string) => game.forgedRuneId(seat, id),
+            forgedRuneId: (seat: SeatId, id: string, level?: number) => game.forgedRuneId(seat, id, level),
             get fusingForge() { return game.fusingForge; },
             get forgeSpellOwned() { return game.forgeSpellOwned; },
             get buildingIntelSnapshot() { return game.buildingIntelSnapshot; },

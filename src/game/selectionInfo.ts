@@ -84,7 +84,7 @@ export interface SelectionInfoHost {
     readonly forgeSlots: Record<Team, (ForgeSlot | null)[]>;
     readonly runeWorks: RuneWorksState;
     /** the rune a slot set to `id` really makes (its level by the seat's commander) */
-    forgedRuneId(seat: SeatId, id: string): string;
+    forgedRuneId(seat: SeatId, id: string, level?: number): string;
     /** the old forge (fusing runes) is on offer */
     readonly fusingForge: boolean;
     readonly forgeSpellOwned: readonly (readonly string[])[];
@@ -608,14 +608,9 @@ export class SelectionInfoBuilder {
             const works = !own && fogged && this.host.buildingIntelSnapshot ? this.host.buildingIntelSnapshot.runeWorks : this.host.runeWorks;
             const costs = this.host.settings.runeWorks.slotCosts;
             const owned = works.slots[seat] ?? 0;
-            // its level then: forgedRuneId reads the live level, so a foe's fogged one is lifted by the difference
+            // its level then (a foe's fogged one as last seen, not as it stands now)
             const level = works.levels[seat] ?? 1;
-            const liftBy = level - (this.host.runeWorks.levels[seat] ?? 1);
-            const forged = (id: string) => {
-                let out = this.host.forgedRuneId(seat, id);
-                for (let n = liftBy; n > 0; n--) out = nextLevelId(out) ?? out;
-                return out;
-            };
+            const forged = (id: string) => this.host.forgedRuneId(seat, id, level);
             const rune = (id: string) => {
                 const makes = forged(id);
                 const def = this.host.types.rune(makes);
