@@ -30,12 +30,10 @@ import { CELL, cellKey, groundHeightAt, worldHeightAt, type BattleMap, type Cell
 import type { Economy } from './settings';
 import {
     TargetPreviewVisuals,
-    type TargetPreviewRoute,
 } from './targetPreviewVisuals';
 import { drapeDiskGeometry, drapeRectGeometry, setDrapedMeshPosition, DRAPE_RENDER_ORDER } from './groundMarkers';
 import { hasAbility, isFixture, nextWallTurn, STRONGHOLD_ARCHER_FOV_HALF, Unit, type BattleTeam, type GridExtent, type Team, type UnitType } from './units';
 import { classicSeats, isSecondarySeat, primarySeatOf, seatLane, type SeatDef, type SeatId } from './seats';
-import { effectiveTargets, effectiveFlying } from './tech';
 import { forEachPickSphere, rayMeshT, raySphereT } from './pick';
 import { drawIcon, moneyHtml } from '../ui/iconAtlas';
 import { colorForUnit, levelTintCss } from './colors';
@@ -4559,148 +4557,10 @@ export class PlacementController {
             }
         }
 
-        const origin =
-            this.carryingSelected && this.isMovable(sel) ? markerCenter : this.intelWorldOf(sel);
-        this.syncTargetPreview(sel, origin, timeSeconds);
+        // (the marching arrows of where it heads: BattleOverlays, from the sim's own plan)
+        this.targetPreview.clear();
     }
 
-    /**
-     * Marching arrows from the selected pack to every opposing pack / building
-     * its mechs would open on. Always from the local player's knowledge: own
-     * packs are live (so a newly bought pack next to an enemy is counted),
-     * fogged enemies stay at their phase-start poses.
-     */
-    private syncTargetPreview(
-        sel: Unit,
-        fromCenter: { x: number; z: number },
-        timeSeconds: number,
-    ): void {
-        const layer = effectiveTargets(sel.type, sel.seat, this.hasTech ?? (() => false), this.types);
-        const wantAir = layer.air;
-        const wantGround = layer.ground;
-        if (!wantAir && !wantGround) {
-            this.targetPreview.clear();
-            return;
-        }
-
-        const foes = this.playerVisibleFoes(sel);
-        if (foes.length === 0) {
-            this.targetPreview.clear();
-            return;
-        }
-
-        const rocketRange = sel.type.rocket?.range;
-        /** pack id → destination center as the player sees it */
-        const targeted = new Map<number, { toX: number; toZ: number }>();
-        for (const m of sel.members) {
-            const mx = fromCenter.x + m.home.x;
-            const mz = fromCenter.z + m.home.z;
-            let best: (typeof foes)[number] | null = null;
-            let bestD = Infinity;
-            for (const foe of foes) {
-                if (foe.isAir ? !wantAir : !wantGround) continue;
-                const d = (foe.x - mx) ** 2 + (foe.z - mz) ** 2;
-                if (d < bestD || (d === bestD && best !== null && foe.packId < best.packId)) {
-                    bestD = d;
-                    best = foe;
-                }
-            }
-            if (!best) continue;
-            // rockets only lock once something is in trigger range
-            if (rocketRange != null && bestD > rocketRange * rocketRange) continue;
-            targeted.set(best.packId, { toX: best.packX, toZ: best.packZ });
-        }
-
-        const routes: TargetPreviewRoute[] = [];
-        for (const dest of targeted.values()) {
-            routes.push({
-                fromX: fromCenter.x,
-                fromZ: fromCenter.z,
-                toX: dest.toX,
-                toZ: dest.toZ,
-            });
-        }
-        this.targetPreview.sync(routes, timeSeconds, SELECT_COLOR);
-    }
-
-    /**
-     * Opposing mechs as the local player sees them right now.
-     * - Player packs (when inspecting an enemy): always live — new buys/moves count.
-     * - Enemy packs (when inspecting own): intel-fog poses while fogged.
-     */
-    private playerVisibleFoes(sel: Unit): {
-        packId: number;
-        x: number;
-        z: number;
-        packX: number;
-        packZ: number;
-        isAir: boolean;
-    }[] {
-        const out: {
-            packId: number;
-            x: number;
-            z: number;
-            packX: number;
-            packZ: number;
-            isAir: boolean;
-        }[] = [];
-        const opponent: Team = sel.team === 'player' ? 'enemy' : 'player';
-
-        for (const u of this.units) {
-            if (u.team !== opponent || u.destroyed || u.consumed || u.type.extra) continue;
-
-            let world: Vector3;
-            if (opponent === 'player') {
-                // own army is always known live
-                world = u.world;
-            } else if (this.intelFog) {
-                const snap = this.intelSnapshot.get(u.id);
-                if (!snap) continue; // enemy pack not in phase-start intel
-                world = snap.world;
-            } else {
-                if (!u.revealed) continue;
-                world = u.world;
-            }
-
-            const isAir =
-                effectiveFlying(u.type, u.seat, this.hasTech ?? (() => false), this.types) > 0;
-            for (const m of u.members) {
-                out.push({
-                    packId: u.id,
-                    x: world.x + m.home.x,
-                    z: world.z + m.home.z,
-                    packX: world.x,
-                    packZ: world.z,
-                    isAir,
-                });
-            }
-        }
-
-        // sold enemies still visible as intel ghosts
-        if (opponent === 'enemy' && this.intelFog) {
-            for (const [id, snap] of this.intelSnapshot) {
-                if (snap.team !== 'enemy') continue;
-                if (this.units.some((u) => u.id === id)) continue;
-                const ghost = this.intelGhosts.get(id);
-                if (!ghost || ghost.type.extra) continue;
-                const world = snap.world;
-                const isAir =
-                    effectiveFlying(ghost.type, ghost.seat, this.hasTech ?? (() => false), this.types) > 0;
-                for (const m of ghost.members) {
-                    out.push({
-                        packId: id,
-                        x: world.x + m.home.x,
-                        z: world.z + m.home.z,
-                        packX: world.x,
-                        packZ: world.z,
-                        isAir,
-                    });
-                }
-            }
-        }
-
-        return out;
-    }
 
     /** the i-th marker plate (made when first needed, in order) */
     private groupPlate(i: number): Mesh {

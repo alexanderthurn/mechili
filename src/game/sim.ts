@@ -10245,6 +10245,89 @@ export class BattleSim {
     }
 
     /**
+     * The way-preview (deployment overlay, on a probe sim — it may leave the actors' target
+     * caches set): each way `unit`'s members would walk when the battle starts — the target as
+     * closestEnemy picks it, the way corner by corner round the walls as wallWaypoint plans it
+     * (straight for flyers and when nothing is between), from the middle of the members taking
+     * it. A pack splitting (onto several foes, or round a wall both ways) gives several ways.
+     * `targetId`: the foe's unit id.
+     */
+    previewRoutes(unit: Unit): { targetId: number; points: { x: number; z: number }[] }[] {
+        // what a step lays out first: who stands where, the walls and buildings
+        this.rebuildHash();
+        this.rebuildTargetHash();
+        this.rebuildStructureList();
+        // every member plans its own (one half of a pack may go round a wall's one end, the other
+        // through a gate at the other); members going the same way share it, drawn from their middle
+        const ways = new Map<string, { targetId: number; corners: { x: number; z: number }[]; goal: { x: number; z: number }; sx: number; sz: number; n: number }>();
+        for (const a of this.actors) {
+            if (a.unit !== unit || !a.alive) continue;
+            const target = this.closestEnemy(a);
+            if (!target) continue;
+            const goal = this.aimAt(target, a.x, a.z);
+            const corners = this.walksRoundWalls(a) ? this.previewWallPath(a, goal.x, goal.z) : [];
+            const key = `${target.unit.id}:` + corners.map((c) => `${Math.round(c.x)},${Math.round(c.z)}`).join(';');
+            const way = ways.get(key);
+            if (way) {
+                way.sx += a.x;
+                way.sz += a.z;
+                way.n++;
+            } else ways.set(key, { targetId: target.unit.id, corners, goal, sx: a.x, sz: a.z, n: 1 });
+        }
+        return [...ways.values()].map((w) => ({
+            targetId: w.targetId,
+            points: [{ x: w.sx / w.n, z: w.sz / w.n }, ...w.corners, { x: w.goal.x, z: w.goal.z }],
+        }));
+    }
+
+    /** the corners of the shortest way round the walls to the goal (none: straight; see planWallRoute) */
+    private previewWallPath(a: Actor, goalX: number, goalZ: number): { x: number; z: number }[] {
+        const pad = a.radius * 0.95;
+        const first = this.planWallRoute(a, goalX, goalZ, pad).next;
+        if (first === null || first === 'direct') return [];
+        const boxes = this.routeBoxesFor(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), this.walkOver(a));
+        const graph = this.routeGraphFor(a);
+        const nodes = graph.nodes;
+        const m = nodes.length;
+        const goalIn = boxes.filter((r) => insideBox(goalX, goalZ, r, pad));
+        // each corner's way on to the goal (as planWallRoute weighs them)
+        const on = new Float64Array(m).fill(Infinity);
+        for (let i = 0; i < m; i++) {
+            const n = nodes[i]!;
+            if (segmentHitsWall(n.x, n.z, goalX, goalZ, boxes, pad, goalIn)) continue;
+            const ways = this.waysFrom(graph, boxes, i);
+            const d = hypot(goalX - n.x, goalZ - n.z);
+            for (let j = 0; j < m; j++) if (ways[j]! + d < on[j]!) on[j] = ways[j]! + d;
+        }
+        let cur = nodes.findIndex((n) => n.x === first.x && n.z === first.z);
+        if (cur < 0) return [{ x: first.x, z: first.z }];
+        const path = [{ x: first.x, z: first.z }];
+        const visited = new Set([cur]);
+        // corner after corner: the next one on the shortest way, till the goal is in sight
+        for (let k = 0; k < 24; k++) {
+            const c = nodes[cur]!;
+            if (!segmentHitsWall(c.x, c.z, goalX, goalZ, boxes, pad, goalIn)) break;
+            let best = -1;
+            let bestLen = Infinity;
+            for (let j = 0; j < m; j++) {
+                if (visited.has(j) || on[j] === Infinity) continue;
+                const n = nodes[j]!;
+                const len = hypot(n.x - c.x, n.z - c.z) + on[j]!;
+                if (len >= bestLen) continue;
+                const link = graph.links.get(cur);
+                if (!(link && link.to === j) && segmentHitsWall(c.x, c.z, n.x, n.z, boxes, pad, null)) continue;
+                best = j;
+                bestLen = len;
+            }
+            if (best < 0) break;
+            visited.add(best);
+            cur = best;
+            path.push({ x: nodes[best]!.x, z: nodes[best]!.z });
+        }
+        return path;
+    }
+
+    /**
      * Fire coverage, for the overlay (no side effects): whether this unit's
      * shot — any of its arcs — reaches a ground target standing at (x, z):
      * within its reach and field of fire, over the board relief, the

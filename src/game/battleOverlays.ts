@@ -16,6 +16,8 @@ import { seatIdsOf, type SeatDef, type SeatId } from './seats';
 import type { Economy, GameSettings } from './settings';
 import { BattleSim, actorTeam, type Actor, type SimConfig } from './sim';
 import { TargetLine, type TargetLineSegment } from './targetLine';
+import { TargetPreviewVisuals, type TargetPreviewRoute } from './targetPreviewVisuals';
+import { THEME } from '../theme';
 import { TargetMarkers, type TargetMarkerView } from './targetMarkers';
 import type { Loadout } from './techCatalog';
 import { RANGE_ELEV_MAX_BONUS, reachToward } from './terrainCombat';
@@ -31,6 +33,8 @@ import {
 } from './units';
 import { getUnitVisualHeight } from './unitModels';
 
+/** the way-preview is planned again no more often than this (ms) while the selection moves */
+const ROUTE_PREVIEW_MS = 120;
 /** in battle the fire coverage follows its shooter, worked out again at most this often (ms) */
 const FIRE_COVERAGE_BATTLE_MS = 250;
 
@@ -75,6 +79,12 @@ export class BattleOverlays {
     /** gold aura-range ring under a selected battle mech with a special skill */
     private readonly battleAuraMesh: Mesh;
     /** where the selected ranged unit can actually hit (see FireCoverage) */
+    /** deployment: the marching arrows of where the selection heads when the battle starts */
+    private readonly routePreview: TargetPreviewVisuals;
+    /** the ways shown, and for which selection and board */
+    private routeKey = '';
+    private routes: TargetPreviewRoute[] = [];
+    private routesAt = -Infinity;
     /** the selected shooter's — or each of a selected group's shooters' — coverage (pooled) */
     private readonly fireCoverages: FireCoverage[];
     /** red arrows at marked walls (setTargetMark, the battle's auto-marks) */
@@ -90,6 +100,7 @@ export class BattleOverlays {
     ) {
         this.battleRangeMesh = createRangeRing(scene);
         this.fireCoverages = [new FireCoverage(scene)];
+        this.routePreview = new TargetPreviewVisuals(scene);
         this.targetMarkers = new TargetMarkers(scene);
         this.targetLine = new TargetLine(scene);
         this.battleFovMesh = createFovWedge(scene);
@@ -102,6 +113,7 @@ export class BattleOverlays {
     update(): void {
         this.updateBattleRangeRing();
         this.updateFireCoverage();
+        this.updateRoutePreview();
         this.updateTargetMarkers();
         this.updateTargetLine();
     }
@@ -316,6 +328,81 @@ export class BattleOverlays {
             live ? { shooter: `b:${live.index}`, everyMs: FIRE_COVERAGE_BATTLE_MS } : undefined,
             mayWork,
         );
+    }
+
+    /**
+     * Deployment: marching arrows along the way each selected pack (a group's, each one; a carried
+     * one from where it would land) would walk when the battle starts — to the foe the sim would
+     * open on, round the walls as it plans it; a pack splitting onto several foes shows each way.
+     * Asked of a probe sim holding the board as this player sees it, again when the selection or
+     * the board changes (no more often than ROUTE_PREVIEW_MS); a moved one's old ways are gone
+     * till then.
+     */
+    private updateRoutePreview(): void {
+        const placement = this.host.placement;
+        const spots = this.host.sim === null ? placement.selectionSpots() ?? [] : [];
+        const movers = spots.filter((s) => !s.unit.destroyed && !s.unit.type.structure && placement.asSeen(s.unit) !== null);
+        if (movers.length === 0) {
+            this.routePreview.clear();
+            this.routeKey = '';
+            this.routes = [];
+            return;
+        }
+        // the board as this player sees it: enemy packs from intel (fogged: as last seen)
+        // (each pack's stand-in once: the sim knows a pack by the object it was given)
+        const board: Unit[] = [];
+        const seenOf = new Map<Unit, Unit>();
+        for (const u of placement.allUnits()) {
+            if (u.destroyed || u.consumed || u.productionHeld) continue;
+            if (u.team !== 'player' && !placement.enemyIntelVisible(u)) continue;
+            const seen = placement.asSeen(u);
+            if (!seen) continue;
+            board.push(seen);
+            seenOf.set(u, seen);
+        }
+        const key =
+            movers.map((s) => `${s.unit.id}:${s.dx.toFixed(1)},${s.dz.toFixed(1)}`).join(';') +
+            '#' +
+            board.map((u) => `${u.id}:${u.world.x.toFixed(1)},${u.world.z.toFixed(1)},${u.level},${u.rotated ? 1 : 0}`).join('|');
+        const now = performance.now();
+        if (key !== this.routeKey) {
+            if (now - this.routesAt < ROUTE_PREVIEW_MS) {
+                // not yet: no old ways meanwhile
+                this.routePreview.clear();
+                return;
+            }
+            this.routeKey = key;
+            this.routesAt = now;
+            this.routes = this.planRoutes(
+                movers.flatMap((m) => {
+                    const seen = seenOf.get(m.unit);
+                    return seen ? [{ seen, dx: m.dx, dz: m.dz }] : [];
+                }),
+                board,
+            );
+        }
+        this.routePreview.sync(this.routes, now / 1000, THEME.select);
+    }
+
+    /** the ways (see updateRoutePreview), from a sim that only plans */
+    private planRoutes(shifted: { seen: Unit; dx: number; dz: number }[], board: Unit[]): TargetPreviewRoute[] {
+        for (const m of shifted) {
+            m.seen.world.x += m.dx;
+            m.seen.world.z += m.dz;
+        }
+        let sim: BattleSim;
+        try {
+            sim = new BattleSim(board, this.probeSimConfig());
+        } finally {
+            for (const m of shifted) {
+                m.seen.world.x -= m.dx;
+                m.seen.world.z -= m.dz;
+            }
+        }
+        const routes: TargetPreviewRoute[] = [];
+        // (each way from the middle of the members taking it — where they would land, carried)
+        for (const m of shifted) for (const r of sim.previewRoutes(m.seen)) routes.push({ points: r.points });
+        return routes;
     }
 
     /** a sim that never fights: just to ask where a shooter can hit (updateFireCoverage) */
