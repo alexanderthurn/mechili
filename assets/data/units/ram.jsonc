@@ -4,6 +4,7 @@
     "name": "Ram",
     "cost": 200,
     "unlockCost": 50,
+    "escort": true, // its owner's circle round it: the packs in it follow it (escort.ts)
     "aiNever": true, // in the shop for everyone; the AI never buys it (siege decisions)
     "footprint": { "cols": 3, "rows": 3 },
     "formation": { "cols": 1, "rows": 1 },

@@ -609,6 +609,10 @@
           "type": "boolean",
           "description": "an enemy wall: the other side's target mark on it (Unit.targetBy, its first seat)"
         },
+        "escort": {
+          "type": "number",
+          "description": "a siege engine (UnitType.escort): its escort circle's step (Unit.escortStep; omitted = off)"
+        },
         "tags": {
           "type": "array",
           "items": {

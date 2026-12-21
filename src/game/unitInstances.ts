@@ -45,6 +45,7 @@ import {
     type InstancedSkinData,
 } from './instancedSkin';
 import { prefs, type Prefs } from './prefs';
+import { ESCORT_COLOR, ESCORT_PULSE_RATE } from './escort';
 import type { BattleTeam, BattleTint } from './units';
 
 /** Max mechs per (type × team × alive|dead) pool — cheat spam still fits. */
@@ -231,6 +232,10 @@ export class UnitInstanceRenderer {
             const pulse = 0.5 + 0.5 * Math.sin(t);
             const flicker = 0.5 + 0.5 * Math.sin(t * 2.1 + 0.7);
             _color.setRGB(1.6 + pulse * 0.6, 0.35 + flicker * 0.45, 0.05);
+        } else if (tint === 'escort') {
+            // brightened a little; the glow below carries it (dark skins stay dark under a multiply)
+            const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * ESCORT_PULSE_RATE);
+            _color.setRGB(1 + 0.25 * pulse, 1 + 0.45 * pulse, 1 + 0.2 * pulse);
         } else if (tint === 'spawning') {
             const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * 6.5);
             const g = 0.45 + spawnProgress * 0.35 + pulse * 0.1;
@@ -258,6 +263,10 @@ export class UnitInstanceRenderer {
             const flick = 0.5 + 0.5 * Math.sin(timeSeconds * 10);
             const k = (0.3 + 0.7 * flick) * (0.35 + 0.95 * Math.min(1, spawnProgress));
             _glow.setRGB(0.3 * k, 0.8 * k, 1.0 * k);
+        } else if (tint === 'escort') {
+            // the escort's colour (escort.ts ESCORT_COLOR), pulsing from a glimmer to a glow
+            const k = 0.12 + 0.5 * (0.5 + 0.5 * Math.sin(timeSeconds * ESCORT_PULSE_RATE));
+            _glow.setHex(ESCORT_COLOR).multiplyScalar(k);
         } else {
             _glow.setRGB(0, 0, 0);
         }

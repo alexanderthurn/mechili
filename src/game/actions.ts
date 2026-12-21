@@ -16,6 +16,7 @@ import {
     type HazardPour,
 } from './fire';
 import { itemSlotLimit } from './items';
+import { ESCORT_RADII } from './escort';
 import { fusedRuneId, RUNE_MAX_LEVEL } from './runeMix';
 import {
     FORGE_SLOTS_PER_PLAYER,
@@ -217,6 +218,16 @@ export interface SetTargetMarkAction {
     team: Team;
     unitId: number;
     on: boolean;
+}
+/**
+ * A siege engine's escort circle (escort.ts): which step of ESCORT_RADII (0 = off) — free, any
+ * round, on one of my own.
+ */
+export interface SetEscortAction {
+    kind: 'setEscort';
+    team: Team;
+    unitId: number;
+    step: number;
 }
 /** experiment: a walkway behind one of my walls (archers' place later) */
 export interface BuildWallWalkAction {
@@ -542,7 +553,8 @@ type ActionVariant =
     | PlaceOilSpillAction
     | RemoveOilSpillAction
     | PlaceSpellAction
-    | RemoveSpellAction;
+    | RemoveSpellAction
+    | SetEscortAction;
 
 /**
  * Every action carries its acting SEAT alongside the side (`team`). Omitted
@@ -637,6 +649,8 @@ interface LogEntry extends LoggedAction {
     spellStamp?: SpellStamp;
     /** setTargetMark: the seat's entry before (undefined = the type's default) */
     markBefore?: boolean;
+    /** setEscort: the step before */
+    escortBefore?: number;
     /** buyStrongholdArcher: the archer that was raised (for undo) */
     strongholdArcherUnit?: Unit;
     /** buy / buyStrongholdArcher / buyWallPost: what it bought was sold the same round (and paid back) */
@@ -1426,6 +1440,14 @@ export class ActionDispatcher {
                 if (isTargetMarked(unit, seat) === action.on) return false;
                 entry.markBefore = unit.targetBy[seat];
                 unit.targetBy[seat] = action.on ? !(unit.type.target ?? true) : undefined;
+                return true;
+            }
+            case 'setEscort': {
+                const unit = placement.unitById(action.unitId);
+                if (!unit || !unit.type.escort || unit.team !== action.team || unit.seat !== seat) return false;
+                if (!Number.isInteger(action.step) || action.step < 0 || action.step >= ESCORT_RADII.length || action.step === unit.escortStep) return false;
+                entry.escortBefore = unit.escortStep;
+                unit.escortStep = action.step;
                 return true;
             }
             case 'makeGate': {
@@ -2299,6 +2321,11 @@ export class ActionDispatcher {
             case 'setTargetMark': {
                 const unit = placement.unitById(action.unitId);
                 if (unit) unit.targetBy[seat] = e.markBefore;
+                break;
+            }
+            case 'setEscort': {
+                const unit = placement.unitById(action.unitId);
+                if (unit) unit.escortStep = e.escortBefore ?? 0;
                 break;
             }
             case 'makeGate': {

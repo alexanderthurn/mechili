@@ -164,6 +164,17 @@ export interface Actor {
      * from outside like a Shield extra's, its pool `hp` until it breaks (0 = broken)
      */
     dome?: { radius: number; height: number; hp: number; maxHp: number };
+    /**
+     * The siege engine it follows (escort.ts, set at battle start): it walks at `escortU` along
+     * the engine and `escortV` across it (its own frame, behind it), till it is let go (escortGoal).
+     */
+    escortHost?: Actor;
+    escortU?: number;
+    escortV?: number;
+    /** the wall or gate its ram goes for: once that is down (or open), it goes through */
+    escortWall?: Actor;
+    /** since when its engine has had no wall to go for (escortGoal) */
+    escortIdleSince?: number;
     /** it digs along under the ground now (sim) */
     burrowed?: boolean;
     /** when it last came up (sim time): it fights only once it is out (BattleSim.stepBurrow) */

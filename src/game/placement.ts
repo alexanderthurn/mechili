@@ -23,6 +23,7 @@ import type { CameraRig } from '../engine/cameraRig';
 import { THEME } from '../theme';
 import type { Action, UnitTurn } from './actions';
 import { altLoadTechOf, getUnitVisualHeight } from './unitModels';
+import { ESCORT_COLOR, ESCORT_COLOR_BRIGHT, ESCORT_PULSE_RATE, escortHosts, escortRadius } from './escort';
 import { setInstancedSkinAlt, setInstancedSkinEmber } from './instancedSkin';
 import { inMoat, moatRects, moatSite, type MoatSite } from './moat';
 import { inWater } from './water';
@@ -32,7 +33,7 @@ import {
     TargetPreviewVisuals,
 } from './targetPreviewVisuals';
 import { drapeDiskGeometry, drapeRectGeometry, setDrapedMeshPosition, DRAPE_RENDER_ORDER } from './groundMarkers';
-import { hasAbility, isFixture, nextWallTurn, STRONGHOLD_ARCHER_FOV_HALF, Unit, type BattleTeam, type GridExtent, type Team, type UnitType } from './units';
+import { hasAbility, isFixture, nextWallTurn, STRONGHOLD_ARCHER_FOV_HALF, syncBattleTint, Unit, type BattleTeam, type GridExtent, type Team, type UnitType } from './units';
 import { classicSeats, isSecondarySeat, primarySeatOf, seatLane, type SeatDef, type SeatId } from './seats';
 import { forEachPickSphere, rayMeshT, raySphereT } from './pick';
 import { drawIcon, moneyHtml } from '../ui/iconAtlas';
@@ -89,6 +90,8 @@ const INVALID_COLOR = THEME.invalid;
 const SELECT_COLOR = THEME.select;
 /** gold tint for the special-ability aura ring (Golden Aura) */
 const AURA_RING_COLOR = 0xffcb2e;
+/** the escort circle's pale peak (it blinks with its packs, escort.ts) */
+const _escortBright = new Color(ESCORT_COLOR_BRIGHT);
 /** red-orange for the inner min-range (dead zone) ring — can't shoot inside */
 const MIN_RANGE_COLOR = 0xff6a44;
 /** two golds the aura ring shimmers between while pulsing */
@@ -651,6 +654,11 @@ export class PlacementController {
     private readonly minRangeMesh: Mesh;
     /** a selected group's range rings, one (and a dead-zone one) per shooter in it — grown as needed */
     private readonly groupRangeMeshes: Mesh[] = [];
+    /** the selected engine's escort circle, and one ring under each pack that follows it */
+    private readonly escortMeshes: Mesh[] = [];
+    /** the bodies of the packs that follow the selected engine, pulsing (the debuff tint) — this frame's and the last */
+    private escortPulse = new Set<Group>();
+    private escortPulseWas = new Set<Group>();
     private readonly groupMinRangeMeshes: Mesh[] = [];
     /** gold ring showing a pack's special-ability aura radius (Golden Aura) */
     private readonly auraMesh: Mesh;
@@ -4344,6 +4352,10 @@ export class PlacementController {
         this.auraMesh.visible = false;
         for (const m of this.groupRangeMeshes) m.visible = false;
         for (const m of this.groupMinRangeMeshes) m.visible = false;
+        for (const m of this.escortMeshes) m.visible = false;
+        [this.escortPulseWas, this.escortPulse] = [this.escortPulse, this.escortPulseWas];
+        this.escortPulse.clear();
+        this.endEscortPulse(timeSeconds);
         this.itemDropHovering = false;
         this.itemDropOnForge = false;
 
@@ -4419,6 +4431,7 @@ export class PlacementController {
             // the rings ride along, each where its pack would land
             if (delta) this.showGroupRanges(this.selectedGroup, delta);
             this.targetPreview.clear();
+            this.showEscort(timeSeconds);
             return;
         }
         // a group that stays put (some member can't move): its frames only
@@ -4426,6 +4439,7 @@ export class PlacementController {
             this.showGroupPlates(this.selectedGroup, null, false, timeSeconds);
             this.showGroupRanges(this.selectedGroup);
             this.targetPreview.clear();
+            this.showEscort(timeSeconds);
             return;
         }
         this.showGroupPlates([], null, false, timeSeconds);
@@ -4559,6 +4573,62 @@ export class PlacementController {
 
         // (the marching arrows of where it heads: BattleOverlays, from the sim's own plan)
         this.targetPreview.clear();
+        this.showEscort(timeSeconds);
+    }
+
+    /**
+     * Deployment, escort (escort.ts), live while carried: an engine of mine in the selection — its
+     * circle, and it and the packs that follow it pulse; a pack that follows one — the same for its
+     * engine, so it shows whom it follows. Where a carried pack would land counts.
+     */
+    private showEscort(timeSeconds: number): void {
+        if (!this.enabled) return;
+        const sel = this.selectedGroup.length > 0 ? this.selectedGroup : this.selectedUnit ? [this.selectedUnit] : [];
+        if (!sel.some((u) => u.team === 'player')) return;
+        const at = new Map<Unit, { x: number; z: number }>();
+        for (const s of this.selectionSpots() ?? []) at.set(s.unit, { x: s.unit.world.x + s.dx, z: s.unit.world.z + s.dz });
+        const posOf = (u: Unit) => at.get(u) ?? u.world;
+        const followers = escortHosts(this.allUnits(), posOf);
+        const shown = new Set<Unit>();
+        for (const u of sel) {
+            if (u.team !== 'player') continue;
+            const host = escortRadius(u) > 0 ? u : followers.get(u);
+            if (host) shown.add(host);
+        }
+        let n = 0;
+        for (const host of shown) {
+            let ring = this.escortMeshes[n++];
+            if (!ring) {
+                ring = createRangeRing(this.scene);
+                (ring.material as MeshBasicMaterial).color.setHex(ESCORT_COLOR);
+                this.escortMeshes.push(ring);
+            }
+            const p = posOf(host);
+            placeRangeRing(ring, p.x, p.z, escortRadius(host));
+            // it blinks with its packs: deep to pale, in step with their glow
+            const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * ESCORT_PULSE_RATE);
+            const mat = ring.material as MeshBasicMaterial;
+            mat.color.setHex(ESCORT_COLOR).lerp(_escortBright, pulse);
+            mat.opacity = 0.5 + 0.45 * pulse;
+            this.escortPulseUnit(host, timeSeconds);
+        }
+        for (const [u, h] of followers) if (shown.has(h)) this.escortPulseUnit(u, timeSeconds);
+    }
+
+    private escortPulseUnit(u: Unit, timeSeconds: number): void {
+        for (const m of u.members) {
+            this.escortPulse.add(m.mesh);
+            syncBattleTint(m.mesh, 'escort', timeSeconds);
+        }
+    }
+
+    /**
+     * Last frame's pulsing bodies back to their plain look — at the start of the frame's markers,
+     * before showEscort tints this frame's again (in the same frame: no flicker).
+     */
+    private endEscortPulse(timeSeconds: number): void {
+        for (const m of this.escortPulseWas) syncBattleTint(m, 'normal', timeSeconds);
+        this.escortPulseWas.clear();
     }
 
 

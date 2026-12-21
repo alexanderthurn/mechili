@@ -139,6 +139,7 @@ export function captureScene(
             ...(isMarkable(unit.type) && team !== 'horde' && isTargetMarked(unit, host.primarySeat(team === 'player' ? 'enemy' : 'player'))
                 ? { marked: true }
                 : {}),
+            ...(unit.type.escort && unit.escortStep > 0 ? { escort: unit.escortStep } : {}),
         });
         unitOf.push(unit);
     }

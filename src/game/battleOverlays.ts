@@ -1,4 +1,5 @@
 import type { Mesh, MeshBasicMaterial, Scene } from 'three';
+import { escortHosts } from './escort';
 import { colorForBattleTeam } from './colors';
 import { FireCoverage } from './fireCoverage';
 import { debugEnabled } from './prefs';
@@ -341,7 +342,7 @@ export class BattleOverlays {
     private updateRoutePreview(): void {
         const placement = this.host.placement;
         const spots = this.host.sim === null ? placement.selectionSpots() ?? [] : [];
-        const movers = spots.filter((s) => !s.unit.destroyed && !s.unit.type.structure && placement.asSeen(s.unit) !== null);
+        const movers = this.escortMovers(spots).filter((s) => !s.unit.destroyed && !s.unit.type.structure && placement.asSeen(s.unit) !== null);
         if (movers.length === 0) {
             this.routePreview.clear();
             this.routeKey = '';
@@ -382,6 +383,30 @@ export class BattleOverlays {
             );
         }
         this.routePreview.sync(this.routes, now / 1000, THEME.select);
+    }
+
+    /**
+     * A pack in a siege engine's escort (escort.ts) walks with it: its way is the engine's — shown
+     * instead, once per engine (where the engine would land, if it is carried along).
+     */
+    private escortMovers(spots: readonly { unit: Unit; dx: number; dz: number }[]): { unit: Unit; dx: number; dz: number }[] {
+        if (spots.length === 0) return [];
+        const shift = new Map(spots.map((s) => [s.unit, s]));
+        const hosts = escortHosts(this.host.placement.allUnits(), (u) => {
+            const s = shift.get(u);
+            return s ? { x: u.world.x + s.dx, z: u.world.z + s.dz } : u.world;
+        });
+        if (hosts.size === 0) return [...spots];
+        const out: { unit: Unit; dx: number; dz: number }[] = [];
+        const taken = new Set<Unit>();
+        for (const s of spots) {
+            const host = hosts.get(s.unit);
+            const mover = host ? (shift.get(host) ?? { unit: host, dx: 0, dz: 0 }) : s;
+            if (taken.has(mover.unit)) continue;
+            taken.add(mover.unit);
+            out.push(mover);
+        }
+        return out;
     }
 
     /** the ways (see updateRoutePreview), from a sim that only plans */

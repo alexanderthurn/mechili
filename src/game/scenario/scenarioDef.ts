@@ -44,6 +44,8 @@ export interface SceneUnit {
     postAlts?: Record<string, number>;
     /** an enemy wall: the other side's target mark on it (Unit.targetBy, its first seat) */
     marked?: boolean;
+    /** a siege engine (UnitType.escort): its escort circle's step (Unit.escortStep; omitted = off) */
+    escort?: number;
     /** hooks for objectives */
     tags?: string[];
 }

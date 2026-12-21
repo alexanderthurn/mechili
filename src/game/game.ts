@@ -358,6 +358,7 @@ import type { ScenarioDef, ScenePlacement, SceneUpgrades } from './scenario/scen
 import { applyScenario, type AppliedScene, type ScenarioHost } from './scenario/applyScenario';
 import { testedSide, type TestBattleSummary } from '../ui/scenarioEditor';
 import { getUnitInstanceRenderer } from './unitInstances';
+import { nextEscortStep } from './escort';
 
 /** scratch for hoofprint foot positions */
 const _domeAt = new Vector3();
@@ -3206,6 +3207,11 @@ export class Game {
                 .allUnits()
                 .find((u) => u.type.wall?.gate && u.seat === seat && u.rotated === rotated && u.cell.col === cell.col && u.cell.row === cell.row);
             if (gate) this.placement.selectUnit(gate);
+        };
+        this.hud.onCycleEscort = () => {
+            const unit = this.placement.selectedUnit;
+            if (!unit || this.phase !== 'build' || unit.team !== 'player' || unit.seat !== this.humanSeat || !unit.type.escort) return;
+            this.dispatchPlayer({ kind: 'setEscort', team: 'player', unitId: unit.id, step: nextEscortStep(unit.escortStep) });
         };
         this.hud.onToggleTargetMark = () => {
             const unit = this.placement.selectedUnit;
@@ -8701,6 +8707,8 @@ export class Game {
             // catches a peer disagreeing about who owns the Aegis tech / Bulwark rune
             mix(a.shieldHp);
             mix(a.unit.level);
+            // a siege engine's escort circle (setEscort): who follows it hangs on it
+            mix(a.unit.escortStep);
             // target marks (setTargetMark): which seats attack it — a bit per
             // canonical seat rank and value, so each peer's own seat numbering
             // doesn't matter and no two mark sets mix the same

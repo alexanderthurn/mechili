@@ -1,4 +1,5 @@
 import { conformToGround } from './groundConform';
+import { ESCORT_COLOR, ESCORT_PULSE_RATE } from './escort';
 import { CROSSING_MESH, showCarriedLadder } from './crossingMesh';
 import {
     Box3,
@@ -1044,6 +1045,12 @@ export interface UnitType {
      * there for as long as both stand. Its side's small ground units then cross the wall over it.
      */
     bridge?: boolean;
+    /**
+     * A siege engine that takes packs along (escort.ts): its owner switches a circle round it
+     * (Unit.escortStep); the packs of that seat in it follow behind it, at its pace, and cross the
+     * wall by it (a tower's bridge) or go through its breach (a ram's).
+     */
+    escort?: boolean;
     /**
      * Ballistic launch elevation in degrees (e.g. 40). When set, muzzle speed
      * is derived from range so the lob angle stays constant.
@@ -2283,6 +2290,8 @@ export class Unit {
      * See {@link targetedBy}.
      */
     targetBy: (boolean | undefined)[] = [];
+    /** a siege engine's escort circle (UnitType.escort): 0 = off, else a step of ESCORT_RADII (setEscort) */
+    escortStep = 0;
     /**
      * A wall turned the other way round: its back — the walkway, its archer —
      * on the side it would face otherwise. With `rotated`, its four quarter
@@ -3066,7 +3075,9 @@ export type BattleTint =
     | 'acid'
     | 'burn'
     | 'chill'
-    | 'spawning';
+    | 'spawning'
+    /** deployment: a pack that follows the selected siege engine (escort.ts), or that engine */
+    | 'escort';
 
 /** `spawnProgress`: 0..1 progress for `spawning`, and for `converting` (how close the ray is to flipping it) */
 export function syncBattleTint(
@@ -3240,6 +3251,23 @@ export function syncBattleTint(
             return;
         }
 
+        if (tint === 'escort') {
+            // deployment: it follows the selected siege engine (escort.ts) — a glow in the escort's colour
+            let tinted = child.userData.escortMat as MeshStandardMaterial | undefined;
+            const base = child.userData.battleOrigMat as MeshStandardMaterial;
+            if (!tinted) {
+                tinted = base.clone();
+                preserveBuildingSnow(base, tinted);
+                child.userData.escortMat = tinted;
+            }
+            const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * ESCORT_PULSE_RATE);
+            tinted.color.copy(base.color);
+            tinted.emissive.setHex(ESCORT_COLOR);
+            tinted.emissiveIntensity = 0.12 + 0.5 * pulse;
+            child.material = tinted;
+            return;
+        }
+
         if (tint === 'spawning') {
             let tinted = child.userData.spawnMat as MeshStandardMaterial | undefined;
             const base = child.userData.battleOrigMat as MeshStandardMaterial;
@@ -3285,6 +3313,8 @@ export function clearBattleTint(mesh: Group): void {
         const acid = child.userData.acidMat as MeshStandardMaterial | undefined;
         const burn = child.userData.burnMat as MeshStandardMaterial | undefined;
         const spawn = child.userData.spawnMat as MeshStandardMaterial | undefined;
+        (child.userData.escortMat as MeshStandardMaterial | undefined)?.dispose();
+        delete child.userData.escortMat;
         (child.userData.frozenMat as MeshStandardMaterial | undefined)?.dispose();
         (child.userData.chillMat as MeshStandardMaterial | undefined)?.dispose();
         golden?.dispose();

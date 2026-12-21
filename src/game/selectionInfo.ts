@@ -13,6 +13,7 @@ import { buildingMaxLevel, buildingUpgradeFor, garrisonSeatCapacity, garrisonSea
 import type { TypeRegistry } from './content/typeRegistry';
 import { type ForgeSlot, forgeHintText, forgeIngredientIcons, forgeProductInfo, forgeRecipesCraftableFromBag, resolveForge } from './forgeRecipes';
 import { itemSlotLimit } from './items';
+import { escortHosts, escortRadius } from './escort';
 import { nextLevelId } from './runeMix';
 import { loadoutShowsAll } from './loadouts';
 import type { MatchRules } from './matchRules';
@@ -275,6 +276,15 @@ export class SelectionInfoBuilder {
                           cost: u.type.wall.makeGate.cost,
                           affordable: this.host.economy.balance(this.host.humanSeat) >= u.type.wall.makeGate.cost,
                           archers: this.host.placement.hasPosts(u),
+                      }
+                    : undefined,
+            // a siege engine of mine: its escort circle, switched while I deploy
+            escort:
+                ownInteractive && u.type.escort && u.seat === this.host.humanSeat && this.host.phase === 'build'
+                    ? {
+                          step: u.escortStep,
+                          radius: escortRadius(u),
+                          following: [...escortHosts(this.host.placement.allUnits()).values()].filter((h) => h === u).length,
                       }
                     : undefined,
             // an enemy wall or tower: my Target switch, while I deploy

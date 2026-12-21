@@ -25,6 +25,7 @@ import {
 } from './fire';
 import type { SeatId } from './seats';
 import { detAtan2, detCos, detPow2, detSin, hypot, wrapPi } from './detMath';
+import { escortHosts } from './escort';
 import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius, inFlame, STATIC_MOUTH_AHEAD } from './flameShape';
 import { mulberry32, simGroundHeightAt, simGroundSupportAt, worldHeightAt } from './map';
 import { GROUND_UNIT_Y } from './groundQuality';
@@ -607,6 +608,12 @@ type WalkOver = 'crawl' | 'dig' | null;
 
 /** the widest unit that crosses (collisionRadius) */
 const CLIMB_MAX_RADIUS = 1.25;
+/** a follower keeps this far off its engine's body (escort) */
+const ESCORT_CLEAR = 1.5;
+/** an engine with no wall to go for this long lets its escort go (it has nothing to besiege) */
+const ESCORT_IDLE_SECONDS = 3;
+/** …and stands still within this of its place by it */
+const ESCORT_AT = 0.6;
 
 /** up to which wall level this pack's ladder reaches (its rune's or talent's); 0 = it has none, or is too big to carry one */
 export function ladderReach(unit: Unit, hasTech: (seat: SeatId, typeId: string, techId: string) => boolean, types: TypeRegistry): number {
@@ -625,9 +632,9 @@ export function ladderReach(unit: Unit, hasTech: (seat: SeatId, typeId: string, 
 const CLIMB_OFF = 2.2;
 /** climbing: world units per second */
 const CLIMB_SPEED = 2.6;
-/** one after the other, seconds: up a ladder, and through a rolling tower (wider) */
+/** one after the other, seconds: up a ladder, and through a rolling tower (wider, three abreast: they walk through) */
 const CLIMB_EVERY = 0.3;
-const CLIMB_EVERY_TOWER = 0.2;
+const CLIMB_EVERY_TOWER = 0.08;
 /** how far to each side of its middle they walk over */
 const CLIMB_SIDE = 0.4;
 const CLIMB_SIDE_TOWER = 1.4;
@@ -1468,6 +1475,7 @@ export class BattleSim {
                 if (tech.burrow && (t.innateTechs?.includes(tech.id) || this.config.hasTech(a.unit.seat, t.id, tech.id))) a.digTaken = tech.burrow.takenMult;
             }
         }
+        this.takeEscorts();
         // a carried ward dome (Rolling Ward): over each body of a pack that owns it, whole each battle
         for (const a of this.actors) {
             const t = a.unit.type;
@@ -5991,9 +5999,24 @@ export class BattleSim {
                 continue;
             }
 
-            if (onPath && a.pathDestX !== null && a.pathDestZ !== null) {
-                const destX = a.pathDestX;
-                const destZ = a.pathDestZ;
+            // a follower walks to its place by its engine (escort) like a route — a goal, not a leash:
+            // a foe in its reach (over an open line, for a shooter) it fights like anyone, where it
+            // stands, and goes on after the engine once there is none
+            let follow = onPath ? null : this.escortGoal(a);
+            if (follow && target && canAttack && this.inReachOf(a, target, stats.range) && (!rangedWeapon(a.unit.type) || this.attackLineOpen(a, target))) {
+                follow = null;
+            }
+            // its ram at the stone, ramming: it comes up and helps — the wall its blows, while no
+            // foe is in its own reach (that one it fights first, above)
+            const ramming = follow ? this.escortRamming(a) : null;
+            if (ramming) {
+                follow = null;
+                target = ramming;
+                canAttack = true;
+            }
+            if ((onPath && a.pathDestX !== null && a.pathDestZ !== null) || follow) {
+                const destX = follow ? follow.x : a.pathDestX!;
+                const destZ = follow ? follow.z : a.pathDestZ!;
                 const isMelee = !rangedWeapon(a.unit.type);
 
                 if (a.unit.type.freeFlight) {
@@ -6082,6 +6105,11 @@ export class BattleSim {
                 const dx = destX - a.x;
                 const dz = destZ - a.z;
                 const dist = hypot(dx, dz) || 1e-6;
+                // (at its place by the engine: it waits there, facing the way the engine goes)
+                if (follow && dist < ESCORT_AT) {
+                    faceToward(a, a.escortHost!.facing, dt);
+                    continue;
+                }
                 this.steerToward(a, dx / dist, dz / dist, dist, dt, stats, d, target, bigs);
                 continue;
             }
@@ -11658,6 +11686,88 @@ export class BattleSim {
         if (this.routeChanges.length > ROUTE_CHANGES_KEPT) this.routeChanges.shift();
     }
 
+    /**
+     * Battle start: the packs in a siege engine's escort circle (escort.ts) follow it — each body
+     * keeps its place by the engine as deployed (ahead, beside or behind it), in the engine's frame.
+     */
+    private takeEscorts(): void {
+        const units: Unit[] = [];
+        const first = new Map<Unit, Actor>();
+        for (const a of this.actors) {
+            if (first.has(a.unit)) continue;
+            first.set(a.unit, a);
+            units.push(a.unit);
+        }
+        const hosts = escortHosts(units);
+        if (hosts.size === 0) return;
+        for (const a of this.actors) {
+            const hu = hosts.get(a.unit);
+            const h = hu && first.get(hu);
+            if (!h || !a.alive || a.unit.marchIn) continue;
+            const fx = -detSin(h.facing);
+            const fz = -detCos(h.facing);
+            const dx = a.x - h.x;
+            const dz = a.z - h.z;
+            let u = dx * fx + dz * fz;
+            let v = dx * -fz + dz * fx;
+            // (one that stood right at the engine keeps clear of its body: out the same way)
+            const clear = h.radius + a.radius + ESCORT_CLEAR;
+            const off = hypot(u, v);
+            if (off < clear) {
+                const k = off > 1e-6 ? clear / off : 0;
+                u = off > 1e-6 ? u * k : -clear;
+                v *= k;
+            }
+            a.escortHost = h;
+            a.escortU = u;
+            a.escortV = v;
+        }
+    }
+
+    /**
+     * Where a follower (Actor.escortHost) walks this step — its place by its engine — or null
+     * once it is let go, for good: the engine is gone; a tower docked (its bridge down); a ram
+     * broke the first piece of wall it went for (or its gate is open) — or the engine has had
+     * nothing to besiege for a while (it would stand there, and its escort with it).
+     */
+    private escortGoal(a: Actor): { x: number; z: number } | null {
+        const h = a.escortHost;
+        if (!h) return null;
+        let free = !h.alive || !!h.docked;
+        // a ram: once the first piece of wall it went for is down (or a gate open) — through the gap
+        const wall = a.escortWall;
+        if (wall && (!wall.alive || wall.gateOpen)) free = true;
+        const at = h.cachedEnemy;
+        if (!free && this.elapsed > BATTLE_START_FREEZE + 1) {
+            if (!at || !at.alive || !at.unit.type.structure) {
+                // (a moment without a wall to go for — it picks the next one — is no reason yet)
+                a.escortIdleSince ??= this.elapsed;
+                if (this.elapsed - a.escortIdleSince >= ESCORT_IDLE_SECONDS) free = true;
+            } else {
+                a.escortIdleSince = undefined;
+                if (!h.unit.type.bridge) a.escortWall = at;
+            }
+        }
+        if (free) {
+            a.escortHost = a.escortIdleSince = a.escortWall = undefined;
+            return null;
+        }
+        const fx = -detSin(h.facing);
+        const fz = -detCos(h.facing);
+        const u = a.escortU ?? 0;
+        const v = a.escortV ?? 0;
+        return { x: h.x + fx * u - fz * v, z: h.z + fz * u + fx * v };
+    }
+
+    /** a follower's ram (escort) at the wall it goes for, ramming it: that wall, else null */
+    private escortRamming(a: Actor): Actor | null {
+        const h = a.escortHost;
+        if (!h || h.unit.type.bridge || !h.alive) return null;
+        const wall = h.cachedEnemy;
+        if (!wall || !wall.alive || !wall.unit.type.structure || wall.gateOpen) return null;
+        return this.inReachOf(h, wall, this.statsOf(h).range) ? wall : null;
+    }
+
     /** small enough to cross a wall by ladder or tower */
     private climber(a: Actor): boolean {
         const t = a.unit.type;
@@ -12195,7 +12305,9 @@ export class BattleSim {
     private stepClimb(a: Actor, c: NonNullable<Actor['climb']>, dt: number): void {
         const dx = c.x1 - c.x0;
         const dz = c.z1 - c.z0;
-        c.t = Math.min(1, c.t + (dt * CLIMB_SPEED) / Math.max(1, hypot(dx, dz)));
+        // up a ladder at a climb; through a tower at its own pace, as if it walked
+        const speed = c.cross.host ? Math.max(CLIMB_SPEED, this.statsOf(a).speed) : CLIMB_SPEED;
+        c.t = Math.min(1, c.t + (dt * speed) / Math.max(1, hypot(dx, dz)));
         const f = c.jump ? climbShare(c.cross, c.t) : 1 - climbShare(c.cross, 1 - c.t);
         a.x = c.x0 + dx * f;
         a.z = c.z0 + dz * f;

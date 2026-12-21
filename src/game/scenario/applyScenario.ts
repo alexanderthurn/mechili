@@ -5,6 +5,7 @@
  * ids come out the same on every client and on every resume or replay. Runs in
  * the Game constructor before any logged action is applied.
  */
+import { ESCORT_RADII } from '../escort';
 import { spawnGarrisonPost, spawnMountPost, spawnWallPost } from '../actions';
 import type { TypeRegistry } from '../content/typeRegistry';
 import type { PlacementController } from '../placement';
@@ -121,6 +122,9 @@ export function applyScenario(host: ScenarioHost, def: ScenarioDef): AppliedScen
                 }
                 const postedType = postedId ? host.types.byId(postedId) : null;
                 for (let i = 0; postedType && i < (placed.posts ?? 0); i++) if (!postOne(postedType)) break;
+            }
+            if (type.escort && placed.escort) {
+                unit.escortStep = Math.max(0, Math.min(ESCORT_RADII.length - 1, Math.floor(placed.escort)));
             }
             if (placed.marked && team !== 'horde') {
                 unit.targetBy[host.primarySeat(team === 'player' ? 'enemy' : 'player')] = !(type.target ?? true);

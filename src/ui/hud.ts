@@ -2,6 +2,7 @@ import type { Application } from 'pixi.js';
 import type { RoundCard, StartCard } from '../game/cards';
 import type { TypeRegistry } from '../game/content/typeRegistry';
 import { formatMmrDelta } from '../game/mmr';
+import { CELL } from '../game/map';
 import { DISPLAY } from '../game/displayNames';
 import {
     forgeHelpRows,
@@ -121,6 +122,8 @@ interface ActionTile {
     note?: string;
     /** a switch that is on (shows ✓ but stays clickable, to switch it off) */
     on?: boolean;
+    /** shown in the corner instead of ✓ / the price (the escort switch: its radius in tiles) */
+    label?: string;
 }
 
 /** how long the bag shows its raised and new runes at a round's start (hudStyles' rune-raised / rune-new) */
@@ -314,6 +317,8 @@ export interface SelectionInfo {
     makeGate?: { typeId: string; cost: number; affordable: boolean; archers: boolean };
     /** an enemy wall: whether my units go for it (my target mark) — offered while I deploy */
     targetMark?: { on: boolean };
+    /** a siege engine of mine: its escort circle's step (0 = off), its radius and how many packs follow (escort.ts) */
+    escort?: { step: number; radius: number; following: number };
     /** the once-per-round level-2 recruit switch (Research Center only) */
     recruit?: { cost: number; active: boolean; affordable: boolean };
     /** +1 deployment for the running round (Command Tower only) */
@@ -428,6 +433,8 @@ export class Hud {
     onGroupAction: ((id: GroupTileInfo['id'], typeId?: string) => void) | null = null;
     /** the selected enemy wall's Target switch */
     onToggleTargetMark: (() => void) | null = null;
+    /** the escort switch with the talents: its next step */
+    onCycleEscort: (() => void) | null = null;
     onBuySellAbility: (() => void) | null = null;
     onBuyRallyRouteAbility: (() => void) | null = null;
     onBuyForgeSpell: ((tacticId: string) => void) | null = null;
@@ -1208,6 +1215,10 @@ export class Hud {
                 } else {
                     this.hideActionInfo();
                 }
+            }
+            if ((e.target as HTMLElement).closest('[data-escort]')) {
+                this.onCycleEscort?.();
+                return;
             }
             const button = (e.target as HTMLElement).closest<HTMLButtonElement>('.action-tile');
             if (!button) {
@@ -3847,6 +3858,29 @@ export class Hud {
                 state: mg.affordable ? 'buy' : 'locked',
             });
         }
+        // a siege engine's escort switch, with its talents: off, then three circle sizes (escort.ts)
+        const esc = info.escort;
+        if (esc) {
+            const tiles_ = Math.round(esc.radius / CELL);
+            tiles.push({
+                data: 'data-escort="1"',
+                icon: 'tech-throng-banner',
+                title: t('hud:escort', { defaultValue: 'Escort' }),
+                desc:
+                    esc.step > 0
+                        ? t('hud:escortOn', {
+                              radius: tiles_,
+                              count: esc.following,
+                              defaultValue: 'Packs of yours within {{radius}} tiles follow it: {{count}}. They keep their place around it, at its pace, and cross the wall by it. Click for a bigger circle (after the biggest: off).',
+                          })
+                        : t('hud:escortOff', {
+                              defaultValue: 'Off. Click to have the packs of yours around it follow it: they keep their place around it, at its pace, and cross the wall by it.',
+                          }),
+                state: 'buy',
+                on: esc.step > 0,
+                label: esc.step > 0 ? String(tiles_) : undefined,
+            });
+        }
         if (info.targetMark) {
             const on = info.targetMark.on;
             tiles.push({
@@ -4378,8 +4412,9 @@ export class Hud {
         return (
             tiles
                 .map((t) => {
-                    const badge =
-                        t.state === 'owned' || t.on
+                    const badge = t.label
+                        ? `<span class="at-cost at-label">${escapeHtml(t.label)}</span>`
+                        : t.state === 'owned' || t.on
                             ? `<span class="at-badge">✓</span>`
                             : t.cost !== undefined
                               ? `<span class="at-cost${t.cost < 0 ? ' refund' : ''}">${t.cost < 0 ? `+${-t.cost}` : t.cost}</span>`
