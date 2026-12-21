@@ -1,7 +1,9 @@
 // Ballista (and the wall ballista on posts) — Tripo parts (misc/model-viewer/raw/
-// ballista-fantasy-segments.glb) rigged by scripts/glb-rig-ballista.mjs: the trestle (Root), the
-// cradle on it (Cradle — the sim tilts it at its target, turret.pitch), the bow arms (ArmL / ArmR),
-// the string's middle (Nock) and the bolt (Bolt, shown while loaded). Faces +Z (yawDeg 90).
+// ballista-fantasy-segments.glb) rigged by scripts/glb-rig-ballista.mjs: the trestle (Root, its legs
+// LegL / LegR: it falls apart when destroyed), the cradle on it (Cradle — the sim tilts it at its
+// target, turret.pitch), the bow arms (ArmL / ArmR), each string's nock end (NockL / NockR) and
+// middle (StrMidL / StrMidR: they twang after a shot)
+// and the bolt (Bolt, shown while loaded). Faces +Z (yawDeg 90).
 {
     "file": "models/units/ballista.glb",
     "yawDeg": 90,
@@ -10,7 +12,7 @@
     // touch the ground — 7.5°, in radians about its own crosswise axis (+ = nose down)
     "pitch": 0.131,
     // the cradle and all on it tilt at the target (levelled, the rail still points ~3.5° up at rest)
-    "turret": { "bones": ["Cradle", "ArmL", "ArmR", "Nock", "Bolt"], "pitch": { "restDeg": 3.5, "minDeg": -45, "maxDeg": 30 } },
+    "turret": { "bones": ["Cradle", "ArmL", "ArmR", "NockL", "NockR", "Bolt", "StrMidL", "StrMidR"], "pitch": { "restDeg": 3.5, "minDeg": -45, "maxDeg": 30 } },
     "animation": {
         "walk": { "clip": "walk" },
         "idle": { "clip": "idle" },

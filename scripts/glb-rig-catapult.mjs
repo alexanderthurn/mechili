@@ -12,7 +12,10 @@
 //   fire  — from loaded (lying back) the arm whips up to the model's pose (the throw at HIT_AT),
 //           bounces, then is winched back down to loaded; the cart bucks. The stone in the
 //           bucket (its own bone) vanishes at the throw and is laid in again on the way down
-//   death — wheels buckle outward, the cart drops flat, the arm falls back onto the ground
+//   death — it falls apart: the wheels come off and lie flat beside it, the cart drops onto the
+//           ground, the frame's two sides (FrameL / FrameR) fall out flat, the crossbar (Bar)
+//           drops behind it and the arm falls off to the side — each piece the flattest way it
+//           can lie (measured), on the ground
 //
 // usage: node scripts/glb-rig-catapult.mjs misc/model-viewer/raw/catapult.glb out.glb
 // Source: bucket toward −Z, ground y = 0. Rig space (as the ram): bucket toward +X, left = −Z.
@@ -163,10 +166,14 @@ const inBucket = (p) => p.min.x > bucket.min.x - 0.02 && p.max.x < bucket.max.x 
     && p.max.y < bucket.max.y + 0.02 && p.min.z > bucket.min.z - 0.02 && p.max.z < bucket.max.z + 0.02;
 // bands and rivets: every vertex hugging the shaft
 const onShaft = (p) => vertsOf(p).every((v) => segDist(v) < 0.055);
+// the frame standing on the cart (posts, braces, the crossbar on top): its own pieces, so it can
+// fall apart when the catapult is destroyed — each side's posts and braces, and the crossbar
+const UPPER_Y = 0.3;
 const boneOf = (p) => {
     const w = wheelOf(p);
     if (w) return w.name;
     if (p === shaft || p === bucket || inBucket(p) || onShaft(p)) return 'Arm';
+    if (p.max.y > UPPER_Y) return Math.abs(p.mid.z) < 0.12 ? 'Bar' : p.mid.z < 0 ? 'FrameL' : 'FrameR';
     return 'Root';
 };
 const byBone = new Map();
@@ -190,6 +197,11 @@ const defs = [
     ['Stone', 'Arm', null], // placed below, in the bowl
     ['Shot', 'Arm', null], // the grapeshot heap instead (placed below)
     ...wheels.map((w) => [w.name, 'Root', w.centre]),
+    // the frame's pieces turn about the middle of their foot
+    ...['FrameL', 'FrameR', 'Bar'].map((b) => {
+        const box = boxOf(byBone.get(b));
+        return [b, 'Root', new Vector3(box.mid.x, box.min.y, box.mid.z)];
+    }),
 ];
 // the loaded stone, lying in the bowl. Its size matches the flying ball: the sim's stone radius
 // 0.84 × the unit's projectileScale 1.008 = 0.85 m, over the model's ≈ 9.4 m per GLB unit
@@ -308,7 +320,7 @@ for (const c of scene.listChildren()) if (c !== armature && c !== meshNode) scen
 // 5. clips
 const q = new Quaternion();
 const rot = (ax, ang) => q.clone().setFromAxisAngle(ax, ang);
-const X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
+const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 const FPS = 30;
 function clip(name, duration, sample, fps = FPS) {
     const frames = Math.max(24, Math.round(duration * fps) + 1);
@@ -383,36 +395,98 @@ clip('fire', 2.4, (t, out) => {
     const kick = smooth(HIT_AT - 0.02, HIT_AT + 0.05, t) * (1 - smooth(HIT_AT + 0.05, HIT_AT + 0.6, t));
     out.set('Root', { r: rot(Z, -0.03 * kick), t: bodyCentre.clone().add(new Vector3(0.01 * kick, 0.006 * kick, 0)) });
 });
-// death: a wreck where it stands — wheels buckle outward about their ground contact, the cart
-// drops onto the ground, the arm falls back until the bucket lies on the ground behind
-const BODY_DROP = Math.min(...parts.filter((p) => p.bone === 'Root').map((p) => p.min.y)) + 0.005;
-const armLen = bowl.distanceTo(pivot);
-const bucketR = bucket.size.y / 2;
-const restAng = Math.atan2(bowl.y - pivot.y, bowl.x - pivot.x);
-clip('death', 1.4, (t, out) => {
-    const u = t / 1.4;
-    const give = smooth(0.05, 0.5, u) ** 1.5;
-    const settle = 1 - 0.15 * Math.sin(smooth(0.5, 0.8, u) * Math.PI);
-    const drop = BODY_DROP * give * settle;
-    out.set('Root', { r: rot(X, 0.05 * give), t: bodyCentre.clone().add(new Vector3(0, -drop, 0)) });
-    for (const w of wheels) {
-        const side = w.centre.z > 0 ? 1 : -1;
-        const lean = 1.15 * give * (w.name.includes('F') ? 1 : 0.9);
-        out.set(w.name, {
-            r: rot(X, side * lean),
-            t: local(w.name, new Vector3(0, -w.radius * (1 - Math.cos(lean)) + drop, side * w.radius * Math.sin(lean))),
-        });
+// death: it falls apart. Every piece ends turned the flattest way it can lie (searched on its own
+// vertices) and set down on the ground (its lowest vertex at 0), pushed out from the cart
+const vertsByBone = new Map();
+for (const p of parts) {
+    if (!vertsByBone.has(p.bone)) vertsByBone.set(p.bone, []);
+    vertsByBone.get(p.bone).push(...vertsOf(p));
+}
+const jointOf = (bone) => defs.find((d) => d[0] === bone)[2];
+const spanY = (bone, q) => {
+    const j = jointOf(bone);
+    let lo = Infinity, hi = -Infinity;
+    for (const v of vertsByBone.get(bone)) {
+        const y = v.clone().sub(j).applyQuaternion(q).y;
+        lo = Math.min(lo, y);
+        hi = Math.max(hi, y);
     }
-    // the arm topples back: bucket down to the ground behind (in Root space, which dropped by `drop`)
-    const groundAng = Math.PI - Math.asin(Math.max(-1, Math.min(1, (bucketR - pivot.y + BODY_DROP) / armLen)));
-    const fall = smooth(0.2, 0.75, u) ** 2;
-    const bounce = 0.06 * Math.sin(smooth(0.75, 1, u) * Math.PI);
-    arm(out, LOAD + (groundAng - restAng - LOAD) * fall + bounce);
+    return { lo, hi };
+};
+// the flattest turn (about X, then Z, at most a quarter each way; yaw first), ties to the hint
+function flattest(bone, lean) {
+    let best = null;
+    for (let ax = -1.6; ax <= 1.6; ax += 0.1) {
+        for (let az = -1.6; az <= 1.6; az += 0.1) {
+            const qq = rot(Y, lean.yaw ?? 0).multiply(rot(X, ax)).multiply(rot(Z, az));
+            const { lo, hi } = spanY(bone, qq);
+            const score = hi - lo + 0.01 * (Math.abs(ax - (lean.x ?? 0)) + Math.abs(az - (lean.z ?? 0)));
+            if (!best || score < best.score) best = { q: qq, score };
+        }
+    }
+    return best.q;
+}
+// its joint's shift so that, turned by qq and pushed by `push`, it rests on the ground
+const restOn = (bone, qq, push) => push.clone().setY(-(jointOf(bone).y + spanY(bone, qq).lo) + 0.004);
+// …and shifted sideways, if need be, until it lies clear of the cart (past |z| = CLEAR on its side)
+const CLEAR = 0.4;
+// (along `axis` 'z' — the sides — or 'x', in front)
+const clearSide = (bone, qq, side, axis, clear) => {
+    const j = jointOf(bone);
+    let near = side > 0 ? Infinity : -Infinity;
+    for (const v of vertsByBone.get(bone)) {
+        const c = v.clone().sub(j).applyQuaternion(qq)[axis] + j[axis];
+        near = side > 0 ? Math.min(near, c) : Math.max(near, c);
+    }
+    return side > 0 ? Math.max(0, clear - near) : Math.min(0, -clear - near);
+};
+const deathEnd = new Map();
+const end = (bone, qq, push, side = 0, axis = 'z', clear = CLEAR) => {
+    const d = restOn(bone, qq, push);
+    if (side) d[axis] = clearSide(bone, qq, side, axis, clear);
+    deathEnd.set(bone, { q: qq, d });
+};
+end('Root', rot(X, 0.06).multiply(rot(Z, -0.05)), new Vector3(0, 0, 0));
+for (const w of wheels) {
+    // flat on its side, out from its corner
+    const sx = w.name.includes('F') ? 1 : -1, sz = w.centre.z > 0 ? 1 : -1;
+    end(w.name, rot(Y, 0.4 * sx * sz).multiply(rot(X, sz * Math.PI / 2)), new Vector3(0, 0, 0.2 * sz), sx, 'x', 0.56);
+}
+end('FrameL', flattest('FrameL', { x: -1.5 }), new Vector3(), -1);
+end('FrameR', flattest('FrameR', { x: 1.5 }), new Vector3(), 1);
+end('Bar', flattest('Bar', { yaw: 0.25 }), new Vector3(0, 0, 0.04), -1, 'x', 0.5);
+// the arm: off over the front, lying along it a little askew
+end('Arm', flattest('Arm', { yaw: 0.2, x: 1.2 }), new Vector3(0, 0, 0.06), 1, 'x', 0.5);
+// a world pose per bone ({q, d}: turned about its joint, the joint shifted) → each bone's local one
+function toLocal(world, out) {
+    for (const [bone, w] of world) {
+        const par = defs.find((d) => d[0] === bone)[1];
+        const pw = (par && world.get(par)) || { q: new Quaternion(), d: new Vector3() };
+        const pp = par ? jointOf(par) : new Vector3();
+        const inv = pw.q.clone().invert();
+        out.set(bone, { r: inv.clone().multiply(w.q), t: jointOf(bone).clone().add(w.d).sub(pp).sub(pw.d).applyQuaternion(inv) });
+    }
+}
+clip('death', 1.4, (t, out) => {
+    // a piece falling from `a` to `b` (slow, then fast), with a little bounce where it lands
+    const piece = (bone, a, b, from = new Quaternion()) => {
+        const u = Math.min(1, Math.max(0, (t - a) / (b - a))) ** 2;
+        const e = deathEnd.get(bone);
+        const bounce = t > b ? 0.02 * Math.exp(-(t - b) * 10) * Math.abs(Math.sin((t - b) * 18)) : 0;
+        return { q: from.clone().slerp(e.q, u), d: e.d.clone().multiplyScalar(u).add(new Vector3(0, bounce, 0)) };
+    };
+    const world = new Map([['Root', piece('Root', 0.08, 0.45)]]);
+    wheels.forEach((w, k) => world.set(w.name, piece(w.name, 0.02 + 0.03 * k, 0.45 + 0.04 * k)));
+    world.set('Arm', piece('Arm', 0.12, 0.62, rot(Z, LOAD)));
+    world.set('FrameL', piece('FrameL', 0.22, 0.8));
+    world.set('FrameR', piece('FrameR', 0.26, 0.84));
+    world.set('Bar', piece('Bar', 0.18, 0.7));
+    toLocal(world, out);
 });
 
 await io.write(outFile, doc);
 const f3 = (p) => p.toArray().map((x) => x.toFixed(3)).join(' ');
 for (const [b, list] of byBone) console.log(`  ${b}: ${list.length} parts, ${list.reduce((s, p) => s + p.tris, 0)} tris`);
-console.log(`  shaft ${shaft.name}, bucket ${bucket.name}, pivot (${f3(pivot)}), arm ${armLen.toFixed(3)} at ${(restAng * 180 / Math.PI).toFixed(1)}°, bowl (${f3(bowl)})`);
+console.log(`  shaft ${shaft.name}, bucket ${bucket.name}, pivot (${f3(pivot)}), bowl (${f3(bowl)})`);
 for (const w of wheels) console.log(`  ${w.name}: centre (${f3(w.centre)}) radius ${w.radius.toFixed(3)} → stride ${(TAU * w.radius).toFixed(3)}`);
-console.log(`  bounds ${f3(all.min)} .. ${f3(all.max)}, body drop ${BODY_DROP.toFixed(3)}`);
+console.log(`  bounds ${f3(all.min)} .. ${f3(all.max)}`);

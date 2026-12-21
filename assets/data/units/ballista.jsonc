@@ -31,6 +31,7 @@
     "sandWeight": 1.1,
     "deathWear": "ash", // wood/iron siege — burns, no blood
     "deathAshScorch": { "radius": 1, "strength": 0.2 },
+    "corpseSink": 0.25, // its wreck (fallen apart, flat) settles into the ground (render only)
     "burn": { "takenMult": 4.0 }, // timber siege — burns hard once lit
     "hp": 500,
     "elementTaken": { "fire": 1.5 }, // timber (× that element's hits; see UnitType.elementTaken)
