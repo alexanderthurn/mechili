@@ -949,12 +949,16 @@
                   },
                   "groundRadius": {
                     "type": "number"
+                  },
+                  "groundSeconds": {
+                    "type": "number"
                   }
                 },
                 "required": [
                   "corrodeSeconds"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "`groundSeconds`: its acid on the ground dries up after this long (else it lies till the round is over)"
               },
               "hex": {
                 "type": "object",

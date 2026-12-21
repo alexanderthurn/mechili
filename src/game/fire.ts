@@ -260,6 +260,8 @@ export class HazardField {
     readonly fireTint: Uint8Array;
     /** last inclusive round the acid cell remains (0 = empty) — same model as oilExpires */
     readonly acidExpires: Uint16Array;
+    /** sim elapsed when timed acid in this cell dries up (0 = none: it lasts its rounds, acidExpires) — this battle only, like frost */
+    readonly acidUntil: Float32Array;
     /** sim elapsed when the ground frost in this cell thaws (0 = none) — this battle only, like fire */
     readonly frostUntil: Float32Array;
 
@@ -276,6 +278,7 @@ export class HazardField {
         this.fireDps = new Float32Array(n);
         this.fireTint = new Uint8Array(n);
         this.acidExpires = new Uint16Array(n);
+        this.acidUntil = new Float32Array(n);
         this.frostUntil = new Float32Array(n);
     }
 
@@ -294,6 +297,7 @@ export class HazardField {
         (f as { fireTint: Uint8Array }).fireTint = new Uint8Array(n);
         (f as unknown as { fireLatest: number }).fireLatest = 0;
         (f as { acidExpires: Uint16Array }).acidExpires = new Uint16Array(n);
+        (f as { acidUntil: Float32Array }).acidUntil = new Float32Array(n);
         (f as { frostUntil: Float32Array }).frostUntil = new Float32Array(n);
         (f as unknown as { frostLatest: number }).frostLatest = 0;
         return f;
@@ -410,7 +414,26 @@ export class HazardField {
 
     clearAcid(): void {
         this.acidExpires.fill(0);
+        this.acidUntil.fill(0);
     }
+
+    /** dry up timed acid whose time is over (call each sim step; see stampAcid's `timed`) */
+    tickAcid(now: number): void {
+        if (!this.acidTimed) return;
+        let any = false;
+        for (let i = 0; i < this.acidUntil.length; i++) {
+            const u = this.acidUntil[i]!;
+            if (u === 0) continue;
+            if (u <= now) {
+                this.acidUntil[i] = 0;
+                this.acidExpires[i] = 0;
+            } else any = true;
+        }
+        this.acidTimed = any;
+    }
+
+    /** some cell holds timed acid (tickAcid has work) */
+    private acidTimed = false;
 
     /** wipe oil cells that sit inside any of the given ward discs */
     clearOilInsideShields(shields: readonly ShieldDisk[]): void {
@@ -466,6 +489,9 @@ export class HazardField {
     adoptOilFrom(battle: HazardField): void {
         this.oilExpires.set(battle.oilExpires);
         this.acidExpires.set(battle.acidExpires);
+        // timed acid is this battle's only, like frost: it does not outlast it
+        for (let i = 0; i < this.acidExpires.length; i++) if (battle.acidUntil[i] !== 0) this.acidExpires[i] = 0;
+        this.acidUntil.fill(0);
         this.clearFire();
         this.clearFrost();
     }
@@ -752,12 +778,20 @@ export class HazardField {
         blockedBy: readonly ShieldDisk[] = [],
         /** a shot's direction: splashed along it (forEachSplashCells) instead of a disc */
         splash?: { x: number; z: number },
+        /** acid that dries up: at sim elapsed `until` (else it lasts its rounds). Acid already lying
+         *  there for its rounds stays so; timed on timed keeps the later end */
+        until?: number,
     ): void {
         if (expiresRound <= 0) return;
         this.forEachStampCells(x, z, radius, splash, (wx, wz, cx, cz) => {
             if (blockedBy.length > 0 && insideAnyShield(wx, wz, blockedBy)) return;
             const i = this.index(cx, cz);
             const prev = this.acidExpires[i]!;
+            if (until !== undefined) {
+                if (prev !== 0 && this.acidUntil[i] === 0) return; // lasting acid already: stays
+                this.acidUntil[i] = Math.max(this.acidUntil[i]!, until);
+                this.acidTimed = true;
+            } else this.acidUntil[i] = 0;
             this.acidExpires[i] = prev === 0 ? expiresRound : Math.max(prev, expiresRound);
         });
     }

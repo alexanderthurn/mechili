@@ -3041,6 +3041,7 @@ export class BattleSim {
         this.hitSeq++;
         this.hazards.tickFire(this.elapsed);
         this.hazards.tickFrost(this.elapsed);
+        this.hazards.tickAcid(this.elapsed);
         this.freezeWaterUnderFrost();
         this.meltIce();
         // no fire on open water (it melted the ice first, above)
@@ -3823,7 +3824,8 @@ export class BattleSim {
         const acidR = (b?.acid?.groundRadius ?? 0) * gs;
         if (acidR > 0) {
             const shields = livingShieldDisks(this.actors.map((u) => u.unit));
-            this.hazards.stampAcid(x, z, acidR, this.config.oilExpiresRound ?? 9999, shields, splash);
+            const secs = b?.acid?.groundSeconds;
+            this.hazards.stampAcid(x, z, acidR, this.config.oilExpiresRound ?? 9999, shields, splash, secs ? this.elapsed + secs : undefined);
         }
     }
 
@@ -11122,7 +11124,7 @@ export class BattleSim {
                     if (frostGround) this.frostGroundAt(x, z, frostGround.radius, frostGround.seconds);
                     if (acidGround > 0) {
                         const shields = livingShieldDisks(this.actors.map((b) => b.unit));
-                        this.hazards.stampAcid(x, z, acidGround, this.config.oilExpiresRound ?? 9999, shields);
+                        this.hazards.stampAcid(x, z, acidGround, this.config.oilExpiresRound ?? 9999, shields, undefined, acid?.groundSeconds ? this.elapsed + acid.groundSeconds : undefined);
                     }
                 }
             }

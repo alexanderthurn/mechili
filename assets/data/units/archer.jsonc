@@ -29,9 +29,9 @@
     // the last socketed Fire rune burns, Ice freezes, Acid corrodes, Storm hexes — the old Fire /
     // Frost / Hexing talents' values; ground fire, frost and acid lie in a disc where it hits
     "breath": {
-        "fire": { "fire": { "burn": { "dps": 21, "duration": 8 }, "ground": { "radius": 2.5, "duration": 8, "intensity": 21 } } },
-        "water": { "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 6 } } },
-        "earth": { "acid": { "corrodeSeconds": 4, "groundRadius": 2.5 } },
+        "fire": { "fire": { "burn": { "dps": 21, "duration": 8 }, "ground": { "radius": 2.5, "duration": 6, "intensity": 21 } } },
+        "water": { "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 12 } } },
+        "earth": { "acid": { "corrodeSeconds": 4, "groundRadius": 2.5, "groundSeconds": 9 } },
         "wind": { "hex": { "duration": 3.5, "speedMult": 0.6 } },
     },
     "talents": [

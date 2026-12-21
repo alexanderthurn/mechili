@@ -1176,7 +1176,8 @@ export interface UnitType {
         {
             fire?: FireProfile;
             frost?: { freeze: number; chill: number; speedMult?: number; ground?: { radius: number; seconds: number } };
-            acid?: { corrodeSeconds: number; groundRadius?: number };
+            /** `groundSeconds`: its acid on the ground dries up after this long (else it lies till the round is over) */
+            acid?: { corrodeSeconds: number; groundRadius?: number; groundSeconds?: number };
             /** a shot's hex (the Hexing talent's / the storm's: talents off + slow) — the catapult's Wind rune */
             /** `splashMult`: a breath's hex strikes wider — its flame's splash × this (the dragon's lightning) */
             hex?: { duration: number; speedMult?: number; splashMult?: number };

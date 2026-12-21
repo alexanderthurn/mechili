@@ -65,8 +65,12 @@ const ANGLE_SMOOTH = 2.6;
 /** top pan speed, metres per second */
 const PAN_MAX_SPEED = 22;
 /** zoom ranges (orbit distance) */
-const MEDIUM_ZOOM: readonly [number, number] = [50, 140];
-const WIDE_ZOOM: readonly [number, number] = [90, 230];
+const MEDIUM_ZOOM: readonly [number, number] = [65, 180];
+const WIDE_ZOOM: readonly [number, number] = [100, 250];
+/** × every shot's distance: a little more room round the fight than a tight fit */
+const AUTO_ROOM = 1.3;
+/** flyers over the fight (the dragon high up): this much more distance per metre of their height */
+const AIR_ZOOM_PER_METRE = 1.6;
 /** air around the framed group, metres */
 const FRAME_MARGIN = 10;
 /** orbit distance per metre of half-extent to fit (fov 50°, pitch ~55°) */
@@ -335,7 +339,7 @@ export class BattleCamera {
             if (all) {
                 this.aim.x = all.x;
                 this.aim.z = all.z;
-                this.aim.zoom = clamp((all.radius + FRAME_MARGIN) * ZOOM_PER_METRE * out, WIDE_ZOOM[0], WIDE_ZOOM[1]);
+                this.aim.zoom = clamp((all.radius + FRAME_MARGIN) * ZOOM_PER_METRE * out * AUTO_ROOM + this.airOver(actors, all.x, all.z, all.radius), WIDE_ZOOM[0], WIDE_ZOOM[1]);
             }
             this.aim.heading = this.baseHeading + WIDE.heading * DEG;
             this.aim.pitch = WIDE.pitch * DEG;
@@ -347,7 +351,7 @@ export class BattleCamera {
             if (g.heat > 0) {
                 shot.x = g.x;
                 shot.z = g.z;
-                this.aim.zoom = clamp((g.radius + FRAME_MARGIN) * ZOOM_PER_METRE * out, MEDIUM_ZOOM[0], MEDIUM_ZOOM[1]);
+                this.aim.zoom = clamp((g.radius + FRAME_MARGIN) * ZOOM_PER_METRE * out * AUTO_ROOM + this.airOver(actors, g.x, g.z, g.radius), MEDIUM_ZOOM[0], MEDIUM_ZOOM[1]);
             }
             this.aim.x = shot.x;
             this.aim.z = shot.z;
@@ -360,9 +364,21 @@ export class BattleCamera {
             this.aim.x = a.rx;
             this.aim.z = a.rz;
         }
-        this.aim.zoom = shot.zoom * Math.sqrt(out);
+        this.aim.zoom = shot.zoom * Math.sqrt(out) * AUTO_ROOM + (a ? this.airOver(actors, a.rx, a.rz, GROUP_RADIUS) : 0);
         this.aim.heading = this.baseHeading + shot.heading + shot.orbit * this.shotTime;
         this.aim.pitch = shot.pitch;
+    }
+
+    /** extra distance for the flyers over (x, z) within `r` (+ margin): the highest one's height × AIR_ZOOM_PER_METRE */
+    private airOver(actors: readonly Actor[], x: number, z: number, r: number): number {
+        const reach = r + FRAME_MARGIN * 2;
+        let top = 0;
+        for (const a of actors) {
+            if (!a.alive || a.altitude <= 0 || a.cover) continue;
+            if ((a.rx - x) ** 2 + (a.rz - z) ** 2 > reach * reach) continue;
+            if (a.altitude > top) top = a.altitude;
+        }
+        return top * AIR_ZOOM_PER_METRE;
     }
 
     /** the unit for a close shot: alive, in the hottest spot, bigger ones first */
