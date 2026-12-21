@@ -32,6 +32,7 @@
     "speed": 6, // the trot (6.7 per 1.2 s loop as drawn) plays at about 1.1×: relaxed
     "turnRate": 1.5,
     // what it kills of the small ones flies off ahead of it, the way it charges / gores
+    "corpseSink": 0.2, // its corpse settles a little into the ground (render only)
     "flingKills": { "distance": 18, "height": 7, "alongHeading": true },
     // now and then (12 %) one that died right before its tusks is taken up on them instead: it
     // rides there 2.2 s, then is shaken off ahead. One at a time; a knight is too big

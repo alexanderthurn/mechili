@@ -154,6 +154,9 @@ const streams: BreathStream[] = [];
 const LANDING_SHARE_DRAGON = 0.22;
 /** a hex breath's lightning bolts along its stream, per second (onHexArc) */
 const HEX_ARCS_PER_S = 14;
+/** a hex breath's bolts strike anywhere in this × its splash round where it comes down, each with this many arcs crackling over the ground */
+const HEX_STRIKE_SPREAD = 1.1;
+const HEX_GROUND_ARCS = 3;
 /** a frost / acid breath's mist: × the fire tongues' size and opacity — a veil, not a cloud
  * (its look is the spray: onSpray) */
 const MIST_JET_SIZE = 0.55;
@@ -720,7 +723,20 @@ export class DragonFx {
                         jet.boltEmit += dt * HEX_BOLTS_PER_S;
                         while (jet.boltEmit >= 1) {
                             jet.boltEmit -= 1;
-                            this.onHexBolt(_mouth.x, _mouth.y, _mouth.z, _hit.x, _hit.y, _hit.z);
+                            // each bolt strikes somewhere in the whole patch it hits (its splash), not
+                            // one point — and crackles out over the ground from there
+                            const ang = Math.random() * Math.PI * 2;
+                            const rr = Math.sqrt(Math.random()) * splashR * HEX_STRIKE_SPREAD;
+                            const tx = _hit.x + Math.cos(ang) * rr;
+                            const tz = _hit.z + Math.sin(ang) * rr;
+                            this.onHexBolt(_mouth.x, _mouth.y, _mouth.z, tx, _hit.y, tz);
+                            if (this.onHexArc) {
+                                for (let k = 0; k < HEX_GROUND_ARCS; k++) {
+                                    const ga = Math.random() * Math.PI * 2;
+                                    const gl = (0.35 + Math.random() * 0.65) * splashR * 0.8;
+                                    this.onHexArc(tx, _hit.y + 0.2, tz, tx + Math.cos(ga) * gl, _hit.y + 0.15 + Math.random() * 0.6, tz + Math.sin(ga) * gl, 0.9);
+                                }
+                            }
                         }
                     }
                     // a frost / acid breath: a spray of ice crystals / drops along the stream, aimed so

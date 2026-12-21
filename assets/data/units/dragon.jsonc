@@ -31,6 +31,8 @@
     "flame": { "halfAngleDeg": 6, "headArcDeg": 15, "headTurnRate": 0.8, "braceSec": 0.2 }, // on a run it breathes ahead, turning its head a little onto what is beside its lane
     "splashRadius": 5,
     "buildingDamageMult": 0.5,
+    "corpseSink": 0.53, // its corpse lies sunk to its middle: the torso (its roll axis) at ground height (render only)
+    "crashDamage": { "damage": 100, "radius": 7 }, // shot down, it crashes onto what lies below — both sides, walls too
     "speed": 18, // twice the old 9: it races over the field
     "turnRate": 0.72, // turning radius = speed / turnRate = 25
     "turnMove": "cruise",
@@ -50,7 +52,7 @@
         "water": { "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 6 } } },
         "earth": { "acid": { "corrodeSeconds": 4, "groundRadius": 2.5 } },
         // the Hexing talent's / the storm's: talents off and 40% slower for 3.5 s
-        "wind": { "hex": { "duration": 3.5, "speedMult": 0.6 } },
+        "wind": { "hex": { "duration": 3.5, "speedMult": 0.6, "splashMult": 1.5 } }, // its lightning strikes 1.5× as wide
     },
     "talents": ["ap", "aegis", "regeneration", "legs"],
     "talentSlots": 4,

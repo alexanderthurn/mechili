@@ -12455,7 +12455,8 @@ export class Game {
                 if (fall) {
                     if (
                         !tickDeathFall(mesh, fall, this.time, (wx, wz) =>
-                            worldHeightAt(wx, wz) + GROUND_UNIT_Y,
+                            // a big body (UnitType.corpseSink) lies sunk in — as the sim's dead loop has it
+                            worldHeightAt(wx, wz) + GROUND_UNIT_Y - ((mesh.userData.corpseSink as number | undefined) ?? 0),
                         )
                     ) {
                         // bake here too: this ticker runs BEFORE the sim's own
@@ -12464,6 +12465,8 @@ export class Game {
                         // whatever pose was baked
                         settleCorpsePose(mesh);
                         clearDeathFall(mesh);
+                        // it came down sunk in already: no settling in after (the sim's dead loop)
+                        mesh.userData.sinkFrom = -1e9;
                     }
                 } else if (tip && !tickDeathTip(mesh, tip, this.time)) {
                     settleCorpsePose(mesh);
@@ -12483,7 +12486,7 @@ export class Game {
                     // settled out here (the sim's own dead loop is gone) — hug terrain + slope, once
                     const wx = unit.world.x + mesh.position.x;
                     const wz = unit.world.z + mesh.position.z;
-                    alignSettledCorpse(mesh, wx, wz, worldHeightAt(wx, wz) + GROUND_UNIT_Y);
+                    alignSettledCorpse(mesh, wx, wz, worldHeightAt(wx, wz) + GROUND_UNIT_Y - ((mesh.userData.corpseSink as number | undefined) ?? 0));
                     mesh.userData.corpseFitted = true;
                 }
                 if (usesWingFlapModel(unit.type.modelId ?? unit.type.id) && mesh.userData.instanced) {

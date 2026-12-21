@@ -91,8 +91,13 @@ import {
     clearDeathFall,
     clearDeathTip,
     clearCorpsePose,
+    AIR_DEATH_KNOCK_LIFT,
+    AIR_DEATH_MOMENTUM,
     crashDriftFromKnock,
+    crashKnockPower,
+    MAX_CRASH_DRIFT,
     crashLandFromFall,
+    deathFallDuration,
     deathTipAmount,
     deathTipFromKnock,
     deathYawFromKnock,
@@ -184,6 +189,10 @@ const RUN_LINED_UP = 0.12;
 /** …or this near (rad) when it is inside its run-in already, but still this far out past its reach */
 const RUN_ROUGHLY = 0.45;
 const RUN_ROOM = 8;
+/** render: a big corpse (corpseSink) settles into the ground over this long (s) */
+const CORPSE_SINK_SECONDS = 1.2;
+/** a big flyer shot down (the dragon) falls its height at this pull (world/s²): ≈ 2 s from 40 */
+const BIG_FALL_GRAVITY = 20;
 /** attack runs, choosing prey: a turn costs this × its turning radius per rad; a new prey must score under this share of the kept one */
 const PREY_TURN_COST = 1.5;
 const PREY_SWITCH = 0.7;
@@ -1037,6 +1046,8 @@ const FLAME_GROUND_EVERY = 0.13;
 const FLAME_GROUND_REACH = [-1, 0, 1];
 /** how long a flamethrower's flame can be in the air (well past range / FLAME_JET_SPEED) */
 const FLAME_HIST_SEC = 2.5;
+/** a flame history entry: pouring, yaw, distance, the mouth's x and z */
+const FLAME_HIST_W = 5;
 const FLAME_HIST_STEPS = Math.ceil(FLAME_HIST_SEC * SIM_HZ) + 1;
 
 /** a lightning caster short of foes for its bolts walks on for ones this far past its reach (m) */
@@ -1243,6 +1254,8 @@ export class BattleSim {
     >();
     /** packs that raise a child on each kill — typeId from {@link TechDef.onKill} */
     private readonly onKillByUnit = new Map<Unit, { typeId: string }[]>();
+    /** shot-down flyers ({@link UnitType.crashDamage}) on their way down: where and when they hit */
+    private readonly crashes: { at: number; x: number; z: number; source: Unit; damage: number; radius: number }[] = [];
     private readonly pendingOnKillSpawns: { parent: Unit; typeId: string; x: number; z: number }[] =
         [];
     /** golden-angle counter so stacked corpses don't occupy the same xz */
@@ -1306,6 +1319,8 @@ export class BattleSim {
     private crushingHammer = false;
     /** set while fire deals damage (a flamethrower's flame, burn, ground fire) — its kills char (see kill) */
     private burningKill = false;
+    /** the shot that hits now: its upward share (sy / length; − = down), for a flyer it kills (render only) */
+    private knockUp = 0;
     /** kill(): it went under in water — no gore, no body left (see drownFrom) */
     private drowningKill = false;
     /** the kill in hand is an acid pool's (render only: the husk is drawn eaten green, not black) */
@@ -1844,7 +1859,8 @@ export class BattleSim {
     /** Product of vsAir / vsGround multipliers for the target's layer. */
     private vsLayerMult(attacker: Actor, target: Actor, kind: 'damage' | 'range'): number {
         let m = 1;
-        const air = target.altitude > 0;
+        // (one posted on a wall, a tower or a building is no flyer: its layer is the ground's)
+        const air = this.airborne(target);
         for (const tech of this.techProfiles(attacker)) {
             const layer = air ? tech.vsAir : tech.vsGround;
             if (!layer) continue;
@@ -2107,7 +2123,8 @@ export class BattleSim {
         target.fireExposure = 0;
         const chilled = this.isChilled(target);
         target.chillSpeedMult = chilled ? Math.min(target.chillSpeedMult, frost.speedMult) : frost.speedMult;
-        const canFreeze = target.altitude <= 0 && !chilled && frost.freeze > 0;
+        // (one posted on a wall, a tower or a building stands on it: it freezes like one on the ground)
+        const canFreeze = !this.airborne(target) && !chilled && frost.freeze > 0;
         if (canFreeze) {
             const freeze = frost.freeze * (target.radius >= BIG_RADIUS ? FROZEN_BIG_MULT : 1);
             target.frozenUntil = this.elapsed + freeze;
@@ -2115,7 +2132,7 @@ export class BattleSim {
             // a blow wound up when the ice took it never lands
             target.meleePendingDamage = 0;
             target.meleePendingAt = 0;
-        } else if (target.altitude > 0 || frost.freeze <= 0) {
+        } else if (this.airborne(target) || frost.freeze <= 0) {
             // never frozen (a flyer, a chill-only hit): each hit keeps it chilled
             target.chillUntil = Math.max(target.chillUntil, this.elapsed + frost.chill);
         }
@@ -2129,13 +2146,14 @@ export class BattleSim {
     }
 
     /**
-     * Apply burn DoT to a ground actor. Air (`altitude > 0`) is never burned.
+     * Apply burn DoT to a ground actor. Air (a flyer) is never burned — one posted on a wall, a
+     * tower or a building stands on it and burns like one on the ground.
      * Friendly fire: no team filter. Refresh timer + keep strongest DPS.
      */
     private applyBurn(target: Actor, profile: FireProfile | undefined): void {
         const burn = profile?.burn;
         if (!burn || !target.alive) return;
-        if (target.altitude > 0) return; // air units ignore burn
+        if (this.airborne(target)) return; // air units ignore burn
         if (target.unit.type.extra) return;
         // buildings burn too (a while, as units do — see stepHazards)
         const aff = target.unit.type.burn;
@@ -4703,10 +4721,13 @@ export class BattleSim {
                 continue;
             }
             if (fall) {
-                if (!tickDeathFall(a.mesh, fall, timeSeconds, (wx, wz) => worldHeightAt(wx, wz) + GROUND_UNIT_Y)) {
+                // a big body (corpseSink) comes down sunk in already
+                const sink = this.corpseSinkOf(a);
+                if (!tickDeathFall(a.mesh, fall, timeSeconds, (wx, wz) => worldHeightAt(wx, wz) + GROUND_UNIT_Y - sink)) {
                     crashLands.push(crashLandFromFall(fall));
                     settleCorpsePose(a.mesh);
                     clearDeathFall(a.mesh);
+                    a.mesh.userData.sinkFrom = timeSeconds - CORPSE_SINK_SECONDS;
                 }
             } else if (tip) {
                 if (!tickDeathTip(a.mesh, tip, timeSeconds)) {
@@ -4733,11 +4754,18 @@ export class BattleSim {
                 // a pancake's own collapse squash still plays out in the structure loop
                 if (!crush) a.mesh.userData.corpseFitted = true;
             } else {
-                // Settled wreck: hug terrain height + slope — once (see corpseFitted above)
+                // Settled wreck: hug terrain height + slope — once (see corpseFitted above); a big
+                // body (corpseSink) settles into the ground first, then is left
                 const wx = a.unit.world.x + a.mesh.position.x;
                 const wz = a.unit.world.z + a.mesh.position.z;
-                alignSettledCorpse(a.mesh, wx, wz, worldHeightAt(wx, wz) + GROUND_UNIT_Y);
-                a.mesh.userData.corpseFitted = true;
+                const sink = this.corpseSinkOf(a);
+                const from = (a.mesh.userData.sinkFrom as number | undefined) ?? (a.mesh.userData.sinkFrom = timeSeconds);
+                const k = sink > 0 ? Math.min(1, Math.max(0, (timeSeconds - from) / CORPSE_SINK_SECONDS)) : 1;
+                alignSettledCorpse(a.mesh, wx, wz, worldHeightAt(wx, wz) + GROUND_UNIT_Y - sink * k * (2 - k));
+                if (k >= 1) {
+                    a.mesh.userData.corpseFitted = true;
+                    delete a.mesh.userData.sinkFrom;
+                }
             }
             if (usesWingFlapModel(a.unit.type.modelId ?? a.unit.type.id) && a.mesh.userData.instanced) {
                 setCrowWingDeathSplay(
@@ -5187,6 +5215,77 @@ export class BattleSim {
         return t.collisionRadius < killer.type.collisionRadius * 0.8;
     }
 
+    /** {@link UnitType.corpseSink}: how deep (world units) its corpse lies in the ground */
+    private corpseSinkOf(a: Actor): number {
+        const share = a.unit.type.corpseSink;
+        const sink = share ? share * getUnitVisualHeight(a.unit.type.modelId ?? a.unit.type.id) * a.unit.visualHeightScale() : 0;
+        // on the mesh too: the game's own dead ticker (game.ts, also after the battle) lays it the same
+        if (sink > 0) a.mesh.userData.corpseSink = sink;
+        else delete a.mesh.userData.corpseSink;
+        return sink;
+    }
+
+    /**
+     * A flyer shot down: how far it drifts as it falls — the killing shot's knock (crashKnockPower
+     * along it) plus its own speed carried on (AIR_DEATH_MOMENTUM of its fall time) — and how high a
+     * shot from below jerks it first. A {@link UnitType.crashDamage} flyer is queued to hit where it
+     * lands, when the fall (deathFall's duration rule) brings it down. Sim state, det math.
+     */
+    private airCrash(target: Actor, dealt: number, knockDir?: { x: number; z: number }): { dx: number; dz: number; lift: number; dur?: number } {
+        let dx = 0;
+        let dz = 0;
+        let lift = 0;
+        if (knockDir && dealt > 0) {
+            const len = hypot(knockDir.x, knockDir.z);
+            const power = crashKnockPower(dealt, target.maxHp);
+            if (len > 1e-6) {
+                dx = (knockDir.x / len) * MAX_CRASH_DRIFT * power;
+                dz = (knockDir.z / len) * MAX_CRASH_DRIFT * power;
+            }
+            // a shot from below jerks it up first, as hard as it knocks
+            if (this.knockUp > 0) lift = this.knockUp * AIR_DEATH_KNOCK_LIFT * (0.4 + 0.6 * power);
+        }
+        const drop = Math.max(0, target.altitude - simGroundHeightAt(target.x, target.z));
+        const step = this.prevStepDt || BattleSim.STEP;
+        // a big flyer on attack runs (the dragon) falls its whole height, not in a blink: it sails
+        // on a long way as it comes down
+        const big = !!target.unit.type.strafe;
+        const dur = big ? Math.max(deathFallDuration(drop), Math.sqrt((2 * drop) / BIG_FALL_GRAVITY)) : undefined;
+        const fallFor = (dur ?? deathFallDuration(drop)) * AIR_DEATH_MOMENTUM;
+        dx += (target.mvX / step) * fallFor;
+        dz += (target.mvZ / step) * fallFor;
+        const cd = target.unit.type.crashDamage;
+        if (cd) {
+            // beginDeathFall's duration: the drop, the drift, the jerk up
+            const fall = dur ?? deathFallDuration(drop) + Math.min(0.55, hypot(dx, dz) * 0.012) + Math.sqrt(Math.max(0, lift)) * 0.16;
+            this.crashes.push({ at: this.elapsed + fall, x: target.x + dx, z: target.z + dz, source: target.unit, damage: cd.damage, radius: cd.radius });
+        }
+        return { dx, dz, lift, dur };
+    }
+
+    /** {@link UnitType.crashDamage}: the flyers coming down now hit everything on the ground under them, both sides */
+    private stepCrashes(): void {
+        for (let i = 0; i < this.crashes.length; ) {
+            const c = this.crashes[i]!;
+            if (this.elapsed < c.at - 1e-9) {
+                i++;
+                continue;
+            }
+            this.crashes.splice(i, 1);
+            this.hitSeq++;
+            for (const b of this.actors) {
+                if (!b.alive || this.airborne(b) || b.unit === c.source) continue;
+                // a wall or a building: by its nearest stone
+                const p = this.aimAt(b, c.x, c.z);
+                const r = c.radius + (b.unit.type.structure ? 0 : b.radius);
+                const ddx = p.x - c.x;
+                const ddz = p.z - c.z;
+                if (ddx * ddx + ddz * ddz > r * r) continue;
+                this.applyDamage(c.source, b, c.damage * this.damageTakenMult(b), { x: ddx, z: ddz }, 'direct');
+            }
+        }
+    }
+
     /**
      * Where a flingKills killer throws this victim (the drift and the arc's height), or null:
      * grounded, not a structure, clearly smaller than the killer. Render-only — the distance
@@ -5196,7 +5295,7 @@ export class BattleSim {
         target: Actor,
         killer: Unit | null,
         knockDir?: { x: number; z: number },
-    ): { x: number; z: number; height: number } | null {
+    ): { x: number; z: number; height: number; bolt: boolean } | null {
         const fling = killer?.type.flingKills;
         if (!fling || !knockDir) return null;
         const t = target.unit.type;
@@ -5216,7 +5315,7 @@ export class BattleSim {
             }
         }
         const k = (0.7 + ((target.index * 37) % 11) / 20) * fling.distance;
-        return { x: (dx / len) * k, z: (dz / len) * k, height: fling.height * (0.8 + ((target.index * 13) % 5) / 10) };
+        return { x: (dx / len) * k, z: (dz / len) * k, height: fling.height * (0.8 + ((target.index * 13) % 5) / 10), bolt: fling.style === 'bolt' };
     }
 
     /** {@link UnitType.carryKills}: the killer's body that takes this victim up, or null */
@@ -5441,6 +5540,8 @@ export class BattleSim {
             getUnitInstanceRenderer()?.setDead(target.mesh);
             target.mesh.visible = true;
         } else {
+            // a big body sinks in as it settles (corpseSink — on the mesh, for game.ts's ticker too)
+            this.corpseSinkOf(target);
             // tip over along the killing blow (fallback: slight random lean)
             const amount = dealt > 0 ? deathTipAmount(dealt, target.maxHp) : Math.PI * 0.5;
             const tips =
@@ -5482,9 +5583,18 @@ export class BattleSim {
                 // flyers: tumble down; optional knock flings along the killing blow
                 let driftX = 0;
                 let driftZ = 0;
+                let airLift = 0;
+                let airDur: number | undefined;
                 if (fling) {
                     driftX = fling.x;
                     driftZ = fling.z;
+                } else if (isAirFlyer) {
+                    // where it comes down — sim state and det math only: a crashDamage flyer hits there
+                    const crash = this.airCrash(target, dealt, knockDir);
+                    driftX = crash.dx;
+                    driftZ = crash.dz;
+                    airLift = crash.lift;
+                    airDur = crash.dur;
                 } else if (knockDir && dealt > 0) {
                     const d = crashDriftFromKnock(dealt, target.maxHp, knockDir.x, knockDir.z);
                     driftX = d.driftX;
@@ -5493,7 +5603,12 @@ export class BattleSim {
                 // A thrown ground body with a death clip of its own: the clip lays it down — tipping
                 // it as well turned it a quarter more, and it landed standing on its head or feet.
                 // It only somersaults on the way, and lies as its clip leaves it.
+                // (a big flyer — the dragon — with a death clip: the clip rolls it onto its side as it
+                // falls; tipped as well, the two cancelled and it landed sitting up)
+                const bigOwnFall =
+                    isAirFlyer && !!t.strafe && !!target.mesh.userData.instancedSkin && !!instancedSkinOf(t.modelId ?? t.id)?.clips.death;
                 const ownFall =
+                    bigOwnFall ||
                     !isAirFlyer &&
                     (!!fling || !!carrier) &&
                     ((!!target.mesh.userData.instancedSkin && !!instancedSkinOf(t.modelId ?? t.id)?.clips.death) ||
@@ -5501,8 +5616,9 @@ export class BattleSim {
                 const fall = beginDeathFall(
                     target.mesh,
                     groundY,
-                    // a thrown body turns a full somersault on the way before it lies down
-                    fling || carrier ? (ownFall ? 0 : tips.tipZ) + (target.index % 2 ? 1 : -1) * Math.PI * 2 : tips.tipZ,
+                    // a thrown body turns a full somersault on the way before it lies down (a bolt's
+                    // victim doesn't: slammed back, over on its back)
+                    (fling && !fling.bolt) || carrier ? (ownFall ? 0 : tips.tipZ) + (target.index % 2 ? 1 : -1) * Math.PI * 2 : ownFall ? 0 : tips.tipZ,
                     -1,
                     target.unit.world.x,
                     target.unit.world.z,
@@ -5510,8 +5626,11 @@ export class BattleSim {
                     driftZ,
                     fallStartY,
                     ownFall ? 0 : tips.tipX,
-                    fling?.height ?? 0,
+                    fling?.height ?? airLift,
                 );
+                if (fling?.bolt) fall.jerk = true;
+                // its own fall time (airCrash): it lands when and where the sim has it hit
+                if (airDur !== undefined) fall.dur = airDur;
                 if (impaler) {
                     const im = impaler.unit.type.impaleKills!;
                     const h = getUnitVisualHeight(t.modelId ?? t.id) * target.unit.visualHeightScale();
@@ -6034,6 +6153,7 @@ export class BattleSim {
         this.stepHealPulse();
         add('projectiles');
         this.flushOnKillSpawns();
+        this.stepCrashes();
         // after the kills, so a Stronghold felled this step starts its front on
         // the next one rather than reaching halfway across the board instantly
         this.stepCollapseFronts();
@@ -7881,6 +8001,7 @@ export class BattleSim {
                 const ix = p.x + sx * hitT;
                 const iy = p.y + sy * hitT;
                 const iz = p.z + sz * hitT;
+                this.knockUp = sy / (Math.sqrt(sx * sx + sy * sy + sz * sz) || 1);
                 if (splash > 0) {
                     this.explode(p, ix, iz, splash, { x: sx, z: sz });
                     this.events.push({
@@ -7950,6 +8071,7 @@ export class BattleSim {
                     // its acid pool (its frost already lay down with applyFrostOnHit)
                     this.breathGroundAt(p.source, ix, iz, undefined, false);
                 }
+                this.knockUp = 0;
                 continue; // bullet consumed
             }
             // gameplay collision — must be identical on all machines
@@ -10794,9 +10916,10 @@ export class BattleSim {
             let landX = 0, landZ = 0, splashR = 0;
             if (land) {
                 const landR = flameLandRadius(fl.halfAngleDeg, land.dist);
-                splashR = flameSplashRadius(splashBase, landR);
-                landX = caster.x - detSin(land.yaw) * land.dist;
-                landZ = caster.z - detCos(land.yaw) * land.dist;
+                // (a hex breath's lightning strikes wider: its splashMult)
+                splashR = flameSplashRadius(splashBase, landR) * (this.breathOf(caster.unit)?.hex?.splashMult ?? 1);
+                landX = land.x - detSin(land.yaw) * land.dist;
+                landZ = land.z - detCos(land.yaw) * land.dist;
                 caster.flameSplash = splashR;
             }
             // exactly what the flames touch (flameShape, shared with the render's jet)
@@ -10819,8 +10942,11 @@ export class BattleSim {
                 if (out) {
                     const fx = -detSin(out.yaw);
                     const fz = -detCos(out.yaw);
-                    const along = dx * fx + dz * fz;
-                    const across = Math.abs(dx * fz - dz * fx);
+                    // from where the mouth was when it left
+                    const ox = p.x - out.x;
+                    const oz = p.z - out.z;
+                    const along = ox * fx + oz * fz;
+                    const across = Math.abs(ox * fz - oz * fx);
                     const landR = flameLandRadius(fl.halfAngleDeg, out.dist);
                     if (inFlame(along, across, target.radius, snout, out.dist, landR, 0) === 'strip') where = 'strip';
                 }
@@ -10871,8 +10997,8 @@ export class BattleSim {
                 const side = rb * splashR * 1.4;
                 this.events.push({
                     kind: 'scorch',
-                    x: caster.x + fx * r - fz * side,
-                    z: caster.z + fz * r + fx * side,
+                    x: land.x + fx * r - fz * side,
+                    z: land.z + fz * r + fx * side,
                     radius: splashR * 0.6,
                     strength: FLAME_SCORCH_STRENGTH,
                 });
@@ -10890,8 +11016,8 @@ export class BattleSim {
                     // around where the flame comes down, inside its splash: a little nearer / further, to the sides
                     const r = land.dist + FLAME_GROUND_REACH[k % FLAME_GROUND_REACH.length]! * splashR * 0.5;
                     const side = (((k * 7) % 5) / 2 - 1) * splashR * 0.5;
-                    const x = caster.x + fx * r - fz * side;
-                    const z = caster.z + fz * r + fx * side;
+                    const x = land.x + fx * r - fz * side;
+                    const z = land.z + fz * r + fx * side;
                     if (ground) this.applyFireAt(x, z, 0, { ground });
                     if (frostGround) this.frostGroundAt(x, z, frostGround.radius, frostGround.seconds);
                     if (acidGround > 0) {
@@ -10906,23 +11032,27 @@ export class BattleSim {
     /** a flamethrower's step into its history ring: aim, how far out, pouring or not (newest last) */
     private recordFlame(caster: Actor, pouring: boolean): void {
         const n = FLAME_HIST_STEPS;
-        if (caster.flameHist.length !== n * 3) caster.flameHist = new Array<number>(n * 3).fill(0);
-        const i = caster.flameHistAt;
-        caster.flameHist[i * 3] = pouring ? 1 : 0;
-        caster.flameHist[i * 3 + 1] = caster.turretYaw;
-        caster.flameHist[i * 3 + 2] = caster.flameDist;
-        caster.flameHistAt = (i + 1) % n;
+        if (caster.flameHist.length !== n * FLAME_HIST_W) caster.flameHist = new Array<number>(n * FLAME_HIST_W).fill(0);
+        const i = caster.flameHistAt * FLAME_HIST_W;
+        caster.flameHist[i] = pouring ? 1 : 0;
+        caster.flameHist[i + 1] = caster.turretYaw;
+        caster.flameHist[i + 2] = caster.flameDist;
+        // where the mouth was: a fast flyer is far on by the time the flame comes down
+        caster.flameHist[i + 3] = caster.x;
+        caster.flameHist[i + 4] = caster.z;
+        caster.flameHistAt = (caster.flameHistAt + 1) % n;
     }
 
     /** what left a flamethrower's mouth `ago` seconds back (null: nothing was pouring then) */
-    private flameAgo(caster: Actor, ago: number): { yaw: number; dist: number } | null {
+    private flameAgo(caster: Actor, ago: number): { yaw: number; dist: number; x: number; z: number } | null {
         const n = FLAME_HIST_STEPS;
-        if (caster.flameHist.length !== n * 3) return null;
+        if (caster.flameHist.length !== n * FLAME_HIST_W) return null;
         const back = Math.round(ago / BattleSim.STEP);
         if (back >= n) return null;
-        const i = (((caster.flameHistAt - 1 - back) % n) + n) % n;
-        if (caster.flameHist[i * 3] !== 1) return null;
-        return { yaw: caster.flameHist[i * 3 + 1]!, dist: caster.flameHist[i * 3 + 2]! };
+        const i = ((((caster.flameHistAt - 1 - back) % n) + n) % n) * FLAME_HIST_W;
+        if (caster.flameHist[i] !== 1) return null;
+        const h = caster.flameHist;
+        return { yaw: h[i + 1]!, dist: h[i + 2]!, x: h[i + 3]!, z: h[i + 4]! };
     }
 
     /** how far out from its centre a flamethrower's flame starts: its AttackNode (the mouth) */

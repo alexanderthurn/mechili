@@ -24,7 +24,7 @@
     // its bolts fly flat, like the frame aims them: ≈ 7° at full range instead of ≈ 23°
     "projectileGravityMult": 0.35,
     "projectileLeadCurve": true, // leads a diving, turning dragon along its flight
-    "flingKills": { "distance": 5, "height": 1.5 }, // a bolt knocks the small ones it kills back off their feet (render-only)
+    "flingKills": { "distance": 7, "height": 0.3, "style": "bolt" }, // a bolt slams the small ones it kills back flat, over on their backs (render-only)
     "splashRadius": 3, // bolts shatter — everything near the impact takes the hit
     "buildingDamageMult": 2, // × damage against buildings and walls
     // heavy chassis would stamp hard from cost/bulk — keep a light track

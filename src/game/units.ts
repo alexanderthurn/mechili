@@ -1178,7 +1178,8 @@ export interface UnitType {
             frost?: { freeze: number; chill: number; speedMult?: number; ground?: { radius: number; seconds: number } };
             acid?: { corrodeSeconds: number; groundRadius?: number };
             /** a shot's hex (the Hexing talent's / the storm's: talents off + slow) — the catapult's Wind rune */
-            hex?: { duration: number; speedMult?: number };
+            /** `splashMult`: a breath's hex strikes wider — its flame's splash × this (the dragon's lightning) */
+            hex?: { duration: number; speedMult?: number; splashMult?: number };
         }
     >;
     /**
@@ -1273,7 +1274,20 @@ export interface UnitType {
      * (world units), tumbling, before it lands. Render-only. `alongHeading`: thrown the way the
      * killer faces (the oliphant's charge and tusks) rather than straight off the blow.
      */
-    flingKills?: { distance: number; height: number; alongHeading?: boolean };
+    /** `style` 'bolt' (a ballista's bolt): slammed back flat — a hard jerk, no somersault, tipped over backward at once */
+    flingKills?: { distance: number; height: number; alongHeading?: boolean; style?: 'bolt' };
+    /**
+     * Shot down, it crashes onto what lies below (the dragon): where it comes down (its own speed
+     * carried on, the killing shot's knock) everything on the ground within `radius` — both sides,
+     * buildings and walls too (× its buildingDamageMult) — takes `damage` when it hits.
+     */
+    crashDamage?: { damage: number; radius: number };
+    /**
+     * Its corpse sinks this share of its height into the ground (render only): a big body (the
+     * dragon, the oliphant) doesn't stand over the field once it lies there. One that fell from the
+     * air lands sunk; one felled on the ground settles in after its fall. Omit = 0.
+     */
+    corpseSink?: number;
     /**
      * Its kills are carried off (the whelps): a grounded, non-structure victim clearly smaller than
      * the killer hangs under it for `seconds` as it climbs away, then is thrown `distance` along its

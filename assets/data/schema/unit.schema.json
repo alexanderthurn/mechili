@@ -964,13 +964,16 @@
                   },
                   "speedMult": {
                     "type": "number"
+                  },
+                  "splashMult": {
+                    "type": "number"
                   }
                 },
                 "required": [
                   "duration"
                 ],
                 "additionalProperties": false,
-                "description": "a shot's hex (the Hexing talent's / the storm's: talents off + slow) — the catapult's Wind rune"
+                "description": "`splashMult`: a breath's hex strikes wider — its flame's splash × this (the dragon's lightning)"
               }
             },
             "additionalProperties": false
@@ -1133,6 +1136,10 @@
             },
             "alongHeading": {
               "type": "boolean"
+            },
+            "style": {
+              "type": "string",
+              "const": "bolt"
             }
           },
           "required": [
@@ -1140,7 +1147,28 @@
             "height"
           ],
           "additionalProperties": false,
-          "description": "Its kills fly (the hammerer's spin): a grounded, non-structure victim clearly smaller than the killer is thrown along the blow, `distance` far and `height` high at the top of the arc (world units), tumbling, before it lands. Render-only. `alongHeading`: thrown the way the killer faces (the oliphant's charge and tusks) rather than straight off the blow."
+          "description": "`style` 'bolt' (a ballista's bolt): slammed back flat — a hard jerk, no somersault, tipped over backward at once"
+        },
+        "crashDamage": {
+          "type": "object",
+          "properties": {
+            "damage": {
+              "type": "number"
+            },
+            "radius": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "damage",
+            "radius"
+          ],
+          "additionalProperties": false,
+          "description": "Shot down, it crashes onto what lies below (the dragon): where it comes down (its own speed carried on, the killing shot's knock) everything on the ground within `radius` — both sides, buildings and walls too (× its buildingDamageMult) — takes `damage` when it hits."
+        },
+        "corpseSink": {
+          "type": "number",
+          "description": "Its corpse sinks this share of its height into the ground (render only): a big body (the dragon, the oliphant) doesn't stand over the field once it lies there. One that fell from the air lands sunk; one felled on the ground settles in after its fall. Omit = 0."
         },
         "carryKills": {
           "type": "object",

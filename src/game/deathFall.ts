@@ -18,6 +18,8 @@ export type DeathFallState = {
     driftZ: number;
     /** height of a throw's arc over the straight fall (a flung kill), world units */
     lift: number;
+    /** a bolt's kill (flingKills style 'bolt'): a hard jerk back, tipped over early */
+    jerk?: boolean;
     /** World xz of the pack origin (for landing VFX / ground sample). */
     originX: number;
     originZ: number;
@@ -73,7 +75,7 @@ const MIN_DUR = 0.45;
 const MAX_DUR = 0.9;
 const DEATH_TIP_DUR = 0.48;
 /** Full-power (heavy overkill) horizontal fling in world units. */
-const MAX_CRASH_DRIFT = 36;
+export const MAX_CRASH_DRIFT = 36;
 /** Radians — tip all the way onto their side (flat on the lawn). */
 const LAY_FLAT = Math.PI * 0.5;
 
@@ -189,6 +191,11 @@ const _origin = new Vector3();
 const _scale = new Vector3();
 
 /** Apply fall pose. Returns false when finished (caller should clear state). */
+/** a flyer that dies on the wing keeps this share of its speed × the fall time as drift */
+export const AIR_DEATH_MOMENTUM = 0.8;
+/** a shot from below jerks a dying flyer up: this many world units × the shot's upward share (× its knock) */
+export const AIR_DEATH_KNOCK_LIFT = 5;
+
 export function tickDeathFall(
     mesh: Group,
     state: DeathFallState,
@@ -245,9 +252,11 @@ export function tickDeathFall(
         delete state.carry;
     }
     const u = Math.min(1, Math.max(0, (renderTime - state.startAt) / state.dur));
-    // Gravity-ish drop; horizontal ease-out so the fling reads early
+    // Gravity-ish drop; horizontal ease-out so the fling reads early (a bolt's: a hard jerk)
     const e = u * u;
-    const h = 1 - (1 - u) * (1 - u);
+    const h = state.jerk ? 1 - (1 - u) ** 3 : 1 - (1 - u) * (1 - u);
+    // …and a bolt's victim is over on its back in the first part of the flight
+    const r = state.jerk ? Math.min(1, u * 2.5) : u;
     const mx = state.startMeshX + state.driftX * h;
     const mz = state.startMeshZ + state.driftZ * h;
     mesh.position.x = mx;
@@ -255,8 +264,8 @@ export function tickDeathFall(
     const groundY = sampleGroundY(state.originX + mx, state.originZ + mz);
     state.groundY = groundY;
     mesh.position.y = state.startY + (groundY - state.startY) * e + state.lift * 4 * u * (1 - u);
-    mesh.rotation.z = state.startRotZ + (state.tipZ - state.startRotZ) * u;
-    mesh.rotation.x = state.startRotX + (state.tipX - state.startRotX) * u;
+    mesh.rotation.z = state.startRotZ + (state.tipZ - state.startRotZ) * r;
+    mesh.rotation.x = state.startRotX + (state.tipX - state.startRotX) * r;
     if (u < 1) return true;
     mesh.position.y = groundY;
     mesh.rotation.z = state.tipZ;
@@ -274,6 +283,10 @@ export function clearDeathFall(mesh: Group): void {
  */
 export function snapFlyerForDeathFall(mesh: Group, hoverY: number, visualScale: number): void {
     if (mesh.position.y < hoverY - 0.5) mesh.position.y = hoverY;
+    // a dragon flies in 'YXZ' (its nose pitch about its own crosswise axis): the fall and the corpse
+    // it settles into (alignSettledCorpse) turn in 'XYZ' — the same angles in another order lay a
+    // big body down metres off where it came down
+    mesh.rotation.order = 'XYZ';
     mesh.rotation.x = 0;
     mesh.scale.setScalar(visualScale);
 }
@@ -404,6 +417,7 @@ export function settleCorpseFlat(mesh: Group): void {
 export function clearCorpsePose(mesh: Group): void {
     delete mesh.userData.corpseSettled;
     delete mesh.userData.corpseFitted;
+    delete mesh.userData.sinkFrom;
     delete mesh.userData.corpseTipX;
     delete mesh.userData.corpseTipZ;
     delete mesh.userData.corpseYaw;
