@@ -28,13 +28,23 @@
     // so it breathes forward and down (at most ≈ 60°), never straight down from 18 up
     "minRange": 10,
     "attackInterval": 1, // not used by the flame
-    "flame": { "halfAngleDeg": 6, "headArcDeg": 20, "headTurnRate": 0.8, "braceSec": 0.2 },
+    "flame": { "halfAngleDeg": 6, "headArcDeg": 15, "headTurnRate": 0.8, "braceSec": 0.2 }, // on a run it breathes ahead, turning its head a little onto what is beside its lane
     "splashRadius": 5,
     "buildingDamageMult": 0.5,
-    "speed": 9,
-    "turnRate": 0.6, // turning radius = speed / turnRate = 15
+    "speed": 18, // twice the old 9: it races over the field
+    "turnRate": 0.72, // turning radius = speed / turnRate = 25
     "turnMove": "cruise",
-    "strafe": { "extend": 2.2 }, // flies on to 2.2 × its turning radius past the target, then comes round
+    // attack runs, like a fighter plane: circles high, lines up from far, dives in and breathes
+    // straight ahead, pulls up past the target and comes round (UnitType.strafe.runs); tweak live
+    "strafe": {
+        "extend": 2.2,
+        "runs": {
+            "cruiseAlt": 40, "diveAlt": 12, "runIn": 110,
+            "diveRate": 22, "climbRate": 14,
+            "diveSpeed": 1.3, "climbSpeed": 0.9,
+            "pastBy": 15, "outSeconds": 1.5, "runTurn": 0.5, "huntTurn": 2.2, "straightFor": 45, "laneHalf": 10, "maxRun": 8, "leadIn": 12,
+        },
+    },
     "breath": {
         "fire": { "fire": { "burn": { "dps": 15, "duration": 3 }, "ground": { "radius": 3.5, "duration": 6, "intensity": 15 } } },
         "water": { "frost": { "freeze": 2.5, "chill": 3, "speedMult": 0.6, "ground": { "radius": 4.25, "seconds": 6 } } },

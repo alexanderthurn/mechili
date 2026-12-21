@@ -163,6 +163,34 @@ const CRAWL_PITCH_RATE = 8;
 const ICE_GRIP = 1.1;
 /** a strafing flyer coming round: past this much off its nose (rad) it keeps turning the way it began */
 const STRAFE_COMMIT_TURN = 2;
+/** render, attack runs: its nose follows its climb / dive up to this (rad); it rolls this much per rad/s of turn, at most this (rad) */
+const RUN_PITCH_MAX = 0.7;
+const RUN_BANK_PER_TURN = 1.1;
+const RUN_BANK_MAX = 0.9;
+/**
+ * attack runs fly with inertia: turn rate wanted per rad still to turn (it eases out onto its
+ * heading), and how fast the turn rate may change (× its turnRate, per s); climb wanted per world
+ * unit still to climb (it levels out early), its change (world/s²); its speed's change (× per s);
+ * never lower than this
+ */
+const RUN_TURN_GAIN = 1.6;
+const RUN_TURN_ACCEL = 2.5;
+const RUN_CLIMB_GAIN = 0.7;
+const RUN_CLIMB_ACCEL = 14;
+const RUN_SPEED_ACCEL = 0.5;
+const RUN_FLOOR = 6;
+/** attack runs: this near its nose (rad) a target counts as lined up — the run begins */
+const RUN_LINED_UP = 0.12;
+/** …or this near (rad) when it is inside its run-in already, but still this far out past its reach */
+const RUN_ROUGHLY = 0.45;
+const RUN_ROOM = 8;
+/** attack runs, choosing prey: a turn costs this × its turning radius per rad; a new prey must score under this share of the kept one */
+const PREY_TURN_COST = 1.5;
+const PREY_SWITCH = 0.7;
+/** attack runs: a foe in its lane at least this share of its reach ahead starts a run on the way */
+const RUN_ON_WAY = 0.6;
+/** a flyer this high above the ground (world units) is out of the usual air layer: the height over it counts toward reaching it, as distance */
+const HIGH_AIR = 20;
 /** downhill roll speed per unit of grade past WHEEL_SLIP_GRADE (world units / s) */
 const WHEEL_SLIP_SPEED = 6;
 /** the downhill roll never gets faster than this (world units / s) */
@@ -228,6 +256,12 @@ const DRIVE_KEEP_RAD = 0.25;
 const DEFAULT_TURN_RATE = 8;
 
 /** Shortest signed delta from `from` → `to` in (−π, π]. */
+/** `v` moved toward `want` by at most `step` */
+function approach(v: number, want: number, step: number): number {
+    const d = want - v;
+    return Math.abs(d) <= step ? want : v + (d > 0 ? step : -step);
+}
+
 function deltaAngle(from: number, to: number): number {
     let d = ((to - from) % TAU + TAU) % TAU;
     if (d > Math.PI) d -= TAU;
@@ -4893,7 +4927,7 @@ export class BattleSim {
             // Free-flight altitude changes every sim step — lerp like xz or it
             // stutters at SIM_HZ. Layer flyers keep a fixed ceiling so raw is fine.
             // (a rider rises and falls with its carrier on the hills: lerped too)
-            const alt = a.unit.type.freeFlight || a.ride
+            const alt = a.unit.type.freeFlight || a.ride || a.unit.type.strafe?.runs
                 ? a.prevAltitude + (a.altitude - a.prevAltitude) * this.alpha
                 : a.altitude;
             const hoverY = fromY + (alt - fromY) * lift;
@@ -4944,6 +4978,18 @@ export class BattleSim {
                 // (about its own crosswise axis, whichever way it flies)
                 a.mesh.rotation.order = 'YXZ';
                 a.mesh.rotation.x = this.breathPitchOf(a, timeSeconds);
+                if (a.unit.type.strafe.runs && a.alive) {
+                    // attack runs: nose up as it climbs, down as it dives; rolled into its turns
+                    const step = this.prevStepDt || BattleSim.STEP;
+                    const climb = (a.altitude - a.prevAltitude) / step;
+                    const ahead = Math.max(1, this.statsOf(a).speed);
+                    a.mesh.rotation.x += Math.max(-RUN_PITCH_MAX, Math.min(RUN_PITCH_MAX, Math.atan2(climb, ahead)));
+                    const turnRate = wrapPi(a.facing - a.prevFacing) / step;
+                    const wantBank = Math.max(-RUN_BANK_MAX, Math.min(RUN_BANK_MAX, turnRate * RUN_BANK_PER_TURN));
+                    const was = a.bankShown ?? 0;
+                    a.bankShown = was + (wantBank - was) * 0.08;
+                    a.mesh.rotation.z = a.bankShown;
+                }
             }
         }
 
@@ -6463,6 +6509,11 @@ export class BattleSim {
      * pours while the target is ahead.
      */
     private stepStrafe(a: Actor, target: Actor | null, stats: ResolvedStats, d: { speedMult: number }, dt: number): void {
+        const runs = a.unit.type.strafe?.runs;
+        if (runs) {
+            this.stepRuns(a, target, runs, stats, d, dt);
+            return;
+        }
         const speed = stats.speed * this.moveSpeedFactor(a, d.speedMult);
         const turn = Math.max(0.05, a.unit.type.turnRate ?? 1);
         const radius = Math.max(1, stats.speed / turn);
@@ -6510,6 +6561,184 @@ export class BattleSim {
         const move = speed * dt;
         a.x += -detSin(a.facing) * move;
         a.z += -detCos(a.facing) * move;
+    }
+
+    /**
+     * Attack runs (UnitType.strafe.runs), like a fighter plane: never slow, never still. Hunting
+     * (phase 0) it climbs to its cruise height and — once far enough off a target — turns onto it;
+     * lined up, it starts its run (1): straight at it, diving low and fast, the only time it
+     * breathes (flameFocus). Past it, it pulls up (2) and flies on, no target, until it may hunt
+     * again. Deterministic: sim state, det math.
+     */
+    private stepRuns(a: Actor, target: Actor | null, runs: NonNullable<NonNullable<UnitType['strafe']>['runs']>, stats: ResolvedStats, d: { speedMult: number }, dt: number): void {
+        const base = stats.speed * this.moveSpeedFactor(a, d.speedMult);
+        const rate = a.unit.type.turnRate ?? DEFAULT_TURN_RATE;
+        const radius = Math.max(1, base / rate);
+        let phase = a.runPhase ?? 0;
+        let yaw = a.facing;
+        let turn = rate;
+        let wantAlt = runs.cruiseAlt;
+        let vRate = runs.climbRate;
+        let speedMul = 1;
+        const halfW = this.config.boardHalfW;
+        const halfZ = this.config.boardHalfZ;
+        const margin = radius * 0.8;
+        const off = halfW !== undefined && halfZ !== undefined && (Math.abs(a.x) > halfW - margin || Math.abs(a.z) > halfZ - margin);
+        if (phase === 1) {
+            const t = a.runTarget;
+            const fwdX = -detSin(a.facing);
+            const fwdZ = -detCos(a.facing);
+            // its target still ahead (not yet pastBy behind its nose): steer onto it early, the last
+            // stretch straight on; past it (or gone) straight on while foes lie ahead in its lane
+            const ahead = !!t && t.alive && (t.x - a.x) * fwdX + (t.z - a.z) * fwdZ >= -runs.pastBy;
+            if (ahead && hypot(t!.x - a.x, t!.z - a.z) > runs.straightFor) yaw = detAtan2(-(t!.x - a.x), -(t!.z - a.z));
+            else if (!ahead) {
+                a.runTarget = null;
+                if (!this.foeInLane(a, fwdX, fwdZ, runs.laneHalf)) phase = 2;
+            }
+            if (this.elapsed - (a.runSince ?? this.elapsed) > runs.maxRun) phase = 2;
+            if (phase === 1) {
+                turn = rate * runs.runTurn;
+                wantAlt = runs.diveAlt;
+                vRate = runs.diveRate;
+                speedMul = runs.diveSpeed;
+            } else a.runOutUntil = this.elapsed + runs.outSeconds;
+        }
+        if (phase === 2) {
+            a.runTarget = null;
+            a.strafeTurn = undefined;
+            speedMul = runs.climbSpeed;
+            if (this.elapsed >= (a.runOutUntil ?? 0) - 1e-9) phase = 0;
+        }
+        if (phase === 0) {
+            // up high it banks hard: a tighter circle than on a run
+            turn = rate * runs.huntTurn;
+            if (off) {
+                // at the edge: back toward the middle
+                yaw = detAtan2(a.x, a.z);
+                a.strafeTurn = undefined;
+            } else {
+                // the one it hunts: whichever it gets onto a run soonest (not just the nearest — one
+                // right under it can't be dived at); kept unless another is clearly quicker to reach
+                const prey = this.pickPrey(a, target, runs, radius);
+                a.runTarget = prey;
+                if (prey) {
+                    const dx = prey.x - a.x;
+                    const dz = prey.z - a.z;
+                    const dist = hypot(dx, dz);
+                    const toward = detAtan2(-dx, -dz);
+                    const offNose = wrapPi(toward - a.facing);
+                    const room = this.statsOf(a).range + a.radius + RUN_ROOM;
+                    // far enough out (or coming round already): turn in onto it; too near, off away
+                    // from it first, out to its run-in — then round, and in
+                    if (a.runAway && dist >= runs.runIn) a.runAway = false;
+                    else if (!a.runAway && dist < room && Math.abs(offNose) > RUN_ROUGHLY) {
+                        a.runAway = true;
+                        a.strafeTurn = undefined;
+                    }
+                    if (a.runAway) {
+                        yaw = detAtan2(dx, dz);
+                    } else {
+                        // far enough to line up: come round onto it, one way all the way
+                        yaw = toward;
+                        if (Math.abs(offNose) > STRAFE_COMMIT_TURN) {
+                            a.strafeTurn ??= offNose >= 0 ? 1 : -1;
+                            yaw = a.facing + a.strafeTurn * STRAFE_COMMIT_TURN;
+                        } else a.strafeTurn = undefined;
+                    }
+                    // the run begins: lined up from far, or roughly coming at it with room to dive in
+                    if ((Math.abs(offNose) <= RUN_LINED_UP && dist >= room) || (Math.abs(offNose) <= RUN_ROUGHLY && dist >= room && dist < runs.runIn)) {
+                        phase = 1;
+                        a.runSince = this.elapsed;
+                        a.strafeTurn = undefined;
+                    }
+                }
+            }
+        }
+        // hunting, whatever it hunts: a foe lying ahead in its lane, far enough to dive at — a run on that one
+        if (phase === 0 && !off) {
+            // nearer than a planned run's room: it dives at once and breathes on the way down
+            const near = (this.statsOf(a).range + a.radius) * RUN_ON_WAY;
+            const onWay = this.foeAhead(a, -detSin(a.facing), -detCos(a.facing), runs.laneHalf, near, runs.runIn);
+            if (onWay) {
+                phase = 1;
+                a.runTarget = onWay;
+                a.runSince = this.elapsed;
+                a.runAway = false;
+                a.strafeTurn = undefined;
+            }
+        }
+        a.runPhase = phase;
+        // with inertia, like a plane: it eases into a turn and out of it (the nearer its heading, the
+        // gentler), into a climb or dive and levels out early, and gathers or loses speed
+        const dYaw = wrapPi(yaw - a.facing);
+        const wantTurn = Math.max(-turn, Math.min(turn, dYaw * RUN_TURN_GAIN));
+        a.turnVel = approach(a.turnVel ?? 0, wantTurn, rate * RUN_TURN_ACCEL * dt);
+        a.facing = wrapPi(a.facing + a.turnVel * dt);
+        a.mesh.rotation.y = a.facing;
+        const wantClimb = Math.max(-runs.diveRate, Math.min(runs.climbRate, (wantAlt - a.altitude) * RUN_CLIMB_GAIN));
+        a.climbVel = approach(a.climbVel ?? 0, wantClimb, RUN_CLIMB_ACCEL * dt);
+        a.altitude = Math.max(RUN_FLOOR, a.altitude + a.climbVel * dt);
+        void vRate;
+        a.speedNow = approach(a.speedNow ?? 1, speedMul, RUN_SPEED_ACCEL * dt);
+        const move = base * a.speedNow * dt;
+        a.x += -detSin(a.facing) * move;
+        a.z += -detCos(a.facing) * move;
+    }
+
+    /**
+     * Attack runs: the foe on the ground `a` gets onto a run soonest, scored as flight distance — the
+     * way there plus the turn to face it (its turning radius × the angle off its nose); one too near
+     * to dive at needs a fly-out first (out to its run-in and back). It keeps its prey unless
+     * another scores under {@link PREY_SWITCH} of it.
+     */
+    private pickPrey(a: Actor, fallback: Actor | null, runs: NonNullable<NonNullable<UnitType['strafe']>['runs']>, radius: number): Actor | null {
+        const native = effectiveTargets(a.unit.type, a.unit.seat, this.config.hasTech, this.config.types);
+        const room = this.statsOf(a).range + a.radius + RUN_ROOM;
+        const score = (b: Actor): number => {
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const dist = hypot(dx, dz);
+            const off = Math.abs(wrapPi(detAtan2(-dx, -dz) - a.facing));
+            if (dist < room) return runs.runIn * 2 + (Math.PI - off) * radius;
+            return dist + off * radius * PREY_TURN_COST;
+        };
+        let best: Actor | null = null;
+        let bestScore = Infinity;
+        for (const b of this.actors) {
+            if (!this.foeFor(a, b, native) || this.airborne(b)) continue;
+            const sc = score(b);
+            if (sc < bestScore) {
+                bestScore = sc;
+                best = b;
+            }
+        }
+        const kept = a.runTarget?.alive && this.foeFor(a, a.runTarget, native) ? a.runTarget : null;
+        if (kept && (!best || score(kept) * PREY_SWITCH <= bestScore)) return kept;
+        return best ?? fallback;
+    }
+
+    /** whether a foe it breathes at stands ahead of `a` in its lane: within its reach ahead, at most `half` to either side */
+    private foeInLane(a: Actor, fwdX: number, fwdZ: number, half: number): boolean {
+        return this.foeAhead(a, fwdX, fwdZ, half, 0, this.statsOf(a).range + a.radius) !== null;
+    }
+
+    /** the nearest foe on the ground ahead of `a` in its lane: `from`..`to` ahead, at most `half` to either side */
+    private foeAhead(a: Actor, fwdX: number, fwdZ: number, half: number, from: number, to: number): Actor | null {
+        const native = effectiveTargets(a.unit.type, a.unit.seat, this.config.hasTech, this.config.types);
+        let best: Actor | null = null;
+        let bestAlong = Infinity;
+        for (const b of this.actors) {
+            if (!this.foeFor(a, b, native) || this.airborne(b)) continue;
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const along = dx * fwdX + dz * fwdZ;
+            if (along <= from || along > to + b.radius || along >= bestAlong) continue;
+            if (Math.abs(dx * fwdZ - dz * fwdX) > half + b.radius) continue;
+            best = b;
+            bestAlong = along;
+        }
+        return best;
     }
 
     /**
@@ -10670,8 +10899,13 @@ export class BattleSim {
             const dx = p.x - caster.x;
             const dz = p.z - caster.z;
             const dist = hypot(dx, dz);
-            if (dist > this.reachOf(caster, target, range)) continue;
+            // on a run it opens up leadIn early: the flame comes down that far short (flameDist ≤
+            // range) and its strip runs into them
+            const runs = caster.unit.type.strafe?.runs;
+            if (dist > this.reachOf(caster, target, range) + (runs?.leadIn ?? 0)) continue;
             if (minRange > 0 && dist < minRange + caster.radius + target.radius) continue;
+            // on attack runs it breathes only on a run, at its run's target and what is about it
+            if (runs && caster.runPhase !== 1) continue;
             const inArc = Math.abs(wrapPi(detAtan2(-dx, -dz) - caster.facing)) <= arc + target.radius / Math.max(dist, target.radius, 1e-3);
             // a strafing flyer breathes only ahead: what is beside or behind it waits for the next pass
             if (!inArc && caster.unit.type.strafe) continue;
@@ -10941,7 +11175,9 @@ export class BattleSim {
         const p = this.aimAt(t, from.x, from.z);
         const dx = p.x - from.x;
         const dz = p.z - from.z;
-        return dx * dx + dz * dz;
+        // a flyer far above the air layer (a dragon climbing out): the height over it is distance too
+        const up = t.altitude > HIGH_AIR && !t.cover ? t.altitude - Math.max(HIGH_AIR, from.altitude) : 0;
+        return dx * dx + dz * dz + (up > 0 ? up * up : 0);
     }
 
     /** how far `from` reaches `t`, centre to centre: its weapon range (talents, vs layer), both radii, the height rule */

@@ -197,6 +197,20 @@ export interface Actor {
     strafeOut?: boolean;
     /** strafing: the way it is coming round (1 / −1) while the target is still well behind */
     strafeTurn?: number;
+    /** attack runs (UnitType.strafe.runs): 0 hunting up high, 1 on a run (it may breathe), 2 pulling out; the run's target; when it may hunt again */
+    runPhase?: number;
+    runTarget?: Actor | null;
+    runOutUntil?: number;
+    /** hunting too near its prey to line up: off away from it, out to its run-in first */
+    runAway?: boolean;
+    /** attack runs fly with inertia: how fast it turns now (rad/s), climbs now (world/s, − = down), and its speed now (× its stat) */
+    turnVel?: number;
+    /** when its run began (sim time; it ends by UnitType.strafe.runs.maxRun) */
+    runSince?: number;
+    climbVel?: number;
+    speedNow?: number;
+    /** render: its roll into a turn (rad, eased) */
+    bankShown?: number;
     /** a rolling tower standing at a wall */
     docked?: boolean;
     /** drowned (sim time): died in water deeper than half its height; its body sinks, then floats up */

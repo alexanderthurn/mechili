@@ -982,6 +982,79 @@
           "properties": {
             "extend": {
               "type": "number"
+            },
+            "runs": {
+              "type": "object",
+              "properties": {
+                "cruiseAlt": {
+                  "type": "number"
+                },
+                "diveAlt": {
+                  "type": "number"
+                },
+                "runIn": {
+                  "type": "number"
+                },
+                "diveRate": {
+                  "type": "number"
+                },
+                "climbRate": {
+                  "type": "number"
+                },
+                "diveSpeed": {
+                  "type": "number"
+                },
+                "climbSpeed": {
+                  "type": "number"
+                },
+                "pastBy": {
+                  "type": "number"
+                },
+                "outSeconds": {
+                  "type": "number"
+                },
+                "runTurn": {
+                  "type": "number",
+                  "description": "× its turnRate while on a run: small corrections only"
+                },
+                "huntTurn": {
+                  "type": "number",
+                  "description": "× its turnRate hunting up high: it banks hard to come round"
+                },
+                "straightFor": {
+                  "type": "number",
+                  "description": "on a run, this near its target (world units) it stops steering: straight on, breathing its strip"
+                },
+                "laneHalf": {
+                  "type": "number",
+                  "description": "past its target it flies on, breathing, while foes still lie ahead in its lane (this wide each side) — at most `maxRun` s a run"
+                },
+                "maxRun": {
+                  "type": "number"
+                },
+                "leadIn": {
+                  "type": "number",
+                  "description": "on a run it starts breathing this far (world units) before its reach: the flame lands short and its strip runs in"
+                }
+              },
+              "required": [
+                "cruiseAlt",
+                "diveAlt",
+                "runIn",
+                "diveRate",
+                "climbRate",
+                "diveSpeed",
+                "climbSpeed",
+                "pastBy",
+                "outSeconds",
+                "runTurn",
+                "huntTurn",
+                "straightFor",
+                "laneHalf",
+                "maxRun"
+              ],
+              "additionalProperties": false,
+              "description": "Attack runs, like a fighter plane (all heights world units above the ground, rates per second): it circles up at `cruiseAlt`; from at least `runIn` off a target it turns onto it and, lined up, dives — down to `diveAlt` at `diveRate`, `diveSpeed` × its speed — and breathes only then, straight ahead; `pastBy` beyond the target it pulls up (`climbRate`, `climbSpeed` ×) and flies on `outSeconds` with no target before it hunts again. Omit = the old strafe at its fixed flying height."
             }
           },
           "additionalProperties": false,

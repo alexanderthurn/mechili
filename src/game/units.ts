@@ -1187,7 +1187,39 @@ export interface UnitType {
      * inside its turning circle) it flies straight on until it is `extend` × its turning radius
      * away, then comes round for the next pass. Its {@link flame} pours while the target is ahead.
      */
-    strafe?: { extend?: number };
+    strafe?: {
+        extend?: number;
+        /**
+         * Attack runs, like a fighter plane (all heights world units above the ground, rates per
+         * second): it circles up at `cruiseAlt`; from at least `runIn` off a target it turns onto
+         * it and, lined up, dives — down to `diveAlt` at `diveRate`, `diveSpeed` × its speed — and
+         * breathes only then, straight ahead; `pastBy` beyond the target it pulls up (`climbRate`,
+         * `climbSpeed` ×) and flies on `outSeconds` with no target before it hunts again.
+         * Omit = the old strafe at its fixed flying height.
+         */
+        runs?: {
+            cruiseAlt: number;
+            diveAlt: number;
+            runIn: number;
+            diveRate: number;
+            climbRate: number;
+            diveSpeed: number;
+            climbSpeed: number;
+            pastBy: number;
+            outSeconds: number;
+            /** × its turnRate while on a run: small corrections only */
+            runTurn: number;
+            /** × its turnRate hunting up high: it banks hard to come round */
+            huntTurn: number;
+            /** on a run, this near its target (world units) it stops steering: straight on, breathing its strip */
+            straightFor: number;
+            /** past its target it flies on, breathing, while foes still lie ahead in its lane (this wide each side) — at most `maxRun` s a run */
+            laneHalf: number;
+            maxRun: number;
+            /** on a run it starts breathing this far (world units) before its reach: the flame lands short and its strip runs in */
+            leadIn?: number;
+        };
+    };
     /**
      * Ground wear strength when walking/standing (1 ≈ typical infantry).
      * Omit = derive from cost + bulk via {@link sandStampWeight}.
