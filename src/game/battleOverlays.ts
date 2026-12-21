@@ -241,10 +241,10 @@ export class BattleOverlays {
         let seenBuildings: Unit[] = [];
         let key: string;
         if (live && this.host.sim) {
-            // battle: where it stands now (half-unit steps) and which buildings still stand
+            // battle: where it stands now (two-unit steps — a stride doesn't redo the shape) and which buildings still stand
             let standing = 0;
             for (const s of this.host.sim.actors) if (s.alive && s.unit.type.structure) standing++;
-            key = `b:${live.index}:${Math.round(live.x * 2)},${Math.round(live.z * 2)}:${standing}`;
+            key = `b:${live.index}:${Math.round(live.x / 2)},${Math.round(live.z / 2)}:${standing}`;
         } else {
             // the board as this player sees it: enemy buildings hidden by intel
             // fog stay where they were last seen, ones bought since are left out
@@ -258,6 +258,8 @@ export class BattleOverlays {
                 .join('|');
             key = `d:${shooter.id}:${shooter.world.x.toFixed(2)},${shooter.world.z.toFixed(2)},${shooter.level}:${board}`;
         }
+        // its reach as it is now: a rune, a talent or a range boost bought since redraws it too
+        key += `:r${(this.host.resolvedStats(shooter).range * this.host.levelScaleOf(shooter, 'range')).toFixed(2)}`;
         const team: BattleTeam = shooter.team === 'horde' ? 'horde' : shooter.team;
         this.fireCoverage.show(key, colorForBattleTeam(team).hex, () => {
             let sim = this.host.sim;

@@ -20,6 +20,9 @@ export const FIRE_COVERAGE = {
     opacity: 0.22,
 } as const;
 
+/** how long a frame may spend working out a coverage shape (ms): the rest waits for the next frame */
+const FIRE_COVERAGE_FRAME_MS = 3;
+
 export class FireCoverage {
     private readonly mesh: Mesh;
     private key = '';
@@ -48,18 +51,23 @@ export class FireCoverage {
         this.mesh.visible = false;
         this.key = '';
         this.shooter = '';
+        this.job = null;
     }
 
     /** when the cells were last worked out (performance.now), and for which shooter */
     private builtAt = -Infinity;
     private shooter = '';
+    /** the shape being worked out, a slice per frame; the one on screen stays up till it's done */
+    private job: { key: string; steps: Generator<void, number[] | null> } | null = null;
 
     /**
      * Show the coverage for `key` (who, where, what stands on the board). Only
      * when the key changes is `area` asked for the centre, the radius and the
-     * per-cell test, and the cells worked out again. With `follow` (a shooter
-     * walking in battle) the same shooter is worked out no more often than
-     * `everyMs`: in between its last shape stays up.
+     * per-cell test, and the cells worked out again — a few milliseconds a frame
+     * ({@link FIRE_COVERAGE_FRAME_MS}), so a big shape never stalls a frame; the
+     * last shape stays up meanwhile (or none, for another shooter). With `follow`
+     * (a shooter walking in battle) the same shooter is worked out no more often
+     * than `everyMs`, and a work-out under way is finished before the next.
      */
     show(
         key: string,
@@ -69,20 +77,56 @@ export class FireCoverage {
     ): void {
         (this.mesh.material as MeshBasicMaterial).color.setHex(color);
         const now = performance.now();
-        const shooter = follow?.shooter ?? '';
-        const wait = follow !== undefined && shooter === this.shooter && now - this.builtAt < follow.everyMs;
-        if (key === this.key || wait) {
-            this.mesh.visible = this.shown;
-            return;
+        const shooter = follow?.shooter ?? key.split(':').slice(0, 2).join(':');
+        const sameShooter = shooter === this.shooter;
+        const wait = follow !== undefined && sameShooter && now - this.builtAt < follow.everyMs;
+        const keep = this.job !== null && follow !== undefined && sameShooter;
+        // back where the shape on screen was made: what was being worked out is no longer wanted
+        if (key === this.key && follow === undefined) this.job = null;
+        if (key !== this.key && !wait && !keep && this.job?.key !== key) {
+            // another shooter's shape is no use while this one is worked out
+            if (!sameShooter) this.shown = false;
+            this.shooter = shooter;
+            this.builtAt = now;
+            const got = area();
+            this.job = got ? { key, steps: FireCoverage.build(got) } : null;
+            if (!got) {
+                this.key = key;
+                this.shown = false;
+            }
         }
-        this.shooter = shooter;
-        this.key = key;
-        this.builtAt = now;
-        const got = area();
-        this.shown = got !== null;
+        if (this.job) {
+            const until = now + FIRE_COVERAGE_FRAME_MS;
+            for (;;) {
+                const r = this.job.steps.next();
+                if (r.done) {
+                    this.key = this.job.key;
+                    this.job = null;
+                    this.shown = r.value !== null;
+                    if (r.value) {
+                        const geometry = new BufferGeometry();
+                        geometry.setAttribute('position', new BufferAttribute(new Float32Array(r.value), 3));
+                        this.mesh.geometry.dispose();
+                        this.mesh.geometry = geometry;
+                    }
+                    break;
+                }
+                if (performance.now() >= until) break;
+            }
+        }
         this.mesh.visible = this.shown;
-        if (!got) return;
+    }
+
+    /** the shape's triangles, yielding every few probes so the caller can stop for the frame */
+    private static *build(got: {
+        x: number;
+        z: number;
+        radius: number;
+        covers: (x: number, z: number) => boolean;
+    }): Generator<void, number[] | null> {
         const { x, z, radius, covers } = got;
+        const PER_SLICE = 48;
+        let probes = 0;
         // marching squares: the coverage is asked at the grid's corners; each cell
         // is filled with the part of it that's inside, its outline cut where the
         // edge between an inside and an outside corner crosses over — found by
@@ -97,6 +141,7 @@ export class FireCoverage {
             for (let j = -n; j <= n; j++) {
                 if ((i * i + j * j) * c * c > radius * radius) continue;
                 if (covers(x + i * c, z + j * c)) inside[(i + n) * size + (j + n)] = 1;
+                if (++probes % PER_SLICE === 0) yield;
             }
         }
         // where the border crosses the edge from corner (i0, j0) to (i1, j1), one inside
@@ -117,6 +162,7 @@ export class FireCoverage {
                 if (covers(mx, mz)) [ax, az] = [mx, mz];
                 else [bx, bz] = [mx, mz];
             }
+            probes += FIRE_COVERAGE.refine;
             const p: [number, number] = [(ax + bx) / 2, (az + bz) / 2];
             crossings.set(key, p);
             return p;
@@ -124,6 +170,7 @@ export class FireCoverage {
         const verts: number[] = [];
         const lift = (px: number, pz: number) => worldHeightAt(px, pz) + FIRE_COVERAGE.lift;
         const poly: [number, number][] = [];
+        let any = false;
         for (let i = -n; i < n; i++) {
             for (let j = -n; j < n; j++) {
                 // corners round the cell: (i,j) (i+1,j) (i+1,j+1) (i,j+1)
@@ -133,9 +180,10 @@ export class FireCoverage {
                     [i + 1, j + 1],
                     [i, j + 1],
                 ];
-                let any = false;
-                for (const [ci, cj] of ring) if (at(ci, cj)) any = true;
-                if (!any) continue;
+                let hit = false;
+                for (const [ci, cj] of ring) if (at(ci, cj)) hit = true;
+                if (!hit) continue;
+                any = true;
                 poly.length = 0;
                 for (let k = 0; k < 4; k++) {
                     const [ci, cj] = ring[k]!;
@@ -152,11 +200,12 @@ export class FireCoverage {
                     // counter-clockwise seen from above (+y up): a, d, b
                     verts.push(a[0], lift(a[0], a[1]), a[1], d[0], lift(d[0], d[1]), d[1], b[0], lift(b[0], b[1]), b[1]);
                 }
+                if (probes >= PER_SLICE) {
+                    probes = 0;
+                    yield;
+                }
             }
         }
-        const geometry = new BufferGeometry();
-        geometry.setAttribute('position', new BufferAttribute(new Float32Array(verts), 3));
-        this.mesh.geometry.dispose();
-        this.mesh.geometry = geometry;
+        return any ? verts : [];
     }
 }
