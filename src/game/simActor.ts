@@ -654,6 +654,8 @@ export interface Projectile {
     scaleEnd?: number;
     /** muzzle xz when {@link scaleEnd} is set */
     ox?: number;
+    /** shot by a flyer: it comes in over any crown (BattleSim.shotCover) */
+    fromAir?: boolean;
     oz?: number;
     /** aim xz when {@link scaleEnd} is set */
     tx?: number;

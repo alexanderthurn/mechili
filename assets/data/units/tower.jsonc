@@ -39,6 +39,8 @@
         "slots": [1, 2, 3, 4], "perSeat": 4, "unitTypeId": "wallArcher", "ownerOnly": true,
         "ring": { "pad": 1, "radius": 0.13, "startDeg": 315 },
         "crown": { "radius": 0.2, "top": 0.92 },
+        // its battlements: blasts × splash, straight hits from outside × shot (not steeper than `steep`°, not from flyers)
+        "cover": { "splash": 0.2, "shot": 0.5, "steep": 30 },
         // a wall ballista takes the whole top: a quarter of the old nudge back (+z; model units)
         // (it was 0.04 for the old, one-piece model — the new one stands centred)
         "bigPostNudge": { "1": [0, 0.01] },

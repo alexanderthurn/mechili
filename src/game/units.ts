@@ -734,6 +734,8 @@ export interface UnitType {
          * is open to flat shots, lobs and flyers come in over it. Omit = no parapet.
          */
         crown?: { radius: number; top: number };
+        /** what its battlements do for the units posted on it (as a wall's posts, from outside); omit = blasts × 0.2 only */
+        cover?: WallCover;
         /**
          * Posts a seat alone on its side may man here, when more than its pads: a unit that takes
          * several posts (postAs, the wall ballista) stands on one pad, so the keep's 13 pads can
@@ -872,13 +874,9 @@ export interface UnitType {
             /** how much of the crown's rise per level the walkway follows (as WALL_WALK.rise) */
             rise: number;
             /**
-             * What the wall does for whoever stands on its walkway. He stands
-             * on stone, so he is a ground target, not a flyer, however high;
-             * blasts reach him at `splash` × their damage, melee from the
-             * wall's front side at `meleeFront` ×, and only from a weapon
-             * reaching at least `frontReach` (world units of range) — shorter
-             * blades walk round to his side. Shots are stopped by the wall
-             * itself (below its crown), so only his upper body can be hit.
+             * What the wall does for whoever stands on its walkway (see WallCover). He stands
+             * on stone, so he is a ground target, not a flyer, however high. No melee reaches
+             * him from the wall's front: blades walk round to his side.
              */
             cover: WallCover;
         };
@@ -1884,10 +1882,15 @@ export function nextWallTurn(rotated: boolean, flipped: boolean): { rotated: boo
 }
 
 /** see the wall type's `posts.cover` */
+/**
+ * What battlements do for a unit posted behind them: blasts reach him at `splash` × their damage;
+ * a straight hit (arrow, bolt, beam) from the front — or from outside a building — at `shot` ×,
+ * unless it comes in steeper than `steep` degrees from above, or from a flyer: over the crown.
+ */
 export interface WallCover {
     splash: number;
-    meleeFront: number;
-    frontReach: number;
+    shot: number;
+    steep: number;
 }
 
 /**

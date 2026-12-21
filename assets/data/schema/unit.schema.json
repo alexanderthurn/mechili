@@ -216,6 +216,10 @@
               "additionalProperties": false,
               "description": "The parapet round its posts, as a wall's crown: a solid upright cylinder round the building's middle, `radius` out and up to `top` (both × the model's height, growing with its level). A shot that meets it below the top stops in the stone, harmlessly (either side's; the posts on it shoot over it) — so only a posted unit's upper body is open to flat shots, lobs and flyers come in over it. Omit = no parapet."
             },
+            "cover": {
+              "$ref": "#/definitions/WallCover",
+              "description": "what its battlements do for the units posted on it (as a wall's posts, from outside); omit = blasts × 0.2 only"
+            },
             "capacity": {
               "type": "number",
               "description": "Posts a seat alone on its side may man here, when more than its pads: a unit that takes several posts (postAs, the wall ballista) stands on one pad, so the keep's 13 pads can still hold four ballistas (16). Archers each still need a pad of their own."
@@ -466,7 +470,7 @@
                 },
                 "cover": {
                   "$ref": "#/definitions/WallCover",
-                  "description": "What the wall does for whoever stands on its walkway. He stands on stone, so he is a ground target, not a flyer, however high; blasts reach him at `splash` × their damage, melee from the wall's front side at `meleeFront` ×, and only from a weapon reaching at least `frontReach` (world units of range) — shorter blades walk round to his side. Shots are stopped by the wall itself (below its crown), so only his upper body can be hit."
+                  "description": "What the wall does for whoever stands on its walkway (see WallCover). He stands on stone, so he is a ground target, not a flyer, however high. No melee reaches him from the wall's front: blades walk round to his side."
                 }
               },
               "required": [
@@ -1396,20 +1400,20 @@
         "splash": {
           "type": "number"
         },
-        "meleeFront": {
+        "shot": {
           "type": "number"
         },
-        "frontReach": {
+        "steep": {
           "type": "number"
         }
       },
       "required": [
         "splash",
-        "meleeFront",
-        "frontReach"
+        "shot",
+        "steep"
       ],
       "additionalProperties": false,
-      "description": "see the wall type's `posts.cover`"
+      "description": "What battlements do for a unit posted behind them: blasts reach him at `splash` × their damage; a straight hit (arrow, bolt, beam) from the front — or from outside a building — at `shot` ×, unless it comes in steeper than `steep` degrees from above, or from a flyer: over the crown."
     },
     "TalentMod": {
       "type": "object",

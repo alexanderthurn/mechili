@@ -38,12 +38,12 @@
         // archers on the walkway — two, ±spacing from the wall's middle (a single post would
         // stand in the middle), on the walkway's top (≈ 0.48 of the
         // wall's height), behind its middle.
-        // A small archer, one per post (wallArcher: same unit on every post, same upgrades); the wall covers him: blasts × splash,
-        // melee from its front side × meleeFront — and only weapons reaching ≥ frontReach
-        // get over the stone from the front (the ogre's 3.4; a knight's 3 not)
+        // A small archer, one per post (wallArcher: same unit on every post, same upgrades); the wall covers him:
+        // blasts × splash; a straight hit from the front × shot, unless it comes steeper than `steep`° from
+        // above or from a flyer; no melee from the front at all (round to his side)
         "posts": {
             "count": 2, "unitTypeId": "wallArcher", "spacing": 4, "back": 1.4, "top": 0.48, "crown": 0.8, "rise": 1,
-            "cover": { "splash": 0.2, "meleeFront": 0.3, "frontReach": 3.2 },
+            "cover": { "splash": 0.2, "shot": 0.5, "steep": 30 },
         },
     },
     "collisionRadius": 1,

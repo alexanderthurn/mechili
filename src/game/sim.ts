@@ -136,7 +136,7 @@ const WHEEL_SLIP_GRADE = 0.45;
  * stone or the basket takes the rest; a wall's posts have their own, UnitType.wall.posts.cover).
  * Melee can't reach him from the ground at all (PERCH_REACH).
  */
-const PERCHED_COVER = { splash: 0.2, meleeFront: 1, frontReach: 0 } as const;
+const PERCHED_COVER = { splash: 0.2, shot: 1, steep: 90 } as const;
 /** ground attackers without projectiles reaching less than this can't strike a perched unit */
 const PERCH_REACH = 10;
 /** a wall crawler on a building: its faces stand this much of the model's widest half-extent out */
@@ -1372,7 +1372,8 @@ export class BattleSim {
             const posts = host.type.wall?.posts;
             if (posts) a.cover = posts.cover;
             else {
-                a.cover = PERCHED_COVER;
+                // a building's battlements (its garrison's cover); a carrier's basket has none
+                a.cover = host.type.garrison?.cover ?? PERCHED_COVER;
                 a.perched = true;
             }
             if (host.type.mount && a.unit.strongholdArcherSlot !== null) {
@@ -6774,6 +6775,7 @@ export class BattleSim {
             damage,
             team: actorTeam(a),
             source: a.unit,
+            ...(this.airborne(a) ? { fromAir: true } : {}),
             style: at.projectileStyle ?? 'bolt',
             scale: shotScale,
             ...(typeof at.projectileScaleEnd === 'number' &&
@@ -7608,7 +7610,7 @@ export class BattleSim {
                     }
                     this.emitStuckAtImpact(p.style, ix, iy, iz, sx, sy, sz, hit, p.scale);
                 } else {
-                    const dealt = p.damage * this.damageTakenMult(hit);
+                    const dealt = p.damage * this.damageTakenMult(hit) * this.shotCover(hit, sx, sy, sz, !!p.fromAir);
                     this.hitSeq++;
                     this.applyDamage(
                         p.source,
@@ -7935,7 +7937,7 @@ export class BattleSim {
         this.hitSeq++;
         const speed = hypot(p.vx, p.vy, p.vz);
         const f = Math.min(1, speed / st.refSpeed);
-        const dealt = p.damage * f * this.damageTakenMult(hit);
+        const dealt = p.damage * f * this.damageTakenMult(hit) * this.shotCover(hit, p.vx, p.vy, p.vz, !!p.fromAir);
         if (dealt >= STONE_MIN_STRIKE_DAMAGE) {
             this.applyDamage(p.source, hit, dealt, { x: sx, z: sz }, p.source.type.piercesShield ? 'direct' : 'shielded');
             const slen = hypot(p.vx, p.vy, p.vz) || 1;
@@ -9843,7 +9845,25 @@ export class BattleSim {
         const cover = target.cover;
         if (!cover) return 1;
         if (kind === 'splash') return cover.splash;
-        return this.onWallFront(target, fromX, fromZ) ? cover.meleeFront : 1;
+        // (no melee reaches him from a wall's front: wallBlocksMelee)
+        void fromX;
+        void fromZ;
+        return 1;
+    }
+
+    /**
+     * How much of a straight hit — an arrow, a bolt, a beam — travelling (dx, dy, dz) reaches a
+     * unit behind battlements (1 for everyone else): `cover.shot` from a wall's front or from
+     * outside a building; in full from behind a wall, from a flyer, or steeper than `cover.steep`
+     * degrees from above (over the crown).
+     */
+    private shotCover(target: Actor, dx: number, dy: number, dz: number, fromAir: boolean): number {
+        const cover = target.cover;
+        if (!cover || cover.shot >= 1 || fromAir) return 1;
+        const rad = (cover.steep * Math.PI) / 180;
+        if (-dy * detCos(rad) > hypot(dx, dz) * detSin(rad)) return 1;
+        if (!target.perched && !this.onWallFront(target, target.x - dx, target.z - dz)) return 1;
+        return cover.shot;
     }
 
     /** whether (x, z) is on the far side of the wall a covered unit stands on (its front, toward the enemy) */
@@ -9856,16 +9876,14 @@ export class BattleSim {
     }
 
     /**
-     * Melee that can't reach a wall archer: from the wall's front side the
-     * stone is in the way, and only a long weapon (range ≥ `frontReach`, the
-     * ogre's club) gets over it. Everyone else walks round to his side.
+     * Melee that can't reach a wall archer: from the wall's front side the stone is in the way,
+     * whatever the weapon — everyone walks round to his side.
      */
     private wallBlocksMelee(a: Actor, target: Actor): boolean {
         const cover = target.cover;
         // (a wall crawler comes up the stone at him)
-        if (!cover || a.unit.type.projectileSpeed || a.unit.type.wallCrawler) return false;
-        if (!this.onWallFront(target, a.x, a.z)) return false;
-        return this.statsOf(a).range < cover.frontReach;
+        if (!cover || rangedWeapon(a.unit.type) || a.unit.type.wallCrawler) return false;
+        return this.onWallFront(target, a.x, a.z);
     }
 
     /**
@@ -10066,7 +10084,7 @@ export class BattleSim {
                 dmg = base * drain.damageMult;
                 if (!t.unit.type.structure) dmg += Math.max(0, t.hp) * drain.currentHpFraction;
             }
-            dmg *= this.damageTakenMult(t);
+            dmg *= this.damageTakenMult(t) * this.shotCover(t, sx, sy, sz, this.airborne(a));
             if (dmg > 0) this.applyDamage(a.unit, t, dmg, { x: sx, z: sz }, 'direct');
             if (frost) this.applyFrost(t, frost);
             return aim;
@@ -10210,7 +10228,7 @@ export class BattleSim {
                         this.hitWallsAt(caster.unit, target, intensity * dt, aim.x, aim.z, { x: sx, z: sz });
                         continue;
                     }
-                    const dealt = intensity * dt * this.damageTakenMult(target);
+                    const dealt = intensity * dt * this.damageTakenMult(target) * this.shotCover(target, sx, sy, sz, this.airborne(caster));
                     if (dealt > 0) {
                         this.applyDamage(caster.unit, target, dealt, { x: sx, z: sz }, 'direct');
                     }
@@ -10364,7 +10382,7 @@ export class BattleSim {
                         if (a.unit.type.extra) continue;
                         if (this.airborne(a) ? !native.air : !native.ground) continue;
                         if (hypot(a.x - aim.x, a.z - aim.z) > splash + a.radius) continue;
-                        const frac = a === target ? 1 : splashFrac * this.coverMult(a, 'splash');
+                        const frac = a === target ? this.shotCover(target, sx, sy, sz, this.airborne(caster)) : splashFrac * this.coverMult(a, 'splash');
                         const dealt = intensity * dt * frac * this.damageTakenMult(a);
                         if (dealt <= 0) continue;
                         this.applyDamage(
@@ -10376,7 +10394,7 @@ export class BattleSim {
                         );
                     }
                 } else if (!target.unit.type.wall) {
-                    const dealt = intensity * dt * this.damageTakenMult(target);
+                    const dealt = intensity * dt * this.damageTakenMult(target) * this.shotCover(target, sx, sy, sz, this.airborne(caster));
                     if (dealt > 0) {
                         this.applyDamage(caster.unit, target, dealt, { x: sx, z: sz }, 'direct');
                     }
