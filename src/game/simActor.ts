@@ -211,6 +211,9 @@ export interface Actor {
     speedNow?: number;
     /** render: its roll into a turn (rad, eased) */
     bankShown?: number;
+    /** a flyer frozen solid (applyFrost): the height it flew at (it climbs back to it once thawed), and how fast it is falling now */
+    iceFallAlt?: number;
+    iceFallVel?: number;
     /** a rolling tower standing at a wall */
     docked?: boolean;
     /** drowned (sim time): died in water deeper than half its height; its body sinks, then floats up */

@@ -225,6 +225,11 @@ export const FROZEN_TAKEN_MULT = 1.3;
 const STRUCTURE_ACID_DPS_PERCENT = 0.4;
 /** a big unit ({@link BIG_RADIUS} wide and more) stays frozen this share of the time */
 const FROZEN_BIG_MULT = 0.5;
+/** a frozen flyer falls (stepIceFalls): its pull (world/s²), how near the ground counts as down, its share of max HP lost as it hits, and how fast it climbs back once thawed (world/s) */
+const ICE_FALL_GRAVITY = 40;
+const ICE_FALL_LAND = 0.3;
+const ICE_FALL_DAMAGE = 0.1;
+const ICE_RISE_SPEED = 8;
 /** how long the corroded debuff lingers after the last acid tick */
 const CORRODE_LINGER_SECONDS = 2;
 /** summoned mechs materialize one by one, this far apart */
@@ -2123,9 +2128,15 @@ export class BattleSim {
         target.fireExposure = 0;
         const chilled = this.isChilled(target);
         target.chillSpeedMult = chilled ? Math.min(target.chillSpeedMult, frost.speedMult) : frost.speedMult;
-        // (one posted on a wall, a tower or a building stands on it: it freezes like one on the ground)
-        const canFreeze = !this.airborne(target) && !chilled && frost.freeze > 0;
+        // (one posted on a wall, a tower or a building stands on it: it freezes like one on the ground;
+        // a flyer freezes too — and falls: stepIceFalls)
+        const flyer = this.airborne(target) && !target.ride && target.unit.pinnedY == null && !target.unit.type.rocket;
+        const canFreeze = (!this.airborne(target) || flyer) && !chilled && frost.freeze > 0;
         if (canFreeze) {
+            if (flyer && target.iceFallAlt === undefined) {
+                target.iceFallAlt = target.altitude;
+                target.iceFallVel = 0;
+            }
             const freeze = frost.freeze * (target.radius >= BIG_RADIUS ? FROZEN_BIG_MULT : 1);
             target.frozenUntil = this.elapsed + freeze;
             target.chillUntil = target.frozenUntil + frost.chill;
@@ -2133,11 +2144,57 @@ export class BattleSim {
             target.meleePendingDamage = 0;
             target.meleePendingAt = 0;
         } else if (this.airborne(target) || frost.freeze <= 0) {
-            // never frozen (a flyer, a chill-only hit): each hit keeps it chilled
+            // not frozen (a flyer still chilled, a chill-only hit): each hit keeps it chilled
             target.chillUntil = Math.max(target.chillUntil, this.elapsed + frost.chill);
         }
         // a ground unit already chilled keeps its chill as it was: hits then don't push it on, so
         // under steady fire it freezes again as soon as the chill wears off (every freeze + chill s)
+    }
+
+    /**
+     * A flyer frozen solid (applyFrost) drops like a stone — it takes ICE_FALL_DAMAGE of its max HP
+     * as it hits — and lies frozen on the ground: a ground unit then (melee reaches it, ground-only
+     * shooters too). Thawed, it climbs back to the height it flew at; a flyer that steers its own
+     * height (free flight, attack runs) takes off by its own flight. Deterministic: sim state only.
+     */
+    private stepIceFalls(dt: number): void {
+        for (const a of this.actors) {
+            if (a.iceFallAlt === undefined) continue;
+            if (!a.alive) {
+                a.iceFallAlt = undefined;
+                continue;
+            }
+            const ground = simGroundHeightAt(a.x, a.z);
+            if (this.isFrozen(a)) {
+                if (a.altitude <= 0) continue;
+                // the freeze holds while it falls: it lies frozen on the ground for all of it
+                a.frozenUntil += dt;
+                a.iceFallVel = (a.iceFallVel ?? 0) + ICE_FALL_GRAVITY * dt;
+                a.altitude -= a.iceFallVel * dt;
+                if (a.altitude <= ground + ICE_FALL_LAND) {
+                    // down: on the ground now, frozen
+                    a.altitude = 0;
+                    a.iceFallVel = 0;
+                    a.climbVel = 0;
+                    const dmg = a.maxHp * ICE_FALL_DAMAGE * this.damageTakenMult(a);
+                    this.hitSeq++;
+                    a.hp -= dmg;
+                    a.hurtTimer = HURT_BAR_SECONDS;
+                    if (a.hp <= 0) this.kill(a, null, dmg, { x: 0, z: 0 });
+                }
+                continue;
+            }
+            // thawed: up again
+            const t = a.unit.type;
+            if (a.altitude <= 0) a.altitude = ground + ICE_FALL_LAND;
+            if (t.freeFlight || t.strafe?.runs) {
+                // it flies itself up (stepRuns, updateFreeFlight)
+                a.iceFallAlt = undefined;
+                continue;
+            }
+            a.altitude = Math.min(a.iceFallAlt, a.altitude + ICE_RISE_SPEED * dt);
+            if (a.altitude >= a.iceFallAlt - 1e-9) a.iceFallAlt = undefined;
+        }
     }
 
     /** Fire on a frozen unit: the ice melts off at once (it stays chilled). */
@@ -2652,6 +2709,8 @@ export class BattleSim {
     ): void {
         if (!a.unit.type.freeFlight) return;
         if ((a.unit.type.flying ?? 0) <= 0) return;
+        // frozen solid it falls (stepIceFalls): no flying of its own
+        if (a.iceFallAlt !== undefined && this.isFrozen(a)) return;
 
         const minY = this.freeFlightMinY(a);
         const cruise = this.freeFlightCruiseY(a);
@@ -4956,7 +5015,7 @@ export class BattleSim {
             // Free-flight altitude changes every sim step — lerp like xz or it
             // stutters at SIM_HZ. Layer flyers keep a fixed ceiling so raw is fine.
             // (a rider rises and falls with its carrier on the hills: lerped too)
-            const alt = a.unit.type.freeFlight || a.ride || a.unit.type.strafe?.runs
+            const alt = a.unit.type.freeFlight || a.ride || a.unit.type.strafe?.runs || a.iceFallAlt !== undefined
                 ? a.prevAltitude + (a.altitude - a.prevAltitude) * this.alpha
                 : a.altitude;
             const hoverY = fromY + (alt - fromY) * lift;
@@ -6137,6 +6196,7 @@ export class BattleSim {
         add('overlaps');
 
         this.carryRiders();
+        this.stepIceFalls(dt);
         // seat hit volumes on the terrain before bullets fly this step
         for (const a of this.actors) {
             if (a.alive) a.footY = this.feetY(a);
@@ -6634,6 +6694,8 @@ export class BattleSim {
      */
     private stepStrafe(a: Actor, target: Actor | null, stats: ResolvedStats, d: { speedMult: number }, dt: number): void {
         const runs = a.unit.type.strafe?.runs;
+        // frozen solid it falls (stepIceFalls): no flying of its own
+        if (a.iceFallAlt !== undefined && this.isFrozen(a)) return;
         if (runs) {
             this.stepRuns(a, target, runs, stats, d, dt);
             return;
