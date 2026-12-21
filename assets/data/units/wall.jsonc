@@ -1,7 +1,7 @@
 {
     "id": "wall",
     "name": "Wall",
-    "cost": 20,
+    "cost": 40,
     // pieces a seat may buy a round
     "maxPerRound": 5,
     // one 6-cell piece (two tower tiles, four between), lying across the battlefield
@@ -22,9 +22,9 @@
         // its height at level 1, world units: the model's (procedural tower 5.0 × the model's
         // scale 0.87). Fixed so the crown and the archer posts don't depend on a loaded model.
         "height": 4.35,
-        "upgradeCost": 10,
+        "upgradeCost": 20,
         // a button turns it into a gate (one way; its archers go, no refund)
-        "makeGate": { "typeId": "gate", "cost": 25 },
+        "makeGate": { "typeId": "gate", "cost": 20 },
         "heightPerLevel": 0.375,
         // every wall comes with its walkway (free): it shows which side is the back
         "autoWalk": true,

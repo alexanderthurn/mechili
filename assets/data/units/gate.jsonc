@@ -1,7 +1,7 @@
 {
     "id": "gate",
     "name": "Gate",
-    "cost": 25, // as the wall's makeGate
+    "cost": 20, // as the wall's makeGate
     // only made from a wall (its gate button), never bought or placed on its own — not even in the editor
     "buyable": false,
     // a wall its own side walks through (wall.gate) — otherwise just like the Stone Wall
@@ -25,7 +25,7 @@
         // its height at level 1, world units: the model's (procedural tower 5.0 × the model's
         // scale 0.87). Fixed so the crown and the archer posts don't depend on a loaded model.
         "height": 4.35,
-        "upgradeCost": 25,
+        "upgradeCost": 20,
         "heightPerLevel": 0.375,
         // wooden doors at first; from this level on a stone gatehouse with a portcullis (models/gateStone.jsonc),
         // which huge units (gateHuge) have to wait for

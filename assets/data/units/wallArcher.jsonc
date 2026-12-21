@@ -22,7 +22,7 @@
     "projectileScale": 0.75, // smaller arrows than the big archer's (render only)
     "projectileBallistic": true, // bow lob — lead-aimed so moving targets still get clipped
     "projectileLaunchHeightFrac": 0.75,
-    "hp": 130,
+    "hp": 195, // 130 + 50%
     "damage": 33, // half the old archer's 65
     "range": 35,
     "attackInterval": 1.4,
