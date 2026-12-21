@@ -10267,12 +10267,18 @@ export class BattleSim {
         } as Actor;
         const stats = this.statsOf(a);
         const reach = this.reachOf(a, probe, stats.range);
-        if (hypot(x - a.x, z - a.z) > reach) return false;
+        const dist = hypot(x - a.x, z - a.z);
+        if (dist > reach) return false;
+        // its dead zone (minRange, surface to surface — as it fires): nothing there to hit
+        if (stats.minRange > 0 && dist < stats.minRange + a.radius + probe.radius) return false;
         if (!this.inFieldOfFire(a, probe)) return false;
+        // turned to face it, as it would to fire there: a fire-cone shooter (catapult, ballista)
+        // throws straight ahead, so its facing now would send every probe the same way
+        const turned = { ...a, facing: detAtan2(-(x - a.x), -(z - a.z)) } as Actor;
         for (let level = 1; level <= CLASSIC_LOFT_TIME.length; level++) {
-            const plan = this.planShot(a, probe, speed, 0, level, false);
+            const plan = this.planShot(turned, probe, speed, 0, level, false);
             if (!plan) break;
-            if (this.shotClears(plan, a, probe)) return true;
+            if (this.shotClears(plan, turned, probe)) return true;
         }
         return false;
     }

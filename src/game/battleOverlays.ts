@@ -75,7 +75,8 @@ export class BattleOverlays {
     /** gold aura-range ring under a selected battle mech with a special skill */
     private readonly battleAuraMesh: Mesh;
     /** where the selected ranged unit can actually hit (see FireCoverage) */
-    private readonly fireCoverage: FireCoverage;
+    /** the selected shooter's — or each of a selected group's shooters' — coverage (pooled) */
+    private readonly fireCoverages: FireCoverage[];
     /** red arrows at marked walls (setTargetMark, the battle's auto-marks) */
     private readonly targetMarkers: TargetMarkers;
     /** debug: the selected battle unit's line to its target */
@@ -84,11 +85,11 @@ export class BattleOverlays {
     private targetLineLog = '';
 
     constructor(
-        scene: Scene,
+        private readonly scene: Scene,
         private readonly host: BattleOverlaysHost,
     ) {
         this.battleRangeMesh = createRangeRing(scene);
-        this.fireCoverage = new FireCoverage(scene);
+        this.fireCoverages = [new FireCoverage(scene)];
         this.targetMarkers = new TargetMarkers(scene);
         this.targetLine = new TargetLine(scene);
         this.battleFovMesh = createFovWedge(scene);
@@ -220,25 +221,54 @@ export class BattleOverlays {
      */
     private updateFireCoverage(): void {
         const battle = this.host.phase === 'battle' && this.host.sim !== null;
-        let unit: Unit | null = null;
-        let live: Actor | null = null;
+        // who to show it for: the selected shooter — or a selected group's shooters, each where it
+        // stands or (carried) would land, worked out one after the next
+        const jobs: { unit: Unit; live: Actor | null; dx: number; dz: number }[] = [];
         if (battle) {
             const a = this.host.selectedActor;
-            if (a?.alive && a.unit.type.projectileSpeed) {
-                unit = a.unit;
-                live = a;
+            if (a?.alive && a.unit.type.projectileSpeed) jobs.push({ unit: a.unit, live: a, dx: 0, dz: 0 });
+        } else if (this.host.sim === null) {
+            // (an enemy shooter is measured from where it was last seen)
+            const placement = this.host.placement;
+            for (const spot of placement.selectionSpots() ?? []) {
+                const u = spot.unit;
+                if (u.destroyed || !u.type.projectileSpeed || u.fovYaw != null) continue;
+                const seen = placement.asSeen(u);
+                if (seen) jobs.push({ unit: seen, live: null, dx: spot.dx, dz: spot.dz });
             }
-        } else if (this.host.sim === null && !this.host.placement.repositioning) {
-            const u = this.host.placement.selectedUnit;
-            // an enemy shooter is measured from where it was last seen
-            if (u && !u.destroyed && u.type.projectileSpeed) unit = this.host.placement.asSeen(u);
         }
-        if (!unit) {
-            this.fireCoverage.hide();
-            return;
-        }
-        const shooter = unit;
+        while (this.fireCoverages.length < jobs.length) this.fireCoverages.push(new FireCoverage(this.scene));
+        for (let i = jobs.length; i < this.fireCoverages.length; i++) this.fireCoverages[i]!.hide();
+        if (jobs.length === 0) return;
+        // the board as this player sees it (deployment): enemy buildings hidden by intel fog stay
+        // where they were last seen, ones bought since are left out
         let seenBuildings: Unit[] = [];
+        let board = '';
+        if (!battle) {
+            seenBuildings = this.host.placement
+                .allUnits()
+                .filter((u) => u.type.structure && !u.destroyed && !u.productionHeld)
+                .map((u) => this.host.placement.asSeen(u))
+                .filter((u): u is Unit => u !== null);
+            board = seenBuildings
+                .map((u) => `${u.id}:${u.cell.col},${u.cell.row},${u.rotated ? 1 : 0},${u.flipped ? 1 : 0},${u.level}`)
+                .join('|');
+        }
+        let busy = false;
+        jobs.forEach((job, i) => {
+            busy = this.showFireCoverage(this.fireCoverages[i]!, job, seenBuildings, board, !busy) || busy;
+        });
+    }
+
+    /** one shooter's coverage (see updateFireCoverage); whether it is still being worked out */
+    private showFireCoverage(
+        coverage: FireCoverage,
+        job: { unit: Unit; live: Actor | null; dx: number; dz: number },
+        seenBuildings: Unit[],
+        board: string,
+        mayWork: boolean,
+    ): boolean {
+        const { unit: shooter, live, dx, dz } = job;
         let key: string;
         if (live && this.host.sim) {
             // battle: where it stands now (two-unit steps — a stride doesn't redo the shape) and which buildings still stand
@@ -246,41 +276,45 @@ export class BattleOverlays {
             for (const s of this.host.sim.actors) if (s.alive && s.unit.type.structure) standing++;
             key = `b:${live.index}:${Math.round(live.x / 2)},${Math.round(live.z / 2)}:${standing}`;
         } else {
-            // the board as this player sees it: enemy buildings hidden by intel
-            // fog stay where they were last seen, ones bought since are left out
-            seenBuildings = this.host.placement
-                .allUnits()
-                .filter((u) => u.type.structure && !u.destroyed && !u.productionHeld)
-                .map((u) => this.host.placement.asSeen(u))
-                .filter((u): u is Unit => u !== null);
-            const board = seenBuildings
-                .map((u) => `${u.id}:${u.cell.col},${u.cell.row},${u.rotated ? 1 : 0},${u.flipped ? 1 : 0},${u.level}`)
-                .join('|');
-            key = `d:${shooter.id}:${shooter.world.x.toFixed(2)},${shooter.world.z.toFixed(2)},${shooter.level}:${board}`;
+            const x = shooter.world.x + dx;
+            const z = shooter.world.z + dz;
+            key = `d:${shooter.id}:${x.toFixed(2)},${z.toFixed(2)},${shooter.level}:${board}`;
         }
         // its reach as it is now: a rune, a talent or a range boost bought since redraws it too
         key += `:r${(this.host.resolvedStats(shooter).range * this.host.levelScaleOf(shooter, 'range')).toFixed(2)}`;
         const team: BattleTeam = shooter.team === 'horde' ? 'horde' : shooter.team;
-        this.fireCoverage.show(key, colorForBattleTeam(team).hex, () => {
-            let sim = this.host.sim;
-            if (!battle) {
-                // just the shooter and what stands on the board: no battle, no side effects
-                const units = [shooter, ...seenBuildings.filter((u) => u.id !== shooter.id)];
-                sim = new BattleSim(units, this.probeSimConfig());
-                sim.prepareProbe();
-            }
-            const actor = live ?? sim?.actorNear(shooter, shooter.world.x, shooter.world.z) ?? null;
-            if (!sim || !actor) return null;
-            const probe = sim;
-            const range = this.host.resolvedStats(shooter).range * this.host.levelScaleOf(shooter, 'range');
-            return {
-                x: actor.x,
-                z: actor.z,
-                radius: range + shooter.type.collisionRadius + RANGE_ELEV_MAX_BONUS,
-                covers: (x, z) => probe.shotCovers(actor, x, z),
-            };
-        },
+        return coverage.show(
+            key,
+            colorForBattleTeam(team).hex,
+            () => {
+                let sim = this.host.sim;
+                if (!live) {
+                    // just the shooter and what stands on the board: no battle, no side effects —
+                    // a carried one set down where it would land for the while the probe is built
+                    const units = [shooter, ...seenBuildings.filter((u) => u.id !== shooter.id)];
+                    shooter.world.x += dx;
+                    shooter.world.z += dz;
+                    try {
+                        sim = new BattleSim(units, this.probeSimConfig());
+                    } finally {
+                        shooter.world.x -= dx;
+                        shooter.world.z -= dz;
+                    }
+                    sim.prepareProbe();
+                }
+                const actor = live ?? sim?.actorNear(shooter, shooter.world.x + dx, shooter.world.z + dz) ?? null;
+                if (!sim || !actor) return null;
+                const probe = sim;
+                const range = this.host.resolvedStats(shooter).range * this.host.levelScaleOf(shooter, 'range');
+                return {
+                    x: actor.x,
+                    z: actor.z,
+                    radius: range + shooter.type.collisionRadius + RANGE_ELEV_MAX_BONUS,
+                    covers: (x, z) => probe.shotCovers(actor, x, z),
+                };
+            },
             live ? { shooter: `b:${live.index}`, everyMs: FIRE_COVERAGE_BATTLE_MS } : undefined,
+            mayWork,
         );
     }
 

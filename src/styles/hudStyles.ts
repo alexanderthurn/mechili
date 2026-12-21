@@ -972,6 +972,8 @@ ${chatFloatStyles(u, pc, ec)}
 }
 .mechili-panel .level-actions { display: flex; gap: 5px; flex-shrink: 0; }
 .mechili-panel .level-actions .action-tile { color: ${u.brassLight}; }
+/* where level up would sit, held empty so Sell never slides into its place */
+.mechili-panel .level-actions .level-slot { width: 46px; height: 46px; flex-shrink: 0; }
 .mechili-panel .action-tile {
     position: relative;
     width: 46px; height: 46px;

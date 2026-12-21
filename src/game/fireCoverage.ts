@@ -20,8 +20,13 @@ export const FIRE_COVERAGE = {
     opacity: 0.22,
 } as const;
 
-/** how long a frame may spend working out a coverage shape (ms): the rest waits for the next frame */
-const FIRE_COVERAGE_FRAME_MS = 3;
+/**
+ * how long a frame may spend working out a coverage shape (ms): the rest waits for the next frame —
+ * more while the game runs fast ({@link FIRE_COVERAGE_FAST_FPS} and up)
+ */
+const FIRE_COVERAGE_FRAME_MS = 10;
+const FIRE_COVERAGE_FAST_FRAME_MS = 20;
+const FIRE_COVERAGE_FAST_FPS = 50;
 
 export class FireCoverage {
     private readonly mesh: Mesh;
@@ -59,26 +64,41 @@ export class FireCoverage {
     private shooter = '';
     /** the shape being worked out, a slice per frame; the one on screen stays up till it's done */
     private job: { key: string; steps: Generator<void, number[] | null> } | null = null;
+    /** the frame rate, smoothed from the time between calls to show (once a frame) */
+    private lastShowAt = -Infinity;
+    private frameMs = 1000 / 60;
 
     /**
      * Show the coverage for `key` (who, where, what stands on the board). Only
      * when the key changes is `area` asked for the centre, the radius and the
      * per-cell test, and the cells worked out again — a few milliseconds a frame
-     * ({@link FIRE_COVERAGE_FRAME_MS}), so a big shape never stalls a frame; the
+     * ({@link FIRE_COVERAGE_FRAME_MS}, or {@link FIRE_COVERAGE_FAST_FRAME_MS}), so a big shape never stalls a frame; the
      * last shape stays up meanwhile (or none, for another shooter). With `follow`
      * (a shooter walking in battle) the same shooter is worked out no more often
-     * than `everyMs`, and a work-out under way is finished before the next.
+     * than `everyMs`, and a work-out under way is finished before the next. Without `mayWork`
+     * nothing is worked out this frame. Whether it is still working (or waiting to).
      */
     show(
         key: string,
         color: number,
         area: () => { x: number; z: number; radius: number; covers: (x: number, z: number) => boolean } | null,
         follow?: { shooter: string; everyMs: number },
-    ): void {
+        mayWork = true,
+    ): boolean {
         (this.mesh.material as MeshBasicMaterial).color.setHex(color);
         const now = performance.now();
+        const gap = now - this.lastShowAt;
+        this.lastShowAt = now;
+        // (a long gap — nothing selected for a while — says nothing about the frame rate)
+        if (gap > 0 && gap < 250) this.frameMs += (gap - this.frameMs) * 0.1;
         const shooter = follow?.shooter ?? key.split(':').slice(0, 2).join(':');
         const sameShooter = shooter === this.shooter;
+        // another coverage works first (a group's, one after the next): the shape on screen stays
+        // up for the same shooter, none for another
+        if (!mayWork) {
+            this.mesh.visible = this.shown && sameShooter && (key === this.key || follow !== undefined);
+            return key !== this.key;
+        }
         const wait = follow !== undefined && sameShooter && now - this.builtAt < follow.everyMs;
         const keep = this.job !== null && follow !== undefined && sameShooter;
         // back where the shape on screen was made: what was being worked out is no longer wanted
@@ -96,7 +116,8 @@ export class FireCoverage {
             }
         }
         if (this.job) {
-            const until = now + FIRE_COVERAGE_FRAME_MS;
+            const fast = 1000 / this.frameMs > FIRE_COVERAGE_FAST_FPS;
+            const until = now + (fast ? FIRE_COVERAGE_FAST_FRAME_MS : FIRE_COVERAGE_FRAME_MS);
             for (;;) {
                 const r = this.job.steps.next();
                 if (r.done) {
@@ -114,7 +135,10 @@ export class FireCoverage {
                 if (performance.now() >= until) break;
             }
         }
-        this.mesh.visible = this.shown;
+        // (the shape on screen is this.key's: a moved shooter's old one stays hidden till the new is
+        // done — only one followed in battle keeps its last one up meanwhile)
+        this.mesh.visible = this.shown && (key === this.key || follow !== undefined);
+        return this.job !== null;
     }
 
     /** the shape's triangles, yielding every few probes so the caller can stop for the frame */

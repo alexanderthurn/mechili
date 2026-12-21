@@ -651,6 +651,9 @@ export class PlacementController {
     private readonly fovMesh: Mesh;
     /** inner ring showing a ranged pack's min range (dead zone) */
     private readonly minRangeMesh: Mesh;
+    /** a selected group's range rings, one (and a dead-zone one) per shooter in it — grown as needed */
+    private readonly groupRangeMeshes: Mesh[] = [];
+    private readonly groupMinRangeMeshes: Mesh[] = [];
     /** gold ring showing a pack's special-ability aura radius (Golden Aura) */
     private readonly auraMesh: Mesh;
     /** whitish ground plates marking the packs that may still be repositioned */
@@ -1219,6 +1222,43 @@ export class PlacementController {
         this.rectFormation = false;
         this.carryingSelected = false;
         this.onSelect?.(unit, previous);
+    }
+
+    /**
+     * A selected group: each member's range ring (and dead-zone ring), as one selected pack shows
+     * its own — not a building's, not a field-of-fire archer's. `delta`: the group carried, by
+     * this many cells (each ring where its pack would land)
+     */
+    private showGroupRanges(group: readonly Unit[], delta: { dc: number; dr: number } | null = null): void {
+        if (!this.rangeOf) return;
+        let n = 0;
+        let nMin = 0;
+        for (const u of group) {
+            if (u.destroyed || u.type.structure || u.fovYaw != null) continue;
+            const world = u.world;
+            const fp = this.footprintOf(u.type, u.rotated);
+            const c =
+                u.gridless && !delta
+                    ? world
+                    : this.map.areaCenter({ col: u.cell.col + (delta?.dc ?? 0), row: u.cell.row + (delta?.dr ?? 0) }, fp.cols, fp.rows);
+            const shape = this.rangeOf(u, c.x, c.z);
+            const own = u.type.collisionRadius;
+            const radius: RangeShape = typeof shape === 'number' ? shape + own : (dx, dz) => shape(dx, dz) + own;
+            const ring = (this.groupRangeMeshes[n] ??= createRangeRing(this.scene));
+            n++;
+            placeRangeRing(ring, c.x, c.z, radius);
+            const minRange = this.minRangeOf?.(u) ?? 0;
+            if (minRange > 0) {
+                let inner = this.groupMinRangeMeshes[nMin];
+                if (!inner) {
+                    inner = createRangeRing(this.scene);
+                    (inner.material as MeshBasicMaterial).color.setHex(MIN_RANGE_COLOR);
+                    this.groupMinRangeMeshes[nMin] = inner;
+                }
+                nMin++;
+                placeRangeRing(inner, c.x, c.z, minRange + own);
+            }
+        }
     }
 
     deselect(): void {
@@ -1900,6 +1940,34 @@ export class PlacementController {
     /** the units of a multi-selection (formation or fixed group); empty for none or a single one */
     get selectionGroup(): readonly Unit[] {
         return this.selectedGroup;
+    }
+
+    /**
+     * Where the selection stands — a group's packs, or the one pack — or, carried, would land:
+     * each one's world shift from where it stands now (zero while it stays put). Null while the
+     * carried selection is off the board (or a bought pack rides the cursor).
+     */
+    selectionSpots(): { unit: Unit; dx: number; dz: number }[] | null {
+        const shift = (unit: Unit, anchor: Cell) => {
+            const fp = this.footprintOf(unit.type, unit.rotated);
+            const from = this.map.areaCenter(unit.cell, fp.cols, fp.rows);
+            const to = this.map.areaCenter(anchor, fp.cols, fp.rows);
+            return { unit, dx: to.x - from.x, dz: to.z - from.z };
+        };
+        const cell = this.pointer ? this.cellAt(this.pointer.x, this.pointer.y) : null;
+        if (this.selectedGroup.length > 0) {
+            if (!this.formationActive) return this.selectedGroup.map((unit) => ({ unit, dx: 0, dz: 0 }));
+            if (!cell) return null;
+            const center = this.groupCenterCell();
+            const dc = cell.col - center.col;
+            const dr = cell.row - center.row;
+            return this.selectedGroup.map((unit) => shift(unit, { col: unit.cell.col + dc, row: unit.cell.row + dr }));
+        }
+        const unit = this.selectedUnit;
+        if (!unit || this.pendingUnit) return null;
+        if (!(this.carryingSelected && this.isMovable(unit))) return [{ unit, dx: 0, dz: 0 }];
+        const landing = cell ? this.landingAnchor(unit.type, unit.rotated, cell, unit) : null;
+        return landing ? [shift(unit, landing.anchor)] : null;
     }
 
     /** replaces the multi-selection (e.g. a wall that became a gate stays selected as the gate) */
@@ -3743,7 +3811,21 @@ export class PlacementController {
                 dc: cell.col - center.col,
                 dr: cell.row - center.row,
             });
-            if (done) this.deselect();
+            if (done) {
+                // placed — still selected, its details open (a lone pack its own, a group the
+                // group's); a click on one of them picks them all up again
+                const moved = this.selectedGroup.filter((u) => !u.destroyed);
+                const previous = this.selectedUnit;
+                this.rectFormation = false;
+                this.carryingSelected = false;
+                this.clickedOnce = null;
+                if (moved.length === 1) {
+                    this.selectedUnit = moved[0]!;
+                    this.selectedGroup = [];
+                    this.onSelect?.(moved[0]!, previous);
+                } else if (moved.length === 0) this.deselect();
+                else this.selectedGroup = moved;
+            }
             return;
         }
         // empty ground: drop only while carrying; mere selection clears
@@ -4262,6 +4344,8 @@ export class PlacementController {
         this.fovMesh.visible = false;
         this.minRangeMesh.visible = false;
         this.auraMesh.visible = false;
+        for (const m of this.groupRangeMeshes) m.visible = false;
+        for (const m of this.groupMinRangeMeshes) m.visible = false;
         this.itemDropHovering = false;
         this.itemDropOnForge = false;
 
@@ -4334,12 +4418,15 @@ export class PlacementController {
             const center = this.groupCenterCell();
             const delta = cell ? { dc: cell.col - center.col, dr: cell.row - center.row } : null;
             this.showGroupPlates(this.selectedGroup, delta, true, timeSeconds);
+            // the rings ride along, each where its pack would land
+            if (delta) this.showGroupRanges(this.selectedGroup, delta);
             this.targetPreview.clear();
             return;
         }
         // a group that stays put (some member can't move): its frames only
         if (this.selectedGroup.length > 0 && this.enabled) {
             this.showGroupPlates(this.selectedGroup, null, false, timeSeconds);
+            this.showGroupRanges(this.selectedGroup);
             this.targetPreview.clear();
             return;
         }

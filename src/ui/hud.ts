@@ -4363,7 +4363,15 @@ export class Hud {
     /** one horizontal row of square action tiles (icons); hover shows details */
     private renderActionTiles(tiles: ActionTile[], containerClass = 'action-row'): string {
         if (tiles.length === 0) return '';
-        return `<div class="${containerClass}">${this.actionTilesHtml(tiles)}</div>`;
+        // Sell keeps its place, left of where level up sits, even with no level up to show (maxed,
+        // nothing to level in a group): an empty slot holds that place — a quick second click
+        // on level up must never land on Sell
+        const sellAlone =
+            containerClass === 'level-actions' &&
+            tiles.length === 1 &&
+            (tiles[0]!.data.endsWith('sellNew"') || tiles[0]!.data.startsWith('data-sellnew'));
+        const slot = sellAlone ? `<span class="level-slot" aria-hidden="true"></span>` : '';
+        return `<div class="${containerClass}">${this.actionTilesHtml(tiles)}${slot}</div>`;
     }
 
     private actionTilesHtml(tiles: readonly ActionTile[]): string {
