@@ -6,5 +6,5 @@
     "icon": "item-fire",
     "mods": { "damage": 1.2 },
     "cardCost": 0, // base runes are free on round cards
-    "description": "+20% attack.",
+    "description": "+20% attack. Immune to burning.",
 }

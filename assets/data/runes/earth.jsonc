@@ -7,5 +7,5 @@
     "icon": "item-earth",
     "mods": { "speed": 1.1 },
     "cardCost": 0, // base runes are free on round cards
-    "description": "+10% speed.",
+    "description": "+10% speed. Immune to acid.",
 }
