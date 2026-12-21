@@ -6,7 +6,7 @@
  * changes it.
  */
 
-import { elementTakenLabel } from '../ui/unitStats';
+import { traitsHtml } from '../ui/unitStats';
 import { itemDescription, itemName, t, tacticDescription, tacticName, techName, unitName } from '../i18n';
 import type { Phase, PostAltInfo, SelectionInfo } from '../ui/hud';
 import { buildingMaxLevel, buildingUpgradeFor, garrisonSeatCapacity, garrisonSeatManned, garrisonSeatSlots, postSize, postedLoad, runeWorksLevelCost, type RuneWorksState } from './actions';
@@ -137,7 +137,7 @@ export class SelectionInfoBuilder {
             owner: this.host.ownerName(team, seat),
             hits: targetsLabel(effectiveTargets(u.type, seat, hasTech, this.host.types)),
             strengths: strengthsLabel(rs.buildingDamageMult),
-            takes: elementTakenLabel(u.type, lv.level),
+            traits: traitsHtml(targetsLabel(effectiveTargets(u.type, seat, hasTech, this.host.types)), strengthsLabel(rs.buildingDamageMult) || undefined, u.type, lv.level, u.items),
             hp: a.hp,
             maxHp: a.maxHp,
             // (a charger's momentum right now: the knight hits harder at a gallop)
@@ -181,7 +181,21 @@ export class SelectionInfoBuilder {
             team: u.team,
             owner: this.host.ownerName(u.team, u.seat),
             strengths: strengthsLabel(rs.buildingDamageMult),
-            takes: elementTakenLabel(u.type, lv.level),
+            traits: traitsHtml(
+                targetsLabel(
+                    effectiveTargets(
+                        u.type,
+                        u.seat,
+                        (s, typeId, techId) =>
+                            fogged && typeId === u.type.id ? fogTechs.has(techId) : this.host.techTree.has(s, typeId, techId),
+                        this.host.types,
+                    ),
+                ),
+                strengthsLabel(rs.buildingDamageMult) || undefined,
+                u.type,
+                lv.level,
+                fogged ? (fogItems ?? []) : u.items, // a fogged enemy: only the runes it showed
+            ),
             hits: targetsLabel(
                 effectiveTargets(
                     u.type,

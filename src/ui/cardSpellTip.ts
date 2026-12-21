@@ -68,7 +68,8 @@ export function spellInfoFrameHtml(opts: {
                   .map((s) =>
                       s.label
                           ? `<span class="ai-stat-k">${escapeHtml(s.label)}</span><span class="ai-stat-v">${escapeHtml(s.value)}</span>`
-                          : `<span class="ai-stat-wide">${escapeHtml(s.value)}</span>`,
+                          : // a wide row is HTML already (unitStatRows' traitsHtml, escaped there)
+                            `<span class="ai-stat-wide">${s.value}</span>`,
                   )
                   .join('')}</div>`
             : '';

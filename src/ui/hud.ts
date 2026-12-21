@@ -171,8 +171,8 @@ export interface SelectionInfo {
     hits: string;
     /** what it is especially strong against ("5x Walls"), after {@link hits} on its line; empty = none */
     strengths?: string;
-    /** its weaknesses / resistances against the elements (elementTakenLabel): '' or omitted = none */
-    takes?: string;
+    /** the closing traits line (traitsHtml, HTML: attacks, takes, immune); omitted = hits + strengths only */
+    traits?: string;
     hp: number;
     maxHp: number;
     damage: number;
@@ -4216,9 +4216,8 @@ export class Hud {
                   ) +
                   row(t('hud:speed'), String(info.speed))) +
             (!combatless
-                ? `<div class="row"><span class="v">${escapeHtml(info.strengths ? `${info.hits}, ${info.strengths}` : info.hits)}</span></div>`
+                ? `<div class="row"><span class="v">${info.traits ?? escapeHtml(info.strengths ? `${info.hits}, ${info.strengths}` : info.hits)}</span></div>`
                 : '') +
-            (info.takes ? row(t('hud:takes', { defaultValue: 'Takes' }), info.takes) : '') +
             // the Stronghold's works under its stats
             this.renderRuneWorks(info.runeWorks) +
             forgeSquares +
