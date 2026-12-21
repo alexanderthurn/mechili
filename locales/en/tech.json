@@ -97,6 +97,10 @@
     "name": "Ladder",
     "description": "Each pack sets up one ladder at an enemy wall up to level 3. Small ground units of your side climb over it."
   },
+  "burrow": {
+    "name": "Burrow",
+    "description": "Digs forward under the ground — under walls too, not under water — and takes 50% less damage there. Comes up to fight."
+  },
   "regeneration": {
     "name": "Regeneration",
     "description": "Regenerates 2% of max HP per second in battle."

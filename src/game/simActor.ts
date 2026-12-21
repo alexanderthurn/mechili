@@ -157,6 +157,19 @@ export interface Actor {
     crawlWantZ?: number;
     /** render: the height it is shown at (eased toward crawlY) */
     crawlShownY?: number;
+    /** × damage taken while dug in — set at battle start for a pack that owns a burrow talent (TechDef.burrow); unset = it doesn't dig */
+    digTaken?: number;
+    /** it digs along under the ground now (sim) */
+    burrowed?: boolean;
+    /** when it last came up (sim time): it fights only once it is out (BattleSim.stepBurrow) */
+    digUpAt?: number;
+    /** when it last fought or wanted to (sim time): it stays up a moment after */
+    digFightAt?: number;
+    /** render: how far it is sunk in, 0 up … 1 dug in (eased toward burrowed); when it last threw up earth */
+    digShown?: number;
+    digDirtAt?: number;
+    /** render: when digShown was last eased */
+    digClock?: number;
     /** a charger's momentum (UnitType.charge): 0 standing … 1 at full gallop */
     chargeMomentum?: number;
     /** a vehicle's last scrape against a wall or building (bricks fall every SCRAPE_BRICKS_EVERY) */

@@ -127,6 +127,19 @@
           "type": "number",
           "description": "Owning it gives each pack one ladder, for an enemy wall up to this level — like the Ladder rune (ItemDef.ladderMaxLevel); both together are still one."
         },
+        "burrow": {
+          "type": "object",
+          "properties": {
+            "takenMult": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "takenMult"
+          ],
+          "additionalProperties": false,
+          "description": "Owning it, a small ground pack digs along under the ground while it walks — under enemy walls too, not under water — and takes `takenMult` × damage there. It comes up to fight, stays up while it fights, and digs in again once it walks on. Ladders it needs none."
+        },
         "noAi": {
           "type": "boolean",
           "description": "`true` = never in a bot's talent picks"

@@ -172,6 +172,12 @@ export interface TechDef {
      * rune (ItemDef.ladderMaxLevel); both together are still one.
      */
     ladderMaxLevel?: number;
+    /**
+     * Owning it, a small ground pack digs along under the ground while it walks — under enemy walls
+     * too, not under water — and takes `takenMult` × damage there. It comes up to fight, stays up
+     * while it fights, and digs in again once it walks on. Ladders it needs none.
+     */
+    burrow?: { takenMult: number };
     /** `true` = never in a bot's talent picks */
     noAi?: boolean;
     /** Owning it gives every mech of the pack a shield pool equal to its max HP (Aegis). */

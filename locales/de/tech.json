@@ -124,6 +124,10 @@
     "name": "Leiter",
     "description": "Jeder Trupp stellt eine Leiter an eine gegnerische Mauer bis Stufe 3. Kleine Bodeneinheiten deiner Seite klettern darüber."
   },
+  "burrow": {
+    "name": "Graben",
+    "description": "Gräbt sich unter der Erde vorwärts – auch unter Mauern durch, nicht unter Wasser – und nimmt dort 50 % weniger Schaden. Taucht zum Kämpfen auf."
+  },
   "regeneration": {
     "name": "Regeneration",
     "description": "Regeneriert in der Schlacht 2% der max. HP pro Sekunde."

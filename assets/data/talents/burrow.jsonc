@@ -1,0 +1,13 @@
+// Dwarves dig along under the ground: under enemy walls too (not under water), and harder to hurt
+// down there. They come up to fight and dig in again when they walk on.
+{
+    "id": "burrow",
+    "name": "Burrow",
+    "cost": 300,
+    "mods": {},
+    // × damage taken while dug in; tweak live
+    "burrow": { "takenMult": 0.5 },
+    "noAi": true,
+    "icon": "tech-burrow",
+    "description": "Digs forward under the ground — under walls too, not under water — and takes 50% less damage there. Comes up to fight.",
+}

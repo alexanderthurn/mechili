@@ -539,6 +539,20 @@ export interface RoutePoint {
     climb?: Crossing;
 }
 
+/** a digger (TechDef.burrow) comes up when its foe is this much past its reach (wu), and takes this long to (s) */
+const DIG_UP_AHEAD = 1.5;
+const DIG_UP_SECONDS = 0.4;
+/** …and stays up this long after it last fought (s); tweak live */
+const DIG_STAY_UP_SECONDS = 1.2;
+/** render: a dug-in digger is sunk this share of its height, goes down in this long (s, up in DIG_UP_SECONDS), throws up earth this often (s) */
+const DIG_SINK = 0.72;
+const DIG_SINK_SECONDS = 0.35;
+const DIG_DIRT_EVERY = 0.14;
+/** under a wall with its foe at hand it digs on this far ahead */
+const DIG_THROUGH_AHEAD = 3;
+/** what of the stone a walker doesn't go round (BattleSim.walkOver) */
+type WalkOver = 'crawl' | 'dig' | null;
+
 /** the widest unit that crosses (collisionRadius) */
 const CLIMB_MAX_RADIUS = 1.25;
 
@@ -546,6 +560,8 @@ const CLIMB_MAX_RADIUS = 1.25;
 export function ladderReach(unit: Unit, hasTech: (seat: SeatId, typeId: string, techId: string) => boolean, types: TypeRegistry): number {
     const t = unit.type;
     if (unit.summoned || unit.pinnedY != null || t.structure || t.vehicle || t.gateHuge || t.collisionRadius > CLIMB_MAX_RADIUS || t.flying) return 0;
+    // a digger goes under the walls: it needs no ladder
+    if (types.talentsOf(t).some((tech) => tech.burrow && (t.innateTechs?.includes(tech.id) || hasTech(unit.seat, t.id, tech.id)))) return 0;
     let max = 0;
     for (const id of unit.items) max = Math.max(max, types.rune(id)?.ladderMaxLevel ?? 0);
     for (const tech of types.talentsOf(t)) {
@@ -1383,6 +1399,16 @@ export class BattleSim {
             a.hp = 1;
         }
         for (const unit of spawningUnits) unit.flankSpawnDone = true;
+
+        // a burrowing pack (a talent with `burrow`) digs along under the ground; seat research,
+        // like Sunward: a hex doesn't pull it out of the earth (it could stand in a wall's stone)
+        for (const a of this.actors) {
+            const t = a.unit.type;
+            if (t.structure || t.vehicle || t.flying || t.gateHuge || a.unit.pinnedY != null || a.radius > CLIMB_MAX_RADIUS) continue;
+            for (const tech of this.config.types.talentsOf(t)) {
+                if (tech.burrow && (t.innateTechs?.includes(tech.id) || this.config.hasTech(a.unit.seat, t.id, tech.id))) a.digTaken = tech.burrow.takenMult;
+            }
+        }
 
         // summons start DORMANT (not alive → excluded from every system,
         // hidden) and awaken one by one: appearAt is staggered per member so
@@ -4499,6 +4525,7 @@ export class BattleSim {
         }
         if (actor.corrodedUntil > this.elapsed) factor *= CORRODE_TAKEN_MULT;
         if (this.isFrozen(actor)) factor *= FROZEN_TAKEN_MULT;
+        if (actor.burrowed && actor.digTaken !== undefined) factor *= actor.digTaken;
         return factor;
     }
 
@@ -4928,6 +4955,8 @@ export class BattleSim {
             }
         }
 
+        if (a.digTaken !== undefined && a.altitude === 0) this.poseDigger(a, timeSeconds, moving);
+
         // recoil kicks the unit backward along its facing, then decays.
         // Skip the shove while a flyer is slamming — the dive is the hit.
         const stomping = (a.stompAt ?? -1e9) > this.elapsed - FLYER_STOMP_TOTAL;
@@ -4983,6 +5012,41 @@ export class BattleSim {
                 }),
             );
         }
+    }
+
+    /**
+     * Render: a digger sinks into the ground while dug in and climbs out to fight (eased), and
+     * throws up earth — a little as it digs along, a burst as it goes down or comes up (digDirt).
+     */
+    private poseDigger(a: Actor, timeSeconds: number, moving: number): void {
+        const dt = Math.max(0, Math.min(0.1, timeSeconds - (a.digClock ?? timeSeconds)));
+        a.digClock = timeSeconds;
+        const want = a.alive && a.burrowed ? 1 : 0;
+        const was = a.digShown ?? 0;
+        const now = want > was ? Math.min(want, was + dt / DIG_SINK_SECONDS) : Math.max(want, was - dt / DIG_UP_SECONDS);
+        a.digShown = now;
+        if (now > 0) {
+            const ease = now * now * (3 - 2 * now);
+            const height = (a.unit.type.height ?? a.unit.type.collisionRadius * 4) * a.unit.visualMeshScale();
+            a.mesh.position.y -= ease * DIG_SINK * height;
+            a.mesh.rotation.z = 0; // no walk roll in the earth
+        }
+        if (!a.alive || this.digDirt.length > 512) return;
+        const x = a.mesh.position.x;
+        const z = a.mesh.position.z;
+        if ((was < 0.5) !== (now < 0.5)) this.digDirt.push({ x, y: worldHeightAt(x, z), z, big: true });
+        else if (now >= 0.5 && moving > 0.2 && timeSeconds - (a.digDirtAt ?? -Infinity) >= DIG_DIRT_EVERY) {
+            a.digDirtAt = timeSeconds;
+            this.digDirt.push({ x, y: worldHeightAt(x, z), z, big: false });
+        }
+    }
+
+    /** render: where diggers threw up earth since the game last took it (takeDigDirt) */
+    private readonly digDirt: { x: number; y: number; z: number; big: boolean }[] = [];
+
+    /** render: the earth the diggers threw up since last asked */
+    takeDigDirt(): { x: number; y: number; z: number; big: boolean }[] {
+        return this.digDirt.splice(0);
     }
 
     isSpawning(a: Actor): boolean {
@@ -5620,6 +5684,16 @@ export class BattleSim {
                 target = this.closestEnemy(a, true);
             }
 
+            if (a.digTaken !== undefined) {
+                const held = this.stepBurrow(a, target, canAttack, stats);
+                if (held === 'stone') {
+                    // under a wall's stone with its foe at hand: on through it first, the way it digs
+                    this.steerToward(a, -Math.sin(a.facing), -Math.cos(a.facing), DIG_THROUGH_AHEAD, dt, stats, d, null, bigs);
+                    continue;
+                }
+                if (held) canAttack = false;
+            }
+
             if (a.unit.type.strafe) {
                 this.stepStrafe(a, target, stats, d, dt);
                 continue;
@@ -6219,7 +6293,7 @@ export class BattleSim {
             // walk round — plan to the foe himself, who stands on his side
             // (nor is it one in front of the stone for a short weapon: an archer on a wall is reached from behind)
             if (routeDist < goalDist && avoid?.cover && this.wallBlocksMelee(a, avoid)) routeDist = goalDist;
-            if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95, this.crawls(a))) {
+            if (routeDist < goalDist && this.inWallMoveBox(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), a.x + seekX * routeDist, a.z + seekZ * routeDist, a.radius * 0.95, this.walkOver(a))) {
                 routeDist = goalDist;
             }
             let goalX = a.x + seekX * routeDist;
@@ -8032,7 +8106,8 @@ export class BattleSim {
                     if (Math.abs(a.x - s.x) > WALL_PUSH_REACH + a.radius || Math.abs(a.z - s.z) > WALL_PUSH_REACH + a.radius) continue;
                     // archers posted on its walkway stand there on purpose
                     // …and its own side walks through its gates
-                    if (a.unit.pinnedY == null && !this.letsThrough(s, a)) this.pushOutOfWall(a, s, s.unit.type.wall);
+                    // …and a digger goes under it
+                    if (a.unit.pinnedY == null && a.digTaken === undefined && !this.letsThrough(s, a)) this.pushOutOfWall(a, s, s.unit.type.wall);
                 } else this.pushApart(a, s);
             }
             if (a.unit.type.vehicle?.hull) this.pushHullOut(a, a.unit.type.vehicle.hull);
@@ -8464,24 +8539,31 @@ export class BattleSim {
      * What `team`'s walkers go round: walls and buildings — less the gates
      * of its own side, which it walks through.
      */
-    private routeBoxesFor(team: BattleTeam, huge = false, wades = 0, crawl = false): WallBox[] {
+    private routeBoxesFor(team: BattleTeam, huge = false, wades = 0, over: WalkOver = null): WallBox[] {
         const through = wades > 0 && this.water !== undefined;
-        if (!this.gates && !through && !crawl) return this.routeBoxes;
-        const key = this.walkKey(team, huge, wades, crawl);
+        if (!this.gates && !through && !over) return this.routeBoxes;
+        const key = this.walkKey(team, huge, wades, over);
         let boxes = this.sideRouteBoxes.get(key);
         if (!boxes) {
             // water no deeper than it wades it walks through
             const shallow = WATER_OWNERS.slice(1, wades + 1);
-            // a wall crawler goes over walls and buildings: only the water is in its way
-            boxes = this.routeBoxes.filter((r) => !(through && shallow.includes(r.owner)) && !(crawl && !WATER_OWNER_SET.has(r.owner)) && !this.opensFor(r.owner, team, huge));
+            // a wall crawler goes over walls and buildings: only the water is in its way;
+            // a digger goes under walls (gates too), but round buildings and water
+            boxes = this.routeBoxes.filter(
+                (r) =>
+                    !(through && shallow.includes(r.owner)) &&
+                    !(over === 'crawl' && !WATER_OWNER_SET.has(r.owner)) &&
+                    !(over === 'dig' && r.owner.unit.type.wall) &&
+                    !this.opensFor(r.owner, team, huge),
+            );
             this.sideRouteBoxes.set(key, boxes);
         }
         return boxes;
     }
 
     /** what routeBoxesFor tells apart */
-    private walkKey(team: BattleTeam, huge: boolean, wades: number, crawl = false): string {
-        return `${team}${huge ? ':huge' : ''}${wades ? `:w${wades}` : ''}${crawl ? ':crawl' : ''}`;
+    private walkKey(team: BattleTeam, huge: boolean, wades: number, over: WalkOver = null): string {
+        return `${team}${huge ? ':huge' : ''}${wades ? `:w${wades}` : ''}${over ? `:${over}` : ''}`;
     }
 
     /**
@@ -8682,8 +8764,8 @@ export class BattleSim {
     }
 
     /** whether a point is in some wall's walkers' box (walkway included), grown by `pad` */
-    private inWallMoveBox(team: BattleTeam, huge: boolean, wades: number, x: number, z: number, pad: number, crawl = false): boolean {
-        for (const r of this.routeBoxesFor(team, huge, wades, crawl)) {
+    private inWallMoveBox(team: BattleTeam, huge: boolean, wades: number, x: number, z: number, pad: number, over: WalkOver = null): boolean {
+        for (const r of this.routeBoxesFor(team, huge, wades, over)) {
             if ((r.owner.unit.type.wall || WATER_OWNER_SET.has(r.owner)) && insideBox(x, z, r, pad)) return true;
         }
         return false;
@@ -8736,7 +8818,7 @@ export class BattleSim {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
         const wades = this.wadeStepOf(a);
-        const crawl = this.crawls(a);
+        const crawl = this.walkOver(a);
         const boxes = this.routeBoxesFor(team, huge, wades, crawl);
         // far from every wall and building (its line to the goal clears the rectangle round them
         // all): straight on, nothing to ask
@@ -8934,8 +9016,8 @@ export class BattleSim {
         const wades = this.wadeStepOf(a);
         const size = Math.ceil(a.radius / WALL_ROUTE_RADIUS_STEP) * WALL_ROUTE_RADIUS_STEP;
         const climbs = this.crossings.length > 0 && this.climber(a);
-        const crawl = this.crawls(a);
-        const key = (this.gates || climbs ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`) + (climbs ? ':over' : '') + (wades ? `:w${wades}` : '') + (crawl ? ':crawl' : '');
+        const crawl = this.walkOver(a);
+        const key = (this.gates || climbs ? `${team}:${huge ? 'huge:' : ''}${size}` : `${size}`) + (climbs ? ':over' : '') + (wades ? `:w${wades}` : '') + (crawl ? `:${crawl}` : '');
         let graph = this.routeGraphs.get(key);
         if (!graph) {
             const boxes = this.routeBoxesFor(team, huge, wades, crawl);
@@ -9053,7 +9135,7 @@ export class BattleSim {
     }
 
     private walkView(a: Actor): WalkView {
-        const boxes = this.routeBoxesFor(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), this.crawls(a));
+        const boxes = this.routeBoxesFor(actorTeam(a), !!a.unit.type.gateHuge, this.wadeStepOf(a), this.walkOver(a));
         const graph = this.routeGraphFor(a);
         return { boxes, graph, own: this.regionOf(graph, boxes, a) };
     }
@@ -9192,7 +9274,7 @@ export class BattleSim {
         const team = actorTeam(a);
         const huge = !!a.unit.type.gateHuge;
         const wades = this.wadeStepOf(a);
-        const boxes = this.routeBoxesFor(team, huge, wades, this.crawls(a));
+        const boxes = this.routeBoxesFor(team, huge, wades, this.walkOver(a));
         const graph = this.routeGraphFor(a);
         const nodes = graph.nodes;
         const m = nodes.length;
@@ -10916,12 +10998,38 @@ export class BattleSim {
     /** small enough to cross a wall by ladder or tower */
     private climber(a: Actor): boolean {
         const t = a.unit.type;
-        return a.radius <= CLIMB_MAX_RADIUS && a.altitude === 0 && !t.structure && !t.vehicle && !t.gateHuge && a.unit.pinnedY == null && !t.wallCrawler;
+        return a.radius <= CLIMB_MAX_RADIUS && a.altitude === 0 && !t.structure && !t.vehicle && !t.gateHuge && a.unit.pinnedY == null && !t.wallCrawler && a.digTaken === undefined;
+    }
+
+    /**
+     * A digger (Actor.digTaken) this step: dug in while it walks, up when it fights — and a moment
+     * after (DIG_STAY_UP_SECONDS) — never up in water nor under a wall's stone. What holds its
+     * blow: 'stone' = it is under a wall with a foe at hand (it must dig on out first), true = it
+     * is dug in or still coming up (DIG_UP_SECONDS), false = it may strike.
+     */
+    private stepBurrow(a: Actor, target: Actor | null, canAttack: boolean, stats: ResolvedStats): 'stone' | boolean {
+        if (canAttack && target && hypot(target.x - a.x, target.z - a.z) <= this.reachOf(a, target, stats.range) + DIG_UP_AHEAD) a.digFightAt = this.elapsed;
+        const fighting = a.digFightAt !== undefined && this.elapsed - a.digFightAt < DIG_STAY_UP_SECONDS - 1e-9;
+        const underStone = this.wallBoxes.length > 0 && insideWallBox(a.x, a.z, this.wallBoxes, a.radius * 0.5);
+        const wet = this.water !== undefined && waterTileAt(this.water, a.x, a.z) >= 0;
+        const down = underStone || (!wet && !fighting);
+        if (down !== !!a.burrowed) {
+            a.burrowed = down;
+            if (!down) a.digUpAt = this.elapsed;
+        }
+        if (underStone && fighting) return 'stone';
+        return a.burrowed || this.elapsed - (a.digUpAt ?? -Infinity) < DIG_UP_SECONDS - 1e-9;
     }
 
     /** a ground unit that walks up and over walls and buildings (UnitType.wallCrawler) */
     private crawls(a: Actor): boolean {
         return !!a.unit.type.wallCrawler && a.altitude === 0;
+    }
+
+    /** what of the stone a walker doesn't go round: over all of it (a wall crawler), under the walls (a digger), or none */
+    private walkOver(a: Actor): WalkOver {
+        if (this.crawls(a)) return 'crawl';
+        return a.digTaken !== undefined && a.altitude === 0 ? 'dig' : null;
     }
 
     /**

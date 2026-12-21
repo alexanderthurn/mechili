@@ -13369,6 +13369,7 @@ export class Game {
                 const battleEvents = this.sim.consumeEvents();
                 this.scenery.setIceTiles(this.sim.waterSource, this.sim.waterNow, this.sim.waterWinter, this.sim.iceRevision);
                 this.particles.spawnFromEvents(battleEvents);
+                this.particles.digDirt(this.sim.takeDigDirt());
                 this.healFx.spawnFromEvents(battleEvents);
                 this.conversionFx.spawnFromEvents(battleEvents, this.sim.actors, this.sim.renderElapsed);
                 audio.spawnFromEvents(battleEvents);

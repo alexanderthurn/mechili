@@ -806,6 +806,18 @@ export class Particles {
         }
     }
 
+    /** earth thrown up by diggers (BattleSim.takeDigDirt): a little as they dig along, the summon's burst as they go down or come up */
+    digDirt(spots: readonly { x: number; y: number; z: number; big: boolean }[]): void {
+        for (const s of spots) {
+            if (s.big) {
+                this.burst(s.x, s.y + 0.3, s.z, { count: 8, color: 0x8a6a42, speed: 4, life: 0.5, up: 6 });
+                this.burst(s.x, s.y + 0.1, s.z, { count: 4, color: 0x5c4a30, speed: 2.5, life: 0.6, up: 4, blood: true });
+            } else {
+                this.burst(s.x, s.y + 0.2, s.z, { count: 2, color: 0x8a6a42, speed: 2.2, life: 0.45, up: 4.5 });
+            }
+        }
+    }
+
     burst(
         x: number,
         y: number,
