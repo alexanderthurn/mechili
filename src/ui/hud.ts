@@ -1282,7 +1282,8 @@ export class Hud {
             e.preventDefault();
             if (inputMode() === 'touch') return; // a long press asks for the tip
             const slot = (e.target as HTMLElement).closest<HTMLElement>('[data-runeslot]');
-            if (slot) this.onSetRuneSlot?.(Number(slot.dataset.runeslot), slot.dataset.runeprev ?? '');
+            // (a foe's works are only to see: locked)
+            if (slot && !slot.classList.contains('locked')) this.onSetRuneSlot?.(Number(slot.dataset.runeslot), slot.dataset.runeprev ?? '');
         });
         // hovering a tile or equipped item pops the big info frame (mouse only —
         // touch would open it mid-tap and turn the first tap into a blind buy)

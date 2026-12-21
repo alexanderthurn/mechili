@@ -14501,6 +14501,11 @@ export class Game {
             rallyBought: this.rallyRouteBought.slice(),
             movePackOwned: this.movePackOwned.slice(),
             forgeSpellOwned: this.forgeSpellOwned.map((list) => list.slice()),
+            runeWorks: {
+                slots: this.runeWorks.slots.slice(),
+                picks: this.runeWorks.picks.map((p) => p.slice()),
+                levels: this.runeWorks.levels.slice(),
+            },
             strongholdArchers: {
                 player: this.strongholdArcherCount('player'),
                 enemy: this.strongholdArcherCount('enemy'),

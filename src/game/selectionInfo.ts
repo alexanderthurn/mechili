@@ -46,6 +46,8 @@ export interface BuildingIntelSnapshot {
     /** whether each oven was paid for at phase start — fogged view, and the
      *  reason the chimney and the panel cannot leak a live burn */
     forgeLit: Record<Team, boolean>;
+    /** each seat's rune works (slots, what they make, level) at phase start — fogged view */
+    runeWorks: RuneWorksState;
 }
 
 export interface BuildingIntelSeat {
@@ -598,23 +600,33 @@ export class SelectionInfoBuilder {
         const canBuy = u.team === 'player' && this.host.playerCanAct;
         const fogged = this.host.placement.isIntelFogged(u);
 
-        // the rune works: my own slots only — what a foe makes stays their secret
-        if (has('runeWorks') && u.team === 'player' && (!this.host.tutorial || this.host.tutorial.allowsRuneWorks)) {
-            const seat = this.host.humanSeat;
+        // the rune works: my own slots to set and buy; a foe's to see — what it makes and could buy
+        // (fogged: as it stood at the phase start, like the forge and the spells)
+        if (has('runeWorks') && (!this.host.tutorial || this.host.tutorial.allowsRuneWorks)) {
+            const own = u.team === 'player';
+            const seat = own ? this.host.humanSeat : u.seat;
+            const works = !own && fogged && this.host.buildingIntelSnapshot ? this.host.buildingIntelSnapshot.runeWorks : this.host.runeWorks;
             const costs = this.host.settings.runeWorks.slotCosts;
-            const owned = this.host.runeWorks.slots[seat]!;
+            const owned = works.slots[seat] ?? 0;
+            // its level then: forgedRuneId reads the live level, so a foe's fogged one is lifted by the difference
+            const level = works.levels[seat] ?? 1;
+            const liftBy = level - (this.host.runeWorks.levels[seat] ?? 1);
+            const forged = (id: string) => {
+                let out = this.host.forgedRuneId(seat, id);
+                for (let n = liftBy; n > 0; n--) out = nextLevelId(out) ?? out;
+                return out;
+            };
             const rune = (id: string) => {
-                const makes = this.host.forgedRuneId(seat, id);
+                const makes = forged(id);
                 const def = this.host.types.rune(makes);
                 return { id, makes, icon: def?.icon ?? '?', name: itemName(makes, def?.name ?? makes), desc: itemDescription(makes, def?.description ?? '', def?.mods) };
             };
             // the works' level: what all its slots make — the next one at a price (none at the top,
             // nor when a commander's bonus has its runes there already)
-            const level = this.host.runeWorks.levels[seat]!;
-            const sample = this.host.forgedRuneId(seat, this.host.types.baseRuneIds[0]!);
+            const sample = forged(this.host.types.baseRuneIds[0]!);
             const upCost = nextLevelId(sample) ? runeWorksLevelCost(level, this.host.settings.runeWorks) : null;
             out.runeWorks = {
-                slots: this.host.runeWorks.picks[seat]!.slice(0, owned).map(rune),
+                slots: (works.picks[seat] ?? []).slice(0, owned).map(rune),
                 nextRune: Object.fromEntries(this.host.types.baseRuneIds.map((id, i, all) => [id, all[(i + 1) % all.length]!])),
                 toBuy: costs.slice(owned).map((cost, i) => ({ cost, affordable: i === 0 && canBuy && this.host.economy.balance(seat) >= cost })),
                 editable: canBuy,
@@ -660,7 +672,8 @@ export class SelectionInfoBuilder {
                 cost: nextCost,
                 owned: manned,
                 max: slotMax,
-                alts: own ? this.postAlts(u, manned, slotMax, buyOk) : [],
+                // a foe's too, to see what its posts could hold (nothing to buy)
+                alts: this.postAlts(u, manned, slotMax, own && buyOk),
                 affordable:
                     canBuy &&
                     manned < slotMax &&
