@@ -16,7 +16,7 @@
         "idle": { "clip": "idle" }, // parked, the log stirs on its chains
         // drawn back, then flung into the wall: the blow at 0.4 s (= the ram's meleeHitDelay)
         "fire": { "clip": "fire", "hitAt": 0.4 },
-        // a wreck where it stands: wheels buckle outward, the log falls — no turn toward the blow
+        // it falls apart where it stands: posts fall outward, frame, log and roof crash down — no turn toward the blow
         "death": { "clip": "death", "turn": false },
     },
 }

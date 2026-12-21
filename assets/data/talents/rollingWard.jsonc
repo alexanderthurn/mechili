@@ -4,8 +4,8 @@
     "name": "Rolling Ward",
     "cost": 200,
     "mods": {},
-    // dome over the engine, world units; the top stays below the air layer (18)
-    "carriedShield": { "radius": 11, "height": 15, "hp": 1500 },
+    // dome over the engine, world units — as big as the Shield extra's
+    "carriedShield": { "radius": 20, "height": 17, "hp": 1500 },
     "icon": "tech-bastion-stance",
     "description": "A ward dome rides along over it. Shots and spells from outside are soaked into the dome's 1500 points until it breaks; it is whole again each battle.",
 }

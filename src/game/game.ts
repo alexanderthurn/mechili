@@ -711,7 +711,7 @@ export class Game {
     /** Seconds left before HP-draw souls launch (death settle beat). */
     private hpDrawSettleRemaining = 0;
     /** the dome meshes over engines carrying a Rolling Ward (syncCarriedDomes) */
-    private readonly carriedDomes = new Map<Actor, import('three').Mesh>();
+    private readonly carriedDomes = new Map<object, import('three').Mesh>();
     /** rings, fire coverage, target arrows and debug lines for the selected unit (see BattleOverlays) */
     private readonly overlays: BattleOverlays;
     /** the unit details pane's contents (see SelectionInfoBuilder) */
@@ -13991,31 +13991,59 @@ export class Game {
      * The ward domes engines carry (Rolling Ward, Actor.dome): one dome mesh over each while its
      * pool lasts, following it; gone when it breaks, the engine falls or the battle ends.
      */
-    private syncCarriedDomes(wardRoots: import('three').Object3D[]): void {
-        const keep = new Set<Actor>();
+    /**
+     * Each body that carries a talent's dome (Rolling Ward): in battle the sim's actors (their
+     * live pools), before it the deployed packs' members (owned talents; an
+     * enemy's only when its intel shows).
+     */
+    private carriedOf<T>(pick: (tech: import('./units').TechDef) => T | undefined): { key: object; at: import('three').Object3D; spec: T; unit: Unit; actor?: Actor }[] {
+        const out: { key: object; at: import('three').Object3D; spec: T; unit: Unit; actor?: Actor }[] = [];
+        const specOf = (type: UnitType, seat: SeatId): T | undefined => {
+            for (const tech of this.types.talentsOf(type)) {
+                const spec = pick(tech);
+                if (spec !== undefined && this.unitHasTech(seat, type.id, tech.id)) return spec;
+            }
+            return undefined;
+        };
         if (this.sim) {
             for (const a of this.sim.actors) {
-                const dome = a.dome;
-                if (!dome || !a.alive || dome.hp <= 0) continue;
-                keep.add(a);
-                let mesh = this.carriedDomes.get(a);
-                if (!mesh) {
-                    const team = a.unit.team === 'horde' ? 'horde' : a.unit.team === 'enemy' ? 'enemy' : 'player';
-                    mesh = createWardDomeMesh(dome.radius, dome.height / dome.radius, team);
-                    this.scene.add(mesh);
-                    this.carriedDomes.set(a, mesh);
-                }
-                a.mesh.getWorldPosition(_domeAt);
-                mesh.position.set(_domeAt.x, worldHeightAt(_domeAt.x, _domeAt.z), _domeAt.z);
-                wardRoots.push(mesh);
+                const spec = specOf(a.unit.type, a.unit.seat);
+                if (spec !== undefined) out.push({ key: a, at: a.mesh, spec, unit: a.unit, actor: a });
             }
+            return out;
         }
-        for (const [a, mesh] of this.carriedDomes) {
-            if (keep.has(a)) continue;
+        for (const unit of this.placement.allUnits()) {
+            if (unit.consumed || unit.destroyed || !this.placement.enemyIntelVisible(unit)) continue;
+            const spec = specOf(unit.type, unit.seat);
+            if (spec === undefined) continue;
+            for (const m of unit.members) out.push({ key: m.mesh, at: m.mesh, spec, unit });
+        }
+        return out;
+    }
+
+    private syncCarriedDomes(wardRoots: import('three').Object3D[]): void {
+        const keep = new Set<object>();
+        for (const c of this.carriedOf((t) => t.carriedShield)) {
+            const a = c.actor;
+            if (a && (!a.alive || !a.dome || a.dome.hp <= 0)) continue;
+            keep.add(c.key);
+            let mesh = this.carriedDomes.get(c.key);
+            if (!mesh) {
+                const team = c.unit.team === 'horde' ? 'horde' : c.unit.team === 'enemy' ? 'enemy' : 'player';
+                mesh = createWardDomeMesh(c.spec.radius, c.spec.height / c.spec.radius, team);
+                this.scene.add(mesh);
+                this.carriedDomes.set(c.key, mesh);
+            }
+            c.at.getWorldPosition(_domeAt);
+            mesh.position.set(_domeAt.x, worldHeightAt(_domeAt.x, _domeAt.z), _domeAt.z);
+            wardRoots.push(mesh);
+        }
+        for (const [key, mesh] of this.carriedDomes) {
+            if (keep.has(key)) continue;
             // (its geometry is the shared one of that radius: only the material is its own)
             this.scene.remove(mesh);
             (mesh.material as import('three').Material).dispose();
-            this.carriedDomes.delete(a);
+            this.carriedDomes.delete(key);
         }
     }
 
