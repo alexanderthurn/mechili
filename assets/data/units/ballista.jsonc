@@ -9,7 +9,7 @@
     "footprint": { "cols": 4, "rows": 4 },
     "formation": { "cols": 1, "rows": 1 },
     "meshScale": 3.2,
-    "targets": { "ground": true, "air": false }, // Sky Bind baked in — bolts can elevate
+    "targets": { "ground": true, "air": true }, // always: its bolts elevate onto flyers (no Sky Bind talent)
     "collisionRadius": 2.8,
     "height": 5.8, // as drawn: it wades water up to half of it, deeper it drowns
     "soundSize": "large",
@@ -23,6 +23,7 @@
     "projectileMaxLoft": 1,
     // its bolts fly flat, like the frame aims them: ≈ 7° at full range instead of ≈ 23°
     "projectileGravityMult": 0.35,
+    "projectileLeadCurve": true, // leads a diving, turning dragon along its flight
     "flingKills": { "distance": 5, "height": 1.5 }, // a bolt knocks the small ones it kills back off their feet (render-only)
     "splashRadius": 3, // bolts shatter — everything near the impact takes the hit
     "buildingDamageMult": 2, // × damage against buildings and walls
@@ -37,6 +38,7 @@
     "minRange": 30, // siege dead zone — can't hit foes that close in
     "attackInterval": 3.8,
     "speed": 2.2,
+    "walkWobble": true, // its walk clip stands still: it rocks as it rolls, like before it was rigged
     "turnRate": 0.45, // a heavy frame: ≈ 26°/s, a half turn in 7 s
     // shoots only when facing its target within 2° — then straight ahead (at 84 that is at most
     // ≈ 2.9 off, inside the splash), like the catapult
@@ -45,7 +47,6 @@
     "proceduralModel": "ballista",
     // fat talent list for UI testing — siege-fitting first, then other useful mods
     "talents": [
-        "skyBind",
         "armor",
         "autoloader",
         "golden",

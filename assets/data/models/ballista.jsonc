@@ -6,8 +6,11 @@
     "file": "models/units/ballista.glb",
     "yawDeg": 90,
     "instancedSkin": true,
-    // the cradle and all on it tilt at the target (the rail already points ~11° up in the model)
-    "turret": { "bones": ["Cradle", "ArmL", "ArmR", "Nock", "Bolt"], "pitch": { "restDeg": 11, "minDeg": -45, "maxDeg": 30 } },
+    // the Tripo export came out tilted nose up: levelled here so its feet (rear and middle) both
+    // touch the ground — 7.5°, in radians about its own crosswise axis (+ = nose down)
+    "pitch": 0.131,
+    // the cradle and all on it tilt at the target (levelled, the rail still points ~3.5° up at rest)
+    "turret": { "bones": ["Cradle", "ArmL", "ArmR", "Nock", "Bolt"], "pitch": { "restDeg": 3.5, "minDeg": -45, "maxDeg": 30 } },
     "animation": {
         "walk": { "clip": "walk" },
         "idle": { "clip": "idle" },

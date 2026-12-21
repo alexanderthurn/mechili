@@ -610,11 +610,19 @@ function normalize(
     stretch?: { x?: number; y?: number; z?: number },
 ): Group {
     const holder = new Group();
+    // pitch and roll about the model's own axes (as exported), then the yaw: a model that came
+    // out tilted (ModelSpec pitch / roll) is levelled before it is turned to face forward
+    scene.rotation.order = 'YXZ';
     scene.rotation.y = yaw;
     if (pitch !== undefined) scene.rotation.x = pitch;
     if (roll !== undefined) scene.rotation.z = roll;
     holder.add(scene);
-    let box = new Box3().setFromObject(holder);
+    // tilted (pitch / roll): measure the vertices — a turned bounding box grows, and the model
+    // would be set down by its corner, floating above the ground
+    const precise = pitch !== undefined || roll !== undefined;
+    // (a skinned mesh's vertices follow its bones: theirs must be current)
+    if (precise) holder.updateMatrixWorld(true);
+    let box = new Box3().setFromObject(holder, precise);
     const size = box.getSize(new Vector3());
     const s = size.y > 0 ? height / size.y : 1;
     scene.scale.multiplyScalar(s);
@@ -623,7 +631,8 @@ function normalize(
         if (stretch.y !== undefined) scene.scale.y *= stretch.y;
         if (stretch.z !== undefined) scene.scale.z *= stretch.z;
     }
-    box = new Box3().setFromObject(holder);
+    if (precise) holder.updateMatrixWorld(true);
+    box = new Box3().setFromObject(holder, precise);
     const center = box.getCenter(new Vector3());
     scene.position.x -= center.x;
     scene.position.z -= center.z;

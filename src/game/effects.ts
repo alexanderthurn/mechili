@@ -2799,6 +2799,8 @@ export class ProjectileRenderer {
     private trailFrom = new WeakMap<object, { x: number; y: number; z: number }>();
     private trailQuality: FireVfxQuality = prefs().fireVfx;
     private readonly scene: Scene;
+    /** render-only: the thin streaks behind ballista bolts (largeArrow) */
+    private readonly streaks = new BoltStreaks();
 
     constructor(scene: Scene) {
         const wood = new MeshLambertMaterial({ color: 0x8a6a3c, flatShading: true });
@@ -2868,6 +2870,7 @@ export class ProjectileRenderer {
         };
         this.elemArrows = { arrow: elemPool(arrowGeo), largeArrow: elemPool(largeGeo) };
         this.scene = scene;
+        scene.add(this.streaks.mesh);
         if (bolt) {
             console.info(
                 `[effects] projectile pools using bolt.glb (arrow×${ARROW_SCALE}, ballista×${LARGE_ARROW_SCALE}, cap ${MAX_PROJECTILES})`,
@@ -3000,6 +3003,7 @@ export class ProjectileRenderer {
             this.dir.set(p.vx, p.vy, p.vz);
             if (this.dir.lengthSq() < 1e-8) this.dir.set(0, 0, -1);
             else this.dir.normalize();
+            if (p.style === 'largeArrow') this.streaks.track(p, this.pos.x, this.pos.y, this.pos.z, this.clock);
             const base =
                 p.style === 'orb'
                     ? this.orbScale
@@ -3173,9 +3177,11 @@ export class ProjectileRenderer {
             this.emitMuzzleBlast(b.x, b.y, b.z, b.dx, b.dz);
         }
         if (dt > 0) this.cloudTrail?.update(dt);
+        this.streaks.update(this.clock);
     }
 
     clear(): void {
+        this.streaks.clear();
         for (const mesh of Object.values(this.pools)) mesh.count = 0;
         this.elemArrows.arrow.count = 0;
         this.elemArrows.largeArrow.count = 0;
@@ -3233,5 +3239,150 @@ export class ProjectileRenderer {
         }
         this.elemArrowMat.dispose();
         this.cloudTrail?.dispose();
+        this.streaks.dispose();
+    }
+}
+
+/** a bolt streak: how long a point of it lasts (s), its width at the bolt (world units), how many points at most, how many streaks */
+const STREAK_LIFE = 0.3;
+const STREAK_WIDTH = 0.22;
+const STREAK_POINTS = 16;
+const STREAK_MAX = 96;
+/** a new point once the bolt is this far on (world units) */
+const STREAK_STEP = 0.8;
+
+/**
+ * Thin pale streaks behind ballista bolts (render only): each bolt leaves points along where it
+ * flew; a point fades out over {@link STREAK_LIFE} — after a hit too, so the streak dissolves.
+ * One flat ribbon mesh for all of them, laid across the flight horizontally (the camera looks down).
+ */
+class BoltStreaks {
+    readonly mesh: Mesh;
+    private readonly pos: Float32Array;
+    private readonly col: Float32Array;
+    private readonly geo: BufferGeometry;
+    private readonly trails = new Map<object, { pts: number[]; seen: boolean }>();
+
+    constructor() {
+        const verts = STREAK_MAX * STREAK_POINTS * 2;
+        this.pos = new Float32Array(verts * 3);
+        this.col = new Float32Array(verts * 4);
+        const index: number[] = [];
+        for (let t = 0; t < STREAK_MAX; t++) {
+            for (let i = 0; i < STREAK_POINTS - 1; i++) {
+                const a = (t * STREAK_POINTS + i) * 2;
+                index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+            }
+        }
+        this.geo = new BufferGeometry();
+        this.geo.setAttribute('position', new BufferAttribute(this.pos, 3).setUsage(DynamicDrawUsage));
+        this.geo.setAttribute('color', new BufferAttribute(this.col, 4).setUsage(DynamicDrawUsage));
+        this.geo.setIndex(index);
+        this.mesh = new Mesh(
+            this.geo,
+            new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide }),
+        );
+        this.mesh.frustumCulled = false;
+        this.mesh.renderOrder = 4;
+    }
+
+    /** the bolt `key` is at (x, y, z) now */
+    track(key: object, x: number, y: number, z: number, now: number): void {
+        let tr = this.trails.get(key);
+        if (!tr) {
+            if (this.trails.size >= STREAK_MAX) return;
+            tr = { pts: [], seen: true };
+            this.trails.set(key, tr);
+        }
+        tr.seen = true;
+        const p = tr.pts;
+        const n = p.length;
+        if (n >= 4) {
+            const dx = x - p[n - 4]!;
+            const dy = y - p[n - 3]!;
+            const dz = z - p[n - 2]!;
+            // the head follows the bolt; a new point once it is a step on
+            if (n >= 8 && dx * dx + dy * dy + dz * dz < STREAK_STEP * STREAK_STEP) {
+                p[n - 4] = x;
+                p[n - 3] = y;
+                p[n - 2] = z;
+                p[n - 1] = now;
+                return;
+            }
+        }
+        p.push(x, y, z, now);
+        if (p.length > STREAK_POINTS * 4) p.splice(0, 4);
+    }
+
+    update(now: number): void {
+        let t = 0;
+        this.pos.fill(0);
+        this.col.fill(0);
+        for (const [key, tr] of this.trails) {
+            const p = tr.pts;
+            // gone (hit or fell): its last point stays, all of it fades
+            while (p.length >= 4 && now - p[3]! > STREAK_LIFE) p.splice(0, 4);
+            if (!tr.seen && p.length < 8) {
+                this.trails.delete(key);
+                continue;
+            }
+            tr.seen = false;
+            const n = p.length / 4;
+            if (n < 2) continue;
+            const base = t * STREAK_POINTS * 2;
+            for (let i = 0; i < n; i++) {
+                const j = Math.min(i + 1, n - 1);
+                const k = Math.max(i - 1, 0);
+                // across the flight, flat
+                let ax = p[j * 4 + 2]! - p[k * 4 + 2]!;
+                let az = -(p[j * 4]! - p[k * 4]!);
+                const len = Math.hypot(ax, az) || 1;
+                const fade = Math.max(0, 1 - (now - p[i * 4 + 3]!) / STREAK_LIFE);
+                const w = (STREAK_WIDTH * 0.5 * (0.3 + 0.7 * (i / (n - 1)))) / len;
+                ax *= w;
+                az *= w;
+                const v = (base + i * 2) * 3;
+                this.pos[v] = p[i * 4]! + ax;
+                this.pos[v + 1] = p[i * 4 + 1]!;
+                this.pos[v + 2] = p[i * 4 + 2]! + az;
+                this.pos[v + 3] = p[i * 4]! - ax;
+                this.pos[v + 4] = p[i * 4 + 1]!;
+                this.pos[v + 5] = p[i * 4 + 2]! - az;
+                const c = (base + i * 2) * 4;
+                const alpha = fade * fade * 0.7;
+                for (const o of [0, 4]) {
+                    this.col[c + o] = 0.95;
+                    this.col[c + o + 1] = 0.93;
+                    this.col[c + o + 2] = 0.88;
+                    this.col[c + o + 3] = alpha;
+                }
+            }
+            // the rest of its slot: collapsed onto its last point, invisible
+            const last = (n - 1) * 4;
+            for (let i = n; i < STREAK_POINTS; i++) {
+                const v = (base + i * 2) * 3;
+                for (const o of [0, 3]) {
+                    this.pos[v + o] = p[last]!;
+                    this.pos[v + o + 1] = p[last + 1]!;
+                    this.pos[v + o + 2] = p[last + 2]!;
+                }
+            }
+            if (++t >= STREAK_MAX) break;
+        }
+        // unused slots: degenerate at the origin, alpha 0 (already zeroed)
+        this.geo.attributes.position!.needsUpdate = true;
+        this.geo.attributes.color!.needsUpdate = true;
+        this.mesh.visible = t > 0;
+    }
+
+    clear(): void {
+        this.trails.clear();
+        this.mesh.visible = false;
+    }
+
+    dispose(): void {
+        this.mesh.removeFromParent();
+        this.geo.dispose();
+        (this.mesh.material as MeshBasicMaterial).dispose();
     }
 }

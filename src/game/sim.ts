@@ -4862,7 +4862,7 @@ export class BattleSim {
             } else a.fallSpeed = 0;
             a.shownGroundY = groundY;
             a.fallClock = timeSeconds;
-            if (!a.mesh.userData.animated && !a.mesh.userData.instancedSkin) {
+            if (!a.mesh.userData.animated && (!a.mesh.userData.instancedSkin || (a.unit.type.walkWobble && !crawl))) {
                 const lean = a.unit.type.walkLean ?? 1;
                 const cadence = a.unit.type.walkCadence ?? 1;
                 // Integrate on render frames (not SIM_HZ) — stepping phase only
@@ -4878,7 +4878,8 @@ export class BattleSim {
                     groundY + Math.abs(gait) * 0.16 * lean * moving + recoil * 0.06;
                 a.mesh.rotation.z = gait * 0.06 * lean * moving; // side-to-side roll
                 // slight lean — walkLean can push dwarves harder; base stays small
-                a.mesh.rotation.x = -0.06 * lean * moving;
+                // (a rolling frame — walkWobble — rocks side to side only, it doesn't lean into it)
+                a.mesh.rotation.x = a.unit.type.walkWobble ? 0 : -0.06 * lean * moving;
             } else {
                 const conform = skin ? groundConformOf(a.unit.type.modelId ?? a.unit.type.id) : null;
                 // (falling: the plain fall above — the ground it would fit lies below it yet)
@@ -5845,7 +5846,8 @@ export class BattleSim {
                         // ranged / convert-ray on a rally route: fire while marching (over a clear line)
                         if (a.unit.type.projectileSpeed && this.shotLoft(a, target) > 0) {
                             if (canAttack) a.cooldown -= dt;
-                            const aimed = this.aimedAt(a, tdx, tdz);
+                            const led = this.coneLead(a, target, tdx, tdz);
+                            const aimed = this.aimedAt(a, led.x, led.z);
                             if (!aimed && a.cooldown < 0) a.cooldown = 0; // loaded, waiting to face it
                             if (canAttack && a.cooldown <= 0 && aimed) {
                                 a.cooldown += stats.attackInterval;
@@ -5934,11 +5936,13 @@ export class BattleSim {
                 continue;
             }
 
+            // a fire-cone shooter turns onto where its shot meets the target (coneLead)
+            const led = this.coneLead(a, target, tdx, tdz);
             if (tDist <= reach && tDist >= minReach && !lineBlocked) {
                 // in range (and outside dead zone): stand and fire
                 if (a.unit.type.projectileSpeed) {
                     if (canAttack) a.cooldown -= dt;
-                    const aimed = this.aimedAt(a, tdx, tdz);
+                    const aimed = this.aimedAt(a, led.x, led.z);
                     if (!aimed && a.cooldown < 0) a.cooldown = 0; // loaded, waiting to face it
                     if (canAttack && a.cooldown <= 0 && aimed) {
                         a.cooldown += stats.attackInterval;
@@ -5964,7 +5968,7 @@ export class BattleSim {
                 }
                 // convert-ray handled elsewhere; melee already returned above
                 // (a flamethrower's head is already on the foe — the body still turns after it, at its own pace)
-                faceToward(a, detAtan2(-tdx, -tdz), dt);
+                faceToward(a, detAtan2(-led.x, -led.z), dt);
                 continue;
             }
 
@@ -6985,6 +6989,48 @@ export class BattleSim {
         };
     }
 
+    /**
+     * How far the target `t` (s) from now is from where it is — in a straight line by its last step;
+     * a shooter that reads flight ({@link UnitType.projectileLeadCurve}) at a flyer on attack runs
+     * along its curve, climb and dive. `alt`: its height then. Deterministic (det math).
+     */
+    private leadOffset(at: UnitType, target: Actor, t: number): { x: number; z: number; alt: number } {
+        const dtPrev = this.prevStepDt || 1e-3;
+        const tvx = target.mvX / dtPrev;
+        const tvz = target.mvZ / dtPrev;
+        if (at.projectileLeadCurve && target.unit.type.strafe?.runs) {
+            const v = hypot(tvx, tvz);
+            const w = target.turnVel ?? 0;
+            const f = target.facing;
+            const alt = Math.max(RUN_FLOOR, target.altitude + (target.climbVel ?? 0) * t);
+            if (Math.abs(w) < 1e-3) return { x: -detSin(f) * v * t, z: -detCos(f) * v * t, alt };
+            return { x: (v / w) * (detCos(f + w * t) - detCos(f)), z: -(v / w) * (detSin(f + w * t) - detSin(f)), alt };
+        }
+        // free-flight divers change altitude every step — lead the height too
+        const tvy = target.unit.type.freeFlight ? (target.altitude - target.prevAltitude) / dtPrev : 0;
+        return { x: tvx * t, z: tvz * t, alt: target.altitude + tvy * t };
+    }
+
+    /**
+     * A ballistic shooter with a fire cone turns onto where its shot meets the target, not onto
+     * the target: (dx, dz) to it from `a`, led by the shot's flight (a straight shot's horizontal
+     * speed, refined twice). Others: (dx, dz) as they are.
+     */
+    private coneLead(a: Actor, target: Actor, dx: number, dz: number): { x: number; z: number } {
+        const at = a.unit.type;
+        // (a fixed lob — the mortar — aims where the target is now, no lead)
+        if (at.fireConeDeg === undefined || !at.projectileBallistic || !at.projectileSpeed || at.projectileLaunchAngleDeg !== undefined) return { x: dx, z: dz };
+        const hSpeed = at.projectileSpeed / CLASSIC_LOFT_TIME[0]!;
+        let x = dx;
+        let z = dz;
+        for (let i = 0; i < 2; i++) {
+            const o = this.leadOffset(at, target, hypot(x, z) / hSpeed);
+            x = dx + o.x;
+            z = dz + o.z;
+        }
+        return { x, z };
+    }
+
     /** {@link UnitType.fireConeDeg}: faces (dx, dz) closely enough to shoot — always, without a cone */
     private aimedAt(a: Actor, dx: number, dz: number): boolean {
         const cone = a.unit.type.fireConeDeg;
@@ -7375,9 +7421,11 @@ export class BattleSim {
         const aimAt = this.aimAt(target, a.x, a.z, true);
         let targetX = aimAt.x;
         let targetZ = aimAt.z;
-        // a shooter with a fire cone throws straight ahead, as far as the target is
+        // a shooter with a fire cone throws straight ahead, as far as where it led the target to
+        const coneThrow = at.fireConeDeg !== undefined && !!at.projectileBallistic && at.projectileLaunchAngleDeg === undefined;
         if (at.fireConeDeg !== undefined) {
-            const far = hypot(targetX - a.x, targetZ - a.z);
+            const led = coneThrow ? this.coneLead(a, target, targetX - a.x, targetZ - a.z) : null;
+            const far = led ? hypot(led.x, led.z) : hypot(targetX - a.x, targetZ - a.z);
             targetX = a.x - detSin(a.facing) * far;
             targetZ = a.z - detCos(a.facing) * far;
         }
@@ -7447,14 +7495,12 @@ export class BattleSim {
         let expectedFlight = 0;
         if (at.projectileBallistic) {
             // horizontal speed toward a lead point; loft so the bolt lands near aim height
-            const dtPrev = this.prevStepDt || 1e-3;
-            const tvx = target.mvX / dtPrev;
-            const tvz = target.mvZ / dtPrev;
-            // Free-flight divers change altitude every step — lead Y too or arrows
-            // sail through where the bat was, not where it is.
-            const tvy = target.unit.type.freeFlight
-                ? (target.altitude - target.prevAltitude) / dtPrev
-                : 0;
+            // where the target will be `t` from now; a shooter with a fire cone has turned onto
+            // that already (coneLead) — it throws straight ahead, only the height still to lead
+            const lead = (t: number): { x: number; z: number; alt: number } => {
+                const o = this.leadOffset(at, target, t);
+                return coneThrow ? { x: targetX, z: targetZ, alt: o.alt } : { x: targetX + o.x, z: targetZ + o.z, alt: o.alt };
+            };
             const fixedAngleDeg = at.projectileLaunchAngleDeg;
             const useFixedAngle =
                 typeof fixedAngleDeg === 'number' &&
@@ -7511,9 +7557,10 @@ export class BattleSim {
                     if (muzzle < 0) muzzle = speed;
                     flightTime = Math.max(1e-3, flatDist / (muzzle * cosT));
                     for (let i = 0; i < 2; i++) {
-                        aimX = targetX + tvx * flightTime;
-                        aimZ = targetZ + tvz * flightTime;
-                        aimAlt = target.altitude + tvy * flightTime;
+                        const ahead = lead(flightTime);
+                        aimX = ahead.x;
+                        aimZ = ahead.z;
+                        aimAlt = ahead.alt;
                         dx = aimX - mx;
                         dz = aimZ - mz;
                         flatDist = hypot(dx, dz) || 1e-6;
@@ -7560,9 +7607,10 @@ export class BattleSim {
                 flightTime = Math.max(1e-3, flatDist / hSpeed);
                 // one refine so closing enemies still get clipped without homing
                 for (let i = 0; i < 2; i++) {
-                    aimX = targetX + tvx * flightTime;
-                    aimZ = targetZ + tvz * flightTime;
-                    aimAlt = target.altitude + tvy * flightTime;
+                    const ahead = lead(flightTime);
+                    aimX = ahead.x;
+                    aimZ = ahead.z;
+                    aimAlt = ahead.alt;
                     dx = aimX - mx;
                     dz = aimZ - mz;
                     flatDist = hypot(dx, dz) || 1e-6;

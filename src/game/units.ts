@@ -1012,6 +1012,11 @@ export interface UnitType {
      */
     projectileGravityMult?: number;
     /**
+     * Ballistic shooters: lead a flyer on attack runs (UnitType.strafe.runs) along its flight —
+     * the curve it is turning, its climb or dive — instead of in a straight line. Omit = straight lead.
+     */
+    projectileLeadCurve?: boolean;
+    /**
      * × this unit's damage against buildings and walls — a siege weapon.
      * Omit = 1.
      */
@@ -1435,6 +1440,11 @@ export interface UnitType {
      * Scales gait frequency only — not lean amplitude. See {@link walkLean}.
      */
     walkCadence?: number;
+    /**
+     * A GPU-skinned model whose walk clip stands still (the ballista: its frame rolls, nothing in it
+     * moves): it rocks side to side and bobs as it travels like the non-skinned ones (walkLean, walkCadence), without their forward lean.
+     */
+    walkWobble?: boolean;
     /**
      * Max yaw change while turning (rad/s). Every mobile type sets its own —
      * small infantry high, siege / bosses low. Structures omit (never turn).

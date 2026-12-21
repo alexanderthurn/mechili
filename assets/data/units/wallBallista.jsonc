@@ -26,16 +26,18 @@
     "projectileBallistic": true,
     "projectileMaxLoft": 1,
     "projectileGravityMult": 0.35,
+    "projectileLeadCurve": true, // leads a diving, turning dragon along its flight
     "flingKills": { "distance": 4, "height": 1.2 }, // a bolt knocks the small ones it kills back (render-only)
     "splashRadius": 1.5,
     "deathWear": "ash",
     "hp": 300,
     "damage": 300,
-    "range": 45,
+    "range": 54,
+    "minRange": 15, // a dead zone below its post, like the ballista's
     "attackInterval": 3.8, // as the ballista
     "speed": 0,
-    "turnRate": 0.6, // ≈ 34°/s on its post, a half turn in 5 s
-    // shoots only when facing its target within 2° (at 45 at most ≈ 1.6 off, its splash)
+    "turnRate": 1.2, // ≈ 69°/s on its post, a half turn in 2.6 s — quick enough for a dragon
+    // shoots only when facing its target within 2° (at 54 at most ≈ 1.9 off, its splash)
     "fireConeDeg": 2,
     "proceduralModel": "ballista",
     "talentSlots": 0, // a post has no upgrades but its level
