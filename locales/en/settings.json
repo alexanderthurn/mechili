@@ -22,6 +22,7 @@
   "audio": "Audio",
   "audioMuted": "Mute all sound",
   "voicesEnabled": "Unit & commander voices",
+  "muteInBackground": "Mute when the game is in the background",
   "voiceLanguage": "Voice language",
   "masterVolume": "Master",
   "sfxVolume": "Sound effects",

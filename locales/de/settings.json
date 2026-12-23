@@ -26,6 +26,7 @@
   "musicVolume": "Musik",
   "uiVolume": "Oberfläche",
   "voicesEnabled": "Einheiten- und Kommandantenstimmen",
+  "muteInBackground": "Stumm, wenn das Spiel im Hintergrund ist",
   "voiceLanguage": "Sprache der Stimmen",
   "multiplayer": "Mehrspieler",
   "connection": "Verbindung",

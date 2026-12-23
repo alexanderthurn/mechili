@@ -5664,6 +5664,15 @@ setGameLayerVisible(false);
 loadingEl.remove();
 feuerwareEl.remove();
 
+// no sound while the window is in the background: alt-tabbed away (Steam / Electron), minimised,
+// or another browser tab in front
+{
+    const syncBackground = () => audio.setBackground(document.hidden || !document.hasFocus());
+    window.addEventListener('blur', syncBackground);
+    window.addEventListener('focus', syncBackground);
+    document.addEventListener('visibilitychange', syncBackground);
+}
+
 // reload mid-match: multiplayer reconnects via peer, single-player from local save
 const watchParams = new URLSearchParams(location.search);
 const watchId = watchParams.get('watch');

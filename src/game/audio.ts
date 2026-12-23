@@ -437,9 +437,11 @@ class AudioBus {
     applyPrefs(): void {
         if (!this.ctx) return;
         const p = prefs();
-        const mute = this.muted ? 0 : 1;
         // a film's soundtrack is mixed at its own levels, whatever the player turned down
         const film = !!this.film?.ctx;
+        // in the background the live sound only goes quiet: music and loops run on, unheard,
+        // and are simply there again when the window is back (a film records regardless)
+        const mute = this.muted || (this.background && p.muteInBackground && !film) ? 0 : 1;
         const levels = film ? FILM_VOLUMES : p;
         this.master.gain.value = mute * clamp01(levels.masterVolume);
         const sfx = clamp01(levels.sfxVolume);
@@ -1865,6 +1867,15 @@ class AudioBus {
 
     /** the game holds its tongue (sounds and music) — while a film's preview plays over it */
     private quiet = false;
+
+    /** the window is in the background (alt-tabbed, minimised, another tab): no sound till it is back */
+    private background = false;
+
+    setBackground(on: boolean): void {
+        if (on === this.background) return;
+        this.background = on;
+        this.applyPrefs();
+    }
 
     /**
      * Silence the game's own sounds and music for a while (a film preview plays its own),

@@ -103,6 +103,7 @@ export function openSettings(parent: HTMLElement): void {
         overlay.querySelector('.s-combat-text')!.textContent = t('settings:combatChat');
         overlay.querySelector('.s-audio-mute-text')!.textContent = t('settings:audioMuted');
         overlay.querySelector('.s-voices-text')!.textContent = t('settings:voicesEnabled');
+        overlay.querySelector('.s-mute-bg-text')!.textContent = t('settings:muteInBackground');
         overlay.querySelector('.s-voice-lang-label')!.textContent = t('settings:voiceLanguage');
         overlay.querySelector('.s-master-vol-label')!.textContent = t('settings:masterVolume');
         overlay.querySelector('.s-sfx-vol-label')!.textContent = t('settings:sfxVolume');
@@ -287,6 +288,7 @@ export function openSettings(parent: HTMLElement): void {
         `<section class="s-section">` +
         `<label class="s-row"><input type="checkbox" class="s-audio-mute" /> <span class="s-audio-mute-text"></span></label>` +
         `<label class="s-row"><input type="checkbox" class="s-voices" /> <span class="s-voices-text"></span></label>` +
+        `<label class="s-row"><input type="checkbox" class="s-mute-bg" /> <span class="s-mute-bg-text"></span></label>` +
         `<label class="s-row"><span class="s-voice-lang-label"></span> <select class="s-voice-lang">${voiceLangOptions}</select></label>` +
         `<label class="s-row s-audio-slider"><span class="s-master-vol-label"></span> <input type="range" class="s-master-vol" min="0" max="100" step="1" /></label>` +
         `<label class="s-row s-audio-slider"><span class="s-sfx-vol-label"></span> <input type="range" class="s-sfx-vol" min="0" max="100" step="1" /></label>` +
@@ -448,6 +450,7 @@ export function openSettings(parent: HTMLElement): void {
     const combat = overlay.querySelector<HTMLInputElement>('.s-combat')!;
     const audioMute = overlay.querySelector<HTMLInputElement>('.s-audio-mute')!;
     const voicesToggle = overlay.querySelector<HTMLInputElement>('.s-voices')!;
+    const muteBgToggle = overlay.querySelector<HTMLInputElement>('.s-mute-bg')!;
     const voiceLangSel = overlay.querySelector<HTMLSelectElement>('.s-voice-lang')!;
     const masterVol = overlay.querySelector<HTMLInputElement>('.s-master-vol')!;
     const sfxVol = overlay.querySelector<HTMLInputElement>('.s-sfx-vol')!;
@@ -490,6 +493,7 @@ export function openSettings(parent: HTMLElement): void {
         combat.checked = p.combatChat;
         audioMute.checked = p.audioMuted;
         voicesToggle.checked = p.voicesEnabled;
+        muteBgToggle.checked = p.muteInBackground;
         voiceLangSel.value = p.voiceLanguage;
         voiceLangSel.disabled = !p.voicesEnabled;
         masterVol.value = String(Math.round(p.masterVolume * 100));
@@ -606,6 +610,7 @@ export function openSettings(parent: HTMLElement): void {
         updatePrefs({ cameraSmoothing: smoothSel.value as Prefs['cameraSmoothing'] });
     });
     audioMute.addEventListener('change', () => updatePrefs({ audioMuted: audioMute.checked }));
+    muteBgToggle.addEventListener('change', () => updatePrefs({ muteInBackground: muteBgToggle.checked }));
     voicesToggle.addEventListener('change', () => {
         updatePrefs({ voicesEnabled: voicesToggle.checked });
         syncFromPrefs();

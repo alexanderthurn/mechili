@@ -84,6 +84,8 @@ export interface Prefs {
     uiVolume: number;
     /** Spoken unit + commander VO (select, death, pick, win). Off = silence those only. */
     voicesEnabled: boolean;
+    /** no sound while the window is in the background (alt-tabbed, minimised, another tab) */
+    muteInBackground: boolean;
     /** Steam Controller / Deck: the left trackpad moves the cursor, the right one the camera (default: the other way) */
     swapTrackpads: boolean;
     /** moving a pack: 'fast' — one click selects and picks it up; 'classic' — click to select, click again to pick up;
@@ -397,6 +399,7 @@ const DEFAULTS: Prefs = {
     musicVolume: 0.7,
     uiVolume: 1,
     voicesEnabled: true,
+    muteInBackground: true,
     swapTrackpads: false,
     packPickup: 'mixed',
     packPickupMixed: true,
@@ -793,6 +796,7 @@ const SANITIZERS: Partial<Record<keyof Prefs, Sanitizer>> = {
     musicVolume: asUnitInterval(),
     uiVolume: asUnitInterval(),
     voicesEnabled: asBool,
+    muteInBackground: asBool,
     swapTrackpads: asBool,
     packPickup: asWord(PACK_PICKUPS),
     voiceLanguage: asWord(VOICE_LANGUAGES),
