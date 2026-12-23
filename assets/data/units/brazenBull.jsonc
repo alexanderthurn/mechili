@@ -26,6 +26,8 @@
         { "y": 1.8, "r": 0.7 },
     ],
     "hp": 2400,
+    // falling over dead, he rolls onto his left side (his death clip: lying at about 1.4 s) — what stands there takes it, both sides
+    "crashDamage": { "damage": 300, "radius": 8, "fall": { "at": 1.4, "left": 6 } },
     "elementTaken": { "fire": 0.25, "hex": 1.5 }, // bronze: fire inside, lightning runs through it (× that element's hits; see UnitType.elementTaken)
     "damage": 50, // per second to everything the flame touches — it is the area that kills
     "range": 37.8, // centre to target: ≈ 27 past the snout (42 − 10%)
