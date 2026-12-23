@@ -26,7 +26,7 @@
     "sandWeight": 1.4,
     "hp": 4500,
     // falling over dead, it rolls onto its left side (its death clip: lying at 1.8 s) — what stands there takes it, both sides
-    "crashDamage": { "damage": 300, "radius": 7, "fall": { "at": 1.8, "left": 4 } },
+    "crashDamage": { "damage": 300, "radius": 8, "fall": { "at": 1.8, "left": 6 } },
     "elementTaken": { "frost": 1.5 }, // a beast of the heat (× that element's hits; see UnitType.elementTaken)
     "damage": 330, // 220 × 1.5
     "range": 4, // the tusks reach past its circle (the head ends 8.5 ahead of its centre)

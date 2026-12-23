@@ -613,6 +613,8 @@ const CLIMB_MAX_RADIUS = 1.25;
 const ESCORT_CLEAR = 1.5;
 /** an engine with no wall to go for this long lets its escort go (it has nothing to besiege) */
 const ESCORT_IDLE_SECONDS = 3;
+/** the bodies a crash (crashDamage: a dragon coming down, an oliphant falling over) kills fly this much as far */
+const CRASH_KNOCK_SCALE = 0.8;
 /** a follower helps its ram within this of where the ram strikes the stone */
 const ESCORT_RAM_NEAR = 6;
 /** a follower aims where its place will be this many seconds on (the engine's pace) */
@@ -1274,6 +1276,8 @@ export class BattleSim {
     /** packs that raise a child on each kill — typeId from {@link TechDef.onKill} */
     private readonly onKillByUnit = new Map<Unit, { typeId: string }[]>();
     /** shot-down flyers ({@link UnitType.crashDamage}) on their way down: where and when they hit */
+    /** × how far a kill throws the body (a crash's kills fly less: CRASH_KNOCK_SCALE) */
+    private knockScale = 1;
     private readonly crashes: { at: number; x: number; z: number; source: Unit; damage: number; radius: number }[] = [];
     private readonly pendingOnKillSpawns: { parent: Unit; typeId: string; x: number; z: number }[] =
         [];
@@ -5348,8 +5352,8 @@ export class BattleSim {
             const len = hypot(knockDir.x, knockDir.z);
             const power = crashKnockPower(dealt, target.maxHp);
             if (len > 1e-6) {
-                dx = (knockDir.x / len) * MAX_CRASH_DRIFT * power;
-                dz = (knockDir.z / len) * MAX_CRASH_DRIFT * power;
+                dx = (knockDir.x / len) * MAX_CRASH_DRIFT * power * this.knockScale;
+                dz = (knockDir.z / len) * MAX_CRASH_DRIFT * power * this.knockScale;
             }
             // a shot from below jerks it up first, as hard as it knocks
             if (this.knockUp > 0) lift = this.knockUp * AIR_DEATH_KNOCK_LIFT * (0.4 + 0.6 * power);
@@ -5390,7 +5394,9 @@ export class BattleSim {
                 const ddx = p.x - c.x;
                 const ddz = p.z - c.z;
                 if (ddx * ddx + ddz * ddz > r * r) continue;
+                this.knockScale = CRASH_KNOCK_SCALE;
                 this.applyDamage(c.source, b, c.damage * this.damageTakenMult(b), { x: ddx, z: ddz }, 'direct');
+                this.knockScale = 1;
             }
         }
     }
@@ -5521,6 +5527,20 @@ export class BattleSim {
         // burned to death on the ground: no gore — it chars and slumps flat (see the crush branch)
         const charred = this.burningKill && !t.structure && !t.flying && target.altitude <= 0;
         // killed frozen solid: no gore — it bursts into ice and an icy body falls (render only)
+        // a heavy ground body falling over (crashDamage.fall): it lands on what stands by it —
+        // however it dies (the shown fall may differ: the sim keeps to its death clip's side)
+        const fallen = target.altitude <= 0 && !t.structure ? t.crashDamage?.fall : undefined;
+        if (fallen && t.crashDamage) {
+            // its left, facing (−sin, −cos): (fz, −fx)
+            this.crashes.push({
+                at: this.elapsed + fallen.at,
+                x: target.x - detCos(target.facing) * fallen.left,
+                z: target.z + detSin(target.facing) * fallen.left,
+                source: target.unit,
+                damage: t.crashDamage.damage,
+                radius: t.crashDamage.radius,
+            });
+        }
         const frozenKill = !t.structure && !charred && !this.drowningKill && this.isFrozen(target);
         // gone under in water: no gore — it lies on the bed (the tip-over below, at the ground there)
         const wear = charred ? 'ash' : this.drowningKill || frozenKill ? 'none' : resolveDeathWear(t);
@@ -5706,23 +5726,8 @@ export class BattleSim {
                     airDur = crash.dur;
                 } else if (knockDir && dealt > 0) {
                     const d = crashDriftFromKnock(dealt, target.maxHp, knockDir.x, knockDir.z);
-                    driftX = d.driftX;
-                    driftZ = d.driftZ;
-                }
-                // a heavy ground body falling over (crashDamage.fall): it lands on what stands by it
-                const fallen = !isAirFlyer ? t.crashDamage : undefined;
-                if (fallen?.fall) {
-                    // its left, facing (−sin, −cos): (fz, −fx)
-                    const lx = -detCos(target.facing);
-                    const lz = detSin(target.facing);
-                    this.crashes.push({
-                        at: this.elapsed + fallen.fall.at,
-                        x: target.x + lx * fallen.fall.left,
-                        z: target.z + lz * fallen.fall.left,
-                        source: target.unit,
-                        damage: fallen.damage,
-                        radius: fallen.radius,
-                    });
+                    driftX = d.driftX * this.knockScale;
+                    driftZ = d.driftZ * this.knockScale;
                 }
                 // A thrown ground body with a death clip of its own: the clip lays it down — tipping
                 // it as well turned it a quarter more, and it landed standing on its head or feet.
