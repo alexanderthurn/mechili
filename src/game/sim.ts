@@ -26,7 +26,7 @@ import {
 import type { SeatId } from './seats';
 import { detAtan2, detCos, detPow2, detSin, hypot, wrapPi } from './detMath';
 import { escortHosts } from './escort';
-import { FLAME_JET_SPEED, flameLandRadius, flameSplashRadius, inFlame, STATIC_MOUTH_AHEAD } from './flameShape';
+import { FLAME_JET_SPEED, FLAME_MOUTH_R, flameLandRadius, flameSplashRadius, inFlame, STATIC_MOUTH_AHEAD } from './flameShape';
 import { mulberry32, simGroundHeightAt, simGroundSupportAt, worldHeightAt } from './map';
 import { GROUND_UNIT_Y } from './groundQuality';
 import {
@@ -7645,7 +7645,22 @@ export class BattleSim {
         // a wall crawler's shot hits only units: it flies through walls and buildings
         const stone = !a.unit.type.wallCrawler;
         const buildings = stone ? this.buildingsNearLine(a, target, p.mx, p.mz, p.mx + p.vx * flight, p.mz + p.vz * flight) : [];
-        const walls = stone && this.wallBoxes.length > 0;
+        // only the walls and parapets its flight passes over at all (a box round it): the samples
+        // below ask those, not every one on the board — the same answer, in the same order
+        const ex = p.mx + p.vx * flight;
+        const ez = p.mz + p.vz * flight;
+        const minX = Math.min(p.mx, ex);
+        const maxX = Math.max(p.mx, ex);
+        const minZ = Math.min(p.mz, ez);
+        const maxZ = Math.max(p.mz, ez);
+        const nearWalls = stone ? this.wallBoxes.filter((r) => r.x1 >= minX && r.x0 <= maxX && r.z1 >= minZ && r.z0 <= maxZ) : [];
+        const crowns = stone
+            ? this.structures.filter((b) => {
+                  const c = this.crownOf(b);
+                  return !!c && b.x + c.r >= minX && b.x - c.r <= maxX && b.z + c.r >= minZ && b.z - c.r <= maxZ;
+              })
+            : [];
+        const walls = nearWalls.length > 0;
         for (let i = 1; i < n; i++) {
             const t = (flight * i) / n;
             const x = p.mx + p.vx * t;
@@ -7657,13 +7672,13 @@ export class BattleSim {
                 return false;
             }
             // a parapet (a tower's crown) below its top — unless it is the building shot at
-            const parapet = stone ? this.crownAt(x, y, z, a, target) : null;
+            const parapet = crowns.length > 0 ? this.crownAt(x, y, z, a, target, crowns) : null;
             if (parapet) {
                 why?.push(`crown #${parapet.unit.id}${at}`);
                 return false;
             }
             // a wall shot at (a marked one) is where the flight is meant to end, not in its way
-            if (walls && this.insideWallStone(x, y, z, a.unit.hostUnitId, target.unit.type.wall ? target : null)) {
+            if (walls && this.insideWallStone(x, y, z, a.unit.hostUnitId, target.unit.type.wall ? target : null, nearWalls)) {
                 // at the marked wall already (a neighbour overlapping its end): arrived
                 if (target.unit.type.wall && this.nearWallStone(target, x, z)) return true;
                 if (stop) stop.wall = this.wallStoneAt(x, z, a, target);
@@ -10496,8 +10511,9 @@ export class BattleSim {
         z: number,
         skipWallId: number | null,
         targetWall: Actor | null = null,
+        boxes: readonly WallBox[] = this.wallBoxes,
     ): boolean {
-        for (const r of this.wallBoxes) {
+        for (const r of boxes) {
             if (r.owner.unit.id === skipWallId || r.owner === targetWall || r.owner.gateOpen) continue;
             if (!insideBox(x, z, r, 0)) continue;
             if (y < simGroundHeightAt(x, z) + r.top) return true;
@@ -10633,8 +10649,8 @@ export class BattleSim {
     }
 
     /** the parapet a point lies in, below its top — not the shooter's own (he shoots over it), not the one shot at */
-    private crownAt(x: number, y: number, z: number, a: Actor, target: Actor): Actor | null {
-        for (const b of this.structures) {
+    private crownAt(x: number, y: number, z: number, a: Actor, target: Actor, list: readonly Actor[] = this.structures): Actor | null {
+        for (const b of list) {
             if (b === target || b.unit.id === a.unit.hostUnitId) continue;
             const c = this.crownOf(b);
             if (!c || y >= c.top) continue;
@@ -11227,8 +11243,18 @@ export class BattleSim {
                 landZ = land.z - detCos(land.yaw) * land.dist;
                 caster.flameSplash = splashR;
             }
+            // how far out from it anything can be touched (the jets still in the air, from where
+            // the mouth was; the splash): a bound only — exactly what is touched is decided below
+            const touch = this.flameTouchReach(caster, fl.halfAngleDeg, land ? hypot(landX - caster.x, landZ - caster.z) + splashR : 0);
             // exactly what the flames touch (flameShape, shared with the render's jet)
             for (const target of this.actors) {
+                // (far off: not touched — walls and hulls, measured to their nearest point, always asked)
+                if (!target.unit.type.structure && !target.unit.type.vehicle) {
+                    const ox = target.x - caster.x;
+                    const oz = target.z - caster.z;
+                    const lim = touch + target.radius * 2 + 1;
+                    if (ox * ox + oz * oz > lim * lim) continue;
+                }
                 if (!this.foeFor(caster, target, native)) continue;
                 if (this.airborne(target)) continue;
                 const p = this.aimAt(target, caster.x, caster.z);
@@ -11346,6 +11372,24 @@ export class BattleSim {
         caster.flameHistAt = (caster.flameHistAt + 1) % n;
     }
 
+    /**
+     * A bound on how far from a flamethrower its flames can touch anything this step: each jet
+     * still under way (from where the mouth was then, out to where it lands, at its landing
+     * width) and `splash` (the splash's far edge). Only a cheap test before the exact one.
+     */
+    private flameTouchReach(caster: Actor, halfAngleDeg: number, splash: number): number {
+        let reach = splash;
+        const h = caster.flameHist;
+        if (h.length !== FLAME_HIST_STEPS * FLAME_HIST_W) return reach;
+        for (let i = 0; i < h.length; i += FLAME_HIST_W) {
+            if (h[i] !== 1) continue;
+            const dist = h[i + 2]!;
+            const r = hypot(h[i + 3]! - caster.x, h[i + 4]! - caster.z) + dist + Math.abs(flameLandRadius(halfAngleDeg, dist)) + FLAME_MOUTH_R;
+            if (r > reach) reach = r;
+        }
+        return reach;
+    }
+
     /** what left a flamethrower's mouth `ago` seconds back (null: nothing was pouring then) */
     private flameAgo(caster: Actor, ago: number): { yaw: number; dist: number; x: number; z: number } | null {
         const n = FLAME_HIST_STEPS;
@@ -11374,16 +11418,18 @@ export class BattleSim {
         let best: Actor | null = null;
         let bestD = Infinity;
         let bestInArc = false;
+        const runs = caster.unit.type.strafe?.runs;
         for (const target of this.actors) {
-            if (!this.foeFor(caster, target, native) || this.airborne(target)) continue;
+            // (the cheap tests first: out of reach, then whether it is a foe at all)
+            if (!target.alive) continue;
             const p = this.aimAt(target, caster.x, caster.z);
             const dx = p.x - caster.x;
             const dz = p.z - caster.z;
             const dist = hypot(dx, dz);
             // on a run it opens up leadIn early: the flame comes down that far short (flameDist ≤
             // range) and its strip runs into them
-            const runs = caster.unit.type.strafe?.runs;
             if (dist > this.reachOf(caster, target, range) + (runs?.leadIn ?? 0)) continue;
+            if (!this.foeFor(caster, target, native) || this.airborne(target)) continue;
             if (minRange > 0 && dist < minRange + caster.radius + target.radius) continue;
             // on attack runs it breathes only on a run, at its run's target and what is about it
             if (runs && caster.runPhase !== 1) continue;
