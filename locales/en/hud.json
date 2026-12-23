@@ -337,5 +337,6 @@
   "aimDefault": "Normal",
   "aimSiege": "Siege",
   "aimDefaultDesc": "Normal: it picks its targets as everyone does. Click: Siege (walls and buildings in its reach first).",
-  "aimSiegeDesc": "Siege: walls and buildings in its reach first — marked ones first, then manned ones, then the rest; else as normal. Click: Normal."
+  "aimSiegeDesc": "Siege: walls and buildings in its reach first — marked ones first, then manned ones, then the rest; else as normal. Click: Normal.",
+  "wallTooNear": "Too near a parallel wall: keep {{n}} tiles between"
 }

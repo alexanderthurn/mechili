@@ -5709,6 +5709,21 @@ export class BattleSim {
                     driftX = d.driftX;
                     driftZ = d.driftZ;
                 }
+                // a heavy ground body falling over (crashDamage.fall): it lands on what stands by it
+                const fallen = !isAirFlyer ? t.crashDamage : undefined;
+                if (fallen?.fall) {
+                    // its left, facing (−sin, −cos): (fz, −fx)
+                    const lx = -detCos(target.facing);
+                    const lz = detSin(target.facing);
+                    this.crashes.push({
+                        at: this.elapsed + fallen.fall.at,
+                        x: target.x + lx * fallen.fall.left,
+                        z: target.z + lz * fallen.fall.left,
+                        source: target.unit,
+                        damage: fallen.damage,
+                        radius: fallen.radius,
+                    });
+                }
                 // A thrown ground body with a death clip of its own: the clip lays it down — tipping
                 // it as well turned it a quarter more, and it landed standing on its head or feet.
                 // It only somersaults on the way, and lies as its clip leaves it.

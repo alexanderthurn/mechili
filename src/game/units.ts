@@ -1300,8 +1300,11 @@ export interface UnitType {
      * Shot down, it crashes onto what lies below (the dragon): where it comes down (its own speed
      * carried on, the killing shot's knock) everything on the ground within `radius` — both sides,
      * buildings and walls too (× its buildingDamageMult) — takes `damage` when it hits.
+     * A ground unit (the oliphant) falls over instead: `fall.at` seconds after it dies (when its
+     * death clip lays it down), `fall.left` world units to its left (its clip rolls it that way;
+     * negative: to its right), the circle there takes it.
      */
-    crashDamage?: { damage: number; radius: number };
+    crashDamage?: { damage: number; radius: number; fall?: { at: number; left: number } };
     /**
      * Its corpse sinks this share of its height into the ground (render only): a big body (the
      * dragon, the oliphant) doesn't stand over the field once it lies there. One that fell from the

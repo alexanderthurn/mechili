@@ -32,7 +32,7 @@
     "splashRadius": 5,
     "buildingDamageMult": 0.5,
     "corpseSink": 0.53, // its corpse lies sunk to its middle: the torso (its roll axis) at ground height (render only)
-    "crashDamage": { "damage": 100, "radius": 7 }, // shot down, it crashes onto what lies below — both sides, walls too
+    "crashDamage": { "damage": 300, "radius": 7 }, // shot down, it crashes onto what lies below — both sides, walls too
     "speed": 18, // twice the old 9: it races over the field
     "turnRate": 0.72, // turning radius = speed / turnRate = 25
     "turnMove": "cruise",

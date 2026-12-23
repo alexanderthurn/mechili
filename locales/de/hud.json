@@ -337,5 +337,6 @@
   "aimDefault": "Normal",
   "aimSiege": "Belagerung",
   "aimDefaultDesc": "Normal: Es wählt seine Ziele wie alle anderen. Klick: Belagerung (Mauern und Gebäude in Reichweite zuerst).",
-  "aimSiegeDesc": "Belagerung: Mauern und Gebäude in Reichweite zuerst – markierte vorneweg, dann besetzte, dann der Rest; sonst wie normal. Klick: Normal."
+  "aimSiegeDesc": "Belagerung: Mauern und Gebäude in Reichweite zuerst – markierte vorneweg, dann besetzte, dann der Rest; sonst wie normal. Klick: Normal.",
+  "wallTooNear": "Zu nah an einer parallelen Mauer: {{n}} Felder Abstand"
 }

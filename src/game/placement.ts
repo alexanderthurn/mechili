@@ -27,6 +27,8 @@ import { ESCORT_COLOR, ESCORT_COLOR_BRIGHT, ESCORT_PULSE_RATE, escortHosts, esco
 import { setInstancedSkinAlt, setInstancedSkinEmber } from './instancedSkin';
 import { inMoat, moatRects, moatSite, type MoatSite } from './moat';
 import { inWater } from './water';
+import { WallGapZones, type WallRun } from './wallGapZones';
+import { t } from '../i18n';
 import { CELL, cellKey, groundHeightAt, worldHeightAt, type BattleMap, type Cell } from './map';
 import type { Economy } from './settings';
 import {
@@ -675,6 +677,8 @@ export class PlacementController {
     private wallPress: Cell | null = null;
     /** the line of walls being drawn (null: none) */
     private wallLine: WallLine | null = null;
+    /** the wall tool: where no parallel wall may run (wallGapZones.ts) */
+    private readonly wallGapZones: WallGapZones;
     /** R turned the fronts away from where they would look on their own: kept for the next lines */
     private wallTurned = false;
     /** the walls of the line built last: R still turns them, until the next one is begun */
@@ -815,6 +819,7 @@ export class PlacementController {
         this.rectEl = document.createElement('div');
         this.rectEl.style.cssText = `position:absolute; display:none; pointer-events:none; z-index:10; border:1.5px solid ${THEME.ui.hover}; background:rgba(255, 208, 64, 0.08);`;
         (surface.parentElement ?? document.body).appendChild(this.rectEl);
+        this.wallGapZones = new WallGapZones(scene, map);
         this.wallLineEl = document.createElement('div');
         this.wallLineEl.style.cssText =
             'position:absolute; display:none; pointer-events:none; z-index:10; padding:3px 9px; border-radius:6px; background:rgba(20, 16, 10, 0.82); font-weight:700; font-size:15px; white-space:nowrap;';
@@ -949,6 +954,7 @@ export class PlacementController {
         this.disposers.length = 0;
         this.rectEl.remove();
         this.wallLineEl.remove();
+        this.wallGapZones.dispose();
         this.wallArrows.dispose();
     }
 
@@ -1461,7 +1467,10 @@ export class PlacementController {
                 standing.length < budget &&
                 cells.every((c) => this.deployCellOk('player', c, type, this.localSeat) && this.cellFree(type, c, null)) &&
                 this.wallOverlapOk(type, cells, null, [], standing);
-            if (!fits) return { ...spot, state: 'blocked' as const };
+            if (!fits) {
+                const parallel = cells !== null && this.wallRunsNear(wallTiles(cells), standing);
+                return { ...spot, state: 'blocked' as const, ...(parallel ? { parallel: true } : {}) };
+            }
             standing.push(wallTiles(cells));
             return { ...spot, state: 'ok' as const };
         });
@@ -1539,11 +1548,38 @@ export class PlacementController {
             );
         }
         const built = line.pieces.filter((p) => p.state === 'ok').length;
-        this.showWallTag(type, built, built === n);
+        this.showWallTag(type, built, built === n, line.pieces.some((p) => p.parallel));
+        // the bands of the walls running the way it is drawn now
+        const last = line.nodes[line.nodes.length - 1]!;
+        const before = line.nodes[line.nodes.length - 2];
+        const at = this.pointerTile();
+        const horizontal = before ? before.row === last.row : at ? Math.abs(at.col - last.col) >= Math.abs(at.row - last.row) : null;
+        this.showWallGapZones(horizontal, at ? { col: Math.round(at.col), row: Math.round(at.row) } : last);
+    }
+
+    /** the bands where no parallel wall may run (wallGapZones.ts), round `near` */
+    private showWallGapZones(horizontal: boolean | null, near: Cell): void {
+        const runs: WallRun[] = [];
+        for (const u of this.units) {
+            if (!u.type.wall || u.destroyed || (u.team !== 'player' && !this.enemyIntelVisible(u))) continue;
+            const run = wallRun(wallTiles(this.coveredCells(this.footprintOf(u.type, u.rotated), u.cell) ?? []));
+            if (run) runs.push(run);
+        }
+        this.wallGapZones.show(runs, horizontal, near, PARALLEL_OVERLAP, PARALLEL_GAP);
+    }
+
+    /** whether `cells` run along a standing wall (or one of `planned`) too near — the parallel rule */
+    private wallRunsNear(placed: WallTiles, planned: readonly WallTiles[]): boolean {
+        if (planned.some((o) => tooCloseParallel(placed, o))) return true;
+        for (const u of this.units) {
+            if (!u.type.wall || u.destroyed) continue;
+            if (tooCloseParallel(placed, wallTiles(this.coveredCells(this.footprintOf(u.type, u.rotated), u.cell) ?? []))) return true;
+        }
+        return false;
     }
 
     /** beside the pointer: the round's walls with the drawn ones (`3 / 5`), and what these cost */
-    private showWallTag(type: UnitType, drawn: number, allFit: boolean): void {
+    private showWallTag(type: UnitType, drawn: number, allFit: boolean, parallel = false): void {
         const el = this.wallLineEl;
         if (!this.pointer) {
             el.style.display = 'none';
@@ -1551,7 +1587,11 @@ export class PlacementController {
         }
         const limit = this.roundLimit?.(type) ?? null;
         const count = limit ? `${limit.used + drawn} / ${limit.max}` : drawn > 0 ? `${drawn} ×` : '';
-        const html = count + (drawn > 0 ? ` &nbsp;${moneyHtml(drawn * this.economy.costOf(type))}` : '');
+        // (why the red pieces are red, when it is the parallel rule)
+        const why = parallel
+            ? `<div style="font-size:12px;opacity:0.9">${t('hud:wallTooNear', { n: PARALLEL_GAP, defaultValue: 'Too near a parallel wall: keep {{n}} tiles between' })}</div>`
+            : '';
+        const html = count + (drawn > 0 ? ` &nbsp;${moneyHtml(drawn * this.economy.costOf(type))}` : '') + why;
         if (!html) {
             el.style.display = 'none';
             return;
@@ -1686,6 +1726,7 @@ export class PlacementController {
             sketched: true,
         });
         this.showWallTag(type, 0, true);
+        this.showWallGapZones(null, start.cell);
         if (start.joined) this.wallMarkers.show([start.cell], start.cell, [], timeSeconds);
         this.placeFootprintPlate(
             this.hoverMesh,
@@ -4368,6 +4409,8 @@ export class PlacementController {
             return;
         }
 
+        // (the bands only while a wall is in hand: shown again below)
+        if (!(this.pendingType?.wall && this.pendingUnit && this.enabled && !this.editorPlate)) this.wallGapZones.hide();
         // an extra riding the cursor: ghost mesh + footprint plate + effect ring
         if (this.pendingType && this.pendingUnit && this.enabled) {
             this.showGroupPlates([], null, false, timeSeconds);
@@ -4730,6 +4773,8 @@ interface WallLineSpot {
     flipped: boolean;
     center: Vector3;
     state: 'ok' | 'blocked' | 'there';
+    /** blocked for running along another wall too near (the parallel rule) */
+    parallel?: boolean;
 }
 
 /** a wall's tiles, in order along it (its two end tiles first and last) */
@@ -4754,6 +4799,32 @@ function isTower(type: UnitType): boolean {
     return !!type.extra && !!type.garrison;
 }
 
+/** two parallel walls along more than this many tiles of each other… */
+const PARALLEL_OVERLAP = 2;
+/** …keep at least this many empty tiles between them */
+const PARALLEL_GAP = 4;
+
+/** a straight wall's run: along columns (a row) or rows (a column); null for a single tile */
+function wallRun(w: WallTiles): { horizontal: boolean; line: number; lo: number; hi: number } | null {
+    if (w.cells.length < 2) return null;
+    const a = w.cells[0]!;
+    const b = w.cells[w.cells.length - 1]!;
+    if (a.row === b.row) return { horizontal: true, line: a.row, lo: Math.min(a.col, b.col), hi: Math.max(a.col, b.col) };
+    if (a.col === b.col) return { horizontal: false, line: a.col, lo: Math.min(a.row, b.row), hi: Math.max(a.row, b.row) };
+    return null;
+}
+
+/** two parallel walls side by side along more than PARALLEL_OVERLAP tiles, fewer than PARALLEL_GAP empty tiles apart */
+function tooCloseParallel(a: WallTiles, b: WallTiles): boolean {
+    const ra = wallRun(a);
+    const rb = wallRun(b);
+    if (!ra || !rb || ra.horizontal !== rb.horizontal) return false;
+    const apart = Math.abs(ra.line - rb.line);
+    if (apart === 0 || apart > PARALLEL_GAP) return false;
+    const along = Math.min(ra.hi, rb.hi) - Math.max(ra.lo, rb.lo) + 1;
+    return along > PARALLEL_OVERLAP;
+}
+
 /** whether two walls share a tile or touch side by side */
 function wallsMeet(a: WallTiles, b: WallTiles): boolean {
     return a.cells.some((c) => b.keys.has(cellKey(c)) || SIDES.some((d) => b.keys.has(cellKey({ col: c.col + d.col, row: c.row + d.row }))));
@@ -4767,9 +4838,12 @@ function wallsMeet(a: WallTiles, b: WallTiles): boolean {
  * - neighbours: of each other wall, at most one tile may touch it side by
  *   side (diagonals and the tiles both share don't count) — no wall right in
  *   front of or along another; joins and corners stay free
+ * - parallels: two walls side by side along more than PARALLEL_OVERLAP tiles
+ *   keep PARALLEL_GAP empty tiles between them (room to fight in between)
  */
 function wallFits(wall: WallTiles, others: readonly WallTiles[]): boolean {
     if (wall.cells.length === 0) return true;
+    for (const o of others) if (tooCloseParallel(wall, o)) return false;
     const ends = new Set([cellKey(wall.cells[0]!), cellKey(wall.cells[wall.cells.length - 1]!)]);
     // each shared tile, and the walls on it
     const shared = new Map<string, Set<WallTiles>>();
