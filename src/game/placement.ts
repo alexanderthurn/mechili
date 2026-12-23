@@ -1570,6 +1570,11 @@ export class PlacementController {
     /** the bands where no parallel wall may run (wallGapZones.ts), round `near` */
     private showWallGapZones(horizontal: boolean | null, near: Cell): void {
         const runs: WallRun[] = [];
+        // the rule off: no bands to show
+        if (!PARALLEL_RULE) {
+            this.wallGapZones.hide();
+            return;
+        }
         for (const u of this.units) {
             if (!u.type.wall || u.destroyed || (u.team !== 'player' && !this.enemyIntelVisible(u))) continue;
             const run = wallRun(wallTiles(this.coveredCells(this.footprintOf(u.type, u.rotated), u.cell) ?? []));
@@ -4809,6 +4814,11 @@ function isTower(type: UnitType): boolean {
     return !!type.extra && !!type.garrison;
 }
 
+/**
+ * The parallel rule (keep PARALLEL_GAP empty tiles between walls running side by side), off for
+ * now: old replays were built without it, and their walls would be refused. Kept to turn on again.
+ */
+const PARALLEL_RULE = false;
 /** two parallel walls along more than this many tiles of each other… */
 const PARALLEL_OVERLAP = 2;
 /** …keep at least this many empty tiles between them */
@@ -4826,6 +4836,7 @@ function wallRun(w: WallTiles): { horizontal: boolean; line: number; lo: number;
 
 /** two parallel walls side by side along more than PARALLEL_OVERLAP tiles, fewer than PARALLEL_GAP empty tiles apart */
 function tooCloseParallel(a: WallTiles, b: WallTiles): boolean {
+    if (!PARALLEL_RULE) return false;
     const ra = wallRun(a);
     const rb = wallRun(b);
     if (!ra || !rb || ra.horizontal !== rb.horizontal) return false;
