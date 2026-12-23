@@ -12389,6 +12389,9 @@ export class Game {
                 this.oilField.adoptOilFrom(this.sim.hazards);
                 this.applyBattleResult(this.sim);
                 this.lastBattle = recordBattle(this.sim, this.round);
+                // kill XP comes in fractions (a victim's cost split over its members): whole again
+                // once the battle is over — thresholds are whole, and so stays the replay's carry
+                for (const unit of this.placement.allUnits()) unit.xp = Math.round(unit.xp);
                 this.keepCarry(this.captureCarry());
             }
             freezeAllCrowWingRates(this.placement.allUnits(), usesWingFlapModel);
