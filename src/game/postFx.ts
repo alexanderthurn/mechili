@@ -4,7 +4,19 @@
  * On → RenderPass → [AO] → [bloom] → [vignette] → OutputPass
  * so ACES / sRGB stay correct (tone map only on the final blit).
  */
-import { Matrix4, Vector2, Vector3, type Camera, type Material, type Mesh, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import {
+    DepthTexture,
+    HalfFloatType,
+    Matrix4,
+    Vector2,
+    Vector3,
+    WebGLRenderTarget,
+    type Camera,
+    type Scene,
+    type ShaderMaterial,
+    type Texture,
+    type WebGLRenderer,
+} from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -14,26 +26,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import type { AoQuality, BloomQuality, VignetteQuality } from './prefs';
 
-/**
- * Objects that look wrong in GTAO's opaque G-buffer (cutout/sprite quads →
- * dark slabs). Points/Lines are already stripped by GTAOPass itself.
- */
-function shouldSkipGtaoObject(object: Object3D): boolean {
-    const o = object as Object3D & {
-        isSprite?: boolean;
-        material?: Material | Material[];
-        userData?: { wardDome?: boolean; gtaoSkip?: boolean };
-    };
-    if (o.userData?.wardDome || o.userData?.gtaoSkip) return true;
-    if (o.isSprite) return true;
-    const mat = o.material;
-    if (!mat) return false;
-    const mats = Array.isArray(mat) ? mat : [mat];
-    // alpha-tested billboards / foliage cards (trees, bushes, grass tufts, …), and every
-    // see-through effect: GTAO draws its G-buffer opaque, so a flame or smoke card became a
-    // solid quad there and the AO shaded a dark rim around its outline (fire, acid smoke, …)
-    return mats.some((m) => (m.alphaTest ?? 0) > 0 || (m.transparent && !m.depthWrite));
-}
+/** GTAOPass's own materials (runtime fields @types/three leaves out) */
+type GtaoMaterials = { gtaoMaterial: ShaderMaterial; pdMaterial: ShaderMaterial };
 
 /**
  * Eskil vignette: higher offset → stronger corner falloff. The darkening goes
@@ -222,7 +216,15 @@ export class PostFx {
     }
 
     render(): void {
-        this.composer?.render();
+        if (!this.composer) return;
+        // the scene is drawn into the read buffer, whichever of the two that is this frame
+        const depth = this.composer.readBuffer.depthTexture;
+        if (this.aoPass && depth) {
+            const gtao = this.aoPass as unknown as GtaoMaterials;
+            gtao.gtaoMaterial.uniforms.tDepth!.value = depth;
+            gtao.pdMaterial.uniforms.tDepth!.value = depth;
+        }
+        this.composer.render();
     }
 
     /**
@@ -303,7 +305,10 @@ export class PostFx {
         const bw = Math.max(4, Math.floor(this.resolution.x * pr));
         const bh = Math.max(4, Math.floor(this.resolution.y * pr));
 
-        const composer = new EffectComposer(this.renderer);
+        // the frame is drawn with a depth texture, which the AO reads (see the AO pass below)
+        const target = new WebGLRenderTarget(bw, bh, { type: HalfFloatType, depthTexture: new DepthTexture(bw, bh) });
+        target.texture.name = 'EffectComposer.rt1';
+        const composer = new EffectComposer(this.renderer, target);
         composer.addPass(new RenderPass(this.scene, this.camera));
 
         if (this.ao !== 'off') {
@@ -315,44 +320,11 @@ export class PostFx {
                 Math.max(4, Math.floor(bh * s)),
             );
             ao.output = GTAOPass.OUTPUT.Default;
-            // GTAO's normal/depth pass uses an opaque override — alpha cutouts
-            // and sprites become solid quads (dark slabs on trees, HUD badges,
-            // sun glow, …). Hide those for the G-buffer only; Points/Lines are
-            // already stripped by GTAOPass._overrideVisibility.
-            // Runtime fields are underscored; @types/three names differ.
-            type GtaoVis = {
-                _overrideVisibility: () => void;
-                _restoreVisibility: () => void;
-                _visibilityCache: { visible: boolean }[];
-            };
-            const gtao = ao as unknown as GtaoVis;
-            const hideDefault = gtao._overrideVisibility.bind(ao);
-            const restoreDefault = gtao._restoreVisibility.bind(ao);
-            // GPU-skinned units bring their own material for this pass (instancedSkin.ts)
-            const swapped: { mesh: Mesh; material: Material | Material[] }[] = [];
-            gtao._restoreVisibility = () => {
-                restoreDefault();
-                for (const s of swapped) s.mesh.material = s.material;
-                swapped.length = 0;
-            };
-            gtao._overrideVisibility = () => {
-                hideDefault();
-                const cache = gtao._visibilityCache;
-                this.scene.traverse((object) => {
-                    if (!object.visible) return;
-                    if (shouldSkipGtaoObject(object)) {
-                        object.visible = false;
-                        cache.push(object as { visible: boolean });
-                        return;
-                    }
-                    const own = object.userData.aoMaterial as Material | undefined;
-                    if (own) {
-                        const mesh = object as Mesh;
-                        swapped.push({ mesh, material: mesh.material });
-                        mesh.material = own;
-                    }
-                });
-            };
+            // AO from the frame's own depth (its normals rebuilt from it): no second drawing of
+            // the whole scene for a depth/normal G-buffer, which in a big battle doubled every
+            // unit's cost on the GPU. The frame's depth is the composer's read buffer, which
+            // render() hands the pass each frame.
+            ao.setGBuffer(composer.readBuffer.depthTexture!, undefined);
             composer.addPass(ao);
             this.aoPass = ao;
         } else {

@@ -4274,7 +4274,13 @@ export class Game {
         // set again each frame: the AO pass (GTAOPass) leaves scene.overrideMaterial null after its own draw
         this.scene.overrideMaterial = this.materialDebugOverride();
         // ultra water: the mirrored view has to exist before the frame that shows it
-        this.scenery.renderWaterReflection(this.renderer, this.scene, this.rig.camera);
+        // (the world only: units and effects stay out of the mirror, see waterReflection.ts)
+        this.scenery.renderWaterReflection(
+            this.renderer,
+            this.scene,
+            this.rig.camera,
+            new Set<Object3D>([this.scenery.group, this.groundMesh]),
+        );
         if (this.postFx.enabled) {
             // ultra fire: heat shimmer over burning ground
             const haze = prefs().fireVfx === 'ultra' && fireLiveUniform.value > 0.5 ? this.map.hazardTexture() : null;

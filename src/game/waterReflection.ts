@@ -3,9 +3,10 @@
  *
  * The world is drawn once more from a camera mirrored in the water plane, into
  * a half-resolution render target, and the water shader samples that image by
- * projective coordinates. The mirrored render therefore carries everything the
- * ordinary render does — sky dome, clouds, mountains, trees, the board — with
- * no special casing.
+ * projective coordinates. The mirrored render carries the world — sky dome,
+ * clouds, mountains, trees, the board — but not what moves on it: the units and
+ * their effects are left out (the caller's `hide`). In a big battle they were
+ * most of the triangles, and every third frame drew them all twice.
  *
  * The mirrored-camera and oblique-clip maths is three's own `Reflector`
  * (examples/jsm/objects/Reflector.js), fixed to a horizontal plane. It is not
@@ -94,7 +95,8 @@ export class WaterReflection {
 
     /**
      * Draw the mirrored view if a lake is on screen (and it is this frame's
-     * turn). `hide` are objects left out of the picture — the water itself.
+     * turn). `hide` gives the objects left out of the picture — the water itself,
+     * the units and effects — asked only on the frames that draw.
      * Call before the frame's own render.
      */
     update(
@@ -102,7 +104,7 @@ export class WaterReflection {
         scene: Scene,
         camera: PerspectiveCamera,
         lakeBoxes: readonly Box3[],
-        hide: readonly Object3D[],
+        hideOf: () => readonly Object3D[],
     ): void {
         if (!this.enabled || lakeBoxes.length === 0) return;
         camera.updateMatrixWorld();
@@ -128,6 +130,7 @@ export class WaterReflection {
         this.sizeTo(renderer);
         this.aim(camera);
 
+        const hide = hideOf();
         const restoreVisible = hide.map((o) => o.visible);
         for (const o of hide) o.visible = false;
 

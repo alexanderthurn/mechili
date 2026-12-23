@@ -2350,7 +2350,13 @@ export class Scenery {
      * Ultra: draw the mirrored view the lakes show. Call before the frame's own
      * render. No-op on every other tier, and while no lake is on screen.
      */
-    renderWaterReflection(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): void {
+    renderWaterReflection(
+        renderer: WebGLRenderer,
+        scene: Scene,
+        camera: PerspectiveCamera,
+        /** what the mirror shows of the scene's own children (lights always): the world, no units */
+        mirrored: ReadonlySet<Object3D>,
+    ): void {
         const reflection = this.waterReflection;
         if (!reflection || !this.waterMesh) return;
         // The mirrored pass reuses the sun's shadow map instead of redrawing it
@@ -2361,7 +2367,14 @@ export class Scenery {
         const sun = this.sunLight;
         if (renderer.shadowMap.enabled && sun?.castShadow && !sun.shadow.map) return;
         this.lakeBoxes ??= this.sampleLakeBoxes();
-        reflection.update(renderer, scene, camera, this.lakeBoxes, [this.waterMesh]);
+        const water = this.waterMesh;
+        reflection.update(renderer, scene, camera, this.lakeBoxes, () => {
+            const hide: Object3D[] = [water];
+            for (const child of scene.children) {
+                if (!mirrored.has(child) && !(child as Object3D & { isLight?: boolean }).isLight) hide.push(child);
+            }
+            return hide;
+        });
     }
 
     /** half the side of the square around the board that can hold a lake */
