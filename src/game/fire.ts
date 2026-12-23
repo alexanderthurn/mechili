@@ -11,6 +11,7 @@
  * - Igniting any oil cell flood-fills the whole connected oil component.
  */
 
+import { unpackCells } from './battleCarry';
 import { hypot } from './detMath';
 import { CELL, STANDARD_MAP, type MapSize } from './map';
 import type { SeatId } from './seats';
@@ -491,6 +492,15 @@ export class HazardField {
         this.acidExpires.set(battle.acidExpires);
         // timed acid is this battle's only, like frost: it does not outlast it
         for (let i = 0; i < this.acidExpires.length; i++) if (battle.acidUntil[i] !== 0) this.acidExpires[i] = 0;
+        this.acidUntil.fill(0);
+        this.clearFire();
+        this.clearFrost();
+    }
+
+    /** what adoptOilFrom keeps, put back from a replay's battle carry (battleCarry.ts) */
+    restoreLeftovers(oil?: readonly number[], acid?: readonly number[]): void {
+        unpackCells(this.oilExpires, oil);
+        unpackCells(this.acidExpires, acid);
         this.acidUntil.fill(0);
         this.clearFire();
         this.clearFrost();

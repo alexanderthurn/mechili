@@ -51,6 +51,7 @@ import type { AiThinkHost } from './aiThink';
 import { AiThinkMatch } from './aiThinkMatch';
 import { DEFAULT_AI_DIFFICULTY, DEFAULT_AI_PERSONALITY, resolvePersonality, type AiDifficulty, type AiStyle } from './aiProfile';
 import { recordBattle, type BattleRecord } from './aiThreat';
+import { applyFlags, changedFlags, orNone, packCells, snapshotFlags, type BattleCarry } from './battleCarry';
 import type { BoostSettings } from './settings';
 import { TutorialAi } from './tutorialAi';
 import {
@@ -532,6 +533,8 @@ export interface GameReplayOptions {
     seat?: number;
     /** "Try this round": `jumpToRound`'s round is played live by `seat` (see practiceRound) */
     practice?: boolean;
+    /** what its battles left behind (battleCarry.ts): a jump skips the battles it has */
+    battles?: BattleCarry[];
 }
 
 /**
@@ -1074,6 +1077,17 @@ export class Game {
     private readonly replayDeployEnd = new Map<number, number>();
     /** a replay jump is running rounds headlessly: no soul drain, barks or splashes in between */
     private replayFastForward = false;
+    /** what each battle of this match left behind (battleCarry.ts) — the replay keeps them */
+    private battleCarries: BattleCarry[] = [];
+    /** a replay's carries, by round: a fast-forward skips those battles (null: fight them all) */
+    private carriesIn: Map<number, BattleCarry> | null = null;
+    /** the state hash the current battle began with, and the packs' marks then */
+    private battleStartHash = 0;
+    private battleStartFlags: Map<number, [number, number]> | null = null;
+    /** the carry the battle ending now is skipped with (fastForwardBattle) */
+    private skipBattleWith: BattleCarry | null = null;
+    /** battles a jump skipped with their carry (dev test) */
+    carriesUsed = 0;
     /** verify mode: re-submits telemetry at match end despite watching
      *  (see finishMatch) — everything else about watching stays the same */
     private replayVerify = false;
@@ -2752,6 +2766,8 @@ export class Game {
             if (!this.watching) void this.ensureRosterMmrs();
         } else if (replay) {
             // `team` is the recording seat's own label: re-derived from the seat, for whoever's eyes these are
+            // a verify fights every battle again: that is what it checks
+            if (!replay.verify && replay.battles?.length) this.carriesIn = new Map(replay.battles.map((c) => [c.r, c]));
             this.replayLog = replay.actions.map((e) => {
                 const team = this.seats[e.action.seat!]?.team;
                 return team && team !== e.action.team ? { ...e, action: { ...e.action, team } } : e;
@@ -8489,6 +8505,13 @@ export class Game {
     /** runs the current battle headlessly — fully, or just up to `toElapsed`
      *  (rejoining a battle the peer is still watching) */
     private fastForwardBattle(toElapsed?: number): void {
+        const carry = toElapsed === undefined ? this.carryFor(this.round) : null;
+        if (carry && this.sim) {
+            this.skipBattleWith = carry;
+            this.carriesUsed++;
+            this.endBattlePhase();
+            return;
+        }
         const target = toElapsed ?? Infinity;
         while (this.sim && !this.sim.finished && this.sim.elapsed < target) {
             this.sim.update(0.25);
@@ -11462,7 +11485,7 @@ export class Game {
     }
 
     /** the whole match as data: the same seed + actions reproduce it exactly */
-    exportReplay(): { version: number; seed: number; settings: GameSettings; actions: LoggedAction[] } {
+    exportReplay(): { version: number; seed: number; settings: GameSettings; actions: LoggedAction[]; battles: BattleCarry[] } {
         return {
             version: 1,
             seed: this.seed,
@@ -11475,7 +11498,53 @@ export class Game {
             // out as telemetry.
             settings: { ...this.settings, seats: this.seats.map(({ avatar: _a, ...s }) => s) },
             actions: this.dispatcher.serializable(),
+            battles: this.battleCarries,
         };
+    }
+
+    /** what this match's battles left behind so far (battleCarry.ts) */
+    battleResults(): readonly BattleCarry[] {
+        return this.battleCarries;
+    }
+
+    /** the replay's carry for this round's battle — only when it began exactly as the carry's did */
+    private carryFor(round: number): BattleCarry | null {
+        const carry = this.carriesIn?.get(round);
+        if (!carry) return null;
+        if (carry.h !== this.battleStartHash) {
+            // another build, or a mark the carry misses: fight this battle and all after it
+            console.warn(`[replay] round ${round} began otherwise than its carry — battles are fought again from here`);
+            this.carriesIn = null;
+            return null;
+        }
+        return carry;
+    }
+
+    /** the battle just over, as the rounds after it see it */
+    private captureCarry(): BattleCarry {
+        return {
+            r: this.round,
+            h: this.battleStartHash,
+            hp: [...this.hp],
+            ids: this.placement.allIdCounters(),
+            m: orNone(this.battleStartFlags ? changedFlags(this.placement.allUnits(), this.battleStartFlags) : []),
+            oil: orNone(packCells(this.oilField.oilExpires)),
+            acid: orNone(packCells(this.oilField.acidExpires)),
+        };
+    }
+
+    /** a skipped battle's outcome put in place (captureCarry's reverse) */
+    private applyCarry(carry: BattleCarry): void {
+        // a battle only takes HP: the peak stays (see the playerHp setter)
+        this.hp.splice(0, this.hp.length, ...carry.hp);
+        this.oilField.restoreLeftovers(carry.oil, carry.acid);
+        this.placement.restoreAllIdCounters(carry.ids);
+        applyFlags(this.placement.allUnits(), carry.m ?? []);
+    }
+
+    private keepCarry(carry: BattleCarry): void {
+        this.battleCarries = this.battleCarries.filter((c) => c.r !== carry.r);
+        this.battleCarries.push(carry);
     }
 
     /**
@@ -11920,6 +11989,8 @@ export class Game {
             strongholdLifeline: this.settings.strongholdMode === 'lifeline',
         });
         const hashParts = this.stateHashParts();
+        this.battleStartHash = hashParts.total;
+        this.battleStartFlags = snapshotFlags(this.placement.allUnits());
         this.debugLog.log('sim.battleStart', {
             watching: this.watching,
             hydrating: this.hydrating,
@@ -12306,11 +12377,20 @@ export class Game {
         this.storeCameraPath();
         if (this.sim) {
             const preHp = { player: this.playerHp, enemy: this.enemyHp };
-            const built = buildHpDrawSources(this.sim, postedUnitsRules(this.settings.postedUnits).scores);
-            // flames die with the battle; remaining oil (unburned) carries over
-            this.oilField.adoptOilFrom(this.sim.hazards);
-            this.applyBattleResult(this.sim);
-            this.lastBattle = recordBattle(this.sim, this.round);
+            // a jump skipping this battle (fastForwardBattle): its carry stands in for the sim
+            const skip = this.skipBattleWith;
+            this.skipBattleWith = null;
+            const built = skip ? null : buildHpDrawSources(this.sim, postedUnitsRules(this.settings.postedUnits).scores);
+            if (skip) {
+                this.applyCarry(skip);
+                this.keepCarry(skip);
+            } else {
+                // flames die with the battle; remaining oil (unburned) carries over
+                this.oilField.adoptOilFrom(this.sim.hazards);
+                this.applyBattleResult(this.sim);
+                this.lastBattle = recordBattle(this.sim, this.round);
+                this.keepCarry(this.captureCarry());
+            }
             freezeAllCrowWingRates(this.placement.allUnits(), usesWingFlapModel);
             // the sim stops driving skinned packs here — settle the living into idle
             for (const unit of this.placement.allUnits()) {
@@ -12323,6 +12403,7 @@ export class Game {
                 }
             }
             if (
+                built &&
                 !this.hydrating &&
                 !this.replayFastForward &&
                 built.sources.length > 0 &&

@@ -55,7 +55,8 @@
 
 const DATA_DIR = __DIR__ . '/stats';
 const MATCH_DIR = DATA_DIR . '/matches';
-const MAX_BODY = 1_048_576; // 1 MiB
+const MAX_BODY = 1_048_576; // 1 MiB (as sent: gzip, or plain JSON from older clients)
+const MAX_DECODED = 8_388_608; // 8 MiB once unpacked
 const MAX_LIST = 500;
 /** fingerprint version — bump when fingerprint inputs change (techs/damage) */
 const FINGERPRINT_VERSION = 2;
@@ -144,8 +145,36 @@ function matchFiles(): array {
 
 function respond(array $data, int $code = 200): void {
     http_response_code($code);
-    echo json_encode($data);
+    $json = json_encode($data);
+    // a replay is a long, repetitive action log: gzip takes ~90% off the download
+    $accepts = (string)($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '');
+    if (strlen($json) > 1024 && strpos($accepts, 'gzip') !== false && function_exists('gzencode')) {
+        header('Content-Encoding: gzip');
+        header('Vary: Accept-Encoding');
+        echo gzencode($json, 6);
+    } else {
+        echo $json;
+    }
     exit;
+}
+
+/** gzip's magic bytes: a body or stored record packed with it */
+function isGzip(string $raw): bool {
+    return strlen($raw) >= 2 && $raw[0] === "\x1f" && $raw[1] === "\x8b";
+}
+
+/** a stored match record's JSON — stored gzipped since 0.9.71, plain before */
+function readMatchRaw(string $path) {
+    $raw = @file_get_contents($path);
+    if ($raw === false || !isGzip($raw)) return $raw;
+    $json = @gzdecode($raw, MAX_DECODED);
+    return $json === false ? false : $json;
+}
+
+/** writes a match record's JSON gzipped (readMatchRaw reads both) */
+function writeMatchRaw(string $path, string $json) {
+    $packed = function_exists('gzencode') ? gzencode($json, 6) : $json;
+    return file_put_contents($path, $packed === false ? $json : $packed);
 }
 
 function recordHasReplay(array $data): bool {
@@ -177,6 +206,13 @@ function handleSubmit(): void {
     }
     if (strlen($raw) > MAX_BODY) {
         respond(['error' => 'too large'], 413);
+    }
+    // clients send the record gzipped (telemetry.ts submitMatchTelemetry)
+    if (isGzip($raw)) {
+        $raw = function_exists('gzdecode') ? @gzdecode($raw, MAX_DECODED) : false;
+        if ($raw === false) {
+            respond(['error' => 'bad gzip'], 400);
+        }
     }
 
     $data = json_decode($raw, true);
@@ -224,7 +260,7 @@ function handleSubmit(): void {
 
     // atomic write — parallel clients never corrupt each other
     $tmp = MATCH_DIR . '/.' . $id . '.' . getmypid() . '.tmp';
-    if (file_put_contents($tmp, $json) === false) {
+    if (writeMatchRaw($tmp, $json) === false) {
         @unlink($tmp);
         respond(['error' => 'write failed'], 500);
     }
@@ -245,7 +281,7 @@ function handleSubmit(): void {
  *  harmless (unlike the original submission, this never carries data that
  *  must not be lost). */
 function recordVerification(string $path): void {
-    $raw = @file_get_contents($path);
+    $raw = readMatchRaw($path);
     if ($raw === false) return;
     $data = json_decode($raw, true);
     if (!is_array($data)) return;
@@ -253,7 +289,7 @@ function recordVerification(string $path): void {
     $data['lastVerifiedAt'] = time();
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false) return;
-    @file_put_contents($path, $json);
+    @writeMatchRaw($path, $json);
 }
 
 /**
@@ -279,7 +315,7 @@ function handleStripReplay(): void {
 
     foreach (matchFiles() as $path) {
         $scanned++;
-        $raw = @file_get_contents($path);
+        $raw = readMatchRaw($path);
         if ($raw === false) continue;
         $data = json_decode($raw, true);
         if (!is_array($data)) continue;
@@ -301,7 +337,7 @@ function handleStripReplay(): void {
 
         if (!$dryRun) {
             $tmp = $path . '.' . getmypid() . '.strip.tmp';
-            if (file_put_contents($tmp, $json) === false) {
+            if (writeMatchRaw($tmp, $json) === false) {
                 @unlink($tmp);
                 continue;
             }
@@ -347,7 +383,7 @@ function handleList(bool $full): void {
         $bucket = $us === false ? 0 : (int)substr($base, 0, $us);
         if ($bucket + TS_BUCKET_SECONDS <= $since) continue;
 
-        $raw = @file_get_contents($path);
+        $raw = readMatchRaw($path);
         if ($raw === false) continue;
         $data = json_decode($raw, true);
         if (!is_array($data)) continue;
@@ -419,7 +455,7 @@ function handleGrouped(): void {
         // enough groups: only their siblings are still read (a status filter needs every group whole)
         if ($status === '' && count($groups) >= $limit && !isset($groups[$key])) continue;
 
-        $raw = @file_get_contents($path);
+        $raw = readMatchRaw($path);
         if ($raw === false) continue;
         $data = json_decode($raw, true);
         if (!is_array($data)) continue;
@@ -547,7 +583,7 @@ function handleGet(): void {
     if (!$files) {
         respond(['error' => 'not found'], 404);
     }
-    $raw = file_get_contents($files[0]);
+    $raw = readMatchRaw($files[0]);
     $data = $raw ? json_decode($raw, true) : null;
     if (!is_array($data)) {
         respond(['error' => 'corrupt'], 500);
@@ -728,6 +764,10 @@ function normalizeRecord(array $data): array {
             'actions' => is_array($replay['actions'] ?? null) ? $replay['actions'] : [],
         ],
     ];
+    // what each battle left behind (src/game/battleCarry.ts): jumps in the replay skip those battles
+    if (is_array($replay['battles'] ?? null) && count($replay['battles']) > 0) {
+        $out['replay']['battles'] = $replay['battles'];
+    }
 
     if ($channel !== '') $out['channel'] = $channel;
     // the player gave up or left mid-match (the result is then their defeat)

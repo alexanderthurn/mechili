@@ -16,6 +16,7 @@ import {
 import { Game, type GameReplayOptions, type GameSpectateOptions, type MatchLoadWait } from './game/game';
 import { handOffCamera } from './game/reloadCamera';
 import { audio, LOGO_LINE_COUNT, playMatchMusic, playMenuMusic } from './game/audio';
+import { mergeCarries, type BattleCarry } from './game/battleCarry';
 import { fetchMatchReplay, replayBuildMismatch, type MatchReplayPayload, type MatchResult, type MatchTelemetry } from './game/telemetry';
 import { ReplayControls } from './ui/replayControls';
 import { GamepadCursor } from './engine/gamepadCursor';
@@ -2957,6 +2958,20 @@ async function saveReplayScenario(): Promise<string> {
 /** kept around so rebuildReplayAt (round jump / skip to end) can
  *  reconstruct without re-fetching; cleared on return to menu */
 let currentReplayRecord: MatchTelemetry | null = null;
+/** the record the running replay game was built from, and whether it is a tried round */
+let replayGameRecord: { record: MatchTelemetry; practice: boolean } | null = null;
+
+/**
+ * What the replay game's battles left behind goes on its record (battleCarry.ts): the next
+ * jump in this replay skips them. Not from a tried round — its battle is another one.
+ */
+function keepReplayCarries(): void {
+    const game = activeGame as Game | null;
+    const from = replayGameRecord;
+    if (!game || !from || from.practice || from.record !== currentReplayRecord) return;
+    const more = game.battleResults();
+    if (more.length > 0) from.record.replay.battles = mergeCarries(from.record.replay.battles, more);
+}
 /** which replay is watched, for its stored camera move (cameraPath.ts): a server one's id and side */
 let currentReplayKey = '';
 
@@ -3181,6 +3196,8 @@ function buildReplayGame(opts: { round: number | 'end'; practice?: boolean }): v
     const record = currentReplayRecord;
     if (!record) return;
     const rebuilding = activeGame !== null;
+    keepReplayCarries();
+    replayGameRecord = null;
     activeGame?.destroy();
     activeGame = null;
     started = false;
@@ -3201,7 +3218,9 @@ function buildReplayGame(opts: { round: number | 'end'; practice?: boolean }): v
         mode: record.mode,
         seat: settings.seats ? replaySeat : undefined,
         practice: opts.practice,
+        battles: record.replay.battles,
     });
+    replayGameRecord = { record, practice: !!opts.practice };
     // every battle watched keeps its camera move for the films (not a tried round)
     const game = activeGame as Game | null;
     if (game && !opts.practice) {
@@ -3535,6 +3554,73 @@ async function verifyReplayAndReturn(id: string, side: 'a' | 'b'): Promise<void>
             location.href = new URL('backend/replays.html', location.href).href;
         };
     }
+}
+
+/**
+ * Dev only, ?carrytest=<id>&side=<a|b> (or a record put on window.__carryRecord): checks the
+ * battle carries (battleCarry.ts) on a stored replay. Fights every battle once (the carries
+ * that gives are the replay in its new form), then jumps again with them, and for every
+ * round N skips the battles before it with their carries and fights N for real: its carry
+ * must come out exactly as the full run's. Results on window.__carryTest and the console.
+ */
+async function runCarryTest(id: string, side: 'a' | 'b'): Promise<void> {
+    const log = (...a: unknown[]) => console.log('[carrytest]', ...a);
+    const injected = (window as { __carryRecord?: MatchTelemetry }).__carryRecord;
+    const record = injected ?? (await fetchMatchReplay(id, side));
+    if (!record) {
+        log('replay not found');
+        return;
+    }
+    const build = async (jump: number, battles: BattleCarry[] | undefined) => {
+        const rebuilding = activeGame !== null;
+        activeGame?.destroy();
+        activeGame = null;
+        started = false;
+        if (rebuilding) replaceThreeCanvas(false);
+        const settings = record.replay.settings;
+        settings.seed = record.replay.seed;
+        const t0 = performance.now();
+        startGame(settings, record.side, { local: record.names.local, opponent: record.names.opponent }, null, null, {
+            actions: record.replay.actions,
+            jumpToRound: jump,
+            mode: record.mode,
+            battles,
+        });
+        while (!activeGame) await new Promise((r) => setTimeout(r, 20));
+        const game = activeGame as Game;
+        const ms = Math.round(performance.now() - t0);
+        return { game, ms, carries: JSON.parse(JSON.stringify(game.battleResults())) as BattleCarry[] };
+    };
+    const full = await build(Infinity, undefined);
+    const carries = full.carries;
+    log(`full run: ${carries.length} battles in ${full.ms} ms, bytes ${JSON.stringify(carries).length}`);
+    const skipped = await build(Infinity, carries);
+    const sameEnd = JSON.stringify(skipped.carries.at(-1)?.hp) === JSON.stringify(carries.at(-1)?.hp);
+    log(`all skipped: ${skipped.game.carriesUsed}/${carries.length} in ${skipped.ms} ms, end hp ${sameEnd ? 'same' : 'DIFFERENT'}`);
+    const rounds: { round: number; ok: boolean; used: number; ms: number; diff?: string[] }[] = [];
+    for (const want of carries) {
+        const n = want.r;
+        const run = await build(n + 1, carries.filter((c) => c.r < n));
+        const got = run.carries.find((c) => c.r === n);
+        const diff = got
+            ? (Object.keys(want) as (keyof BattleCarry)[]).filter((k) => JSON.stringify(want[k]) !== JSON.stringify(got[k]))
+            : ['missing'];
+        const ok = diff.length === 0 && run.game.carriesUsed === n - 1;
+        rounds.push({ round: n, ok, used: run.game.carriesUsed, ms: run.ms, diff: diff.length ? diff : undefined });
+        log(`round ${n}: ${ok ? 'same' : 'DIFFERENT ' + diff.join(',')} (skipped ${run.game.carriesUsed}, ${run.ms} ms)`);
+    }
+    const last = carries.at(-1)?.r ?? 1;
+    const jumpOld = await build(last, undefined);
+    const jumpNew = await build(last, carries);
+    log(`jump to round ${last}: ${jumpOld.ms} ms without carries, ${jumpNew.ms} ms with`);
+    const ok = sameEnd && skipped.game.carriesUsed === carries.length && rounds.every((r) => r.ok);
+    log(ok ? 'ALL SAME' : 'FAILED');
+    (window as { __carryTest?: unknown }).__carryTest = {
+        ok,
+        rounds,
+        carries,
+        ms: { full: full.ms, skipped: skipped.ms, jumpOld: jumpOld.ms, jumpNew: jumpNew.ms },
+    };
 }
 
 interface BulkVerifyResult {
@@ -5596,6 +5682,8 @@ if (bulkVerify) {
     sessionStorage.removeItem('mechili-bulk-verify-queue');
     const queue: { id: string; side: 'a' | 'b' }[] = raw ? JSON.parse(raw) : [];
     void runBulkVerify(queue);
+} else if (import.meta.env.DEV && watchParams.get('carrytest') && (watchSide === 'a' || watchSide === 'b')) {
+    void runCarryTest(watchParams.get('carrytest')!, watchSide);
 } else if (verifyId && (watchSide === 'a' || watchSide === 'b')) {
     // same "outranks stale local state" reasoning as ?watch= below
     void verifyReplayAndReturn(verifyId, watchSide);

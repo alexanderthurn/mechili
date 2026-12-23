@@ -1000,6 +1000,16 @@ export class PlacementController {
         this.nextUnitId.push(...saved);
     }
 
+    /** every id counter, the horde's last — what a battle's summons draw on (battleCarry.ts) */
+    allIdCounters(): number[] {
+        return [...this.nextUnitId, this.nextHordeId];
+    }
+
+    restoreAllIdCounters(saved: readonly number[]): void {
+        this.restoreIdCounters(saved.slice(0, -1));
+        this.nextHordeId = saved[saved.length - 1] ?? 0;
+    }
+
     /**
      * Runs `fn` with the units matching `hide` taken off the list allUnits()
      * returns (their tiles stay taken), then puts the list back as it was.

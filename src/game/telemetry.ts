@@ -11,6 +11,7 @@
 import { BUILD_CHANNEL, type BuildChannel } from './channel';
 import { BASE_CONTENT_HASH, GAME_VERSION, formatGameVersion, statsUrl } from './net';
 import type { LoggedAction } from './actions';
+import type { BattleCarry } from './battleCarry';
 import type { SeatDef } from './seats';
 import type { GameSettings } from './settings';
 import type { SpecialityId } from './cards';
@@ -44,7 +45,16 @@ export interface MatchReplayPayload {
     seed: number;
     settings: GameSettings;
     actions: LoggedAction[];
+    /** what each battle left behind (battleCarry.ts): a jump to a later round skips those battles */
+    battles?: BattleCarry[];
 }
+
+/** ?watch=local: the replay file replays.html put in this tab's storage */
+const LOCAL_REPLAY_ID = 'local';
+const LOCAL_REPLAY_KEY = 'mechili-local-replay';
+
+/** what stats.php unpacks at most (its MAX_DECODED), with room to spare */
+const SUBMIT_MAX_UNPACKED = 8_000_000;
 
 export interface MatchTelemetry {
     schema: 1 | 2;
@@ -264,6 +274,11 @@ export function accumulateBattleDamage(
  */
 export async function fetchMatchReplay(id: string, side?: 'a' | 'b'): Promise<MatchTelemetry | null> {
     try {
+        // a file opened on replays.html ("Open file"): this tab's copy, never uploaded
+        if (id === LOCAL_REPLAY_ID) {
+            const text = sessionStorage.getItem(LOCAL_REPLAY_KEY);
+            return text ? (JSON.parse(text) as MatchTelemetry) : null;
+        }
         const sideParam = side ? `&side=${encodeURIComponent(side)}` : '';
         const res = await fetch(`${statsUrl()}?action=get&id=${encodeURIComponent(id)}${sideParam}`);
         if (!res.ok) return null;
@@ -325,9 +340,30 @@ export async function fetchReplayList(opts: { name?: string; limit?: number; bef
  * timeouts, bad JSON — so the game over screen never depends on this.
  */
 export function submitMatchTelemetry(record: MatchTelemetry): void {
+    void sendMatchTelemetry(record);
+}
+
+/** gzip (stats.php unpacks it): a replay's action log packs to about a tenth */
+async function gzipBody(json: string): Promise<BodyInit> {
+    if (typeof CompressionStream === 'undefined') return json;
+    try {
+        const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+        return await new Response(stream).blob();
+    } catch {
+        return json;
+    }
+}
+
+async function sendMatchTelemetry(record: MatchTelemetry): Promise<void> {
     try {
         const url = `${statsUrl()}?action=submit`;
-        const body = JSON.stringify(record);
+        let json = JSON.stringify(record);
+        // the battle carries only speed up jumps: never let them cost the replay its place
+        if (json.length > SUBMIT_MAX_UNPACKED && record.replay?.battles?.length) {
+            json = JSON.stringify({ ...record, replay: { ...record.replay, battles: undefined } });
+        }
+        const body = await gzipBody(json);
+        const size = typeof body === 'string' ? body.length : (body as Blob).size;
         const ctrl = new AbortController();
         const timer = window.setTimeout(() => ctrl.abort(), SUBMIT_TIMEOUT_MS);
         void fetch(url, {
@@ -335,8 +371,13 @@ export function submitMatchTelemetry(record: MatchTelemetry): void {
             headers: { 'Content-Type': 'application/json' },
             body,
             signal: ctrl.signal,
-            keepalive: body.length <= KEEPALIVE_MAX_BYTES,
+            keepalive: size <= KEEPALIVE_MAX_BYTES,
         })
+            .then((res) => {
+                // a server without the gzip unpacking (stats.php before 0.9.71) refuses it: once more plain
+                if (res.status !== 400 || typeof body === 'string') return undefined;
+                return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json });
+            })
             .catch(() => undefined)
             .finally(() => window.clearTimeout(timer));
     } catch {

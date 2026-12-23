@@ -110,7 +110,7 @@
     .rec .result.victory { color: var(--good); }
     .rec .result.defeat { color: var(--bad); }
     .rec .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
-    .rec .raw-link { font-size: 12px; margin-top: 6px; margin-right: 8px; display: inline-block; cursor: pointer; color: var(--accent); }
+    .rec .raw-link, .rec .dl-link { font-size: 12px; margin-top: 6px; margin-right: 8px; display: inline-block; cursor: pointer; color: var(--accent); }
     .rec pre {
       margin-top: 8px;
       max-height: 220px;
@@ -176,6 +176,8 @@
     </label>
     <button id="load">Load</button>
     <button id="bulk-verify" title="Re-checks every original (non-verify) record currently shown by re-simulating it headlessly">⚡ Bulk Verify</button>
+    <button id="open-file" title="Watch a downloaded replay (.json) — it stays on this computer, nothing is uploaded">📂 Open file</button>
+    <input id="open-file-input" type="file" accept=".json,application/json" hidden />
   </div>
   <div class="status" id="status-line">Ready.</div>
 
@@ -436,6 +438,7 @@
           <div class="meta">${r.rounds} rounds · ${escapeHtml(versionLabel(r.gameVersion))} · ${fmtTime(r.ts)}</div>
           ${replayLinks}
           <a class="raw-link" data-id="${escapeHtml(r.id)}" data-side="${escapeHtml(r.side)}" data-target="raw-${uid}">View raw ▸</a>
+          <a class="dl-link" href="#" data-id="${escapeHtml(r.id)}" data-side="${escapeHtml(r.side)}" title="Download this record (with its action log) as a JSON file">⬇ JSON</a>
           <pre id="raw-${uid}" hidden></pre>
         </div>`;
       }).join('');
@@ -460,6 +463,32 @@
     }
 
     groupsEl.addEventListener('click', async (e) => {
+      // the record as a file: fetched like View raw, saved as <id>-<side>.json
+      const dl = e.target.closest('.dl-link');
+      if (dl) {
+        e.preventDefault();
+        e.stopPropagation();
+        const base = apiInput.value.replace(/\?.*$/, '');
+        const label = dl.textContent;
+        dl.textContent = 'Loading…';
+        try {
+          const res = await fetch(`${base}?action=get&id=${encodeURIComponent(dl.dataset.id)}&side=${encodeURIComponent(dl.dataset.side)}`);
+          if (!res.ok) throw new Error(String(res.status));
+          const blob = new Blob([await res.text()], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `melodan-replay-${dl.dataset.id}-${dl.dataset.side}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          dl.textContent = label;
+        } catch (err) {
+          dl.textContent = '⬇ JSON (failed)';
+        }
+        return;
+      }
       const link = e.target.closest('.raw-link');
       if (link) {
         e.stopPropagation();
@@ -563,6 +592,28 @@
       if (!confirm(`Re-check ${queue.length} record(s)${note}? Every one that doesn't match is stored on the server as a mismatch.`)) return;
       sessionStorage.setItem('mechili-bulk-verify-queue', JSON.stringify(queue));
       location.href = new URL(`../index.html?bulkverify=1`, location.href).href;
+    });
+
+    // a downloaded replay, watched from this tab's storage (main.ts reads it for ?watch=local)
+    const openInput = document.getElementById('open-file-input');
+    document.getElementById('open-file').addEventListener('click', () => openInput.click());
+    openInput.addEventListener('change', async () => {
+      const file = openInput.files && openInput.files[0];
+      openInput.value = '';
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const record = JSON.parse(text);
+        if (!record || !record.replay || !Array.isArray(record.replay.actions) || record.replay.actions.length === 0) {
+          statusEl.textContent = `${file.name}: not a replay (no actions in it).`;
+          return;
+        }
+        sessionStorage.setItem('mechili-local-replay', text);
+        const side = record.side === 'b' ? 'b' : 'a';
+        location.href = new URL(`../index.html?watch=local&side=${side}`, location.href).href;
+      } catch (e) {
+        statusEl.textContent = `${file.name}: could not be read (${e && e.message ? e.message : e}).`;
+      }
     });
 
     /** shows the summary dialog left behind by main.ts's runBulkVerify,
