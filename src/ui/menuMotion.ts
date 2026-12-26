@@ -1,6 +1,6 @@
 import { cssUrl } from './iconAtlas';
 import { onPrefsChange } from '../game/prefs';
-import { createMenuFog, type MenuFog } from './menuFog';
+import { createMenuScene, type MenuScene } from './menuScene';
 import { stopEndWeather, uiFxLevel } from './uiFx';
 
 /**
@@ -115,7 +115,7 @@ export function playMenuArrival(chrome: HTMLElement, view: HTMLElement): void {
 /**
  * The menu painting on its own layer: a slow zoom into one spot of the
  * painting and back out (theme `m-backdrop-zoom`). On UI effects "high" the
- * painting swaps for its mist-free version with live fog over it (menuFog.ts);
+ * painting swaps for its mist-free version, drawn live with fog over it (menuScene.ts);
  * anywhere else — or without WebGL — the painting keeps its painted mist. Runs
  * only while the menu shows (`setLive`), so a match never pays for it.
  */
@@ -131,18 +131,26 @@ export function createMenuBackdrop(
     el.append(img);
     let live = false;
     // the live fog: built the first time it's wanted (a machine on low never loads it)
-    let fog: MenuFog | null = null;
+    let fog: MenuScene | null = null;
     let fogFailed = false;
     let fogShown = false;
     let painted: HTMLElement | null = null;
     const syncFog = () => {
         const want = !!fogAssets && !fogFailed && uiFxLevel() === 'high';
         if (want && !fog) {
-            fog = createMenuFog(
+            fog = createMenuScene(
                 { base: fogAssets!.clearUrl, data: fogAssets!.dataUrl, front: fogAssets!.frontUrl, depth: fogAssets!.depthUrl },
                 // its first frame is drawn: the painted version may go
                 () => {
                     fogShown = true;
+                    syncFog();
+                },
+                // its WebGL context is gone: back to the painted version for good
+                () => {
+                    fogFailed = true;
+                    fog?.el.remove();
+                    fog = null;
+                    fogShown = false;
                     syncFog();
                 },
             );

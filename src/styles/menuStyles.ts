@@ -64,7 +64,7 @@ ${chatFloatStyles(u, pc, ec)}
     will-change: transform;
 }
 .mechili-menu-backdrop.is-live .m-backdrop-img { animation-play-state: running; }
-/* the live fog (ui/menuFog.ts) over the mist-free painting; the painting with its painted
+/* the live scene (ui/menuScene.ts) over the mist-free painting; the painting with its painted
    mist lies on top until the fog is on, then fades away (and back, if the fog goes off) */
 .mechili-menu-backdrop .m-fog,
 .mechili-menu-backdrop .m-backdrop-painted {
@@ -80,7 +80,7 @@ ${chatFloatStyles(u, pc, ec)}
 .mechili-menu-backdrop .m-backdrop-painted.is-off { opacity: 0; }
 /* the live version moves by its parallax camera instead of the zoom */
 .mechili-menu-backdrop.has-fog .m-backdrop-img { animation: none; }
-/* (the live picture sits 2.5% in — menuFog.ts toImage — the painted one fades out matching it) */
+/* (the live picture sits 2.5% in — menuScene.ts toImage — the painted one fades out matching it) */
 .mechili-menu-backdrop.has-fog .m-backdrop-painted { transform: scale(1.0256); }
 @keyframes m-mist-breathe {
     from { opacity: 0.35; }

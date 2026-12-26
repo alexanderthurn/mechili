@@ -461,11 +461,6 @@ const menuChromeEl = document.createElement('div');
 menuChromeEl.className = 'mechili-menu-chrome';
 menuChromeEl.style.display = 'none';
 wrapper.appendChild(menuChromeEl);
-// TEMP (fog tuning): ?bare shows the menu painting alone, nothing over it
-if (new URLSearchParams(location.search).has('bare')) {
-    document.head.appendChild(document.createElement('style')).textContent =
-        'body * { visibility: hidden !important; } .mechili-menu-backdrop, .mechili-menu-backdrop * { visibility: visible !important; }';
-}
 
 // bottom left of the menu: the version, and the About window's pages as plain links
 // (a touch screen has the About button in the main menu instead — see .m-about-touch)
