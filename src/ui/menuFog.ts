@@ -16,8 +16,9 @@
  *   rising from behind the mountains top right into the sky
  *
  * - pointer: the camera turns a little toward it (look around), and it carries a lantern
- *   that lights the fog near it warm; a click on the land makes fog rise there, a click on
- *   the sky strikes lightning behind the mountains
+ *   that lights the fog near it warm; a click on the land makes fog rise there, on the
+ *   treed ridge in front it snows there and the snow settles on it (and melts), on the sky lightning
+ *   strikes behind the mountains
  *
  * - parallax: the painting itself is drawn here too, through a depth map
  *   (menu-depth.png): a slowly drifting camera shifts near land more than far, fake 3D;
@@ -57,6 +58,32 @@ uniform vec2 uRes;
 uniform float uImgAspect;
 uniform vec2 uCam;
 uniform vec4 uFlash;       // lightning: x (painting uv), age s, on (0/1), seed
+uniform sampler2D uFront;  // R: the treed ridge in front (where snow can lie)
+uniform vec4 uSnow[8];     // snow from clicks on the ridge: xy painting uv, z age s (< 0: none), w seed
+uniform float uSnowMelt[8]; // …and the time since it was last fed (melting runs on this)
+uniform float uTime;
+float hash1(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash1(i), hash1(i + vec2(1.0, 0.0)), u.x), mix(hash1(i + vec2(0.0, 1.0)), hash1(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm4(vec2 p) {
+    float s = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        s += a * vnoise(p);
+        p = p * 2.03 + vec2(1.7, 9.2);
+        a *= 0.5;
+    }
+    return s;
+}
+float lumOf(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 vec2 toImage(vec2 c) {
     float ca = uRes.x / uRes.y;
     if (ca > uImgAspect) c.y = 0.5 + (c.y - 0.5) * (uImgAspect / ca);
@@ -97,6 +124,76 @@ void main() {
         // the fog catches it from within
         fog.rgb += vec3(0.7, 0.76, 0.98) * f * fog.a * (0.3 + 0.7 * near) * 0.55;
     }
+    // snow on the ridge in front. A click starts a snowfall over the whole ridge (thickest
+    // around the click); it settles as a dusting first, then grows into caps and pads on what
+    // faces up — the ridge's crest first — leaving dark undersides and gaps; tinted by the
+    // evening (warm toward the sun, blue in shade); it melts away after a while.
+    float level = 0.0;     // how much snow has settled here (0 … 1)
+    float flakes = 0.0;
+    vec2 asp2 = vec2(uImgAspect, 1.0);
+    for (int i = 0; i < 8; i++) {
+        vec4 sn = uSnow[i];
+        float ma = uSnowMelt[i];
+        if (sn.z < 0.0 || ma > 22.0) continue;
+        float dx = (s.x - sn.x) * uImgAspect;
+        float where = 1.0;                                          // (evenly over the whole ridge — try)
+        float settled = 1.0 - exp(-sn.z * 0.28);                    // builds up over some seconds
+        float melt = 1.0 - smoothstep(10.0, 20.0, ma + (fbm4(s * 14.0 + sn.w) - 0.5) * 5.0);
+        level = max(level, where * settled * melt);
+        // flakes falling while it snows (the first seconds after a click or a feed)
+        // (fading in only when it begins: a feed keeps it going without a gap)
+        float fall = (1.0 - smoothstep(3.5, 7.0, ma)) * smoothstep(0.0, 0.4, sn.z);
+        if (fall > 0.0) {
+            vec2 sp = vUv * vec2(uRes.x / uRes.y, 1.0);
+            float zone = smoothstep(0.3, 0.5, s.y);
+            for (int k = 0; k < 3; k++) {
+                float fk = float(k);
+                float sc = 26.0 + fk * 20.0;
+                vec2 p = sp * sc;
+                p.y -= uTime * (1.6 + fk * 0.9);
+                p.x += sin(uTime * 0.7 + p.y * 0.3 + fk * 2.0) * 0.4;
+                vec2 cell = floor(p);
+                vec2 fp = fract(p) - 0.5 - (vec2(hash1(cell), hash1(cell + 7.1)) - 0.5) * 0.7;
+                float on = step(hash1(cell + 3.3 + fk), 0.28);
+                flakes += smoothstep(0.12 - fk * 0.03, 0.0, length(fp)) * on * fall * zone * (1.0 - fk * 0.25);
+            }
+        }
+    }
+    float onRidge = texture2D(uFront, s).r;
+    if (level * onRidge > 0.002) {
+        float lum = lumOf(col);
+        // the painting's light as height: what faces up is lighter than what lies just below it
+        // (measured on a softened look — in painting uv, so it doesn't follow single pixels)
+        float e1 = 0.004;
+        float e2 = 0.009;
+        float hx = 0.003;
+        float here = (lum + lumOf(texture2D(uBase, s + vec2(hx, 0.0)).rgb) + lumOf(texture2D(uBase, s - vec2(hx, 0.0)).rgb)) / 3.0;
+        float b1 = lumOf(texture2D(uBase, s + vec2(0.0, e1)).rgb);
+        float b2 = lumOf(texture2D(uBase, s + vec2(0.0, e2)).rgb);
+        float a2 = lumOf(texture2D(uBase, s - vec2(0.0, e2)).rgb);
+        float up = clamp(0.45 + (here - b1) * 6.0 + (here - b2) * 4.0 + (here - 0.16) * 2.5 - max(a2 - here, 0.0) * 2.5, 0.0, 1.0);
+        // the crest: near the ridge's top edge (little ridge just above)
+        float crest = 1.0 - texture2D(uFront, s - vec2(0.0, 0.025)).r;
+        // patchy: fine grains and coarser pads; more of them stay as the level rises
+        vec2 np = s * asp2;
+        float grain = fbm4(np * 90.0);
+        float pads = fbm4(np * 26.0 + 4.0);
+        float want = up * 0.62 + pads * 0.45 + grain * 0.28 + crest * 0.3;
+        float bar = 1.25 - level * 1.05;
+        float amount = smoothstep(bar - 0.06, bar + 0.2, want) * onRidge;
+        // the colour: the painting's own strokes, lifted and cooled — warm toward the sun
+        float light = clamp(lum * 2.4 + up * 0.45, 0.0, 1.0);
+        float sunward = 1.0 - smoothstep(0.1, 0.9, s.x);
+        vec3 lit = mix(vec3(1.0, 0.95, 0.9), vec3(1.0, 0.86, 0.74), sunward * 0.7);
+        vec3 shade = vec3(0.6, 0.67, 0.82);
+        vec3 snow = mix(shade, lit, light) * (0.74 + 1.1 * lum);
+        col = mix(col, snow, amount * 0.94);
+        // glitter: a few grains catch the sun, twinkling
+        vec2 gp = floor(s * asp2 * 700.0);
+        float g = step(0.996, hash1(gp + floor(uTime * 2.0 + hash1(gp) * 10.0)));
+        col += vec3(1.0, 0.95, 0.88) * g * smoothstep(0.6, 1.0, amount) * up * 0.35;
+    }
+    col += vec3(0.95, 0.97, 1.0) * clamp(flakes, 0.0, 1.0) * 0.8;
     gl_FragColor = vec4(col * (1.0 - fog.a) + fog.rgb, 1.0);
 }`;
 
@@ -367,7 +464,8 @@ export function createMenuFog(
     gl.uniform1i(U(compProg, 'uBase'), 0);
     gl.uniform1i(U(compProg, 'uDepth'), 3);
     gl.uniform1i(U(compProg, 'uFog'), 4);
-    const compU = { res: U(compProg, 'uRes'), cam: U(compProg, 'uCam'), flash: U(compProg, 'uFlash') };
+    gl.uniform1i(U(compProg, 'uFront'), 2);
+    const compU = { res: U(compProg, 'uRes'), cam: U(compProg, 'uCam'), flash: U(compProg, 'uFlash'), snow: U(compProg, 'uSnow'), snowMelt: U(compProg, 'uSnowMelt'), time: U(compProg, 'uTime') };
 
     const params = (filter: number) => {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
@@ -428,6 +526,11 @@ export function createMenuFog(
     const puffData = new Float32Array(PUFFS * 4);
     /** the last lightning: x (painting uv), start (s), seed */
     let flash: [number, number, number] | null = null;
+    /** snow from clicks on the ridge in front: x, y (painting uv), start (s), seed, last fed (s) */
+    const snows: [number, number, number, number, number][] = [];
+    const SNOWS = 8;
+    const snowData = new Float32Array(SNOWS * 4);
+    const snowMelt = new Float32Array(SNOWS);
     /** the pointer (canvas uv), the camera's turn toward it and the lantern, both eased */
     const pointer = { x: 0.5, y: 0.5, inside: false };
     const look = { x: 0, y: 0, lamp: 0, at: 0 };
@@ -465,13 +568,29 @@ export function createMenuFog(
                 depthPx
                     ? depthPx[(Math.min(depthH - 1, Math.max(0, Math.floor(y * depthH))) * depthW + Math.min(depthW - 1, Math.max(0, Math.floor(x * depthW)))) * 4]! / 255
                     : 0.5;
-            let iy = iy0;
-            // a click on the treed ridge in front: the fog rises from just behind its crest there
-            if (depthAt(ix, iy) > 0.8) {
-                while (iy > 0.2 && depthAt(ix, iy) > 0.75) iy -= 1 / Math.max(1, depthH);
-                iy -= 0.012;
-            }
+            const iy = iy0;
             const dpt = depthAt(ix, iy);
+            // a click on the treed ridge in front: snow falls there and spreads over it
+            if (dpt > 0.8) {
+                const t = now();
+                const sx = ix - lastCam[0] * (dpt - 0.5);
+                const sy = iy - lastCam[1] * (dpt - 0.5);
+                // into snow already lying: it's fed (melting starts over), not begun again
+                // (a snowfall covers the whole ridge: one near enough is the same one)
+                const inside = snows.find((sn) => t - sn[4] < 14); // (it snows evenly everywhere: any is the one)
+                if (inside) {
+                    inside[4] = t;
+                    return;
+                }
+                if (snows.length >= SNOWS) {
+                    // full: the one furthest gone makes room
+                    let worst = 0;
+                    for (let i = 1; i < snows.length; i++) if (snows[i]![4] < snows[worst]![4]) worst = i;
+                    snows.splice(worst, 1);
+                }
+                snows.push([sx, sy, t, Math.random() * 50, t]);
+                return;
+            }
             if (iy < 0.42 && dpt < 0.16) {
                 // the sky: lightning there, behind the mountains
                 flash = [ix, now(), Math.random() * 100];
@@ -567,6 +686,15 @@ export function createMenuFog(
         gl!.uniform2f(compU.cam, cam[0], cam[1]);
         if (flash && t - flash[1] > 1.5) flash = null;
         gl!.uniform4f(compU.flash, flash ? flash[0] : 0, flash ? t - flash[1] : 0, flash ? 1 : 0, flash ? flash[2] : 0);
+        for (let i = snows.length - 1; i >= 0; i--) if (t - snows[i]![4] > 22) snows.splice(i, 1);
+        for (let i = 0; i < SNOWS; i++) {
+            const sn = snows[i];
+            snowData.set(sn ? [sn[0], sn[1], t - sn[2], sn[3]] : [0, 0, -1, 0], i * 4);
+            snowMelt[i] = sn ? t - sn[4] : 99;
+        }
+        gl!.uniform4fv(compU.snow, snowData);
+        gl!.uniform1fv(compU.snowMelt, snowMelt);
+        gl!.uniform1f(compU.time, t);
         gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     }
     const loop = () => {
