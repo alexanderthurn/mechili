@@ -971,6 +971,8 @@ export class Hud {
             unlockable?: readonly string[] | null;
         },
     ) {
+        // a match's HUD: the menu's embers stop, and none still in the air drift into it
+        uiFx.menuAmbient(false);
         this.types = opts.types;
         this.unlockable = opts.unlockable ?? null;
         this.overlayParent = overlayParent;
@@ -4630,7 +4632,6 @@ export class Hud {
             if (r.width > 0) {
                 uiFx.replayClass(this.roundEl, 'fx-round');
                 uiFx.glints(r, 3, 14);
-                uiFx.ring(uiFx.centerOf(r), r.width * 0.7);
             }
         }
         this.fxRound = round;
@@ -6167,7 +6168,6 @@ export class Hud {
                 const r = tile.getBoundingClientRect();
                 if (r.width <= 0) return;
                 uiFx.replayClass(tile, 'fx-stamp');
-                uiFx.ring(uiFx.centerOf(r), r.width * 0.75);
                 uiFx.sparks(uiFx.centerOf(r), 18, [255, 205, 110], 200);
             },
         });

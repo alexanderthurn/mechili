@@ -32,6 +32,10 @@ interface Particle {
     py: number;
     /** a rune's glyph */
     glyph?: string;
+    /** overall opacity (default 1) */
+    alpha?: number;
+    /** which emitter it came from — stopping that emitter clears it at once */
+    tag?: string;
 }
 
 const GOLD: [number, number, number] = [255, 200, 90];
@@ -175,6 +179,7 @@ function stepPath(p: Particle): boolean {
 }
 
 function draw(c: CanvasRenderingContext2D, p: Particle): void {
+    c.globalAlpha = p.alpha ?? 1;
     const t = p.path ? 0 : Math.min(1, Math.max(0, p.age / p.life));
     const [r, g, b] = p.color;
     switch (p.kind) {
@@ -593,7 +598,6 @@ function copyComputedStyles(src: Element, dst: Element): void {
 /** the landing of something precious on `rect`: ring, glints, a puff of gold dust */
 export function landing(rect: DOMRect): void {
     const c = centerOf(rect);
-    ring(c, Math.max(rect.width, rect.height) * 0.85);
     glints(rect, 5, Math.max(10, rect.width * 0.22));
     for (let i = 0; i < 26; i++) {
         const a = rand(0, Math.PI * 2);
@@ -615,8 +619,6 @@ export function replayClass(el: Element, cls: string): void {
 /** a level gained: golden runes rising out of `rect`, a ring and a flash of glints */
 export function levelUp(rect: DOMRect): void {
     const c = centerOf(rect);
-    ring(c, Math.max(rect.width, rect.height) * 0.9);
-    ring(c, Math.max(rect.width, rect.height) * 0.55, WHITE);
     glints(rect, 4, Math.max(12, rect.width * 0.3));
     for (let i = 0; i < 9; i++) {
         add({
@@ -665,7 +667,6 @@ export function wisps(rect: DOMRect, count = 3): void {
 /** a spell bought: a violet burst with sparks, wisps and a ring */
 export function arcaneBurst(rect: DOMRect): void {
     const c = centerOf(rect);
-    ring(c, Math.max(rect.width, rect.height) * 0.9, ARCANE);
     sparks(c, 26, [200, 160, 255], 240);
     wisps(rect, 6);
     glints(rect, 3, Math.max(10, rect.width * 0.25));
@@ -680,7 +681,6 @@ export function forgeStrike(rect: DOMRect): void {
         add({ kind: 'spark', x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gravity: 700, drag: 0.3, life: rand(0.4, 0.9), size: rand(1.2, 2.4), color: [255, rand(150, 210), 70] });
     }
     embers(c, 10, rect.width * 0.25);
-    ring(c, Math.max(rect.width, rect.height) * 0.7, FIRE);
 }
 
 /** a few sparks off the clock in its last seconds */
@@ -747,13 +747,19 @@ export function stopEndWeather(): void {
 
 /** the main menu: a few embers drifting up from the bottom, as from a fire out of sight */
 export function menuAmbient(on: boolean): void {
-    if (!on) return stopEmitter('menu');
+    if (!on) {
+        stopEmitter('menu');
+        // and the ones still in the air: none may drift on into a match
+        particles = particles.filter((p) => p.tag !== 'menu');
+        return;
+    }
+    // sparse, small and faint: a hint of a fire, not a spectacle
     startEmitter('menu', () => {
         const W = window.innerWidth;
         const H = window.innerHeight;
-        add({ kind: 'ember', x: rand(0, W), y: H + 8, vx: rand(-25, 35), vy: rand(-110, -50), gravity: -10, drag: 0.85, life: rand(3.5, 6.5), size: rand(1.1, 2.4), color: EMBER, rot: rand(0, 10) });
-        if (Math.random() < 0.3) add({ kind: 'dust', x: rand(0, W), y: rand(H * 0.3, H), vx: rand(-8, 8), vy: rand(-12, -4), gravity: 0, drag: 0.9, life: rand(3, 5), size: rand(0.8, 1.6), color: [255, 230, 180] });
-    }, 140);
+        add({ kind: 'ember', x: rand(0, W), y: H + 8, vx: rand(-15, 25), vy: rand(-70, -35), gravity: -6, drag: 0.85, life: rand(4, 7), size: rand(0.7, 1.4), color: EMBER, rot: rand(0, 10), alpha: 0.55, tag: 'menu' });
+        if (Math.random() < 0.2) add({ kind: 'dust', x: rand(0, W), y: rand(H * 0.3, H), vx: rand(-6, 6), vy: rand(-10, -3), gravity: 0, drag: 0.9, life: rand(3, 5), size: rand(0.6, 1.2), color: [255, 230, 180], alpha: 0.5, tag: 'menu' });
+    }, 380);
 }
 
 /**
@@ -771,8 +777,6 @@ export function bannerHit(at: Point, lost: number, dir: 1 | -1): void {
 /** the call to battle (End deployment): a blast of sparks and embers, a fiery ring */
 export function warCry(rect: DOMRect): void {
     const c = centerOf(rect);
-    ring(c, rect.width * 0.75, FIRE);
-    ring(c, rect.width * 0.45, GOLD);
     sparks(c, 40, [255, 180, 80], 340);
     embers(c, 18, rect.width * 0.35);
     glints(rect, 3, 16);
@@ -791,7 +795,6 @@ function runeColor(id: string): [number, number, number] {
 export function runeFlare(rect: DOMRect, runeId: string, fresh: boolean): void {
     const col = runeColor(runeId);
     const c = centerOf(rect);
-    ring(c, rect.width * (fresh ? 1.1 : 0.85), col);
     sparks(c, fresh ? 26 : 16, col, fresh ? 240 : 170);
     glints(rect, fresh ? 3 : 2, rect.width * 0.35);
     for (let i = 0; i < (fresh ? 14 : 8); i++) {
@@ -810,8 +813,6 @@ export function victorFlare(at: Point, r: number, foe: boolean): void {
         const rot = (i / 14) * Math.PI * 2 + rand(-0.1, 0.1);
         add({ kind: 'ray', x: at.x, y: at.y, vx: 0, vy: 0, gravity: 0, drag: 1, life: rand(1.6, 2.2), size: r * rand(2.6, 3.6), color: col, rot, spin: 0.12 });
     }
-    ring(at, r * 1.5, foe ? [255, 120, 80] : GOLD);
-    ring(at, r * 1.15, WHITE);
     glints(new DOMRect(at.x - r * 1.3, at.y - r * 1.3, r * 2.6, r * 2.6), 6, 20);
     for (let i = 0; i < 40; i++) {
         const a = rand(0, Math.PI * 2);
