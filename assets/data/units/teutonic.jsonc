@@ -4,6 +4,8 @@
  */
 {
     "id": "teutonic",
+    "buyable": false, // the Komtur's army only (cursed commander's shop)
+    "horde": true,
     "name": "Teutonic",
     "cost": 200,
     "unlockCost": 50,

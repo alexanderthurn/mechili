@@ -11,7 +11,7 @@
     "startingHp": 3870,
     "starterRunes": ["earth", "water"],
     // her shop: the forest roster only (spawn-only children come from their parents)
-    "shop": ["hordeZombie", "bat", "hordeWebweaver", "hordeFarmer", "hordeSpinne", "hordeKomtur"],
+    "shop": ["hordeZombie", "bat", "hordeWebweaver", "hordeFarmer", "hordeSpinne", "hordeKomtur", "teutonic", "teutonicRifleman", "teutonicTank"],
     "forgeSpells": ["spawnDwarves", "poisonCloud", "hammerOfGods"],
     "effects": { "unitEachRound": "hordeBrutSpawn" },
     "description": "Gets one free Black Brood spider each round.",
