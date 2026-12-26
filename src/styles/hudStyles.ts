@@ -2426,49 +2426,49 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     }
 }
 .mechili-cards.unlock-dialog .unlock-picker {
+    /* top to bottom: one row per unlock price — the price on the left, its units beside it */
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    /* Match shop grid content width (274px panel − horizontal padding) */
-    width: min(92vw, 248px);
-}
-/* Tablet+ — cost bands sit side by side so the modal uses the middle of
-   the screen instead of a phone-narrow vertical stack. Phone keeps the
-   column above (same 599px break as the compact HUD). */
-@media (min-width: 600px) {
-    .mechili-cards.unlock-dialog .unlock-picker {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
-        align-items: flex-start;
-        gap: 20px 28px;
-        width: min(92vw, 720px);
-    }
-    .mechili-cards.unlock-dialog .unlock-tier {
-        flex: 0 0 auto;
-        align-items: flex-start;
-    }
-    /* Shop grid is width:100% for the docked panel; size to tiles here. */
-    .mechili-cards.unlock-dialog .unlock-picker .shop-grid {
-        width: auto;
-    }
+    gap: 10px;
+    width: min(92vw, 760px);
+    max-height: 70vh;
+    overflow-y: auto;
 }
 .mechili-cards .unlock-tier {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
 }
 .mechili-cards .unlock-tier-head {
+    flex: 0 0 64px;
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
     font-size: 16px;
     font-weight: bold;
     font-variant-numeric: tabular-nums;
-    text-align: left;
     color: ${u.brassLight};
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+/* the tiles of a price in a row, close together (wrapping when there are many) */
+.mechili-cards.unlock-dialog .unlock-picker .shop-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    width: auto;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+.mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 64px;
+}
+@media (max-width: 599px) {
+    .mechili-cards .unlock-tier-head { flex-basis: 48px; font-size: 13px; }
+    .mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile { width: 54px; height: 54px; flex-basis: 54px; }
 }
 .mechili-cards .card {
     --card-pad-x: clamp(10px, 1.1vw, 14px);
