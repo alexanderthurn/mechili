@@ -462,7 +462,13 @@ menuChromeEl.className = 'mechili-menu-chrome';
 menuChromeEl.style.display = 'none';
 wrapper.appendChild(menuChromeEl);
 
-// bottom left of the menu: the version, and the About window's pages as plain links
+// the version, top left of the menu
+const versionEl = document.createElement('div');
+versionEl.className = 'mechili-version-tag';
+versionEl.textContent = `v${__APP_VERSION__}`;
+menuChromeEl.appendChild(versionEl);
+
+// bottom left of the menu: the About window's pages as plain links
 // (a touch screen has the About button in the main menu instead — see .m-about-touch)
 const aboutEl = document.createElement('div');
 aboutEl.className = 'mechili-version';
@@ -476,7 +482,6 @@ const paintAboutLabel = (): void => {
         privacy: t('settings:about.privacy'),
     };
     aboutEl.innerHTML =
-        `<span class="mv-version">v${__APP_VERSION__}</span>` +
         ABOUT_LINKS.map((p) => `<button type="button" class="mv-link" data-about="${p}">${escapeHtml(label[p])}</button>`).join('') +
         // the feedback form, only when asked for (a dialog)
         `<button type="button" class="mv-link" data-feedback>${escapeHtml(t('suggest:title'))}</button>`;

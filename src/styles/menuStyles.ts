@@ -2212,7 +2212,8 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
 /* suggest chip, inline-start of the main menu (same feel as username) */
 .mechili-suggest-btn {
     position: absolute;
-    top: calc(10px + env(safe-area-inset-top));
+    /* under the version line */
+    top: calc(38px + env(safe-area-inset-top));
     inset-inline-start: calc(16px + env(safe-area-inset-left));
     padding: 8px 14px;
     background: ${u.panelBgDark};
@@ -2239,8 +2240,8 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
         display: block;
         position: absolute;
         inset-inline-start: calc(16px + env(safe-area-inset-left));
-        /* top left, where the corner button stands on smaller windows */
-        top: calc(10px + env(safe-area-inset-top));
+        /* top left under the version line, where the corner button stands on smaller windows */
+        top: calc(38px + env(safe-area-inset-top));
         width: 300px;
         z-index: 30;
     }
@@ -2297,6 +2298,21 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
     pointer-events: none;
     user-select: none;
     text-decoration: none;
+    z-index: 30;
+}
+/* the version, top left (the feedback dock / chip under it) */
+.mechili-version-tag {
+    position: absolute;
+    inset-inline-start: calc(16px + env(safe-area-inset-left));
+    top: calc(12px + env(safe-area-inset-top));
+    color: ${u.brassLight};
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 0.6px;
+    /* over the bright sky of the menu scene: a dark halo keeps it legible */
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+    user-select: none;
     z-index: 30;
 }
 /* Sits above the menu panel (z 30) — positioned from layoutTitle in canvas px.
