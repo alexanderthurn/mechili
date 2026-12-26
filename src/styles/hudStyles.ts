@@ -2,6 +2,15 @@
 import { HORDE_COLOR, shadeCss, teamColors } from '../game/colors';
 import { THEME, gamepadCursorStyles, POLE, PARCHMENT_FILL, INK, INK_MUTED, INK_RUST, PARCHMENT_EDGE, WOOD_BUTTON, materialStyles, hpTubeTrack, hpTubeFill, hpTubeVal, fontFaceCss, dialogFadeStyles, cardSpellTipStyles, iconBaseStyles, chatFloatStyles, chatBarStyles } from '../theme';
 
+/**
+ * The ground of a unit portrait tile (shop, unlock, building panel): a small piece of old
+ * parchment, brighter in the middle where the unit stands, browned toward the edges. The
+ * portraits are transparent and stand on it.
+ */
+const PORTRAIT_PARCHMENT = `
+        url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.75 0.25' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.14 0 0 0 0.18 0'/></filter><rect width='100%' height='100%' filter='url(#f)'/></svg>")}"),
+        radial-gradient(ellipse 70% 62% at 52% 58%, #efe3c2 0%, #dfca9c 55%, #c7a874 100%)`;
+
 /** the torn edge of a gift card's parchment (two, so neighbours differ) */
 const GIFT_TEAR_A = 'polygon(0px 4px, 100% 4px, calc(100% - 1px) 4.0%, calc(100% - 1px) 8.2%, calc(100% - 3.5px) 11.6%, calc(100% - 0.5px) 15.8%, calc(100% - 3.5px) 20.0%, calc(100% - 1px) 23.1%, calc(100% - 3.5px) 25.9%, calc(100% - 5px) 29.9%, calc(100% - 1px) 33.7%, calc(100% - 1px) 36.7%, calc(100% - 5px) 41.7%, calc(100% - 0px) 45.2%, calc(100% - 0.5px) 49.6%, calc(100% - 0px) 52.3%, calc(100% - 0px) 55.5%, calc(100% - 1.5px) 60.5%, calc(100% - 2.5px) 64.2%, calc(100% - 2.5px) 68.8%, calc(100% - 3.5px) 72.3%, calc(100% - 1px) 77.7%, calc(100% - 0.5px) 82.8%, calc(100% - 3.5px) 85.1%, calc(100% - 2.5px) 88.0%, calc(100% - 1.5px) 92.8%, calc(100% - 4px) 99%, 97.0% calc(100% - 2.5px), 91.7% calc(100% - 5px), 86.4% calc(100% - 1px), 79.7% calc(100% - 0px), 73.3% calc(100% - 1px), 67.5% calc(100% - 2px), 60.7% calc(100% - 0.5px), 54.8% calc(100% - 1px), 49.3% calc(100% - 1.5px), 45.1% calc(100% - 0.5px), 40.2% calc(100% - 3.5px), 36.9% calc(100% - 0.5px), 32.2% calc(100% - 1px), 29.1% calc(100% - 2.5px), 23.1% calc(100% - 0.5px), 19.9% calc(100% - 0px), 15.4% calc(100% - 2px), 10.2% calc(100% - 1.5px), 5.1% calc(100% - 0px), 4px 99%, 0.5px 96.0%, 5px 93.4%, 1px 91.1%, 1.5px 85.7%, 1px 81.5%, 2px 77.0%, 1px 73.8%, 2.5px 68.6%, 5px 65.2%, 5px 61.7%, 5px 59.2%, 1px 56.1%, 2.5px 50.8%, 5px 45.4%, 2px 42.2%, 2.5px 39.9%, 2px 34.5%, 1px 32.2%, 2px 29.8%, 2px 26.1%, 1.5px 21.9%, 0px 17.2%, 0px 13.1%, 1.5px 7.7%)';
 const GIFT_TEAR_B = 'polygon(0px 4px, 100% 4px, calc(100% - 3.5px) 4.0%, calc(100% - 3.5px) 9.1%, calc(100% - 1px) 12.7%, calc(100% - 5px) 15.6%, calc(100% - 1px) 19.3%, calc(100% - 1.5px) 21.8%, calc(100% - 5px) 24.5%, calc(100% - 0px) 29.4%, calc(100% - 2.5px) 33.5%, calc(100% - 1px) 38.9%, calc(100% - 5px) 43.2%, calc(100% - 0px) 45.6%, calc(100% - 1px) 48.4%, calc(100% - 3.5px) 52.6%, calc(100% - 1px) 55.9%, calc(100% - 1.5px) 59.8%, calc(100% - 0.5px) 63.6%, calc(100% - 1.5px) 67.3%, calc(100% - 5px) 70.9%, calc(100% - 0.5px) 76.4%, calc(100% - 2px) 80.9%, calc(100% - 5px) 85.6%, calc(100% - 0.5px) 88.8%, calc(100% - 0.5px) 92.8%, calc(100% - 4px) 99%, 97.0% calc(100% - 1.5px), 92.5% calc(100% - 0px), 86.1% calc(100% - 0px), 82.2% calc(100% - 0px), 77.3% calc(100% - 2.5px), 72.7% calc(100% - 1px), 66.5% calc(100% - 1.5px), 62.2% calc(100% - 1.5px), 57.9% calc(100% - 2.5px), 51.8% calc(100% - 0.5px), 48.3% calc(100% - 0.5px), 45.2% calc(100% - 3.5px), 39.1% calc(100% - 1px), 33.3% calc(100% - 1px), 28.5% calc(100% - 1px), 21.6% calc(100% - 1px), 16.9% calc(100% - 2.5px), 13.5% calc(100% - 2.5px), 6.5% calc(100% - 0px), 4px 99%, 1.5px 96.0%, 0px 90.5%, 2.5px 87.6%, 0.5px 82.1%, 1px 79.8%, 1.5px 76.9%, 2px 74.7%, 2.5px 69.7%, 0.5px 67.3%, 1px 64.4%, 2px 62.1%, 3.5px 58.7%, 3.5px 56.1%, 1px 51.1%, 1px 46.1%, 1.5px 41.8%, 1px 36.6%, 1px 32.0%, 5px 27.4%, 2.5px 24.5%, 0.5px 19.4%, 0.5px 15.8%, 5px 13.3%, 1px 7.9%)';
@@ -684,8 +693,10 @@ ${chatFloatStyles(u, pc, ec)}
     border-radius: 3px;
     color: ${u.cream};
     cursor: pointer;
+    background: ${PORTRAIT_PARCHMENT};
     box-shadow:
-        inset 0 2px 5px rgba(0, 0, 0, 0.55),
+        inset 0 0 10px rgba(105, 56, 18, 0.45),
+        inset 0 2px 5px rgba(0, 0, 0, 0.35),
         0 1px 0 rgba(180, 140, 80, 0.1);
 }
 .mechili-cards .unlock-picker .shop-tile .unlock-deal {
@@ -737,7 +748,7 @@ ${chatFloatStyles(u, pc, ec)}
 .mechili-cards .unlock-picker .shop-tile .art {
     position: absolute;
     inset: 0;
-    background-color: #e8dcc4;
+    background-color: transparent;
     background-size: contain;
     background-position: center;
     background-repeat: no-repeat;
@@ -1016,6 +1027,9 @@ ${chatFloatStyles(u, pc, ec)}
 .mechili-panel .action-tile .at-icon.at-art {
     position: absolute;
     inset: 2px;
+    /* the portrait is transparent: its parchment ground, set into the wooden slot */
+    background-color: #dcc596;
+    border-radius: 2px;
     background-size: contain;
     background-position: center;
     background-repeat: no-repeat;
@@ -2425,50 +2439,91 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
         justify-self: stretch;
     }
 }
+.mechili-cards.unlock-dialog {
+    /* a portrait's edge: grows with the screen (width and height, so four rows still fit) */
+    --unlock-tile: clamp(64px, min(7.4vw, 12.5vh), 118px);
+}
+/* top to bottom on a sheet of parchment: one row per unlock price — the price on the left,
+   the units it unlocks beside it */
 .mechili-cards.unlock-dialog .unlock-picker {
-    /* top to bottom: one row per unlock price — the price on the left, its units beside it */
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    width: min(92vw, 760px);
-    max-height: 70vh;
+    gap: 0;
+    box-sizing: border-box;
+    max-width: 94vw;
+    max-height: 72vh;
     overflow-y: auto;
+    padding: clamp(10px, 1.4vw, 18px) clamp(14px, 2vw, 26px);
+    background: ${PARCHMENT_FILL};
+    box-shadow: ${PARCHMENT_EDGE};
+    border-radius: 4px;
+    color: ${INK};
 }
 .mechili-cards .unlock-tier {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 12px;
+    gap: clamp(10px, 1.4vw, 18px);
+    padding: clamp(6px, 0.8vw, 10px) 0;
+}
+/* an inked rule between the price rows */
+.mechili-cards .unlock-tier + .unlock-tier {
+    border-top: 1px solid rgba(70, 40, 15, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.35);
 }
 .mechili-cards .unlock-tier-head {
-    flex: 0 0 64px;
+    flex: 0 0 calc(var(--unlock-tile) * 0.85);
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
-    font-size: 16px;
+    font-size: clamp(15px, calc(var(--unlock-tile) * 0.2), 22px);
     font-weight: bold;
     font-variant-numeric: tabular-nums;
-    color: ${u.brassLight};
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    color: ${INK};
+    text-shadow: 0 1px 0 rgba(255, 240, 200, 0.45);
 }
 /* the tiles of a price in a row, close together (wrapping when there are many) */
 .mechili-cards.unlock-dialog .unlock-picker .shop-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: clamp(4px, 0.5vw, 8px);
     width: auto;
     min-width: 0;
     flex: 1 1 auto;
 }
 .mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile {
-    width: 64px;
-    height: 64px;
-    flex: 0 0 64px;
+    width: var(--unlock-tile);
+    height: var(--unlock-tile);
+    flex: 0 0 var(--unlock-tile);
+    border-color: rgba(70, 40, 15, 0.6);
+    box-shadow:
+        inset 0 0 10px rgba(105, 56, 18, 0.4),
+        0 1px 3px rgba(40, 20, 5, 0.45);
 }
+.mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile:hover {
+    border-color: ${INK_RUST};
+    transform: translateY(-2px);
+    box-shadow:
+        inset 0 0 10px rgba(105, 56, 18, 0.4),
+        0 4px 10px rgba(40, 20, 5, 0.5);
+}
+.mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile .title {
+    font-size: clamp(9px, calc(var(--unlock-tile) * 0.13), 14px);
+    padding: clamp(2px, calc(var(--unlock-tile) * 0.03), 4px) 4px;
+}
+.mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile .cost {
+    font-size: clamp(11px, calc(var(--unlock-tile) * 0.15), 16px);
+    padding: 2px clamp(5px, calc(var(--unlock-tile) * 0.07), 9px);
+}
+/* can't pay it yet: faded into the parchment, still hoverable for its talents */
+.mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile.unaffordable {
+    opacity: 0.45;
+    filter: grayscale(0.6) sepia(0.3);
+}
+.mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile.unaffordable:hover { transform: none; }
 @media (max-width: 599px) {
-    .mechili-cards .unlock-tier-head { flex-basis: 48px; font-size: 13px; }
-    .mechili-cards.unlock-dialog .unlock-picker .shop-grid .shop-tile { width: 54px; height: 54px; flex-basis: 54px; }
+    .mechili-cards.unlock-dialog { --unlock-tile: 54px; }
 }
 .mechili-cards .card {
     --card-pad-x: clamp(10px, 1.1vw, 14px);
@@ -3007,9 +3062,11 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     margin: 0;
 }
 .mechili-cards .unlock-tier-head .money-ico.m-icon {
-    width: 18px;
-    height: 18px;
+    /* the gold coin on parchment: larger, deeper, with an inked rim so it doesn't fade into it */
+    width: 1.25em;
+    height: 1.25em;
     margin: 0;
+    filter: saturate(1.5) contrast(1.25) brightness(0.9) drop-shadow(0 0 0.6px rgba(43, 29, 16, 0.95)) drop-shadow(0 1px 1px rgba(40, 20, 5, 0.45));
 }
 .mechili-panel .action-info .ai-cost .money-ico.m-icon,
 .mechili-panel .action-info .ai-buy .money-ico.m-icon {

@@ -303,6 +303,27 @@ const instanceAssets = new Map<string, InstanceAsset>();
  * Local (pre-meshScale) visual height per model id — feet near y=0, top ≈ this.
  * Procedural probe first; overwritten with the measured GLB bbox after normalize.
  */
+/** the GLB's clips per model, kept for the shop icons' pose (unitIcons.ts) */
+const modelClips = new Map<string, readonly AnimationClip[]>();
+
+/**
+ * A clip of a model by its animation role (`assets/data/models/<id>.jsonc` → animation), for a
+ * still pose — the shop icon stands in its idle instead of the rig's T-pose. Null without one.
+ */
+export function modelPoseClip(id: string, role: 'idle' | 'walk' | 'fire' | 'fly'): AnimationClip | null {
+    const clips = modelClips.get(id);
+    const spec = MODEL_SPECS[id]?.animation?.[role];
+    if (!clips?.length || !spec) return null;
+    const pick = spec.clip;
+    if (typeof pick === 'number') return clips[pick] ?? null;
+    if (pick === 'longest' || pick === 'shortest') {
+        const sorted = [...clips].sort((a, b) => a.duration - b.duration);
+        return (pick === 'longest' ? sorted[sorted.length - 1] : sorted[0]) ?? null;
+    }
+    const lower = String(pick).toLowerCase();
+    return clips.find((c) => c.name.toLowerCase() === lower) ?? clips.find((c) => c.name.toLowerCase().includes(lower)) ?? null;
+}
+
 const visualHeights = new Map<string, number>();
 /** widest horizontal half-extent per model id (local space, before meshScale) */
 const visualHalfWidths = new Map<string, number>();
@@ -1032,6 +1053,7 @@ async function loadUnitModelsNow(
                 );
             }
             releaseRestPose?.();
+            if (gltf.animations?.length) modelClips.set(id, gltf.animations);
             templates.set(id, root);
             // Rigged units stay on SkinnedMesh + mixer — baking would freeze bind pose.
             // bakePose models are static after bakeSkinnedPose and use InstancedMesh.
