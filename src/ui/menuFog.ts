@@ -273,7 +273,8 @@ void main() {
         poison = min(poison, 1.0);
         if (poison > 0.002) {
             float dep = texture2D(uDepth, s).r;
-            float air = poison * (1.0 - 0.6 * smoothstep(0.2, 0.9, dep));
+            // (behind the treed ridge in front: none over it)
+            float air = poison * (1.0 - 0.6 * smoothstep(0.2, 0.9, dep)) * (1.0 - texture2D(uFront, s).r);
             float lumP = lumOf(col);
             vec3 sick = lumP * vec3(0.8, 1.14, 0.42) + ACID_MIST * 0.07;
             col = mix(col, sick, air * 0.7);
@@ -602,10 +603,10 @@ export interface MenuFog {
 
 /** the parallax camera's own slow drift, wider than high (image uv per unit of depth) */
 function camAt(t: number): [number, number] {
-    return [Math.sin(t * 0.11) * 0.009 + Math.sin(t * 0.047 + 2) * 0.003, Math.sin(t * 0.077 + 1.3) * 0.0035];
+    return [Math.sin(t * 0.11) * 0.0055 + Math.sin(t * 0.047 + 2) * 0.0018, Math.sin(t * 0.077 + 1.3) * 0.002];
 }
 /** how far the pointer turns the camera (at the screen's edge) */
-const LOOK: [number, number] = [0.014, 0.007];
+const LOOK: [number, number] = [0.008, 0.004];
 
 export function createMenuFog(
     urls: { base: string; data: string; front: string; depth: string },
