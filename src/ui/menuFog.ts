@@ -19,8 +19,8 @@
  *   that lights the fog near it warm; a click on the land makes fog rise there, on the
  *   treed ridge in front it snows there and the snow settles on it (and melts), on the sky lightning
  *   strikes behind the mountains, on the castle a beacon is lit on its keep (flames, sparks,
- *   smoke, its light; it melts snow), in the top-left quarter an unseen dragon breathes acid
- *   at it (a green jet that rises and comes apart like a flame once it stops)
+ *   smoke, its light; it melts snow), in the top-left quarter the air
+ *   is poisoned (the sky and distance turn sickly green, veils, glowing spores)
  *
  * - parallax: the painting itself is drawn here too, through a depth map
  *   (menu-depth.png): a slowly drifting camera shifts near land more than far, fake 3D;
@@ -39,40 +39,21 @@ void main() {
     gl_Position = vec4(aPos, 0.0, 1.0);
 }`;
 
-/** shared: a dragon's acid breath from off the top left — its jet, where it hits, the palette
+/** shared: poisoned air from a click in the top-left quarter — where it lies, the palette
  *  (the game's: dragonFx BREATH_MIST.acid) */
 const ACID_SRC = `
 const vec3 ACID_MIST = vec3(0.38, 0.72, 0.12);
 const vec3 ACID_HOT = vec3(0.75, 1.0, 0.35);
 const vec3 ACID_GLOW = vec3(0.35, 0.95, 0.1);
-const vec2 DRAGON = vec2(-0.16, -0.14);   // the unseen dragon's mouth (painting uv)
-const float POUR = 1.5;                   // how long it breathes (s)
-const float REACH_S = 0.32;               // the jet's front, mouth to target (s)
-// the jet at uv: x = its density (0 … 1), y = how near its core
-vec2 acidJet(vec2 uv, vec4 a, float n) {
-    float k = max(a.z - POUR, 0.0);                       // since it stopped breathing
-    if (a.z < 0.0 || k > 1.6) return vec2(0.0);
-    vec2 asp = vec2(uImgAspect, 1.0);
-    vec2 dir = (a.xy - DRAGON) * asp;
-    float len = length(dir);
-    vec2 da = dir / len;
-    // it burns like a flame: the stream's far part already lifts as it pours; once it stops,
-    // the whole of it rises, quicker and quicker (seen here: what was below)
-    vec2 rel0 = (uv - DRAGON) * asp;
-    float u0 = clamp(dot(rel0, da) / len, 0.0, 1.2);
-    uv.y += 0.018 * u0 * u0 * min(a.z, 1.0) + 0.05 * k + 0.09 * k * k;
-    vec2 rel = (uv - DRAGON) * asp;
-    float u = dot(rel, da) / len;                         // 0 at the mouth, 1 at the target
-    float perp = dot(rel, vec2(-da.y, da.x));
-    float front = clamp(a.z / REACH_S, 0.0, 1.0);
-    if (u < -0.05 || u > front + 0.1) return vec2(0.0);
-    float w = (0.008 + 0.05 * u) * (1.0 + k * 1.8);       // widening; spreading as it rises
-    float r = abs(perp) / w + (n - 0.5) * (1.5 + k * 2.2); // and tearing into tongues
-    float along = smoothstep(front + 0.08, front - 0.04, u) * smoothstep(-0.05, 0.08, u);
-    float fade = 1.0 - smoothstep(0.0, 1.5, k);
-    // airy: soft-edged, with see-through gaps where the noise thins it
-    float body = smoothstep(1.15, 0.0, r) * smoothstep(0.22, 0.62, n + 0.12 * (1.0 - u));
-    return vec2(body * along * fade, smoothstep(0.55, 0.0, r) * along * (1.0 - smoothstep(0.0, 0.6, k)));
+const float ACID_EACH = 0.3;              // one click's share of the full poison
+// how poisoned the air is at uv (a: xy painting uv where clicked, z age s, w its strength
+// now — clicks added up, fading as it clears): spreading out with a ragged edge
+float acidAir(vec2 uv, vec4 a, float n) {
+    if (a.z < 0.0 || a.w <= 0.0) return 0.0;
+    float d = length((uv - a.xy) * vec2(uImgAspect, 1.0));
+    float reach = 0.5 * (1.0 - exp(-a.z * 0.7)) * (0.55 + 0.45 * min(a.w, 1.0));
+    float edge = d / max(reach, 0.001) + (n - 0.5) * 0.7;
+    return smoothstep(1.0, 0.45, edge) * smoothstep(0.0, 0.8, a.z) * a.w;
 }
 // the beacon's flicker
 float fireFlicker(float t) { return 0.82 + 0.1 * sin(t * 13.0) * sin(t * 7.3 + 1.0) + 0.08 * sin(t * 23.0 + 2.0); }`;
@@ -242,20 +223,32 @@ void main() {
     }
     col += vec3(0.95, 0.97, 1.0) * clamp(flakes, 0.0, 1.0) * 0.8;
 
-    // acid breath: the jet, rising and coming apart like a flame once it stops
-    for (int i = 0; i < 6; i++) {
-        vec4 a = uAcid[i];
-        if (a.z < 0.0 || a.z > POUR + 1.6) continue;
+    // poisoned air: the sky and the distance turn a sickly green (less toward us: less air
+    // between), thin veils wavering in it, a few glowing spores drifting
+    {
         vec2 asp3 = vec2(uImgAspect, 1.0);
-        vec2 jd = normalize((a.xy - DRAGON) * asp3);
-        vec2 rel = (s - DRAGON) * asp3;
-        float n = fbm4(vec2(dot(rel, jd) * 26.0 - a.z * 30.0, dot(rel, vec2(-jd.y, jd.x)) * 60.0 + a.z * 3.0) + a.x * 40.0);
-        vec2 jet = acidJet(s, a, n);
-        if (jet.x > 0.001) {
-            // hot and light while it pours; cooling to the mist's green as it lifts away
-            vec3 jc = mix(ACID_MIST * 0.8, ACID_HOT, clamp(jet.y * 0.9 + (n - 0.5) * 0.5, 0.0, 1.0));
-            col = mix(col, jc, jet.x * 0.55);
-            col += ACID_GLOW * jet.x * 0.32;
+        float n = fbm4(s * asp3 * 6.0 + vec2(uTime * 0.03, 0.0));
+        float poison = 0.0;
+        // (each click adds a little: it takes several to turn it fully green)
+        for (int i = 0; i < 6; i++) poison += acidAir(s, uAcid[i], n) * ACID_EACH;
+        poison = min(poison, 1.0);
+        if (poison > 0.002) {
+            float dep = texture2D(uDepth, s).r;
+            float air = poison * (1.0 - 0.6 * smoothstep(0.2, 0.9, dep));
+            float lumP = lumOf(col);
+            vec3 sick = lumP * vec3(0.8, 1.14, 0.42) + ACID_MIST * 0.07;
+            col = mix(col, sick, air * 0.7);
+            // veils: thin ridged streaks, slowly turning
+            vec2 vp = s * asp3 * vec2(3.0, 9.0) + vec2(uTime * 0.04, sin(uTime * 0.2 + s.x * 4.0) * 0.3);
+            float v = 1.0 - abs(fbm4(vp) * 2.0 - 1.0);
+            col += ACID_GLOW * pow(v, 6.0) * air * 0.22;
+            // spores
+            vec2 gp = s * asp3 * 90.0 + vec2(0.0, uTime * 0.6);
+            vec2 cell = floor(gp);
+            vec2 fp = fract(gp) - 0.5 - (vec2(hash1(cell), hash1(cell + 4.2)) - 0.5) * 0.6;
+            float on = step(0.93, hash1(cell + 8.1));
+            float tw = 0.6 + 0.4 * sin(uTime * 3.0 + hash1(cell) * 30.0);
+            col += ACID_HOT * smoothstep(0.1, 0.0, length(fp)) * on * tw * air * 0.8;
         }
     }
 
@@ -466,11 +459,13 @@ void main() {
         vec2 l = layer(uvVale, 3.2, 0.036, 17.0, toSun);
         acc = over(shade(l.x, l.y, envOf(vale), 0.38, 2.8, uv, under, sunGlow) * (1.0 - front), acc);
     }
-    // the acid breath lights the fog green along its stream
-    for (int i = 0; i < 6; i++) {
-        vec4 a = uAcid[i];
-        if (a.z < 0.0 || a.z > POUR + 1.6) continue;
-        acc.rgb += ACID_GLOW * acc.a * acidJet(pic, a, 0.5).x * 0.7;
+    // poisoned air stains the fog in it
+    float poison = 0.0;
+    for (int i = 0; i < 6; i++) poison += acidAir(uv, uAcid[i], noise(uv * 7.0 + uTime * 0.05)) * ACID_EACH;
+    poison = min(poison, 1.0);
+    if (poison > 0.002) {
+        float fl = dot(acc.rgb, vec3(0.3, 0.59, 0.11));
+        acc.rgb = mix(acc.rgb, fl * vec3(0.78, 1.12, 0.42) + ACID_MIST * 0.08 * acc.a, poison * 0.75);
     }
     // the beacon's smoke: a plume leaning off with the wind, lit orange at its foot
     if (uFire.z > 0.0) {
@@ -677,9 +672,17 @@ export function createMenuFog(
     let fogW = 0;
     let fogH = 0;
 
-    /** acid breaths at clicks in the top-left quarter: x, y (painting uv), start (s), depth there */
-    const acids: [number, number, number, number][] = [];
+    /** poisoned air from clicks in the top-left quarter: x, y (painting uv), start (s), depth there */
+    /** …x, y, start, last fed (s), strength (clicks added up) */
+    const acids: [number, number, number, number, number][] = [];
     const ACIDS = 6;
+    /** most clicks that add up (× ACID_EACH in the shader: past full green it only lasts) */
+    const ACID_MAX = 4;
+    /** how much of it is left: whole for 5 s after the last click, then clearing by 11 s */
+    const acidLeft = (a: [number, number, number, number, number], t: number) => {
+        const k = Math.min(1, Math.max(0, (t - a[3] - 5) / 6));
+        return 1 - k * k * (3 - 2 * k);
+    };
     const acidData = new Float32Array(ACIDS * 4);
     /** fog made by clicks: x, y (painting uv), start (s), depth there */
     const puffs: [number, number, number, number][] = [];
@@ -768,11 +771,21 @@ export function createMenuFog(
                 snows.push([sx, sy, t, Math.random() * 50, t]);
                 return;
             }
-            // the top-left quarter: a dragon off the picture breathes acid at it
+            // the top-left quarter: the air there is poisoned
             if (c[0] < 0.5 && c[1] < 0.5) {
                 // (where the camera has the land now: back out of its shift)
-                acids.push([ix - lastCam[0] * (dpt - 0.5), iy - lastCam[1] * (dpt - 0.5), now(), dpt]);
-                if (acids.length > ACIDS) acids.shift();
+                const t = now();
+                const ax = ix - lastCam[0] * (dpt - 0.5);
+                const ay = iy - lastCam[1] * (dpt - 0.5);
+                // into poisoned air: it thickens there (and lasts longer), it doesn't start over
+                const near = acids.find((a) => Math.hypot((ax - a[0]) * IMG_ASPECT, ay - a[1]) < 0.3 && acidLeft(a, t) > 0.1);
+                if (near) {
+                    near[4] = Math.min(ACID_MAX, near[4] * acidLeft(near, t) + 1);
+                    near[3] = t;
+                    return;
+                }
+                if (acids.length >= ACIDS) acids.shift();
+                acids.push([ax, ay, t, t, 1]);
                 return;
             }
             if (iy < 0.42 && dpt < 0.16) {
@@ -859,10 +872,10 @@ export function createMenuFog(
         const k = Math.min(1, Math.max(0, (t - shownAt) / FADE_S));
         gl!.uniform1f(fogU.fade, 0.2 + 0.8 * k * k * (3 - 2 * k));
         lastCam = cam;
-        while (acids.length && t - acids[0]![2] > 4) acids.shift();
+        for (let i = acids.length - 1; i >= 0; i--) if (acidLeft(acids[i]!, t) <= 0) acids.splice(i, 1);
         for (let i = 0; i < ACIDS; i++) {
             const a = acids[i];
-            acidData.set(a ? [a[0], a[1], t - a[2], a[3]] : [0, 0, -1, 0], i * 4);
+            acidData.set(a ? [a[0], a[1], t - a[2], a[4] * acidLeft(a, t)] : [0, 0, -1, 0], i * 4);
         }
         gl!.uniform4fv(fogU.acid, acidData);
         while (puffs.length && t - puffs[0]![2] > 11) puffs.shift();
