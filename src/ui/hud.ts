@@ -971,8 +971,6 @@ export class Hud {
             unlockable?: readonly string[] | null;
         },
     ) {
-        // a match's HUD: the menu's embers stop, and none still in the air drift into it
-        uiFx.menuAmbient(false);
         this.types = opts.types;
         this.unlockable = opts.unlockable ?? null;
         this.overlayParent = overlayParent;
@@ -1534,9 +1532,8 @@ export class Hud {
             endButton.title = this.endButtonIdleTitle;
         }
         endButton.addEventListener('click', () => {
-            // the call to battle: a blast of sparks and embers off the button, a fiery ring
-            const r = endButton.getBoundingClientRect();
-            if (r.width > 0) uiFx.warCry(r);
+            // the bar drops the button at once: a copy of it fades out in its place
+            uiFx.fadeOutCopy(endButton);
             this.onEndDeployment?.();
         });
         // on a controller: hold Y (shown only while the controller is in use)

@@ -5,7 +5,7 @@
  *
  * How much of it plays follows the "UI effects" setting (prefs.uiEffects; the system's
  * "reduce motion" counts as off): off — no particles; low — a third of them and no lasting
- * weather (menu embers, rays, end-screen leaves / ash); high — all. The CSS side reads the
+ * weather (rays, end-screen leaves / ash); high — all. The CSS side reads the
  * same level from `<html data-ui-fx>` (see {@link syncUiFxLevel}).
  */
 import { onPrefsChange, prefs, type UiEffectsQuality } from '../game/prefs';
@@ -32,7 +32,7 @@ if (typeof window !== 'undefined') {
 }
 
 /** emitters that are weather, not a response to a click: high only */
-const LASTING = new Set(['menu', 'victory', 'defeat']);
+const LASTING = new Set(['victory', 'defeat']);
 
 type Kind = 'spark' | 'ember' | 'coin' | 'ash' | 'glint' | 'ring' | 'dust' | 'rune' | 'wisp' | 'leaf' | 'ray';
 
@@ -610,7 +610,7 @@ function copyComputedStyles(src: Element, dst: Element): void {
 /** the landing of something precious on `rect`: ring, glints, a puff of gold dust */
 export function landing(rect: DOMRect): void {
     const c = centerOf(rect);
-    glints(rect, 5, Math.max(10, rect.width * 0.22));
+    glints(rect, 4, Math.min(12, Math.max(7, rect.width * 0.1)));
     for (let i = 0; i < 26; i++) {
         const a = rand(0, Math.PI * 2);
         const v = rand(40, 160);
@@ -758,22 +758,6 @@ export function stopEndWeather(): void {
     stopEmitter('defeat');
 }
 
-/** the main menu: a few embers drifting up from the bottom, as from a fire out of sight */
-export function menuAmbient(on: boolean): void {
-    if (!on) {
-        stopEmitter('menu');
-        // and the ones still in the air: none may drift on into a match
-        particles = particles.filter((p) => p.tag !== 'menu');
-        return;
-    }
-    // sparse, small and faint: a hint of a fire, not a spectacle
-    startEmitter('menu', () => {
-        const W = window.innerWidth;
-        const H = window.innerHeight;
-        add({ kind: 'ember', x: rand(0, W), y: H + 8, vx: rand(-15, 25), vy: rand(-70, -35), gravity: -6, drag: 0.85, life: rand(4, 7), size: rand(0.7, 1.4), color: EMBER, rot: rand(0, 10), alpha: 0.55, tag: 'menu' });
-        if (Math.random() < 0.2) add({ kind: 'dust', x: rand(0, W), y: rand(H * 0.3, H), vx: rand(-6, 6), vy: rand(-10, -3), gravity: 0, drag: 0.9, life: rand(3, 5), size: rand(0.6, 1.2), color: [255, 230, 180], alpha: 0.5, tag: 'menu' });
-    }, 380);
-}
 
 /**
  * A banner losing health: sparks and torn red cloth flung off its end at `at`, more the bigger
@@ -787,12 +771,29 @@ export function bannerHit(at: Point, lost: number, dir: 1 | -1): void {
     sparks(at, Math.round(n * 0.7), [255, 170, 80], 200);
 }
 
-/** the call to battle (End deployment): a blast of sparks and embers, a fiery ring */
-export function warCry(rect: DOMRect): void {
-    const c = centerOf(rect);
-    sparks(c, 40, [255, 180, 80], 340);
-    embers(c, 18, rect.width * 0.35);
-    glints(rect, 3, 16);
+/**
+ * A copy of `source` stays where it is and fades out — for an element its UI hides at
+ * once (End deployment: the bar drops it the moment it's clicked).
+ */
+export function fadeOutCopy(source: HTMLElement, ms = 380): void {
+    const r = source.getBoundingClientRect();
+    if (uiFxLevel() === 'off' || r.width <= 0) return;
+    const ghost = source.cloneNode(true) as HTMLElement;
+    copyComputedStyles(source, ghost);
+    Object.assign(ghost.style, {
+        position: 'fixed',
+        left: `${r.left}px`,
+        top: `${r.top}px`,
+        width: `${r.width}px`,
+        height: `${r.height}px`,
+        margin: '0',
+        zIndex: '2147482999',
+        pointerEvents: 'none',
+        transition: `opacity ${ms}ms ease-out`,
+    });
+    document.body.appendChild(ghost);
+    requestAnimationFrame(() => requestAnimationFrame(() => (ghost.style.opacity = '0')));
+    window.setTimeout(() => ghost.remove(), ms + 60);
 }
 
 /** a rune's element colour, by its id (fire, water, earth, wind; others gold) */

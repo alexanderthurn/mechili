@@ -126,7 +126,7 @@ import { decodeTerrainText, draftTerrainText, setDraftTerrain } from './game/sce
 import { openSettings } from './ui/settings';
 import { openAbout } from './ui/about';
 import { escapeHtml } from './ui/escapeHtml';
-import { mountFeedbackDock, openSuggest } from './suggest';
+import { openSuggest } from './suggest';
 import { cssUrl, iconHtml } from './ui/iconAtlas';
 import {
     yearTotal,
@@ -391,7 +391,12 @@ function createThreeCanvas(): HTMLCanvasElement {
 }
 
 /** the menu painting, alive: drifts and tilts behind the menu (ui/menuMotion.ts) */
-const menuBackdrop = createMenuBackdrop(menuBgUrl());
+const menuBackdrop = createMenuBackdrop(menuBgUrl(), {
+    clearUrl: assetUrl('ui/menu-bg-clear.webp'),
+    dataUrl: assetUrl('ui/menu-fog.png'),
+    frontUrl: assetUrl('ui/menu-fog-front.png'),
+    depthUrl: assetUrl('ui/menu-depth.png'),
+});
 wrapper.appendChild(menuBackdrop.el);
 
 /** replaced after each match — WebGL contexts cannot be recreated on a lost canvas */
@@ -456,6 +461,11 @@ const menuChromeEl = document.createElement('div');
 menuChromeEl.className = 'mechili-menu-chrome';
 menuChromeEl.style.display = 'none';
 wrapper.appendChild(menuChromeEl);
+// TEMP (fog tuning): ?bare shows the menu painting alone, nothing over it
+if (new URLSearchParams(location.search).has('bare')) {
+    document.head.appendChild(document.createElement('style')).textContent =
+        'body * { visibility: hidden !important; } .mechili-menu-backdrop, .mechili-menu-backdrop * { visibility: visible !important; }';
+}
 
 // bottom left of the menu: the version, and the About window's pages as plain links
 // (a touch screen has the About button in the main menu instead — see .m-about-touch)
@@ -472,10 +482,17 @@ const paintAboutLabel = (): void => {
     };
     aboutEl.innerHTML =
         `<span class="mv-version">v${__APP_VERSION__}</span>` +
-        ABOUT_LINKS.map((p) => `<button type="button" class="mv-link" data-about="${p}">${escapeHtml(label[p])}</button>`).join('');
+        ABOUT_LINKS.map((p) => `<button type="button" class="mv-link" data-about="${p}">${escapeHtml(label[p])}</button>`).join('') +
+        // the feedback form, only when asked for (a dialog)
+        `<button type="button" class="mv-link" data-feedback>${escapeHtml(t('suggest:title'))}</button>`;
 };
 aboutEl.addEventListener('click', (e) => {
-    const page = (e.target as HTMLElement).closest<HTMLElement>('[data-about]')?.dataset.about;
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-feedback]')) {
+        openSuggest({ parent: wrapper, source: 'game menu' });
+        return;
+    }
+    const page = target.closest<HTMLElement>('[data-about]')?.dataset.about;
     if (page) openAbout(wrapper, page as (typeof ABOUT_LINKS)[number]);
 });
 menuChromeEl.appendChild(aboutEl);
@@ -1239,7 +1256,8 @@ settingsCornerEl.addEventListener('click', () => openSettings(wrapper));
 cornerActionsEl.append(settingsCornerEl, exitDesktopEl);
 menuChromeEl.appendChild(cornerActionsEl);
 
-// suggest chip, top-left (same language as username button)
+// suggest chip, top-left (same language as username button) — touch screens only: elsewhere
+// the Feedback link in the bottom-left row opens the same dialog
 const suggestCornerEl = document.createElement('button');
 suggestCornerEl.className = 'mechili-suggest-btn';
 suggestCornerEl.type = 'button';
@@ -1249,8 +1267,6 @@ suggestCornerEl.addEventListener('click', () => {
     openSuggest({ parent: wrapper, source: 'game menu' });
 });
 menuChromeEl.appendChild(suggestCornerEl);
-// …and on desktop-sized windows the feedback stands open on the main menu's left (CSS decides)
-const feedbackDock = mountFeedbackDock(menuChromeEl, 'game menu') as HTMLElement & { repaint: () => void };
 
 /**
  * Soft chrome UI click/hover roots — dialogs & menu panels only.
@@ -1694,7 +1710,6 @@ function paintMenuChrome(): void {
     settingsCornerEl.title = t('menu:settings');
     exitDesktopEl.title = t('menu:exitDesktop');
     exitDesktopEl.setAttribute('aria-label', t('menu:exitDesktop'));
-    feedbackDock.repaint();
     suggestCornerEl.textContent = t('menu:reportBug');
     suggestCornerEl.title = t('menu:reportBug');
     playtestEl.textContent = t('menu:playtest');
@@ -1806,7 +1821,6 @@ function showMenuView(view: MenuViewId, opts?: { quiet?: boolean }): void {
         el.classList.toggle('is-active', id === view);
     }
     // the docked feedback only beside the main menu's first screen
-    feedbackDock.hidden = view !== 'main';
     if (swapping) animateMenuSwap(menu, menuViews[view], fromHeight);
     scheduleLayoutTitle();
     if (!opts?.quiet && view !== prev && menuChromeVisible) {

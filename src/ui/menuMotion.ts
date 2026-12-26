@@ -1,5 +1,7 @@
 import { cssUrl } from './iconAtlas';
-import { menuAmbient, stopEndWeather } from './uiFx';
+import { onPrefsChange } from '../game/prefs';
+import { createMenuFog, type MenuFog } from './menuFog';
+import { stopEndWeather, uiFxLevel } from './uiFx';
 
 /**
  * Main-menu motion: the panel and its buttons arriving, the parchment
@@ -112,23 +114,66 @@ export function playMenuArrival(chrome: HTMLElement, view: HTMLElement): void {
 
 /**
  * The menu painting on its own layer: a slow zoom into one spot of the
- * painting and back out (theme `m-backdrop-zoom`). Runs only while the menu
- * shows (`setLive`), so a match never pays for it.
+ * painting and back out (theme `m-backdrop-zoom`). On UI effects "high" the
+ * painting swaps for its mist-free version with live fog over it (menuFog.ts);
+ * anywhere else — or without WebGL — the painting keeps its painted mist. Runs
+ * only while the menu shows (`setLive`), so a match never pays for it.
  */
-export function createMenuBackdrop(url: string): { el: HTMLElement; setLive(live: boolean): void } {
+export function createMenuBackdrop(
+    url: string,
+    fogAssets?: { clearUrl: string; dataUrl: string; frontUrl: string; depthUrl: string },
+): { el: HTMLElement; setLive(live: boolean): void } {
     const el = document.createElement('div');
     el.className = 'mechili-menu-backdrop';
     const img = document.createElement('div');
     img.className = 'm-backdrop-img';
     img.style.backgroundImage = cssUrl(url);
     el.append(img);
+    let live = false;
+    // the live fog: built the first time it's wanted (a machine on low never loads it)
+    let fog: MenuFog | null = null;
+    let fogFailed = false;
+    let fogShown = false;
+    let painted: HTMLElement | null = null;
+    const syncFog = () => {
+        const want = !!fogAssets && !fogFailed && uiFxLevel() === 'high';
+        if (want && !fog) {
+            fog = createMenuFog(
+                { base: fogAssets!.clearUrl, data: fogAssets!.dataUrl, front: fogAssets!.frontUrl, depth: fogAssets!.depthUrl },
+                // its first frame is drawn: the painted version may go
+                () => {
+                    fogShown = true;
+                    syncFog();
+                },
+            );
+            if (!fog) {
+                fogFailed = true;
+                return;
+            }
+            img.append(fog.el);
+            // the painting with its painted mist on top: fades away as the live fog comes on
+            painted = document.createElement('div');
+            painted.className = 'm-backdrop-painted';
+            painted.style.backgroundImage = cssUrl(url);
+            img.append(painted);
+        }
+        const on = want && fogShown;
+        painted?.classList.toggle('is-off', on);
+        // the parallax camera moves it now: the slow zoom rests
+        el.classList.toggle('has-fog', on);
+        fog?.setLive(on && live);
+    };
+    onPrefsChange(syncFog);
+    if (typeof matchMedia === 'function') {
+        matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', syncFog);
+    }
     return {
         el,
-        setLive(live: boolean) {
-            el.classList.toggle('is-live', live);
-            // embers drifting up over the painting while the menu shows
-            if (live) stopEndWeather();
-            menuAmbient(live);
+        setLive(on: boolean) {
+            live = on;
+            el.classList.toggle('is-live', on);
+            if (on) stopEndWeather();
+            syncFog();
         },
     };
 }

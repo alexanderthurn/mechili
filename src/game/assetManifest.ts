@@ -3364,7 +3364,11 @@ const RAW = import.meta.glob(
         '../../assets/textures/wear-albedo.webp',
         '../../assets/textures/wear-normal.webp',
         '../../assets/ui/logo.webp',
+        '../../assets/ui/menu-bg-clear.webp',
         '../../assets/ui/menu-bg.webp',
+        '../../assets/ui/menu-depth.png',
+        '../../assets/ui/menu-fog-front.png',
+        '../../assets/ui/menu-fog.png',
     ],
     { query: '?url', import: 'default', eager: true },
 ) as Record<string, string>;

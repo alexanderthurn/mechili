@@ -64,6 +64,28 @@ ${chatFloatStyles(u, pc, ec)}
     will-change: transform;
 }
 .mechili-menu-backdrop.is-live .m-backdrop-img { animation-play-state: running; }
+/* the live fog (ui/menuFog.ts) over the mist-free painting; the painting with its painted
+   mist lies on top until the fog is on, then fades away (and back, if the fog goes off) */
+.mechili-menu-backdrop .m-fog,
+.mechili-menu-backdrop .m-backdrop-painted {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.mechili-menu-backdrop .m-backdrop-painted {
+    background: center / cover no-repeat;
+    transition: opacity 1.4s ease-in-out;
+}
+.mechili-menu-backdrop .m-backdrop-painted.is-off { opacity: 0; }
+/* the live version moves by its parallax camera instead of the zoom */
+.mechili-menu-backdrop.has-fog .m-backdrop-img { animation: none; }
+/* (the live picture sits 2.5% in — menuFog.ts toImage — the painted one fades out matching it) */
+.mechili-menu-backdrop.has-fog .m-backdrop-painted { transform: scale(1.0256); }
+@keyframes m-mist-breathe {
+    from { opacity: 0.35; }
+    to   { opacity: 1; }
+}
 @keyframes m-backdrop-zoom {
     from { transform: scale(1); }
     to   { transform: scale(1.18); }
@@ -2141,6 +2163,8 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
     transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .mechili-suggest-btn::before { content: '✦ '; color: ${u.brass}; opacity: 0.9; }
+/* with a mouse the Feedback link in the bottom-left row stands in for it */
+@media (pointer: fine) { .mechili-suggest-btn { display: none; } }
 /* the feedback docked open at the main menu's top left — desktop-sized windows only;
    there the corner button (which opens the same as a dialog) steps aside */
 .mechili-feedback-dock { display: none; }
