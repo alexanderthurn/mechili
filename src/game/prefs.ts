@@ -37,6 +37,13 @@ export type VignetteQuality = 'off' | 'high' | 'ultra';
 export type BloomQuality = 'off' | 'high' | 'ultra';
 /** Screen-space AO — grounds units/buildings on the board (visual only). */
 export type AoQuality = 'off' | 'low' | 'medium' | 'high' | 'ultra';
+/**
+ * The interface's own animations and particles (coins, sparks, burning cards — uiFx.ts).
+ * off: short fades only; low: animations and a few particles; high: everything.
+ * The system's "reduce motion" counts as off whatever is set.
+ */
+export type UiEffectsQuality = 'off' | 'low' | 'high';
+export const UI_EFFECTS_LEVELS: readonly UiEffectsQuality[] = ['off', 'low', 'high'];
 
 /**
  * Fire VFX tiers (for tuning):
@@ -178,6 +185,8 @@ export interface Prefs {
      * Soft contact shading so units/buildings read against the grass.
      */
     ao: AoQuality;
+    /** The interface's animations and particles (see {@link UiEffectsQuality}). */
+    uiEffects: UiEffectsQuality;
     /**
      * Player-chosen control scheme override.
      * 'auto' follows the live-detected input method (see game/inputCapabilities.ts);
@@ -245,6 +254,7 @@ export type GraphicsPresetValues = Pick<
     | 'vignette'
     | 'bloom'
     | 'ao'
+    | 'uiEffects'
 >;
 
 // Each preset's settings follow its name: 'medium' is medium scenery, medium ground effects and
@@ -267,6 +277,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         vignette: 'off',
         bloom: 'off',
         ao: 'off',
+        uiEffects: 'off',
     },
     low: {
         scenery: 'low',
@@ -282,6 +293,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         vignette: 'off',
         bloom: 'off',
         ao: 'off',
+        uiEffects: 'low',
     },
     medium: {
         scenery: 'medium',
@@ -297,6 +309,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         vignette: 'off',
         bloom: 'off',
         ao: 'off',
+        uiEffects: 'high',
     },
     // with the cinematic post (vignette / bloom / quarter-res AO)
     high: {
@@ -314,6 +327,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         bloom: 'high',
         // quarter-resolution AO: grounding at a fraction of the medium cost
         ao: 'low',
+        uiEffects: 'high',
     },
     ultra: {
         scenery: 'ultra',
@@ -329,6 +343,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsPresetValues> = {
         vignette: 'ultra',
         bloom: 'ultra',
         ao: 'ultra',
+        uiEffects: 'high',
     },
 };
 
@@ -349,7 +364,8 @@ export function detectGraphicsPreset(p: Prefs = prefs()): GraphicsPreset | null 
             p.antialias === v.antialias &&
             p.vignette === v.vignette &&
             p.bloom === v.bloom &&
-            p.ao === v.ao
+            p.ao === v.ao &&
+            p.uiEffects === v.uiEffects
         ) {
             return id;
         }
@@ -806,6 +822,7 @@ const SANITIZERS: Partial<Record<keyof Prefs, Sanitizer>> = {
     vignette: asWord(['off', 'high', 'ultra']),
     bloom: asWord(['off', 'high', 'ultra']),
     ao: asWord(['off', 'low', 'medium', 'high', 'ultra']),
+    uiEffects: asWord(UI_EFFECTS_LEVELS),
     transportChosen: asBool,
     mobileTuned: asBool,
     renderScale: asNearest([1, 0.75, 0.5, 0.33]),
@@ -900,6 +917,11 @@ export function prefs(): Prefs {
                 if (stored.ao === undefined) {
                     const legacy = legacyPresetOf(cached);
                     cached.ao = legacy ? GRAPHICS_PRESETS[legacy].ao : 'off';
+                }
+                // older than the UI effects: as the preset they were on pairs them (custom: all)
+                if (stored.uiEffects === undefined) {
+                    const legacy = legacyPresetOf(cached);
+                    cached.uiEffects = legacy ? GRAPHICS_PRESETS[legacy].uiEffects : 'high';
                 }
             }
         } catch {

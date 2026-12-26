@@ -11427,6 +11427,7 @@ export class Game {
             const gone = [...standing].find((u) => !this.placement.allUnits().includes(u));
             const from = gone ? this.screenPointOfPack(gone) : null;
             if (from) this.hud.setRefundSource(from);
+            else this.hud.refundFromUndoButton(); // (a keyboard undo: the button's click didn't set one)
             this.sendPlayerBuildMessage({
                 type: 'undo',
                 round: this.round,

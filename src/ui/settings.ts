@@ -164,6 +164,8 @@ export function openSettings(parent: HTMLElement): void {
         setLabel('.s-bloom-hint', 'settings:gfx.bloomHint');
         setLabel('.s-ao-label', 'settings:gfx.ao');
         setLabel('.s-ao-hint', 'settings:gfx.aoHint');
+        setLabel('.s-uifx-label', 'settings:gfx.uiEffects');
+        setLabel('.s-uifx-hint', 'settings:gfx.uiEffectsHint');
         setLabel('.s-uiscale-label', 'settings:gfx.uiSize');
         setLabel('.s-uiscale-hint', 'settings:gfx.uiHint');
         const fillOpts = (selectSel: string, map: Record<string, string>) => {
@@ -189,6 +191,11 @@ export function openSettings(parent: HTMLElement): void {
         fillOpts('.s-vignette', {
             ultra: 'settings:gfx.presetUltra',
             high: 'settings:gfx.presetHigh',
+            off: 'settings:gfx.presetOff',
+        });
+        fillOpts('.s-uifx', {
+            high: 'settings:gfx.presetHigh',
+            low: 'settings:gfx.presetLow',
             off: 'settings:gfx.presetOff',
         });
         fillOpts('.s-bloom', {
@@ -407,6 +414,11 @@ export function openSettings(parent: HTMLElement): void {
         `<option value="low"></option>` +
         `<option value="off"></option>` +
         `</select> <span class="s-hint s-ao-hint"></span></label>` +
+        `<label class="s-row"><span class="s-uifx-label"></span> <select class="s-uifx">` +
+        `<option value="high"></option>` +
+        `<option value="low"></option>` +
+        `<option value="off"></option>` +
+        `</select> <span class="s-hint s-uifx-hint"></span></label>` +
         // Desktop only, and not part of the presets. A Chromium launch switch: the
         // app reads launch.json at start, so it applies after a restart. On unless
         // launch.json says vsync:false. Browsers always sync to the monitor.
@@ -477,6 +489,7 @@ export function openSettings(parent: HTMLElement): void {
     const vignette = overlay.querySelector<HTMLSelectElement>('.s-vignette')!;
     const bloom = overlay.querySelector<HTMLSelectElement>('.s-bloom')!;
     const ao = overlay.querySelector<HTMLSelectElement>('.s-ao')!;
+    const uiFxSel = overlay.querySelector<HTMLSelectElement>('.s-uifx')!;
     const presetButtons = [...overlay.querySelectorAll<HTMLButtonElement>('.s-preset[data-preset]')];
     const customChip = overlay.querySelector<HTMLElement>('.s-custom-chip')!;
     const advanced = overlay.querySelector<HTMLDetailsElement>('.s-advanced')!;
@@ -521,6 +534,7 @@ export function openSettings(parent: HTMLElement): void {
         vignette.value = p.vignette;
         bloom.value = p.bloom;
         ao.value = p.ao;
+        uiFxSel.value = p.uiEffects;
         const active = detectGraphicsPreset(p);
         for (const button of presetButtons) {
             button.classList.toggle(
@@ -698,6 +712,10 @@ export function openSettings(parent: HTMLElement): void {
     });
     bloom.addEventListener('change', () => {
         updatePrefs({ bloom: bloom.value as Prefs['bloom'] });
+        syncFromPrefs();
+    });
+    uiFxSel.addEventListener('change', () => {
+        updatePrefs({ uiEffects: uiFxSel.value as Prefs['uiEffects'] });
         syncFromPrefs();
     });
     ao.addEventListener('change', () => {

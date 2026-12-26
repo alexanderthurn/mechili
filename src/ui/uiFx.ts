@@ -3,8 +3,36 @@
  * ash, glints, rings), started at a DOM element's place. It only runs while something flies
  * and stops when the tab is hidden. Purely cosmetic — nothing here touches the game.
  *
- * Always at full strength for now (no graphics setting yet).
+ * How much of it plays follows the "UI effects" setting (prefs.uiEffects; the system's
+ * "reduce motion" counts as off): off — no particles; low — a third of them and no lasting
+ * weather (menu embers, rays, end-screen leaves / ash); high — all. The CSS side reads the
+ * same level from `<html data-ui-fx>` (see {@link syncUiFxLevel}).
  */
+import { onPrefsChange, prefs, type UiEffectsQuality } from '../game/prefs';
+
+/** the effects level in force now */
+export function uiFxLevel(): UiEffectsQuality {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off';
+    const v = prefs().uiEffects;
+    return v === 'off' || v === 'low' ? v : 'high';
+}
+
+/** mirror the level onto `<html data-ui-fx>` so the CSS animations can follow it */
+export function syncUiFxLevel(): void {
+    if (typeof document === 'undefined') return;
+    const level = uiFxLevel();
+    document.documentElement.dataset.uiFx = level;
+    if (level === 'off') particles = [];
+    if (level !== 'high') for (const id of [...emitters.keys()]) if (LASTING.has(id)) stopEmitter(id);
+}
+if (typeof window !== 'undefined') {
+    queueMicrotask(syncUiFxLevel);
+    onPrefsChange(syncUiFxLevel);
+    if (typeof matchMedia === 'function') matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', syncUiFxLevel);
+}
+
+/** emitters that are weather, not a response to a click: high only */
+const LASTING = new Set(['menu', 'victory', 'defeat']);
 
 type Kind = 'spark' | 'ember' | 'coin' | 'ash' | 'glint' | 'ring' | 'dust' | 'rune' | 'wisp' | 'leaf' | 'ray';
 
@@ -94,6 +122,14 @@ function rand(a: number, b: number): number {
 
 function add(p: Omit<Particle, 'px' | 'py' | 'age' | 'rot' | 'spin'> & Partial<Pick<Particle, 'rot' | 'spin' | 'age'>>): void {
     if (particles.length >= MAX_PARTICLES) return;
+    const level = uiFxLevel();
+    if (level === 'off') {
+        // a coin still has to "land" (a counter ticks along with it)
+        p.path?.onArrive?.();
+        return;
+    }
+    // low: a third of the particles (coins always — they carry the count), no light rays
+    if (level === 'low' && !p.path && (p.kind === 'ray' || Math.random() > 0.34)) return;
     particles.push({ rot: 0, spin: 0, age: 0, ...p, px: p.x, py: p.y });
     start();
 }
@@ -507,6 +543,10 @@ export function burnRect(rect: DOMRect, seconds = 0.8): void {
  * it's there, then call `onLand`. The copy is a fixed DOM clone moved by transform.
  */
 export function flyClone(source: HTMLElement, to: () => DOMRect | null, opts: { duration?: number; onLand?: (rect: DOMRect | null) => void } = {}): void {
+    if (uiFxLevel() === 'off') {
+        opts.onLand?.(null);
+        return;
+    }
     const from = source.getBoundingClientRect();
     const ghost = source.cloneNode(true) as HTMLElement;
     // out of its dialog the selectors that styled it no longer match: take its looks along
@@ -697,6 +737,7 @@ const emitters = new Map<string, number>();
 /** run `emit` every `everyMs` until {@link stopEmitter} (a second start of `id` replaces it) */
 export function startEmitter(id: string, emit: () => void, everyMs: number): void {
     stopEmitter(id);
+    if (uiFxLevel() === 'off' || (LASTING.has(id) && uiFxLevel() !== 'high')) return;
     emit();
     emitters.set(id, window.setInterval(() => {
         if (!document.hidden) emit();

@@ -2669,6 +2669,24 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     transition: box-shadow 0.25s ease-out;
 }
 /* ── UI effects (uiFx.ts draws the particles; these are the elements' own moves) ── */
+/* UI effects off (setting, or the system's reduce motion): the elements keep still —
+   no stamps, flares, sheens or unrolling; a card not picked just fades as before */
+html[data-ui-fx='off'] :is(.fx-stamp, .fx-level, .fx-round, .fx-tick, .fx-pulse),
+html[data-ui-fx='off'] .mechili-cards .card.fx-chosen,
+html[data-ui-fx='off'] .mechili-cards.unlock-dialog .unlock-picker {
+    animation: none !important;
+}
+/* (doubled classes: outranks the burn rules' own !important opacity) */
+html[data-ui-fx='off'] .mechili-cards.mechili-cards .card.fx-burn.fx-burn.fx-burn {
+    animation: none !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+    opacity: 0 !important;
+    transition: opacity 0.2s ease-out !important;
+}
+html[data-ui-fx='off'] :is(.mechili-shop-col, .mechili-cards .unlock-picker) .shop-tile::after { display: none; }
+/* a number counting to its new value glows gold while it runs */
+.fx-rolling { color: #b07a12 !important; text-shadow: 0 0 6px rgba(255, 200, 90, 0.55); transition: color 0.3s, text-shadow 0.3s; }
 /* a new round: its name in the top bar swells and glows */
 .fx-round { display: inline-block; animation: fx-round 0.8s cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes fx-round {

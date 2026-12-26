@@ -172,6 +172,26 @@ ${chatFloatStyles(u, pc, ec)}
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(184, 146, 74, 0.22),
         inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
+/* hovered, it is lit as by a torch: a warm glow that flickers, the icon catching the light */
+.mechili-menu .m-btn:hover { animation: m-torch 1.7s ease-in-out infinite; }
+.mechili-menu .m-btn:hover .m-ico { animation: m-torch-ico 1.7s ease-in-out infinite; }
+@keyframes m-torch {
+    0%, 100% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(184, 146, 74, 0.22), 0 0 14px rgba(255, 140, 40, 0.28), inset 0 1px 0 rgba(255, 210, 150, 0.12), inset 0 0 18px rgba(255, 140, 40, 0.1); }
+    18% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(184, 146, 74, 0.28), 0 0 20px rgba(255, 150, 50, 0.42), inset 0 1px 0 rgba(255, 210, 150, 0.16), inset 0 0 22px rgba(255, 150, 50, 0.16); }
+    34% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(184, 146, 74, 0.2), 0 0 11px rgba(255, 120, 30, 0.22), inset 0 1px 0 rgba(255, 210, 150, 0.1), inset 0 0 14px rgba(255, 120, 30, 0.08); }
+    52% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(184, 146, 74, 0.3), 0 0 24px rgba(255, 160, 60, 0.46), inset 0 1px 0 rgba(255, 210, 150, 0.18), inset 0 0 24px rgba(255, 160, 60, 0.18); }
+    71% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(184, 146, 74, 0.24), 0 0 15px rgba(255, 135, 40, 0.3), inset 0 1px 0 rgba(255, 210, 150, 0.13), inset 0 0 17px rgba(255, 135, 40, 0.11); }
+}
+@keyframes m-torch-ico {
+    0%, 100% { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 3px rgba(255, 170, 70, 0.5)); }
+    50% { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 6px rgba(255, 180, 80, 0.8)); }
+}
+html[data-ui-fx='off'] .mechili-menu .m-btn:hover,
+html[data-ui-fx='off'] .mechili-menu .m-btn:hover .m-ico { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+    .mechili-menu .m-btn:hover,
+    .mechili-menu .m-btn:hover .m-ico { animation: none; }
+}
 .mechili-menu .m-btn:active { transform: translateY(0) scale(0.98); }
 .mechili-menu .m-btn:focus-visible {
     outline: none;

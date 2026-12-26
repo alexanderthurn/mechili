@@ -1210,9 +1210,20 @@ export function dialogFadeStyles(): string {
     animation: mechili-dialog-out 0.2s ease-in forwards;
     pointer-events: none !important;
 }
+/* a dialog's sheet of parchment unrolls from its middle as it opens (its pole and shadow
+   stay outside the clip: the inset reaches past the box) */
+.mechili-dialog-fade > .m-frame {
+    animation: mechili-unroll 0.4s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+}
+@keyframes mechili-unroll {
+    0% { clip-path: inset(48% -40px 48% -40px); filter: brightness(0.8); }
+    100% { clip-path: inset(-60px -40px -60px -40px); filter: none; }
+}
+html[data-ui-fx='off'] .mechili-dialog-fade > .m-frame { animation: none; }
 @media (prefers-reduced-motion: reduce) {
     .mechili-dialog-fade,
-    .mechili-dialog-fade.mechili-dialog-out {
+    .mechili-dialog-fade.mechili-dialog-out,
+    .mechili-dialog-fade > .m-frame {
         animation: none !important;
     }
 }

@@ -4340,6 +4340,10 @@ export class Hud {
         // structures that shoot (the rocket pad) keep their combat rows; the
         // towers report 0 damage / 0 range / 0 speed and only clutter with them
         const combatless = info.structure && info.damage <= 0 && info.range <= 0;
+        // the same pack again (a level, a talent): its changed numbers roll to their new values
+        const rollWho = `${info.name}|${info.owner}|${info.team}`;
+        const rollFrom = rollWho === this.panelRollWho ? this.panelNumbers() : null;
+        this.panelRollWho = rollWho;
         this.panel.innerHTML =
             `<div class="panel-head">` +
             // the stamp takes the level's colour (the unit's veterancy tint in the world)
@@ -4383,6 +4387,70 @@ export class Hud {
                   recordStat('ui-kills', t('hud:kills'), String(info.record.kills), 'kills') +
                   `</div>`
                 : '');
+        if (rollFrom) this.rollPanelNumbers(rollFrom);
+    }
+
+    private panelRollWho = '';
+
+    /** the details panel's stat rows now: label → value text (and the level stamp's number) */
+    private panelNumbers(): Map<string, string> {
+        const out = new Map<string, string>();
+        for (const row of this.panel.querySelectorAll<HTMLElement>('.row')) {
+            const k = row.firstElementChild?.textContent ?? '';
+            const v = row.querySelector('.v:not([data-live])')?.textContent;
+            if (k && v) out.set(k, v);
+        }
+        const lvl = this.panel.querySelector('.lvl-big .lvl-num')?.textContent;
+        if (lvl) out.set('\u0000lvl', lvl);
+        return out;
+    }
+
+    /**
+     * Numbers that changed since `before` count from their old to their new value (each number
+     * in a value — "40 / 40", "0.7s" — on its own, keeping the new one's decimals); a value
+     * whose wording changed just shows.
+     */
+    private rollPanelNumbers(before: Map<string, string>): void {
+        if (uiFx.uiFxLevel() === 'off') return;
+        const NUM = /-?\d+(?:\.\d+)?/g;
+        const jobs: { el: Element; from: number[]; to: number[]; parts: string[]; decimals: number[] }[] = [];
+        const consider = (el: Element | null | undefined, key: string) => {
+            if (!el) return;
+            const old = before.get(key);
+            const now = el.textContent ?? '';
+            if (old === undefined || old === now) return;
+            const parts = now.split(NUM);
+            if (old.split(NUM).join('|') !== parts.join('|')) return; // wording changed
+            const from = (old.match(NUM) ?? []).map(Number);
+            const toS = now.match(NUM) ?? [];
+            const to = toS.map(Number);
+            if (from.length !== to.length || from.length === 0) return;
+            jobs.push({ el, from, to, parts, decimals: toS.map((x) => (x.split('.')[1] ?? '').length) });
+            el.classList.add('fx-rolling');
+        };
+        for (const row of this.panel.querySelectorAll<HTMLElement>('.row')) {
+            consider(row.querySelector('.v:not([data-live])'), row.firstElementChild?.textContent ?? '');
+        }
+        consider(this.panel.querySelector('.lvl-big .lvl-num'), '\u0000lvl');
+        if (jobs.length === 0) return;
+        const t0 = performance.now();
+        const ms = 520;
+        const step = () => {
+            const k = Math.min(1, (performance.now() - t0) / ms);
+            const e = 1 - Math.pow(1 - k, 3);
+            for (const j of jobs) {
+                if (!j.el.isConnected) continue;
+                let text = j.parts[0]!;
+                for (let i = 0; i < j.to.length; i++) {
+                    const v = j.from[i]! + (j.to[i]! - j.from[i]!) * e;
+                    text += (k >= 1 ? j.to[i]! : v).toFixed(j.decimals[i]!) + (j.parts[i + 1] ?? '');
+                }
+                j.el.textContent = text;
+                if (k >= 1) j.el.classList.remove('fx-rolling');
+            }
+            if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
     }
 
     /**
@@ -4744,8 +4812,31 @@ export class Hud {
         const labelOutside = (ratio: number) => ratio < 0.9;
         this.playerHpVal.classList.toggle('outside', labelOutside(p));
         this.enemyHpVal.classList.toggle('outside', labelOutside(e));
-        this.playerHpVal.textContent = String(pRound);
-        this.enemyHpVal.textContent = String(eRound);
+        this.rollHpVal(this.playerHpVal, pRound);
+        this.rollHpVal(this.enemyHpVal, eRound);
+    }
+
+    private readonly hpRolls = new WeakMap<HTMLElement, number>();
+
+    /** a banner's number counts to its new value (a first value, or effects off: it just shows) */
+    private rollHpVal(el: HTMLElement, to: number): void {
+        const from = Number(el.textContent);
+        const prev = this.hpRolls.get(el);
+        if (prev !== undefined) cancelAnimationFrame(prev);
+        if (!el.textContent || !Number.isFinite(from) || from === to || uiFx.uiFxLevel() === 'off') {
+            el.textContent = String(to);
+            return;
+        }
+        const t0 = performance.now();
+        const ms = Math.min(900, 300 + Math.abs(to - from) * 2);
+        const step = () => {
+            const k = Math.min(1, (performance.now() - t0) / ms);
+            const e = 1 - Math.pow(1 - k, 3);
+            el.textContent = String(Math.round(from + (to - from) * e));
+            if (k < 1) this.hpRolls.set(el, requestAnimationFrame(step));
+            else this.hpRolls.delete(el);
+        };
+        this.hpRolls.set(el, requestAnimationFrame(step));
     }
 
     /** Screen center of a team's HP bar track (for post-battle damage particles). */
@@ -6039,6 +6130,12 @@ export class Hud {
         this.refundFrom = { point, at: performance.now() };
     }
 
+    /** a refund with nothing on the board to come from (a talent, a rune): from the undo button */
+    refundFromUndoButton(): void {
+        const btn = [this.undoEl, this.phoneUndoEl].find((b) => b.getBoundingClientRect().width > 0);
+        if (btn) this.setRefundSource(uiFx.centerOf(btn));
+    }
+
     private showSupplyNumber(n: number): void {
         this.supplyDisplayed = n;
         const label = String(Math.round(n));
@@ -6143,13 +6240,27 @@ export class Hud {
             uiFx.arcaneBurst(r);
             this.stopSpellHoverFx();
         } else if (d.levelup || d.levelall || d.levelposted || d.towerupgrade || d.runeworksup || d.recruit) {
-            // the level box shows the new level a moment later: the runes rise out of it
-            window.setTimeout(() => {
+            // the runes rise out of the level box the moment it shows the new level (the game
+            // answers a few frames later); a level that doesn't come (refused) has none
+            const levelNow = () => this.panel.querySelector('.lvl-big .lvl-num')?.textContent ?? '';
+            const before = levelNow();
+            const t0 = performance.now();
+            const watch = () => {
                 const box = this.panel.querySelector<HTMLElement>('.lvl-big');
-                const br = box?.getBoundingClientRect();
-                uiFx.levelUp(br && br.width > 0 ? br : r);
-                if (box) uiFx.replayClass(box, 'fx-level');
-            }, 450);
+                if (box && levelNow() !== before) {
+                    const br = box.getBoundingClientRect();
+                    uiFx.levelUp(br.width > 0 ? br : r);
+                    uiFx.replayClass(box, 'fx-level');
+                    return;
+                }
+                // a level for others (all packs, posted archers): no box of ours changes
+                if (performance.now() - t0 > 900) {
+                    if (d.levelall || d.levelposted) uiFx.levelUp(r);
+                    return;
+                }
+                requestAnimationFrame(watch);
+            };
+            requestAnimationFrame(watch);
         }
     }
 
