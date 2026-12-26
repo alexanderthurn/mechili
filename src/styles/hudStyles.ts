@@ -2668,6 +2668,91 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     transition: box-shadow 0.25s ease-out;
 }
+/* ── UI effects (uiFx.ts draws the particles; these are the elements' own moves) ── */
+/* a level gained: the level box flares gold and bounces */
+.fx-level { animation: fx-level 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes fx-level {
+    0% { transform: scale(1); filter: none; }
+    30% { transform: scale(1.22); filter: brightness(1.5) drop-shadow(0 0 12px rgba(255, 200, 90, 0.95)); }
+    100% { transform: scale(1); filter: none; }
+}
+/* the unlock sheet unrolls from its middle, top and bottom edges curling open */
+.mechili-cards.unlock-dialog .unlock-picker {
+    animation: fx-unroll 0.42s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+}
+@keyframes fx-unroll {
+    0% { clip-path: inset(48% 0 48% 0 round 4px); transform: scaleX(0.96); filter: brightness(0.8); }
+    100% { clip-path: inset(0 0 0 0 round 4px); transform: none; filter: none; }
+}
+/* a sheen of light sweeps over a parchment tile when the pointer comes onto it */
+.mechili-shop-col .shop-tile::after,
+.mechili-cards .unlock-picker .shop-tile::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 248, 225, 0.55) 48%, rgba(255, 240, 200, 0.2) 54%, transparent 70%);
+    background-size: 260% 100%;
+    background-position: 130% 0;
+    opacity: 0;
+}
+.mechili-shop-col .shop-tile:not(.unaffordable):hover::after,
+.mechili-cards .unlock-picker .shop-tile:not(.unaffordable):hover::after {
+    animation: fx-sheen 0.7s ease-out;
+}
+@keyframes fx-sheen {
+    0% { opacity: 1; background-position: 130% 0; }
+    100% { opacity: 1; background-position: -40% 0; }
+}
+/* a card that wasn't picked burns away from its edges inward, scorching as it goes */
+@property --burn {
+    syntax: '<percentage>';
+    inherits: false;
+    initial-value: 0%;
+}
+.mechili-cards.picking .card.fx-burn:not(.chosen) {
+    opacity: 1 !important;
+    transition: none;
+    -webkit-mask-image: radial-gradient(ellipse farthest-corner at 50% 50%, #000 calc(100% - var(--burn)), transparent calc(108% - var(--burn)));
+    mask-image: radial-gradient(ellipse farthest-corner at 50% 50%, #000 calc(100% - var(--burn)), transparent calc(108% - var(--burn)));
+    animation: fx-burn 0.8s ease-in forwards;
+}
+@keyframes fx-burn {
+    0% { --burn: 0%; filter: none; }
+    25% { filter: sepia(0.5) brightness(0.95) drop-shadow(0 0 6px rgba(255, 120, 30, 0.9)); }
+    100% { --burn: 112%; filter: sepia(1) brightness(0.3) contrast(1.4) drop-shadow(0 0 10px rgba(255, 90, 20, 0.9)); }
+}
+/* the pick flares up in gold and rises */
+.mechili-cards.picking .card.chosen.fx-chosen {
+    animation: fx-chosen 0.85s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+@keyframes fx-chosen {
+    0% { transform: none; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }
+    30% { transform: translateY(-16px) scale(1.07); box-shadow: 0 0 0 3px rgba(255, 214, 120, 0.95), 0 0 46px rgba(255, 180, 60, 0.85), 0 18px 40px rgba(0, 0, 0, 0.45); }
+    100% { transform: translateY(-22px) scale(1.05); box-shadow: 0 0 0 2px rgba(255, 214, 120, 0.6), 0 0 30px rgba(255, 180, 60, 0.5), 0 20px 44px rgba(0, 0, 0, 0.4); }
+}
+/* a bought or newly unlocked tile takes a stamp: pressed in, springs back with a gold flash */
+.fx-stamp {
+    animation: fx-stamp 0.42s cubic-bezier(0.3, 1.5, 0.5, 1) !important;
+}
+@keyframes fx-stamp {
+    0% { transform: scale(1); }
+    30% { transform: scale(0.86); box-shadow: 0 0 0 2px rgba(255, 214, 120, 0.95), 0 0 22px rgba(255, 180, 60, 0.9); }
+    65% { transform: scale(1.07); }
+    100% { transform: scale(1); }
+}
+/* the supply counter: a small bump per landing coin, a bigger one when all are in */
+.mechili-supply .supply.fx-tick { animation: fx-tick 0.16s ease-out; }
+@keyframes fx-tick {
+    50% { transform: scale(1.06); }
+}
+.mechili-supply .supply.fx-pulse { animation: fx-pulse 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes fx-pulse {
+    0% { transform: scale(1); filter: none; }
+    35% { transform: scale(1.18); filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.95)) brightness(1.25); }
+    100% { transform: scale(1); filter: none; }
+}
 .mechili-cards.picking.dismissing,
 .mechili-cards.dismissing {
     background: transparent !important;

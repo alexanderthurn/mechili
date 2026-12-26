@@ -43,6 +43,7 @@ import { yearMarksHtml, yearProgressHtml, yearRoleName, type YearProgress } from
 import { isUnlimitedBuys, yearWinner } from '../game/settings';
 import { audio } from '../game/audio';
 import { escapeAttr, escapeHtml } from './escapeHtml';
+import * as uiFx from './uiFx';
 
 export type Phase = 'build' | 'battle' | 'hpDraw';
 
@@ -621,6 +622,15 @@ export class Hud {
     private phoneSupplyAmtEl!: HTMLSpanElement;
     /** last painted balance — setSupply runs every frame; avoid rewriting the chip DOM */
     private supplyAmountShown: number | null = null;
+    /** the number the supply counter shows right now (it rolls toward supplyAmountShown) */
+    private supplyDisplayed: number | null = null;
+    private supplyTween = 0;
+    /** when the counter last changed — a flood (replay jump) skips the coins */
+    private supplyChangedAt = 0;
+    /** a buy's own coins are flying: the drop needs no second effect */
+    private supplySpendFx = false;
+    /** where refunded money flies back from (an undone pack on the board, the undo button) */
+    private refundFrom: { point: uiFx.Point; at: number } | null = null;
     /** between-round picks known for each side (enemy empty until intel reveals) */
     private playerRoundPicks: { round: number; title: string; body: string }[] = [];
     private enemyRoundPicks: { round: number; title: string; body: string }[] = [];
@@ -1020,7 +1030,10 @@ export class Hud {
                 // extras need the field for the place-ghost; regular packs only
                 // dismiss the sheet when this buy fills the last deploy slot
                 const lastSlot = !bought.extra && this.deploysLeft <= 1;
-                if (onBuy(bought) && (bought.extra || lastSlot)) this.setPhoneTab(null);
+                const cost = this.costOf(bought);
+                const ok = onBuy(bought);
+                if (ok) this.fxBuy(button, cost);
+                if (ok && (bought.extra || lastSlot)) this.setPhoneTab(null);
             });
             this.buttons.push({ el: button, type });
             return button;
@@ -1035,7 +1048,10 @@ export class Hud {
         this.undoEl.innerHTML = `${iconHtml('ui-undo', 'btn-ico mask-ico')} <span class="undo-label">${t('hud:undo')}</span>`;
         this.undoEl.title = t('hud:undoTip');
         this.undoEl.setAttribute('aria-label', t('hud:undo'));
-        this.undoEl.addEventListener('click', () => this.onUndo?.());
+        this.undoEl.addEventListener('click', () => {
+            this.setRefundSource(uiFx.centerOf(this.undoEl));
+            this.onUndo?.();
+        });
 
         this.supplyFrame = document.createElement('div');
         this.supplyFrame.className = 'mechili-supply clickable';
@@ -1261,6 +1277,7 @@ export class Hud {
                 return;
             }
             if (button.classList.contains('locked') || button.classList.contains('owned')) return;
+            this.fxPanelAction(button);
             if (button.dataset.levelall) this.onLevelAll?.();
             else if (button.dataset.sellnew) this.onSellNew?.();
             else if (button.dataset.levelposted) this.onLevelPosted?.();
@@ -1317,6 +1334,23 @@ export class Hud {
                 }
                 if (tile.classList.contains('drop-target')) this.setPanelItemDropReady(true);
             }
+        });
+        // a spell's hexagon smokes while the pointer is on it
+        this.panel.addEventListener('pointerover', (e) => {
+            const hex = (e.target as HTMLElement).closest<HTMLElement>('.action-tile[data-forgespell]');
+            if (!hex || hex === this.fxHoverSpell) return;
+            this.fxHoverSpell = hex;
+            uiFx.startEmitter('spell-hover', () => {
+                const r = hex.getBoundingClientRect();
+                if (r.width <= 0 || !hex.isConnected) return this.stopSpellHoverFx();
+                uiFx.wisps(r, 1);
+            }, 110);
+        });
+        this.panel.addEventListener('pointerout', (e) => {
+            if (!this.fxHoverSpell) return;
+            const to = e.relatedTarget as Node | null;
+            if (to && this.fxHoverSpell.contains(to)) return;
+            this.stopSpellHoverFx();
         });
         this.panel.addEventListener('pointerout', (e) => {
             if ((e as PointerEvent).pointerType === 'touch') return;
@@ -1607,7 +1641,10 @@ export class Hud {
         this.phoneUndoEl.innerHTML = iconHtml('ui-undo', 'btn-ico mask-ico');
         this.phoneUndoEl.title = t('hud:undoTip');
         this.phoneUndoEl.setAttribute('aria-label', t('hud:undo'));
-        this.phoneUndoEl.addEventListener('click', () => this.onUndo?.());
+        this.phoneUndoEl.addEventListener('click', () => {
+            this.setRefundSource(uiFx.centerOf(this.phoneUndoEl));
+            this.onUndo?.();
+        });
         const phoneSupplyFrame = document.createElement('div');
         phoneSupplyFrame.className = 'mechili-supply clickable';
         phoneSupplyFrame.title = t('hud:matchSettings');
@@ -3542,6 +3579,38 @@ export class Hud {
         );
     }
 
+    /**
+     * The picked unit tears out of the sheet in sparks and flies to its new place in the shop;
+     * the real tile shows once it has landed.
+     */
+    private fxUnlock(button: HTMLElement, id: string): void {
+        const r = button.getBoundingClientRect();
+        uiFx.sparks(uiFx.centerOf(r), 28, [255, 190, 90], 280);
+        uiFx.embers(uiFx.centerOf(r), 14, r.width * 0.4);
+        let hidden: HTMLElement | null = null;
+        uiFx.flyClone(
+            button,
+            () => {
+                const tile = this.shopUnitTiles.get(id);
+                if (!tile || tile.style.display === 'none') return null;
+                const rect = tile.getBoundingClientRect();
+                if (rect.width <= 0) return null;
+                tile.style.visibility = 'hidden';
+                hidden = tile;
+                return rect;
+            },
+            {
+                duration: 0.6,
+                onLand: (rect) => {
+                    if (hidden) hidden.style.visibility = '';
+                    if (!rect) return;
+                    uiFx.landing(rect);
+                    if (hidden) uiFx.replayClass(hidden, 'fx-stamp');
+                },
+            },
+        );
+    }
+
     /** pick which locked unit type to add to the shop this round */
     showUnlockPicker(
         options: readonly {
@@ -3591,6 +3660,7 @@ export class Hud {
             }
             const button = target.closest<HTMLButtonElement>('.unlock-picker .shop-tile');
             if (!button?.dataset.unit || button.classList.contains('unaffordable')) return;
+            this.fxUnlock(button, button.dataset.unit);
             this.hideCardOverlay();
             this.onUnlockPick?.(button.dataset.unit);
         });
@@ -4549,10 +4619,11 @@ export class Hud {
         this.shopColumn.classList.toggle('replay-view', replayView);
         this.inventoryEl.classList.toggle('replay-view', replayView);
         // last 5s of deployment — pulse so the player knows to hurry
-        this.timerEl.classList.toggle(
-            'urgent',
-            phase === 'build' && !waitingForPeer && s > 0 && s <= 5,
-        );
+        const urgent = phase === 'build' && !waitingForPeer && s > 0 && s <= 5;
+        this.timerEl.classList.toggle('urgent', urgent);
+        // the last seconds throw sparks off the clock, one burst a second
+        if (urgent && s !== this.fxTimerSecond) uiFx.timerTick(this.timerEl.getBoundingClientRect());
+        this.fxTimerSecond = urgent ? s : -1;
         // locked in: only spectating remains — no buying, no ending twice
         this.topBar.classList.toggle('waiting', waitingForPeer);
         // teammate (same side, team modes) has already locked in but I
@@ -4843,13 +4914,28 @@ export class Hud {
         if (style === 'lift' && chosen) {
             overlay.classList.add('picking');
             chosen.classList.add('chosen');
+            // the others burn away from their edges; the pick flares up in gold
+            const BURN_S = 0.8;
+            for (const card of overlay.querySelectorAll<HTMLElement>('.card')) {
+                if (card === chosen) continue;
+                const r = card.getBoundingClientRect();
+                if (r.width <= 0) continue;
+                card.classList.add('fx-burn');
+                uiFx.burnRect(r, BURN_S);
+            }
+            const cr = chosen.getBoundingClientRect();
+            if (cr.width > 0) {
+                chosen.classList.add('fx-chosen');
+                uiFx.landing(cr);
+                uiFx.sparks(uiFx.centerOf(cr), 30, [255, 210, 120], 320);
+            }
             window.setTimeout(() => {
                 overlay.classList.add('dismissing');
                 window.setTimeout(() => {
                     this.removeCardOverlayElement(overlay);
                     onDone();
                 }, 280);
-            }, 380);
+            }, BURN_S * 1000 + 80);
             return;
         }
 
@@ -5645,6 +5731,9 @@ export class Hud {
         },
     ): void {
         this.prepareMatchEndUi();
+        uiFx.stopEndWeather();
+        if (result === 'victory') uiFx.victory();
+        else if (result === 'defeat') uiFx.defeat();
         const el = withDialogFade(document.createElement('div'));
         el.classList.add('mechili-gameover', result);
         const title =
@@ -5868,10 +5957,9 @@ export class Hud {
 
     setSupply(amount: number): void {
         if (this.supplyAmountShown !== amount) {
+            const before = this.supplyAmountShown;
             this.supplyAmountShown = amount;
-            const label = String(amount);
-            this.supplyAmtEl.textContent = label;
-            this.phoneSupplyAmtEl.textContent = label;
+            this.animateSupply(before, amount);
         }
         this.shopBalance = amount;
         this.lastShopKey = '';
@@ -5889,6 +5977,128 @@ export class Hud {
             amount,
             this.shopCommanderChosen,
         );
+    }
+
+    /**
+     * The next rise of the supply is a refund from here (screen px), not income: the coins fly
+     * back from the undone pack. Only for a moment — a later rise is income again.
+     */
+    setRefundSource(point: uiFx.Point): void {
+        this.refundFrom = { point, at: performance.now() };
+    }
+
+    private showSupplyNumber(n: number): void {
+        this.supplyDisplayed = n;
+        const label = String(Math.round(n));
+        this.supplyAmtEl.textContent = label;
+        this.phoneSupplyAmtEl.textContent = label;
+    }
+
+    /** the counter rolls to its new value; income rains in as gold coins, ticking it up */
+    private animateSupply(before: number | null, amount: number): void {
+        const now = performance.now();
+        const flood = now - this.supplyChangedAt < 200;
+        this.supplyChangedAt = now;
+        window.clearInterval(this.supplyTween);
+        const from = this.supplyDisplayed ?? before;
+        const target = this.supplyEl.getBoundingClientRect();
+        const visible = target.width > 0 && !document.hidden;
+        if (from === null || flood || !visible) {
+            this.showSupplyNumber(amount);
+            return;
+        }
+        const delta = amount - from;
+        if (delta > 0 && !this.supplySpendFx) {
+            // a refund flies back from what was undone; income rains from the top of the screen —
+            // each coin counting the number up as it lands
+            const refund = this.refundFrom && now - this.refundFrom.at < 800 ? this.refundFrom.point : null;
+            this.refundFrom = null;
+            const n = refund ? Math.max(3, Math.min(14, Math.round(delta / 20))) : Math.max(5, Math.min(26, Math.round(delta / 15)));
+            const icon = this.supplyEl.querySelector('.supply-ico') ?? this.supplyEl;
+            uiFx.coinFlight(refund ?? { x: window.innerWidth / 2, y: 70 }, uiFx.centerOf(icon), n, {
+                spreadFrom: refund ? 14 : 60,
+                size: refund ? 7 : 8,
+                duration: refund ? 0.55 : 0.75,
+                onCoin: (i) => {
+                    if (this.supplyAmountShown !== amount) return; // overtaken by a newer value
+                    this.showSupplyNumber(from + (delta * (i + 1)) / n);
+                    if (i % 3 === 0) uiFx.replayClass(this.supplyEl, 'fx-tick');
+                },
+                onDone: () => {
+                    if (this.supplyAmountShown !== amount) return;
+                    this.showSupplyNumber(amount);
+                    uiFx.replayClass(this.supplyEl, 'fx-pulse');
+                    uiFx.glints(icon.getBoundingClientRect(), 3, 16);
+                },
+            });
+            return;
+        }
+        // spending (or a refund while coins fly): a quick roll
+        const t0 = now;
+        const ms = 380;
+        this.supplyTween = window.setInterval(() => {
+            const k = Math.min(1, (performance.now() - t0) / ms);
+            const e = 1 - Math.pow(1 - k, 3);
+            this.showSupplyNumber(from + delta * e);
+            if (k >= 1) window.clearInterval(this.supplyTween);
+        }, 16);
+    }
+
+    private fxHoverSpell: HTMLElement | null = null;
+    private fxTimerSecond = -1;
+
+    private stopSpellHoverFx(): void {
+        this.fxHoverSpell = null;
+        uiFx.stopEmitter('spell-hover');
+    }
+
+    /**
+     * A panel tile clicked to buy something: a stamp, plus its own flourish — golden runes for a
+     * level, arcane smoke for a spell, a hammer blow for the forge. No coins (shop only).
+     */
+    private fxPanelAction(tile: HTMLElement): void {
+        const r = tile.getBoundingClientRect();
+        if (r.width <= 0) return;
+        const d = tile.dataset;
+        if (d.forgeLight) {
+            uiFx.forgeStrike(r);
+            return;
+        }
+        // (no coins here: they're for the shop and its extras row only — a stamp is enough)
+        uiFx.replayClass(tile, 'fx-stamp');
+        if (d.forgespell) {
+            uiFx.arcaneBurst(r);
+            this.stopSpellHoverFx();
+        } else if (d.levelup || d.levelall || d.levelposted || d.towerupgrade || d.runeworksup || d.recruit) {
+            // the level box shows the new level a moment later: the runes rise out of it
+            window.setTimeout(() => {
+                const box = this.panel.querySelector<HTMLElement>('.lvl-big');
+                const br = box?.getBoundingClientRect();
+                uiFx.levelUp(br && br.width > 0 ? br : r);
+                if (box) uiFx.replayClass(box, 'fx-level');
+            }, 450);
+        }
+    }
+
+    /** a buy: the price flies as coins from the counter into the tile, which takes a stamp */
+    private fxBuy(tile: HTMLElement, cost: number): void {
+        const to = tile.getBoundingClientRect();
+        if (to.width <= 0) return;
+        const from = this.supplyEl.querySelector('.supply-ico') ?? this.supplyEl;
+        this.supplySpendFx = true;
+        window.setTimeout(() => (this.supplySpendFx = false), 400);
+        const n = Math.max(3, Math.min(14, Math.round(cost / 20)));
+        uiFx.coinFlight(uiFx.centerOf(from), uiFx.centerOf(to), n, {
+            size: 7,
+            duration: 0.5,
+            onDone: () => {
+                const r = tile.getBoundingClientRect();
+                if (r.width <= 0) return;
+                uiFx.replayClass(tile, 'fx-stamp');
+                uiFx.ring(uiFx.centerOf(r), r.width * 0.75);
+                uiFx.sparks(uiFx.centerOf(r), 18, [255, 205, 110], 200);
+            },
+        });
     }
 
     /** No-op — kept so the match tick can call it unconditionally. */

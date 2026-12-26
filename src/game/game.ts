@@ -11421,7 +11421,12 @@ export class Game {
         // small hostility — so remember it and put it back if it survived.
         const reopen = this.placement.selectedUnit;
         this.placement.deselect();
+        const standing = new Set(this.placement.allUnits());
         if (this.dispatcher.undoLast(this.round, this.humanSeat)) {
+            // an undone pack: its money flies back from where it stood on the board
+            const gone = [...standing].find((u) => !this.placement.allUnits().includes(u));
+            const from = gone ? this.screenPointOfPack(gone) : null;
+            if (from) this.hud.setRefundSource(from);
             this.sendPlayerBuildMessage({
                 type: 'undo',
                 round: this.round,
@@ -11437,6 +11442,19 @@ export class Game {
         this.syncTacticVisuals();
         this.refreshFlightAlts();
         this.tutorial?.sync1();
+    }
+
+    /** a pack's middle in viewport px (its members' last drawn places), or null off screen */
+    private screenPointOfPack(unit: Unit): { x: number; y: number } | null {
+        if (unit.members.length === 0) return null;
+        const p = new Vector3();
+        const sum = new Vector3();
+        for (const m of unit.members) sum.add(p.setFromMatrixPosition(m.mesh.matrixWorld));
+        sum.divideScalar(unit.members.length);
+        const rect = this.wrapper.getBoundingClientRect();
+        const s = this.rig.worldToScreen(sum.x, sum.y + 1, sum.z, rect.width, rect.height);
+        if (!s || s.x < 0 || s.y < 0 || s.x > rect.width || s.y > rect.height) return null;
+        return { x: rect.left + s.x, y: rect.top + s.y };
     }
 
     private unlockUnit(typeId: string): void {

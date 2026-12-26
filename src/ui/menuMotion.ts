@@ -1,4 +1,5 @@
 import { cssUrl } from './iconAtlas';
+import { menuAmbient, stopEndWeather } from './uiFx';
 
 /**
  * Main-menu motion: the panel and its buttons arriving, the parchment
@@ -125,6 +126,9 @@ export function createMenuBackdrop(url: string): { el: HTMLElement; setLive(live
         el,
         setLive(live: boolean) {
             el.classList.toggle('is-live', live);
+            // embers drifting up over the painting while the menu shows
+            if (live) stopEndWeather();
+            menuAmbient(live);
         },
     };
 }
