@@ -7,6 +7,7 @@
     "id": "teutonicTank",
     "buyable": false, // the Komtur's army only (cursed commander's shop)
     "horde": true,
+    "aiNever": true, // the AI never buys it, not even for the Komtur's army
     "name": "Tank",
     "cost": 400,
     "unlockCost": 200,

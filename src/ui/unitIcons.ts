@@ -47,7 +47,7 @@ const VIEW_TURN = MathUtils.degToRad(35);
 const TILT_FOOT = MathUtils.degToRad(15);
 const TILT_WIDE = MathUtils.degToRad(28);
 /** flyers from above and nearly head-on, so both spread wings read instead of a flat line */
-const TILT_FLYER = MathUtils.degToRad(30);
+const TILT_FLYER = MathUtils.degToRad(50); // their hover holds the wings level: 30° still read as a line
 const VIEW_TURN_FLYER = MathUtils.degToRad(18);
 /** wider than tall by this much: a machine / beast seen more from above */
 const WIDE_RATIO = 1.2;

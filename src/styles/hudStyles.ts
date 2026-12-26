@@ -843,28 +843,33 @@ ${chatFloatStyles(u, pc, ec)}
     opacity: 0.45;
     pointer-events: none;
     cursor: default;
-    background: linear-gradient(180deg, #0c0a08 0%, ${u.slotBg} 100%);
+    /* an empty place on the parchment, its edge drawn in dashed ink, waiting for a unit */
+    background: ${PORTRAIT_PARCHMENT};
+    border: 1.5px dashed rgba(70, 40, 15, 0.55);
+    box-shadow: inset 0 0 12px rgba(105, 56, 18, 0.5);
 }
 .mechili-shop .shop-tile.unlock.available {
     opacity: 1;
     pointer-events: auto;
     cursor: pointer;
-    border-color: ${u.bronze};
+    border-color: ${INK_RUST};
 }
 .mechili-shop .shop-tile.unlock.available:hover {
     border-color: ${u.bronzeLight};
     transform: translateY(-2px);
 }
 .mechili-shop .shop-tile.unlock .unlock-icon {
-    font-size: 18px;
+    font-size: 22px;
+    font-weight: bold;
     line-height: 1;
-    color: ${u.creamMuted};
+    color: ${INK_RUST};
 }
 .mechili-shop .shop-tile.unlock .unlock-label {
     font-size: 8px;
+    font-weight: bold;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: ${u.textMuted};
+    color: ${INK};
     text-align: center;
     padding: 0 3px;
 }
@@ -1032,6 +1037,13 @@ ${chatFloatStyles(u, pc, ec)}
     border-radius: 2px;
     background-size: contain;
     background-position: center;
+}
+/* with a price strip below: ground and portrait end above it, the unit standing on the strip
+   (its tile layout leaves the top fifth free — that goes off the top here) */
+.mechili-panel .action-tile:has(.at-cost) .at-icon.at-art {
+    inset: 2px 2px 14px;
+    background-size: 100% auto;
+    background-position: center bottom;
     background-repeat: no-repeat;
     pointer-events: none;
 }
@@ -1428,10 +1440,15 @@ ${chatFloatStyles(u, pc, ec)}
     pointer-events: none;
 }
 .mechili-sidebar .inv-title-label {
+    /* two words ("Enemy runes") wrap onto two lines instead of ending in "…" */
     max-width: 100%;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    text-align: center;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 .mechili-sidebar .inv-title-meta {
     display: none;
@@ -2892,16 +2909,23 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     justify-content: center;
     gap: 12px;
 }
-/* the thumbnail's bright ground vanishes into the parchment: the unit looks painted on it */
+/* the transparent portrait, blended into the parchment: the unit looks painted on it. The
+   portrait keeps its tile layout (top 20 % free for a title, the unit a little right of centre,
+   unitIcons.ts SAFE) — so it is drawn 1.2× the art's height, bottom on the art's floor, and
+   shifted back to the middle: the unit itself fills the height, centred. */
 .mechili-cards .g-pic {
     position: absolute;
-    inset: 2px 0 0;
-    background-size: cover;
-    background-position: center 35%;
+    bottom: 0;
+    left: 50%;
+    height: 120%;
+    aspect-ratio: 1;
+    transform: translateX(-62%);
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
     mix-blend-mode: multiply;
     filter: sepia(0.3) saturate(1.1) brightness(1.18) contrast(1.08);
-    -webkit-mask-image: radial-gradient(ellipse 54% 56% at 50% 50%, #000 62%, transparent 100%);
-    mask-image: radial-gradient(ellipse 54% 56% at 50% 50%, #000 62%, transparent 100%);
+    pointer-events: none;
 }
 /* runes and spells lie on a circle drawn in ink */
 .mechili-cards .g-art.g-rune::before,
