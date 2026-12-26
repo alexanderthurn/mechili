@@ -18,7 +18,9 @@
  * - pointer: the camera turns a little toward it (look around), and it carries a lantern
  *   that lights the fog near it warm; a click on the land makes fog rise there, on the
  *   treed ridge in front it snows there and the snow settles on it (and melts), on the sky lightning
- *   strikes behind the mountains
+ *   strikes behind the mountains, on the castle a beacon is lit on its keep (flames, sparks,
+ *   smoke, its light; it melts snow), in the top-left quarter an unseen dragon breathes acid
+ *   at it (a green jet that rises and comes apart like a flame once it stops)
  *
  * - parallax: the painting itself is drawn here too, through a depth map
  *   (menu-depth.png): a slowly drifting camera shifts near land more than far, fake 3D;
@@ -36,6 +38,44 @@ void main() {
     vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5); // y down, like the image
     gl_Position = vec4(aPos, 0.0, 1.0);
 }`;
+
+/** shared: a dragon's acid breath from off the top left — its jet, where it hits, the palette
+ *  (the game's: dragonFx BREATH_MIST.acid) */
+const ACID_SRC = `
+const vec3 ACID_MIST = vec3(0.38, 0.72, 0.12);
+const vec3 ACID_HOT = vec3(0.75, 1.0, 0.35);
+const vec3 ACID_GLOW = vec3(0.35, 0.95, 0.1);
+const vec2 DRAGON = vec2(-0.16, -0.14);   // the unseen dragon's mouth (painting uv)
+const float POUR = 1.5;                   // how long it breathes (s)
+const float REACH_S = 0.32;               // the jet's front, mouth to target (s)
+// the jet at uv: x = its density (0 … 1), y = how near its core
+vec2 acidJet(vec2 uv, vec4 a, float n) {
+    float k = max(a.z - POUR, 0.0);                       // since it stopped breathing
+    if (a.z < 0.0 || k > 1.6) return vec2(0.0);
+    vec2 asp = vec2(uImgAspect, 1.0);
+    vec2 dir = (a.xy - DRAGON) * asp;
+    float len = length(dir);
+    vec2 da = dir / len;
+    // it burns like a flame: the stream's far part already lifts as it pours; once it stops,
+    // the whole of it rises, quicker and quicker (seen here: what was below)
+    vec2 rel0 = (uv - DRAGON) * asp;
+    float u0 = clamp(dot(rel0, da) / len, 0.0, 1.2);
+    uv.y += 0.018 * u0 * u0 * min(a.z, 1.0) + 0.05 * k + 0.09 * k * k;
+    vec2 rel = (uv - DRAGON) * asp;
+    float u = dot(rel, da) / len;                         // 0 at the mouth, 1 at the target
+    float perp = dot(rel, vec2(-da.y, da.x));
+    float front = clamp(a.z / REACH_S, 0.0, 1.0);
+    if (u < -0.05 || u > front + 0.1) return vec2(0.0);
+    float w = (0.008 + 0.05 * u) * (1.0 + k * 1.8);       // widening; spreading as it rises
+    float r = abs(perp) / w + (n - 0.5) * (1.5 + k * 2.2); // and tearing into tongues
+    float along = smoothstep(front + 0.08, front - 0.04, u) * smoothstep(-0.05, 0.08, u);
+    float fade = 1.0 - smoothstep(0.0, 1.5, k);
+    // airy: soft-edged, with see-through gaps where the noise thins it
+    float body = smoothstep(1.15, 0.0, r) * smoothstep(0.22, 0.62, n + 0.12 * (1.0 - u));
+    return vec2(body * along * fade, smoothstep(0.55, 0.0, r) * along * (1.0 - smoothstep(0.0, 0.6, k)));
+}
+// the beacon's flicker
+float fireFlicker(float t) { return 0.82 + 0.1 * sin(t * 13.0) * sin(t * 7.3 + 1.0) + 0.08 * sin(t * 23.0 + 2.0); }`;
 
 /** shared: canvas uv → painting uv (as CSS cover), and the depth parallax */
 const PARALLAX_SRC = `
@@ -58,10 +98,14 @@ uniform vec2 uRes;
 uniform float uImgAspect;
 uniform vec2 uCam;
 uniform vec4 uFlash;       // lightning: x (painting uv), age s, on (0/1), seed
+uniform vec2 uFlashTo;     // …where it strikes: y (painting uv), the depth there
 uniform sampler2D uFront;  // R: the treed ridge in front (where snow can lie)
 uniform vec4 uSnow[8];     // snow from clicks on the ridge: xy painting uv, z age s (< 0: none), w seed
 uniform float uSnowMelt[8]; // …and the time since it was last fed (melting runs on this)
 uniform float uTime;
+uniform sampler2D uData;   // B: the castle (lit by the beacon)
+uniform vec4 uAcid[6];     // as the fog pass: the acid breaths
+uniform vec4 uFire;        // the beacon: xy painting uv, z strength, w age s
 float hash1(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -91,6 +135,7 @@ vec2 toImage(vec2 c) {
     return 0.5 + (c - 0.5) * 0.975; // a little in: the parallax never reaches past the edge
 }
 ${PARALLAX_SRC}
+${ACID_SRC}
 // a strike's light over time: the flash, a second flicker, a faint third
 float flashLight(float a) {
     if (a < 0.0 || a > 1.4) return 0.0;
@@ -116,8 +161,9 @@ void main() {
             float w = uFlash.w;
             float bx = uFlash.x + 0.02 * sin(y * 31.0 + w) + 0.01 * sin(y * 87.0 + w * 2.3) + 0.004 * sin(y * 211.0 + w * 5.1);
             float d = abs(s.x - bx) * uImgAspect;
-            float behind = 1.0 - smoothstep(0.13, 0.2, dep);
-            float reach = smoothstep(0.46, 0.34, y);
+            // down to where it strikes (into the mountains, or behind the ridges)
+            float behind = 1.0 - smoothstep(uFlashTo.y + 0.02, uFlashTo.y + 0.07, dep);
+            float reach = smoothstep(uFlashTo.x + 0.012, uFlashTo.x - 0.01, y);
             float bolt = (exp(-d * d / 0.0000045) + 0.3 * exp(-d / 0.007)) * behind * reach;
             col += vec3(0.92, 0.94, 1.0) * bolt * 1.4;
         }
@@ -145,7 +191,8 @@ void main() {
         float fall = (1.0 - smoothstep(3.5, 7.0, ma)) * smoothstep(0.0, 0.4, sn.z);
         if (fall > 0.0) {
             vec2 sp = vUv * vec2(uRes.x / uRes.y, 1.0);
-            float zone = smoothstep(0.3, 0.5, s.y);
+            // (only over the ridge where it settles, and just above it)
+            float zone = max(max(texture2D(uFront, s).r, texture2D(uFront, s + vec2(0.0, 0.035)).r * 0.8), texture2D(uFront, s + vec2(0.0, 0.08)).r * 0.45);
             for (int k = 0; k < 3; k++) {
                 float fk = float(k);
                 float sc = 26.0 + fk * 20.0;
@@ -194,6 +241,52 @@ void main() {
         col += vec3(1.0, 0.95, 0.88) * g * smoothstep(0.6, 1.0, amount) * up * 0.35;
     }
     col += vec3(0.95, 0.97, 1.0) * clamp(flakes, 0.0, 1.0) * 0.8;
+
+    // acid breath: the jet, rising and coming apart like a flame once it stops
+    for (int i = 0; i < 6; i++) {
+        vec4 a = uAcid[i];
+        if (a.z < 0.0 || a.z > POUR + 1.6) continue;
+        vec2 asp3 = vec2(uImgAspect, 1.0);
+        vec2 jd = normalize((a.xy - DRAGON) * asp3);
+        vec2 rel = (s - DRAGON) * asp3;
+        float n = fbm4(vec2(dot(rel, jd) * 26.0 - a.z * 30.0, dot(rel, vec2(-jd.y, jd.x)) * 60.0 + a.z * 3.0) + a.x * 40.0);
+        vec2 jet = acidJet(s, a, n);
+        if (jet.x > 0.001) {
+            // hot and light while it pours; cooling to the mist's green as it lifts away
+            vec3 jc = mix(ACID_MIST * 0.8, ACID_HOT, clamp(jet.y * 0.9 + (n - 0.5) * 0.5, 0.0, 1.0));
+            col = mix(col, jc, jet.x * 0.55);
+            col += ACID_GLOW * jet.x * 0.32;
+        }
+    }
+
+    // fire: a beacon on the keep — flames, rising sparks, its light on the castle and around
+    if (uFire.z > 0.0) {
+        float I = uFire.z;
+        float fl = fireFlicker(uTime);
+        vec2 q = (s - uFire.xy) * vec2(uImgAspect, 1.0);
+        float castleHere = texture2D(uData, s).b;
+        float glow = exp(-dot(q, q) / 0.0022);
+        col += vec3(1.0, 0.52, 0.18) * I * fl * (glow * 0.35 + castleHere * exp(-dot(q, q) / 0.006) * 0.45);
+        // flames: a flickering tongue over the keep's top
+        vec2 fq = vec2(q.x, -q.y) / (0.022 * (0.7 + 0.3 * I));
+        if (fq.y > -0.3 && fq.y < 2.2 && abs(fq.x) < 1.2) {
+            float n = vnoise(vec2(fq.x * 3.0, fq.y * 2.4 - uTime * 6.0)) + 0.5 * vnoise(vec2(fq.x * 6.0, fq.y * 5.0 - uTime * 9.0));
+            float w = 0.55 * (1.0 - fq.y / 1.8);
+            float inside = (w - abs(fq.x + sin(fq.y * 3.0 + uTime * 4.0) * 0.08 * fq.y)) / max(w, 0.05);
+            float flame = clamp(inside * 1.4 + (n - 0.75) * 0.9, 0.0, 1.0) * smoothstep(-0.3, 0.05, fq.y) * smoothstep(1.9, 0.8, fq.y + n * 0.4) * I;
+            vec3 fc = mix(vec3(0.62, 0.1, 0.02), vec3(1.0, 0.56, 0.1), smoothstep(0.12, 0.5, flame));
+            fc = mix(fc, vec3(1.0, 0.93, 0.62), smoothstep(0.62, 0.95, flame));
+            col = mix(col, fc * 1.15, smoothstep(0.03, 0.28, flame));
+        }
+        // sparks rising and drifting off
+        for (int k = 0; k < 14; k++) {
+            float fk = float(k);
+            float ph = fract(uTime * (0.45 + hash1(vec2(fk, 2.0)) * 0.3) + hash1(vec2(fk, 1.0)));
+            vec2 sp = uFire.xy + vec2((hash1(vec2(fk, 3.0)) - 0.5) * 0.012 + ph * 0.02 + sin(ph * 7.0 + fk) * 0.004, -ph * 0.085 - 0.01);
+            vec2 sd = (s - sp) * vec2(uImgAspect, 1.0);
+            col += vec3(1.0, 0.62, 0.22) * exp(-dot(sd, sd) / 0.0000025) * (1.0 - ph) * I * 1.4;
+        }
+    }
     gl_FragColor = vec4(col * (1.0 - fog.a) + fog.rgb, 1.0);
 }`;
 
@@ -208,7 +301,9 @@ uniform vec2 uRes;         // canvas px
 uniform float uImgAspect;
 uniform float uTime;
 uniform vec2 uSun;         // the sun, in image uv (y down)
+uniform vec4 uAcid[6];     // acid breaths: xy target (painting uv), z age s (< 0: none), w the depth there
 uniform vec4 uPuff[12];    // fog made by a click: xy painting uv, z age s (< 0: none), w the depth there
+uniform vec4 uFire;        // the beacon on the castle: xy painting uv, z strength (0 … 1), w age s
 uniform vec3 uLamp;        // the pointer's lantern: xy canvas uv, z strength
 uniform sampler2D uDepth;  // 0 far … 1 near
 uniform vec2 uCam;         // the parallax camera's offset (image uv per unit of depth)
@@ -299,6 +394,7 @@ vec2 toImage(vec2 c) {
 }
 
 ${PARALLAX_SRC}
+${ACID_SRC}
 
 void main() {
     vec2 uv = toImage(vUv);
@@ -370,6 +466,32 @@ void main() {
         vec2 l = layer(uvVale, 3.2, 0.036, 17.0, toSun);
         acc = over(shade(l.x, l.y, envOf(vale), 0.38, 2.8, uv, under, sunGlow) * (1.0 - front), acc);
     }
+    // the acid breath lights the fog green along its stream
+    for (int i = 0; i < 6; i++) {
+        vec4 a = uAcid[i];
+        if (a.z < 0.0 || a.z > POUR + 1.6) continue;
+        acc.rgb += ACID_GLOW * acc.a * acidJet(pic, a, 0.5).x * 0.7;
+    }
+    // the beacon's smoke: a plume leaning off with the wind, lit orange at its foot
+    if (uFire.z > 0.0) {
+        vec2 b = uFire.xy + uCam * (0.36 - 0.5);
+        vec2 q = (uv - b) * asp;
+        float h = -q.y;                                   // height above the fire
+        if (h > -0.01 && h < 0.45) {
+            float lean = h * 0.5 + sin(h * 12.0 - uTime * 0.7) * 0.02 * h * 4.0;
+            float w = 0.006 + h * 0.16;
+            float dx = q.x - lean;
+            float column = exp(-dx * dx / (w * w)) * smoothstep(-0.006, 0.012, h) * (1.0 - smoothstep(0.14, 0.42, h));
+            vec2 l = layer(uv - uCam * (0.36 - 0.5), 7.5, 0.32, 7.0, toSun);
+            float d = smoothstep(0.28, 0.7, l.x) * column * uFire.z;
+            float a = 1.0 - exp(-d * 3.2);
+            vec3 sm = mix(vec3(0.15, 0.13, 0.12), vec3(0.42, 0.38, 0.35), l.x);
+            sm += vec3(0.9, 0.42, 0.12) * exp(-h * 28.0) * fireFlicker(uTime);
+            acc = over(vec4(sm * a, a) * (1.0 - front), acc);
+        }
+        // its light on the fog around
+        acc.rgb += vec3(1.0, 0.5, 0.16) * acc.a * uFire.z * fireFlicker(uTime) * exp(-dot(q, q) / 0.012) * 0.9;
+    }
     // the clicked-in puffs
     if (puffs > 0.003) {
         vec2 l = layer(uv - uCam * (0.55 - 0.5), 4.4, 0.05, 91.0, toSun);
@@ -390,6 +512,10 @@ void main() {
 }`;
 
 const IMG_ASPECT = 1920 / 1072;
+/** the top of the castle's keep, where the beacon burns (painting uv) */
+const BEACON: [number, number] = [676.5 / 960, 193 / 536];
+/** how long the beacon burns after its last click (s) */
+const FIRE_S = 20;
 /** where the sun sits in the painting (image uv, y down) */
 const SUN: [number, number] = [0.1, 0.35];
 
@@ -458,14 +584,15 @@ export function createMenuFog(
     gl.uniform1i(U(fogProg, 'uData'), 1);
     gl.uniform1i(U(fogProg, 'uFront'), 2);
     gl.uniform1i(U(fogProg, 'uDepth'), 3);
-    const fogU = { res: U(fogProg, 'uRes'), time: U(fogProg, 'uTime'), puff: U(fogProg, 'uPuff'), cam: U(fogProg, 'uCam'), fade: U(fogProg, 'uFade'), lamp: U(fogProg, 'uLamp') };
+    const fogU = { res: U(fogProg, 'uRes'), time: U(fogProg, 'uTime'), acid: U(fogProg, 'uAcid'), fire: U(fogProg, 'uFire'), puff: U(fogProg, 'uPuff'), cam: U(fogProg, 'uCam'), fade: U(fogProg, 'uFade'), lamp: U(fogProg, 'uLamp') };
     gl.useProgram(compProg);
     gl.uniform1f(U(compProg, 'uImgAspect'), IMG_ASPECT);
     gl.uniform1i(U(compProg, 'uBase'), 0);
     gl.uniform1i(U(compProg, 'uDepth'), 3);
     gl.uniform1i(U(compProg, 'uFog'), 4);
     gl.uniform1i(U(compProg, 'uFront'), 2);
-    const compU = { res: U(compProg, 'uRes'), cam: U(compProg, 'uCam'), flash: U(compProg, 'uFlash'), snow: U(compProg, 'uSnow'), snowMelt: U(compProg, 'uSnowMelt'), time: U(compProg, 'uTime') };
+    gl.uniform1i(U(compProg, 'uData'), 1);
+    const compU = { res: U(compProg, 'uRes'), cam: U(compProg, 'uCam'), flash: U(compProg, 'uFlash'), flashTo: U(compProg, 'uFlashTo'), snow: U(compProg, 'uSnow'), snowMelt: U(compProg, 'uSnowMelt'), time: U(compProg, 'uTime'), acid: U(compProg, 'uAcid'), fire: U(compProg, 'uFire') };
 
     const params = (filter: number) => {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
@@ -487,6 +614,34 @@ export function createMenuFog(
         g.drawImage(img, 0, 0);
         depthPx = g.getImageData(0, 0, depthW, depthH).data;
     };
+    /** …and the castle (B of the fog data): a click on it lights the beacon */
+    let castlePx: Uint8ClampedArray | null = null;
+    let castleW = 0;
+    let castleH = 0;
+    const readCastle = (img: HTMLImageElement) => {
+        const c = document.createElement('canvas');
+        c.width = castleW = img.naturalWidth;
+        c.height = castleH = img.naturalHeight;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        if (!g) return;
+        g.drawImage(img, 0, 0);
+        castlePx = g.getImageData(0, 0, castleW, castleH).data;
+    };
+    /** …and the mountains (B of the front image): lightning strikes into them */
+    let frontPx: Uint8ClampedArray | null = null;
+    let frontW = 0;
+    let frontH = 0;
+    const readFront = (img: HTMLImageElement) => {
+        const c = document.createElement('canvas');
+        c.width = frontW = img.naturalWidth;
+        c.height = frontH = img.naturalHeight;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        if (!g) return;
+        g.drawImage(img, 0, 0);
+        frontPx = g.getImageData(0, 0, frontW, frontH).data;
+    };
+    const frontAt = (x: number, y: number) =>
+        frontPx ? frontPx[(Math.min(frontH - 1, Math.max(0, Math.floor(y * frontH))) * frontW + Math.min(frontW - 1, Math.max(0, Math.floor(x * frontW)))) * 4 + 2]! : 0;
     const texture = (unit: number, url: string) => {
         const tex = gl.createTexture();
         gl.activeTexture(gl.TEXTURE0 + unit);
@@ -496,6 +651,8 @@ export function createMenuFog(
         const img = new Image();
         img.onload = () => {
             if (unit === 3) readDepth(img);
+            if (unit === 1) readCastle(img);
+            if (unit === 2) readFront(img);
             gl.activeTexture(gl.TEXTURE0 + unit);
             gl.bindTexture(gl.TEXTURE_2D, tex);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -520,12 +677,19 @@ export function createMenuFog(
     let fogW = 0;
     let fogH = 0;
 
+    /** acid breaths at clicks in the top-left quarter: x, y (painting uv), start (s), depth there */
+    const acids: [number, number, number, number][] = [];
+    const ACIDS = 6;
+    const acidData = new Float32Array(ACIDS * 4);
     /** fog made by clicks: x, y (painting uv), start (s), depth there */
     const puffs: [number, number, number, number][] = [];
     const PUFFS = 12;
     const puffData = new Float32Array(PUFFS * 4);
+    /** the beacon: when it was lit and when last fed (null: out) */
+    let fire: { start: number; fed: number } | null = null;
     /** the last lightning: x (painting uv), start (s), seed */
-    let flash: [number, number, number] | null = null;
+    /** a strike: x, start, seed, y and depth where it hits */
+    let flash: [number, number, number, number, number] | null = null;
     /** snow from clicks on the ridge in front: x, y (painting uv), start (s), seed, last fed (s) */
     const snows: [number, number, number, number, number][] = [];
     const SNOWS = 8;
@@ -570,6 +734,19 @@ export function createMenuFog(
                     : 0.5;
             const iy = iy0;
             const dpt = depthAt(ix, iy);
+            // the castle: its beacon is lit (or fed); fire melts snow sooner
+            const cx = ix - lastCam[0] * (0.36 - 0.5);
+            const cy = iy - lastCam[1] * (0.36 - 0.5);
+            const onCastle = castlePx
+                ? castlePx[(Math.min(castleH - 1, Math.max(0, Math.floor(cy * castleH))) * castleW + Math.min(castleW - 1, Math.max(0, Math.floor(cx * castleW)))) * 4 + 2]! > 128
+                : false;
+            if (onCastle && cy < 0.5) {
+                const t = now();
+                if (fire && t - fire.fed < FIRE_S) fire.fed = t;
+                else fire = { start: t, fed: t };
+                for (const sn of snows) sn[4] = Math.min(sn[4], t - 8);
+                return;
+            }
             // a click on the treed ridge in front: snow falls there and spreads over it
             if (dpt > 0.8) {
                 const t = now();
@@ -591,9 +768,23 @@ export function createMenuFog(
                 snows.push([sx, sy, t, Math.random() * 50, t]);
                 return;
             }
+            // the top-left quarter: a dragon off the picture breathes acid at it
+            if (c[0] < 0.5 && c[1] < 0.5) {
+                // (where the camera has the land now: back out of its shift)
+                acids.push([ix - lastCam[0] * (dpt - 0.5), iy - lastCam[1] * (dpt - 0.5), now(), dpt]);
+                if (acids.length > ACIDS) acids.shift();
+                return;
+            }
             if (iy < 0.42 && dpt < 0.16) {
-                // the sky: lightning there, behind the mountains
-                flash = [ix, now(), Math.random() * 100];
+                // the sky (elsewhere): lightning there, behind the mountains
+                flash = [ix, now(), Math.random() * 100, 0.42, 0.13];
+                return;
+            }
+            // the mountains top right: it strikes into them where clicked
+            const fr = frontAt(ix, iy);
+            if (c[0] >= 0.5 && iy < 0.5 && fr > 128 && dpt < 0.5) {
+                // (like the sky: it comes down there and vanishes behind them)
+                flash = [ix, now(), Math.random() * 100, 0.42, 0.13];
                 return;
             }
             // the land: fog rises there (where the camera has the land now: back out of its shift)
@@ -668,12 +859,22 @@ export function createMenuFog(
         const k = Math.min(1, Math.max(0, (t - shownAt) / FADE_S));
         gl!.uniform1f(fogU.fade, 0.2 + 0.8 * k * k * (3 - 2 * k));
         lastCam = cam;
+        while (acids.length && t - acids[0]![2] > 4) acids.shift();
+        for (let i = 0; i < ACIDS; i++) {
+            const a = acids[i];
+            acidData.set(a ? [a[0], a[1], t - a[2], a[3]] : [0, 0, -1, 0], i * 4);
+        }
+        gl!.uniform4fv(fogU.acid, acidData);
         while (puffs.length && t - puffs[0]![2] > 11) puffs.shift();
         for (let i = 0; i < PUFFS; i++) {
             const p = puffs[i];
             puffData.set(p ? [p[0], p[1], t - p[2], p[3]] : [0, 0, -1, 0], i * 4);
         }
         gl!.uniform4fv(fogU.puff, puffData);
+        // the beacon catches over 1.5 s, burns FIRE_S after its last feed, dies down over 4 s
+        if (fire && t - fire.fed > FIRE_S + 4) fire = null;
+        const fireOn = fire ? Math.min(1, (t - fire.start) / 1.5) * Math.min(1, Math.max(0, (FIRE_S + 4 - (t - fire.fed)) / 4)) : 0;
+        gl!.uniform4f(fogU.fire, BEACON[0], BEACON[1], fireOn, fire ? t - fire.start : 0);
         gl!.uniform3f(fogU.lamp, pointer.x, pointer.y, look.lamp);
         gl!.clearColor(0, 0, 0, 0);
         gl!.clear(gl!.COLOR_BUFFER_BIT);
@@ -686,6 +887,7 @@ export function createMenuFog(
         gl!.uniform2f(compU.cam, cam[0], cam[1]);
         if (flash && t - flash[1] > 1.5) flash = null;
         gl!.uniform4f(compU.flash, flash ? flash[0] : 0, flash ? t - flash[1] : 0, flash ? 1 : 0, flash ? flash[2] : 0);
+        gl!.uniform2f(compU.flashTo, flash ? flash[3] : 0.42, flash ? flash[4] : 0.13);
         for (let i = snows.length - 1; i >= 0; i--) if (t - snows[i]![4] > 22) snows.splice(i, 1);
         for (let i = 0; i < SNOWS; i++) {
             const sn = snows[i];
@@ -695,6 +897,8 @@ export function createMenuFog(
         gl!.uniform4fv(compU.snow, snowData);
         gl!.uniform1fv(compU.snowMelt, snowMelt);
         gl!.uniform1f(compU.time, t);
+        gl!.uniform4fv(compU.acid, acidData);
+        gl!.uniform4f(compU.fire, BEACON[0], BEACON[1], fireOn, fire ? t - fire.start : 0);
         gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     }
     const loop = () => {
