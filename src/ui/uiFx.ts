@@ -799,3 +799,23 @@ export function runeFlare(rect: DOMRect, runeId: string, fresh: boolean): void {
         add({ kind: 'dust', x: c.x + Math.cos(a) * rect.width * 0.5, y: c.y + Math.sin(a) * rect.height * 0.5, vx: Math.cos(a) * -30, vy: Math.sin(a) * -30 - 20, gravity: -10, drag: 0.5, life: rand(0.5, 0.9), size: rand(1, 2), color: col });
     }
 }
+
+/**
+ * A round's winner in the middle of the screen: a burst of light rays around the portrait
+ * (radius `r`), rings, glints and drifting gold — reddish for the foe.
+ */
+export function victorFlare(at: Point, r: number, foe: boolean): void {
+    const col: [number, number, number] = foe ? [255, 150, 110] : [255, 225, 150];
+    for (let i = 0; i < 14; i++) {
+        const rot = (i / 14) * Math.PI * 2 + rand(-0.1, 0.1);
+        add({ kind: 'ray', x: at.x, y: at.y, vx: 0, vy: 0, gravity: 0, drag: 1, life: rand(1.6, 2.2), size: r * rand(2.6, 3.6), color: col, rot, spin: 0.12 });
+    }
+    ring(at, r * 1.5, foe ? [255, 120, 80] : GOLD);
+    ring(at, r * 1.15, WHITE);
+    glints(new DOMRect(at.x - r * 1.3, at.y - r * 1.3, r * 2.6, r * 2.6), 6, 20);
+    for (let i = 0; i < 40; i++) {
+        const a = rand(0, Math.PI * 2);
+        const v = rand(60, 220);
+        add({ kind: 'dust', x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gravity: 30, drag: 0.3, life: rand(0.8, 1.6), size: rand(1, 2.6), color: foe ? [255, 170, 120] : GOLD });
+    }
+}

@@ -2669,6 +2669,13 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     transition: box-shadow 0.25s ease-out;
 }
 /* ── UI effects (uiFx.ts draws the particles; these are the elements' own moves) ── */
+/* a new round: its name in the top bar swells and glows */
+.fx-round { display: inline-block; animation: fx-round 0.8s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes fx-round {
+    0% { transform: scale(1); text-shadow: none; }
+    30% { transform: scale(1.35); text-shadow: 0 0 12px rgba(255, 205, 100, 0.95), 0 0 24px rgba(255, 170, 60, 0.6); }
+    100% { transform: scale(1); text-shadow: none; }
+}
 /* a level gained: the level box flares gold and bounces */
 .fx-level { animation: fx-level 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes fx-level {
@@ -2711,6 +2718,7 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
     inherits: false;
     initial-value: 0%;
 }
+.mechili-cards .card.fx-burn:not(.chosen):not(.locked-card),
 .mechili-cards.picking .card.fx-burn:not(.chosen) {
     opacity: 1 !important;
     transition: none;

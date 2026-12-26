@@ -4624,6 +4624,16 @@ export class Hud {
                 : round === 0
                   ? DISPLAY.commanders
                   : t('hud:round', { n: round });
+        // a new round: its name flares
+        if (round > 0 && round !== this.fxRound && this.fxRound >= 0) {
+            const r = this.roundEl.getBoundingClientRect();
+            if (r.width > 0) {
+                uiFx.replayClass(this.roundEl, 'fx-round');
+                uiFx.glints(r, 3, 14);
+                uiFx.ring(uiFx.centerOf(r), r.width * 0.7);
+            }
+        }
+        this.fxRound = round;
         const s = Math.max(0, Math.ceil(remainingSeconds));
         // the scenario editor's deployment has no clock
         this.timerEl.textContent = Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '∞';
@@ -4846,6 +4856,19 @@ export class Hud {
         overlay.style.pointerEvents = 'none';
         overlay.classList.add('picking');
         chosen.classList.add('chosen');
+        // the commanders not chosen burn away; the chosen one flares
+        for (const card of overlay.querySelectorAll<HTMLElement>('.card')) {
+            if (card === chosen) continue;
+            const r = card.getBoundingClientRect();
+            if (r.width <= 0) continue;
+            card.classList.add('fx-burn');
+            uiFx.burnRect(r, 0.8);
+        }
+        const pickRect = chosen.getBoundingClientRect();
+        if (pickRect.width > 0) {
+            uiFx.landing(pickRect);
+            uiFx.sparks(uiFx.centerOf(pickRect), 30, [255, 210, 120], 320);
+        }
 
         window.setTimeout(() => {
             overlay.classList.remove('picking');
@@ -4912,7 +4935,12 @@ export class Hud {
             card.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
             card.style.opacity = '0';
         });
-        window.setTimeout(() => this.pulseCommanderFrame(this.humanSeat), 420);
+        window.setTimeout(() => {
+            this.pulseCommanderFrame(this.humanSeat);
+            // the card lands in the commander's frame
+            const r = chip.cardEl.getBoundingClientRect();
+            if (r.width > 0) uiFx.landing(r);
+        }, 420);
         window.setTimeout(onDone, 580);
     }
 
@@ -5041,6 +5069,8 @@ export class Hud {
         this.victorCelebrateTimers.push(
             window.setTimeout(() => {
                 root.classList.add('speaking');
+                // a sunburst behind the winner as the portrait lands in the middle
+                uiFx.victorFlare({ x: cx, y: cy }, from.width * scale * 0.5, chip.team === 'enemy');
                 onSpeak?.();
             }, SPEAK_MS),
         );
@@ -6067,6 +6097,8 @@ export class Hud {
 
     private fxHoverSpell: HTMLElement | null = null;
     private fxRuneNewsAt: number | null = null;
+    /** the round the top bar showed last (-1: none yet — the first one shows without a flare) */
+    private fxRound = -1;
 
     /**
      * The bag's news at a round's start: a raised rune flares in its element's colour as its
