@@ -38,6 +38,10 @@ const BAKE_SIZE = ICON_SIZE * 3;
  * ~18 %), a little right of centre so the price tag (bottom left) hides less of it.
  */
 const SAFE = { left: 0.05, right: 0.97, top: 0.2, bottom: 0.97, centerX: 0.62 };
+type SafeArea = typeof SAFE;
+const DEFAULT_SAFE = SAFE;
+/** the loadout's roster: the figure alone, no name or price over it — centred, the whole tile */
+export const ROSTER_SAFE: SafeArea = { left: 0.03, right: 0.97, top: 0.03, bottom: 0.97, centerX: 0.5 };
 /**
  * The view: 3/4 from the front — the models face −Z, the enemy edge — turned 35° toward the
  * unit's right (its weapon hand), looking down a little; more for wide machines and spiders,
@@ -122,7 +126,7 @@ function silhouette(pixels: Uint8Array, size: number): { x0: number; y0: number;
 }
 
 /** Renders a single unit type's mesh into a PNG data URL (transparent, for a parchment tile). */
-function renderUnitIcon(renderer: WebGLRenderer, type: UnitType, envMap: Texture): string {
+function renderUnitIcon(renderer: WebGLRenderer, type: UnitType, envMap: Texture, SAFE: SafeArea = DEFAULT_SAFE): string {
     const scene = new Scene();
     scene.background = null; // transparent, to find the silhouette; the plate goes in after
     scene.environment = envMap;
@@ -278,4 +282,18 @@ export function renderAllUnitIcons(renderer: WebGLRenderer, roster: readonly Uni
 
     envMap.dispose();
     return icons;
+}
+
+/**
+ * Paints portraits one at a time on someone else's renderer (the loadout's stage) — the shared
+ * environment made once; dispose() when done.
+ */
+export function createUnitIconPainter(renderer: WebGLRenderer, safe: SafeArea = SAFE): { paint(type: UnitType): string; dispose(): void } {
+    const pmrem = new PMREMGenerator(renderer);
+    const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    return {
+        paint: (type) => renderUnitIcon(renderer, type, envMap, safe),
+        dispose: () => envMap.dispose(),
+    };
 }

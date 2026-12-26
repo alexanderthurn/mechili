@@ -29,6 +29,7 @@ import { cssUrl, iconHtml } from './iconAtlas';
 import { assetUrl } from '../game/assets';
 import { unitStatRows } from './unitStats';
 import { createShowcaseViewer, type ShowcaseViewer } from './modelViewer';
+import { createUnitIconPainter, ROSTER_SAFE } from './unitIcons';
 import { audio } from '../game/audio';
 
 export interface LoadoutPanel {
@@ -58,6 +59,10 @@ export interface LoadoutPanel {
 const BIG_FROM = 1.6;
 const NARROW_MODEL_SCALE = 0.55;
 const NARROW_QUERY = '(max-width: 860px)';
+/** room enough for the roster as tiles under the stats (CSS: the same query shows .lo-roster) */
+const ROSTER_QUERY = '(min-width: 1200px) and (min-height: 760px)';
+/** unit portraits painted for the roster tiles (data URLs), kept across openings */
+const portraits = new Map<string, string>();
 
 export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
     const el = document.createElement('div');
@@ -118,9 +123,14 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
         syncStatsToggle();
     });
 
+    // the whole roster as tiles (desktop with room — CSS shows it), each with its portrait:
+    // pick a unit at once instead of stepping through them
+    const roster = document.createElement('div');
+    roster.className = 'lo-roster';
+
     const left = document.createElement('div');
     left.className = 'lo-left';
-    left.append(switcher, statsToggle, stats);
+    left.append(switcher, statsToggle, stats, roster);
 
     const techTitle = document.createElement('div');
     techTitle.className = 'lo-paneltitle';
@@ -326,6 +336,7 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
         // render — and a renderer left running against it would burn a WebGL
         // context and a rAF loop for something nobody can see.
         if (stage.clientWidth < 1 || stage.clientHeight < 1) {
+            stopPortraits();
             viewer?.dispose();
             viewer = null;
             shownUnitId = '';
@@ -351,7 +362,10 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
 
     /** the stage can appear or vanish as the window crosses the height
      *  breakpoint, so re-check whenever the viewport changes */
-    const onViewportResize = () => syncModel();
+    const onViewportResize = () => {
+        syncModel();
+        renderRoster();
+    };
 
     /** Escape closes the screen. Bound only while open, and deliberately on
      *  the BUBBLE phase: the menu's own Escape handler runs first, sees this
@@ -365,6 +379,68 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
         close();
     };
 
+    const tiles: HTMLButtonElement[] = [];
+    function buildRoster(): void {
+        roster.textContent = '';
+        tiles.length = 0;
+        types.forEach((type, i) => {
+            const tile = document.createElement('button');
+            tile.type = 'button';
+            tile.className = 'lo-tile';
+            const name = localizedUnitName(type.id, type.name);
+            tile.title = name;
+            tile.setAttribute('aria-label', name);
+            tile.innerHTML = '<span class="art"></span>';
+            tile.addEventListener('click', () => {
+                if (index === i) return;
+                disarmTip();
+                index = i;
+                render();
+            });
+            roster.appendChild(tile);
+            tiles.push(tile);
+        });
+    }
+
+    function renderRoster(): void {
+        tiles.forEach((tile, i) => {
+            const type = types[i]!;
+            tile.classList.toggle('is-on', i === index);
+            const art = tile.querySelector<HTMLElement>('.art')!;
+            const url = portraits.get(type.id);
+            if (url && !art.style.backgroundImage) art.style.backgroundImage = cssUrl(url);
+        });
+        if (portraitRaf === 0 && viewer && window.matchMedia(ROSTER_QUERY).matches) {
+            portraitRaf = requestAnimationFrame(paintNextPortrait);
+        }
+    }
+
+    /** one missing portrait per frame on the stage's renderer (no stall when the screen opens) */
+    let portraitRaf = 0;
+    let painter: ReturnType<typeof createUnitIconPainter> | null = null;
+    function paintNextPortrait(): void {
+        portraitRaf = 0;
+        if (!isOpen || !viewer) return;
+        const i = types.findIndex((t) => !portraits.has(t.id) && (hasUnitModel(t.id) || hasAnimatedModel(t.id)));
+        if (i < 0) {
+            painter?.dispose();
+            painter = null;
+            return;
+        }
+        painter ??= createUnitIconPainter(viewer.renderer, ROSTER_SAFE);
+        const type = types[i]!;
+        portraits.set(type.id, painter.paint(type));
+        tiles[i]?.querySelector<HTMLElement>('.art')!.style.setProperty('background-image', cssUrl(portraits.get(type.id)!));
+        portraitRaf = requestAnimationFrame(paintNextPortrait);
+    }
+
+    function stopPortraits(): void {
+        cancelAnimationFrame(portraitRaf);
+        portraitRaf = 0;
+        painter?.dispose();
+        painter = null;
+    }
+
     function render(): void {
         const type = selected();
         if (!type) return;
@@ -372,6 +448,7 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
         renderStats(type);
         renderTechs(type);
         syncModel();
+        renderRoster();
     }
 
     function open(): void {
@@ -384,6 +461,7 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
         el.style.display = '';
         current = activeLoadout();
         if (index >= types.length) index = 0;
+        if (tiles.length === 0) buildRoster();
         render();
     }
 
@@ -394,6 +472,7 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
         window.removeEventListener('resize', onViewportResize);
         window.removeEventListener('keydown', onKeyDown);
         el.style.display = 'none';
+        stopPortraits();
         // don't leave a second WebGL context alive behind the menu
         viewer?.dispose();
         viewer = null;

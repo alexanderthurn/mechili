@@ -643,6 +643,59 @@ ${chatFloatStyles(u, pc, ec)}
     gap: 8px;
 }
 
+/* ---- roster: every unit as a tile under the stats (only with room — loadoutPanel ROSTER_QUERY) ---- */
+.mechili-loadout .lo-roster { display: none; }
+@media (min-width: 1200px) and (min-height: 760px) {
+    .mechili-loadout .lo-roster {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+        grid-auto-rows: max-content;
+        align-content: start;
+        gap: 6px;
+        /* down in the bottom-left corner, under whatever the stats leave free */
+        flex: 0 1 auto;
+        margin-top: auto;
+        min-height: 130px;
+        overflow-y: auto;
+        padding: 10px;
+        scrollbar-width: thin;
+        /* a dark smoked plate behind the figures, so they read against the room */
+        background: radial-gradient(ellipse 120% 100% at 50% 60%, rgba(14, 10, 7, 0.82), rgba(14, 10, 7, 0.66));
+        backdrop-filter: blur(4px);
+        border: 1px solid rgba(212, 184, 120, 0.22);
+        border-radius: 6px;
+        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(0, 0, 0, 0.5);
+    }
+}
+.mechili-loadout .lo-tile {
+    position: relative;
+    aspect-ratio: 1;
+    margin: 0;
+    padding: 0;
+    appearance: none;
+    cursor: pointer;
+    border: none;
+    background: none;
+    /* the figures alone: the chosen one glows, the rest stand back a little */
+    filter: brightness(0.72) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6));
+    transition: transform 0.12s ease, filter 0.14s ease;
+}
+.mechili-loadout .lo-tile .art {
+    position: absolute;
+    inset: 0;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    pointer-events: none;
+}
+.mechili-loadout .lo-tile:hover { filter: brightness(1) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)); transform: translateY(-2px); }
+.mechili-loadout .lo-tile:active { transform: scale(0.94); }
+.mechili-loadout .lo-tile.is-on {
+    filter: brightness(1.08) drop-shadow(0 0 3px rgba(255, 214, 130, 0.95)) drop-shadow(0 0 9px rgba(255, 190, 90, 0.6));
+    transform: scale(1.08);
+}
+.mechili-loadout .lo-tile:focus-visible { outline: none; filter: brightness(1) drop-shadow(0 0 3px rgba(184, 146, 74, 0.95)); }
+
 /* ---- unit switcher ---- */
 .mechili-loadout .lo-switcher {
     display: flex;

@@ -60,6 +60,8 @@ export interface ShowcaseViewer {
     onClick: (() => void) | null;
     /** a unit is shown: how big it is against the stage's reference (≤ 1 a soldier, a dragon ~3+) */
     onStaged: ((size: number) => void) | null;
+    /** its renderer — the loadout paints the unit portraits on it (no second context) */
+    readonly renderer: WebGLRenderer;
 }
 
 const DEFAULT_POLAR = 1.3; // ~74.5°, a touch above eye level — matches the old fixed camera look
@@ -576,6 +578,7 @@ export function createShowcaseViewer(canvas: HTMLCanvasElement, opts: { pedestal
     tick();
 
     return {
+        renderer,
         get onClick() {
             return clickHandler;
         },
