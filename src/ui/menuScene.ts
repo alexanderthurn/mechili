@@ -85,60 +85,84 @@ export function createMenuScene(
         raf = 0;
         onLost();
     });
-    const compile = (type: number, src: string): WebGLShader | null => {
-        const sh = gl.createShader(type)!;
-        gl.shaderSource(sh, src);
-        gl.compileShader(sh);
-        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-            console.warn('[menuFog]', gl.getShaderInfoLog(sh));
-            return null;
-        }
-        return sh;
-    };
-    const link = (frag: string): WebGLProgram | null => {
-        const vs = compile(gl.VERTEX_SHADER, VERT);
-        const fs = compile(gl.FRAGMENT_SHADER, frag);
-        if (!vs || !fs) return null;
+    // the shaders compile in the background where the browser can (KHR_parallel_shader_compile):
+    // a big program compiled at once stalls the page for a moment; until both are done the
+    // painted backdrop simply stays
+    const parallel = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    const build = (frag: string): { prog: WebGLProgram; vs: WebGLShader; fs: WebGLShader } => {
+        const shader = (type: number, src: string) => {
+            const sh = gl.createShader(type)!;
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            return sh;
+        };
+        const vs = shader(gl.VERTEX_SHADER, VERT);
+        const fs = shader(gl.FRAGMENT_SHADER, frag);
         const prog = gl.createProgram()!;
         gl.attachShader(prog, vs);
         gl.attachShader(prog, fs);
         gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-            console.warn('[menuFog]', gl.getProgramInfoLog(prog));
-            return null;
-        }
-        return prog;
+        return { prog, vs, fs };
     };
-    const fogProg = link(FOG_FRAG);
-    const compProg = link(COMP_FRAG);
-    if (!fogProg || !compProg) return null;
-
+    const fogBuilt = build(FOG_FRAG);
+    const compBuilt = build(COMP_FRAG);
+    const fogProg = fogBuilt.prog;
+    const compProg = compBuilt.prog;
+    const linked = (b: { prog: WebGLProgram; vs: WebGLShader; fs: WebGLShader }) => {
+        if (gl.getProgramParameter(b.prog, gl.LINK_STATUS)) return true;
+        console.warn('[menuScene]', gl.getShaderInfoLog(b.vs), gl.getShaderInfoLog(b.fs), gl.getProgramInfoLog(b.prog));
+        return false;
+    };
+    const fogUniforms = (prog: WebGLProgram) => {
+        const U = (name: string) => gl.getUniformLocation(prog, name);
+        gl.useProgram(prog);
+        gl.uniform1f(U('uImgAspect'), IMG_ASPECT);
+        gl.uniform2f(U('uSun'), SUN[0], SUN[1]);
+        gl.uniform1i(U('uBase'), 0);
+        gl.uniform1i(U('uData'), 1);
+        gl.uniform1i(U('uFront'), 2);
+        gl.uniform1i(U('uDepth'), 3);
+        return { res: U('uRes'), time: U('uTime'), acid: U('uAcid'), gold: U('uGold'), airOn: U('uAirOn'), fire: U('uFire'), puff: U('uPuff'), cam: U('uCam'), fade: U('uFade'), lamp: U('uLamp') };
+    };
+    const compUniforms = (prog: WebGLProgram) => {
+        const U = (name: string) => gl.getUniformLocation(prog, name);
+        gl.useProgram(prog);
+        gl.uniform1f(U('uImgAspect'), IMG_ASPECT);
+        gl.uniform1i(U('uBase'), 0);
+        gl.uniform1i(U('uData'), 1);
+        gl.uniform1i(U('uFront'), 2);
+        gl.uniform1i(U('uDepth'), 3);
+        gl.uniform1i(U('uFog'), 4);
+        return { res: U('uRes'), cam: U('uCam'), flash: U('uFlash'), snow: U('uSnow'), time: U('uTime'), acid: U('uAcid'), gold: U('uGold'), airOn: U('uAirOn'), fire: U('uFire'), win: U('uWin') };
+    };
+    // texture units: 0 painting, 1 fog data, 2 front/mountains, 3 depth, 4 the fog pass
+    let fogU = null as unknown as ReturnType<typeof fogUniforms>;
+    let compU = null as unknown as ReturnType<typeof compUniforms>;
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    for (const prog of [fogProg, compProg]) {
-        const aPos = gl.getAttribLocation(prog, 'aPos');
-        gl.enableVertexAttribArray(aPos);
-        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-    }
-    const U = (prog: WebGLProgram, name: string) => gl.getUniformLocation(prog, name);
-    // texture units: 0 painting, 1 fog data, 2 front/mountains, 3 depth, 4 the fog pass
-    gl.useProgram(fogProg);
-    gl.uniform1f(U(fogProg, 'uImgAspect'), IMG_ASPECT);
-    gl.uniform2f(U(fogProg, 'uSun'), SUN[0], SUN[1]);
-    gl.uniform1i(U(fogProg, 'uBase'), 0);
-    gl.uniform1i(U(fogProg, 'uData'), 1);
-    gl.uniform1i(U(fogProg, 'uFront'), 2);
-    gl.uniform1i(U(fogProg, 'uDepth'), 3);
-    const fogU = { res: U(fogProg, 'uRes'), time: U(fogProg, 'uTime'), acid: U(fogProg, 'uAcid'), gold: U(fogProg, 'uGold'), airOn: U(fogProg, 'uAirOn'), fire: U(fogProg, 'uFire'), puff: U(fogProg, 'uPuff'), cam: U(fogProg, 'uCam'), fade: U(fogProg, 'uFade'), lamp: U(fogProg, 'uLamp') };
-    gl.useProgram(compProg);
-    gl.uniform1f(U(compProg, 'uImgAspect'), IMG_ASPECT);
-    gl.uniform1i(U(compProg, 'uBase'), 0);
-    gl.uniform1i(U(compProg, 'uDepth'), 3);
-    gl.uniform1i(U(compProg, 'uFog'), 4);
-    gl.uniform1i(U(compProg, 'uFront'), 2);
-    gl.uniform1i(U(compProg, 'uData'), 1);
-    const compU = { res: U(compProg, 'uRes'), cam: U(compProg, 'uCam'), flash: U(compProg, 'uFlash'), snow: U(compProg, 'uSnow'), time: U(compProg, 'uTime'), acid: U(compProg, 'uAcid'), gold: U(compProg, 'uGold'), airOn: U(compProg, 'uAirOn'), fire: U(compProg, 'uFire'), win: U(compProg, 'uWin') };
+    /** both programs done (polled each frame while the browser compiles them) */
+    const whenCompiled = () => {
+        if (gl.isContextLost()) return;
+        if (parallel && !(gl.getProgramParameter(fogProg, parallel.COMPLETION_STATUS_KHR) && gl.getProgramParameter(compProg, parallel.COMPLETION_STATUS_KHR))) {
+            requestAnimationFrame(whenCompiled);
+            return;
+        }
+        if (!linked(fogBuilt) || !linked(compBuilt)) {
+            onLost(); // (the painted backdrop stays)
+            return;
+        }
+        for (const prog of [fogProg, compProg]) {
+            const aPos = gl.getAttribLocation(prog, 'aPos');
+            gl.enableVertexAttribArray(aPos);
+            gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+        }
+        fogU = fogUniforms(fogProg);
+        compU = compUniforms(compProg);
+        oneReady();
+    };
+    // (never at once: a failure reported before this returns would find no scene to drop)
+    requestAnimationFrame(whenCompiled);
 
     const params = (filter: number) => {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
@@ -146,7 +170,14 @@ export function createMenuScene(
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     };
+    /** the four images and the two programs: all there, the first frame is drawn */
     let ready = 0;
+    const oneReady = () => {
+        if (++ready === 5) {
+            draw();
+            onReady();
+        }
+    };
     /** a data image on the CPU too, to route clicks: its pixels and size (null: not loaded) */
     type Pixels = { px: Uint8ClampedArray; w: number; h: number } | null;
     const readPixels = (img: HTMLImageElement): Pixels => {
@@ -176,19 +207,21 @@ export function createMenuScene(
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
         params(gl.LINEAR);
         const img = new Image();
-        img.onload = () => {
-            if (unit === 3) depthPx = readPixels(img);
-            if (unit === 1) castlePx = readPixels(img);
-            if (unit === 2) frontPx = readPixels(img);
-            gl.activeTexture(gl.TEXTURE0 + unit);
-            gl.bindTexture(gl.TEXTURE_2D, tex);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-            if (++ready === 4) {
-                draw();
-                onReady();
-            }
-        };
         img.src = url;
+        // decoded off the main thread first (an upload would decode it right there, a stall)
+        img.decode().then(
+            () => {
+                if (gl.isContextLost()) return;
+                if (unit === 3) depthPx = readPixels(img);
+                if (unit === 1) castlePx = readPixels(img);
+                if (unit === 2) frontPx = readPixels(img);
+                gl.activeTexture(gl.TEXTURE0 + unit);
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+                oneReady();
+            },
+            () => console.warn('[menuScene] image failed', url), // (the painted backdrop stays)
+        );
     };
     texture(0, urls.base);
     texture(1, urls.data);
@@ -376,7 +409,7 @@ export function createMenuScene(
         }
     };
     function draw(): void {
-        if (ready < 4 || gl!.isContextLost()) return;
+        if (ready < 5 || gl!.isContextLost()) return;
         size();
         const t = now();
         // ease the camera's turn toward the pointer and the lantern

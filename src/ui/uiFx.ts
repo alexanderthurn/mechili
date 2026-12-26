@@ -1,6 +1,6 @@
 /**
  * UI particles: one transparent canvas over the whole interface (sparks, embers, gold coins,
- * ash, glints, rings), started at a DOM element's place. It only runs while something flies
+ * ash, glints, runes, leaves, rays), started at a DOM element's place. It only runs while something flies
  * and stops when the tab is hidden. Purely cosmetic — nothing here touches the game.
  *
  * How much of it plays follows the "UI effects" setting (prefs.uiEffects; the system's
@@ -10,15 +10,24 @@
  */
 import { onPrefsChange, prefs, type UiEffectsQuality } from '../game/prefs';
 
+/** the level, kept (every particle asks: no media query each time) — redone when the setting
+ *  or the system's reduce-motion changes */
+let levelNow: UiEffectsQuality | null = null;
+let levelFor: unknown = null;
+
 /** the effects level in force now */
 export function uiFxLevel(): UiEffectsQuality {
-    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off';
     const v = prefs().uiEffects;
-    return v === 'off' || v === 'low' ? v : 'high';
+    if (levelNow && levelFor === v) return levelNow;
+    levelFor = v;
+    levelNow =
+        typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : v === 'off' || v === 'low' ? v : 'high';
+    return levelNow;
 }
 
 /** mirror the level onto `<html data-ui-fx>` so the CSS animations can follow it */
 export function syncUiFxLevel(): void {
+    levelNow = null;
     if (typeof document === 'undefined') return;
     const level = uiFxLevel();
     document.documentElement.dataset.uiFx = level;
@@ -34,7 +43,7 @@ if (typeof window !== 'undefined') {
 /** emitters that are weather, not a response to a click: high only */
 const LASTING = new Set(['victory', 'defeat']);
 
-type Kind = 'spark' | 'ember' | 'coin' | 'ash' | 'glint' | 'ring' | 'dust' | 'rune' | 'wisp' | 'leaf' | 'ray';
+type Kind = 'spark' | 'ember' | 'coin' | 'ash' | 'glint' | 'dust' | 'rune' | 'wisp' | 'leaf' | 'ray';
 
 interface Particle {
     kind: Kind;
@@ -101,6 +110,15 @@ function ensureCanvas(): CanvasRenderingContext2D | null {
     document.body.appendChild(canvas);
     ctx = canvas.getContext('2d');
     resize();
+    // the runes' glyphs need a font the browser has to look for the first time: do it now, idle,
+    // not in the middle of a level-up
+    const warm = () => {
+        if (!ctx) return;
+        ctx.font = 'bold 16px serif';
+        ctx.measureText(RUNES);
+    };
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm);
+    else setTimeout(warm, 200);
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', () => {
         // a hidden tab: drop everything rather than burst it all out on return
@@ -296,16 +314,6 @@ function draw(c: CanvasRenderingContext2D, p: Particle): void {
             c.restore();
             break;
         }
-        case 'ring': {
-            const e = 1 - Math.pow(1 - t, 3);
-            c.globalCompositeOperation = 'lighter';
-            c.strokeStyle = `rgba(${r},${g},${b},${(1 - t) * 0.9})`;
-            c.lineWidth = Math.max(0.5, p.size * 0.12 * (1 - t));
-            c.beginPath();
-            c.arc(p.x, p.y, Math.max(0, p.size * e), 0, Math.PI * 2);
-            c.stroke();
-            break;
-        }
         case 'rune': {
             // a golden glyph rising, glowing, fading out at the top
             const a = t < 0.15 ? t / 0.15 : 1 - Math.pow(t, 2);
@@ -458,20 +466,17 @@ export function glints(rect: DOMRect, count = 4, size = 14): void {
     }
 }
 
-/** a golden shock ring */
-export function ring(at: Point, radius = 60, color: [number, number, number] = GOLD): void {
-    add({ kind: 'ring', x: at.x, y: at.y, vx: 0, vy: 0, gravity: 0, drag: 1, life: 0.55, size: radius, color });
-}
-
 /**
- * Gold coins flying in arcs from `from` to `to`, one after another; `onCoin` fires as each lands
- * (for a counter that ticks along), `onDone` after the last.
+ * Gold coins flying in arcs from `from` to `to`, one after another; `onCoin(i)` fires as each
+ * lands — i counting the landings, which needn't come in the order they flew off (for a
+ * counter that ticks along) — `onDone` once the last one is down.
  */
 export function coinFlight(from: Point, to: Point, count: number, opts: { spreadFrom?: number; size?: number; duration?: number; onCoin?: (i: number) => void; onDone?: () => void } = {}): void {
     const n = Math.max(1, Math.round(count));
     const size = opts.size ?? 7;
     const dur = opts.duration ?? 0.6;
     const spread = opts.spreadFrom ?? 10;
+    let landed = 0;
     for (let i = 0; i < n; i++) {
         const x0 = from.x + rand(-spread, spread);
         const y0 = from.y + rand(-spread, spread);
@@ -502,8 +507,8 @@ export function coinFlight(from: Point, to: Point, count: number, opts: { spread
                 onArrive: () => {
                     // each landing: a tiny flash
                     add({ kind: 'glint', x: to.x + rand(-6, 6), y: to.y + rand(-6, 6), vx: 0, vy: 0, gravity: 0, drag: 1, life: 0.3, size: rand(6, 10), color: WHITE, rot: rand(0, 0.6) });
-                    opts.onCoin?.(i);
-                    if (i === n - 1) opts.onDone?.();
+                    opts.onCoin?.(landed++);
+                    if (landed === n) opts.onDone?.();
                 },
             },
         });
@@ -591,23 +596,28 @@ export function flyClone(source: HTMLElement, to: () => DOMRect | null, opts: { 
     requestAnimationFrame(tryStart);
 }
 
-/** inline every computed style of `src` (and its descendants, pairwise) onto the clone `dst` */
+/**
+ * Inline every computed style of `src` (and its descendants, pairwise) onto the clone `dst` —
+ * gathered into one declaration string per element and set at once (hundreds of single
+ * setProperty calls per element made a card's copy cost a frame)
+ */
 function copyComputedStyles(src: Element, dst: Element): void {
     const cs = getComputedStyle(src);
-    const style = (dst as HTMLElement).style;
+    const decl: string[] = [];
     for (let i = 0; i < cs.length; i++) {
         const prop = cs[i]!;
-        style.setProperty(prop, cs.getPropertyValue(prop));
+        // (no running animations / transitions on the copy)
+        if (prop.startsWith('animation') || prop.startsWith('transition')) continue;
+        decl.push(`${prop}:${cs.getPropertyValue(prop)}`);
     }
-    // no running animations / transitions on the copy
-    style.setProperty('animation', 'none');
-    style.setProperty('transition', 'none');
+    decl.push('animation:none', 'transition:none');
+    (dst as HTMLElement).style.cssText = decl.join(';');
     const a = src.children;
     const b = dst.children;
     for (let i = 0; i < a.length && i < b.length; i++) copyComputedStyles(a[i]!, b[i]!);
 }
 
-/** the landing of something precious on `rect`: ring, glints, a puff of gold dust */
+/** the landing of something precious on `rect`: glints, a puff of gold dust */
 export function landing(rect: DOMRect): void {
     const c = centerOf(rect);
     glints(rect, 4, Math.min(12, Math.max(7, rect.width * 0.1)));
@@ -628,7 +638,7 @@ export function replayClass(el: Element, cls: string): void {
 
 // ── more effects ─────────────────────────────────────────────────────────────
 
-/** a level gained: golden runes rising out of `rect`, a ring and a flash of glints */
+/** a level gained: golden runes rising out of `rect` and a flash of glints */
 export function levelUp(rect: DOMRect): void {
     const c = centerOf(rect);
     glints(rect, 4, Math.max(12, rect.width * 0.3));
@@ -676,7 +686,7 @@ export function wisps(rect: DOMRect, count = 3): void {
     }
 }
 
-/** a spell bought: a violet burst with sparks, wisps and a ring */
+/** a spell bought: a violet burst with sparks, wisps and glints */
 export function arcaneBurst(rect: DOMRect): void {
     const c = centerOf(rect);
     sparks(c, 26, [200, 160, 255], 240);
@@ -819,7 +829,7 @@ export function runeFlare(rect: DOMRect, runeId: string, fresh: boolean): void {
 
 /**
  * A round's winner in the middle of the screen: a burst of light rays around the portrait
- * (radius `r`), rings, glints and drifting gold — reddish for the foe.
+ * (radius `r`), glints and drifting gold — reddish for the foe.
  */
 export function victorFlare(at: Point, r: number, foe: boolean): void {
     const col: [number, number, number] = foe ? [255, 150, 110] : [255, 225, 150];
