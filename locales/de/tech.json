@@ -55,6 +55,9 @@
     "name": "Himmelslift",
     "description": "Hebt diese Einheit in die Luft (Kampfflieger)."
   },
+  "broodBurst": {
+    "name": "Brutplatzen"
+  },
   "spiderMother": {
     "name": "Mutter der Spinnen"
   },

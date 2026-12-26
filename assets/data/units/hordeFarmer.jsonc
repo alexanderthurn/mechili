@@ -24,7 +24,6 @@
     "soundSize": "small",
     "colliders": [{ "y": 0.37, "r": 0.63 }],
     "sandWeight": 0.25,
-    "innateTechs": ["darkHarvest"],
     "hp": 200,
     "damage": 100,
     "range": 2,
@@ -32,8 +31,8 @@
     "speed": 8,
     "turnRate": 4,
     "proceduralModel": "dwarf",
-    // standard talents for The Komtur's side (Dark Harvest stays innate)
-    "talents": ["bloodRage", "armor"],
+    // as the horde, the Komtur has bought Dark Harvest for it (hordeRoster.ts)
+    "talents": ["darkHarvest", "bloodRage", "armor"],
     "talentSlots": 4,
     "voice": {
         "externalIds": [

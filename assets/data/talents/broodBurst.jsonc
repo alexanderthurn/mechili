@@ -1,0 +1,10 @@
+// Schwarze Spinne innate: she bursts when she dies — her brood is flung out of her body
+// (onDeath.spawn; any talent can raise packs on death this way, `burst` or set down beside).
+{
+    "id": "broodBurst",
+    "name": "Brood Burst",
+    "cost": 100,
+    "mods": {},
+    "onDeath": { "spawn": { "typeId": "hordeBrutSpawn", "count": 210, "burst": true } },
+    "icon": "tech-spider-mother",
+}

@@ -19,6 +19,7 @@
  * Deterministic for the same board and stream: it reads only match state and
  * the stream it is handed.
  */
+import { komturTalents } from './hordeRoster';
 import { levelCost, type Action } from './actions';
 import { isChaff } from './aiCounters';
 import type { TypeRegistry } from './content/typeRegistry';
@@ -476,7 +477,8 @@ export class YearBrain {
     private hasTech: HasTech = (seat, typeId, techId) => {
         const type = this.host.types.byId(typeId);
         if (type?.innateTechs?.includes(techId)) return true;
-        return seat >= 0 && this.host.techTree.has(seat, typeId, techId);
+        if (seat < 0) return komturTalents(typeId).has(techId);
+        return this.host.techTree.has(seat, typeId, techId);
     };
 
     private effectsOf(seat: SeatId) {

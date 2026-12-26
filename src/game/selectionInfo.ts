@@ -6,6 +6,7 @@
  * changes it.
  */
 
+import { komturTalents } from './hordeRoster';
 import { traitsHtml } from '../ui/unitStats';
 import { itemDescription, itemName, t, tacticDescription, tacticName, techName, unitName } from '../i18n';
 import type { Phase, PostAltInfo, SelectionInfo } from '../ui/hud';
@@ -132,6 +133,7 @@ export class SelectionInfoBuilder {
         const hasTech = (s: SeatId, typeId: string, techId: string) => {
             if (u.type.innateTechs?.includes(techId)) return true;
             if (empDisabled) return false;
+            if (s < 0) return komturTalents(typeId).has(techId);
             return this.host.techTree.has(s, typeId, techId);
         };
         return {

@@ -3,7 +3,7 @@
 {
     "id": "spiderMother",
     "name": "Mother of Spiders",
-    "cost": 0,
+    "cost": 100,
     "mods": {},
     "produce": { "typeId": "hordeBrutSpawn", "interval": 0.4, "max": 70 },
     "icon": "tech-spider-mother",

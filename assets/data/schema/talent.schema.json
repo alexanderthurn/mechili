@@ -388,6 +388,10 @@
               ],
               "additionalProperties": false,
               "description": "Size at collisionRadius 1 (further scaled by unit talentMod path)."
+            },
+            "spawn": {
+              "$ref": "#/definitions/SpawnSpec",
+              "description": "every body that dies raises these (a bursting spider: 210 brood flung out of her)"
             }
           },
           "additionalProperties": false,
@@ -526,13 +530,33 @@
           "type": "string",
           "description": "unit type id to spawn"
         },
+        "count": {
+          "type": "number",
+          "description": "how many at once (default 1)"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "parent"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "their level: 'parent' (default) — the raiser's own — or a fixed level"
+        },
+        "burst": {
+          "type": "boolean",
+          "description": "flung out of the raiser's body in an arc (a bursting spider) instead of appearing beside it"
+        },
         "interval": {
           "type": "number",
-          "description": "seconds between each completed spawn (\"how often\" / time to produce one)"
+          "description": "seconds between each spawn (\"how often\" / time to produce `count`)"
         },
         "max": {
           "type": "number",
-          "description": "max spawns per battle from this tech on one pack"
+          "description": "max spawns per battle from this tech on one pack (all `count`s together)"
         },
         "delay": {
           "type": "number",
@@ -540,12 +564,12 @@
         }
       },
       "required": [
-        "typeId",
         "interval",
-        "max"
+        "max",
+        "typeId"
       ],
       "additionalProperties": false,
-      "description": "a purchasable upgrade for a unit type — mostly multipliers; see `rangeAdd`"
+      "description": "battle production: a SpawnSpec on a timer while the pack lives"
     },
     "TechOnKill": {
       "type": "object",
@@ -560,6 +584,40 @@
       ],
       "additionalProperties": false,
       "description": "Battle spawn on kill: each enemy this pack slays raises one `typeId` pack."
+    },
+    "SpawnSpec": {
+      "type": "object",
+      "properties": {
+        "typeId": {
+          "type": "string",
+          "description": "unit type id to spawn"
+        },
+        "count": {
+          "type": "number",
+          "description": "how many at once (default 1)"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "parent"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "their level: 'parent' (default) — the raiser's own — or a fixed level"
+        },
+        "burst": {
+          "type": "boolean",
+          "description": "flung out of the raiser's body in an arc (a bursting spider) instead of appearing beside it"
+        }
+      },
+      "required": [
+        "typeId"
+      ],
+      "additionalProperties": false,
+      "description": "What a talent raises in battle — the shared part of TechProduce (while the pack lives) and `onDeath.spawn` (when one of its bodies dies). Raised packs are summons of the raiser's side and leave with the battle."
     }
   },
   "allowComments": true,

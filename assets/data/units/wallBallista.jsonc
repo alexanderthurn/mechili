@@ -1,6 +1,6 @@
 // The wall ballista: the ballista made small, posted like the wall archers — on a building's
 // battlements, a tower's top, the oliphant's basket — instead of four of them (postAs). A strong
-// single bolt against flyers too. Not in the shop. No talents, no runes: levels only.
+// single bolt against flyers too. Not in the shop. One talent, Skyhunt, already owned (innate); no runes.
 {
     "id": "wallBallista",
     "name": "Wall Ballista",
@@ -41,7 +41,8 @@
     // shoots only when facing its target within 2° (at 54 at most ≈ 1.9 off, its splash)
     "fireConeDeg": 2,
     "proceduralModel": "ballista",
-    "talentSlots": 0, // a post has no upgrades but its level
+    "talents": ["skyhunt"], // shown as bought: it is innate
+    "talentSlots": 1, // its one slot holds Skyhunt
     "itemSlots": 0, // no runes on a post
     // voice: the ballista's (audio.ts UNIT_VOICE_ALIAS)
 }

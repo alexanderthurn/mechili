@@ -4,6 +4,7 @@
  * (the procedural stand-ins), no spells. Answers with the battle's HP damage.
  */
 
+import { komturTalents } from './hordeRoster';
 import './aiThinkShims';
 import { Vector3 } from 'three';
 import { BattleSim } from './sim';
@@ -99,7 +100,8 @@ function fight(job: ThinkJob, list: readonly ThinkUnit[], terrain: TerrainGrid |
                 groundSizeMult: 1,
             },
         hasTech: (seat, typeId, techId) =>
-            !!BASE_TYPES.byId(typeId)?.innateTechs?.includes(techId) || (seat >= 0 && !!job.techs[`${seat}:${typeId}`]?.includes(techId)),
+            !!BASE_TYPES.byId(typeId)?.innateTechs?.includes(techId) ||
+            (seat < 0 ? komturTalents(typeId).has(techId) : !!job.techs[`${seat}:${typeId}`]?.includes(techId)),
         types: BASE_TYPES,
         loadoutOf: (seat) => (seat >= 0 ? job.loadouts[seat] : undefined),
         strongholdLifeline: job.strongholdLifeline,

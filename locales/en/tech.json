@@ -63,6 +63,9 @@
     "name": "Sky Lift",
     "description": "Lifts this unit into the air (combat flyer)."
   },
+  "broodBurst": {
+    "name": "Brood Burst"
+  },
   "spiderMother": {
     "name": "Mother of Spiders"
   },

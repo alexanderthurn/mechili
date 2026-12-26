@@ -88,13 +88,32 @@ export interface GridExtent {
     rows: number;
 }
 
-/** a purchasable upgrade for a unit type — mostly multipliers; see `rangeAdd` */
-export interface TechProduce {
+/**
+ * What a talent raises in battle — the shared part of {@link TechProduce} (while the pack lives)
+ * and `onDeath.spawn` (when one of its bodies dies). Raised packs are summons of the raiser's
+ * side and leave with the battle.
+ */
+export interface SpawnSpec {
     /** unit type id to spawn */
     typeId: string;
-    /** seconds between each completed spawn ("how often" / time to produce one) */
+    /** how many at once (default 1) */
+    count?: number;
+    /** their level: 'parent' (default) — the raiser's own — or a fixed level */
+    level?: 'parent' | number;
+    /** flung out of the raiser's body in an arc (a bursting spider) instead of appearing beside it */
+    burst?: boolean;
+}
+
+/** the level a {@link SpawnSpec} raises at, for a raiser of `parentLevel` */
+export function spawnLevel(spec: SpawnSpec, parentLevel: number): number {
+    return typeof spec.level === 'number' ? Math.max(1, Math.round(spec.level)) : parentLevel;
+}
+
+/** battle production: a {@link SpawnSpec} on a timer while the pack lives */
+export interface TechProduce extends SpawnSpec {
+    /** seconds between each spawn ("how often" / time to produce `count`) */
     interval: number;
-    /** max spawns per battle from this tech on one pack */
+    /** max spawns per battle from this tech on one pack (all `count`s together) */
     max: number;
     /**
      * Seconds after the opening freeze before the first spawn.
@@ -255,6 +274,8 @@ export interface TechDef {
         explode?: { splash: number; damageMult?: number };
         /** Size at collisionRadius 1 (further scaled by unit talentMod path). */
         acid?: { radius: number };
+        /** every body that dies raises these (a bursting spider: 210 brood flung out of her) */
+        spawn?: SpawnSpec;
     };
     /**
      * Added to {@link UnitType.formationSpread} when laying out pack members
@@ -588,12 +609,6 @@ export interface UnitType {
      * simply be worth a fixed amount.
      */
     xpValue?: number;
-    /**
-     * Bursts on death into `count` packs of `typeId` (summons of its side, at its level): they
-     * start inside its body — anywhere in its width and the middle of its height — and fly
-     * out in an arc, fighting once they land (the Black Spider's brood).
-     */
-    deathSpawn?: { typeId: string; count: number };
     /** tiles this unit occupies on the grid (width x depth) */
     footprint: GridExtent;
     /** how many individual mechs stand inside the footprint (width x depth) */

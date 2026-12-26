@@ -1,4 +1,5 @@
 import { scriptLesson } from './tutorialScripts';
+import { komturTalents } from './hordeRoster';
 import { markTutorialLessonDone } from './tutorialProgress';
 import type { Application } from 'pixi.js';
 import {
@@ -360,7 +361,7 @@ import { applyScenario, type AppliedScene, type ScenarioHost } from './scenario/
 import { testedSide, type TestBattleSummary } from '../ui/scenarioEditor';
 import { getUnitInstanceRenderer } from './unitInstances';
 import { nextEscortStep } from './escort';
-import { AIM_MODES } from './units';
+import { AIM_MODES, spawnLevel } from './units';
 
 /** scratch for hoofprint foot positions */
 const _domeAt = new Vector3();
@@ -5714,7 +5715,9 @@ export class Game {
     private unitHasTech(seat: SeatId, typeId: string, techId: string): boolean {
         const type = this.types.byId(typeId);
         if (type?.innateTechs?.includes(techId)) return true;
-        return seat >= 0 && this.techTree.has(seat, typeId, techId);
+        // the horde: what the Komtur has bought for it (hordeRoster.ts)
+        if (seat < 0) return komturTalents(typeId).has(techId);
+        return this.techTree.has(seat, typeId, techId);
     }
 
     /**
@@ -9700,7 +9703,7 @@ export class Game {
             level: unit.level,
             ownedTechs:
                 unit.team === 'horde'
-                    ? TechTree.EMPTY
+                    ? komturTalents(unit.type.id)
                     : this.techTree.ownedFor(unit.seat, unit.type.id),
             items: unit.items,
             attackTiers: this.boostState.attack[unit.seat] ?? 0,
@@ -12202,7 +12205,7 @@ export class Game {
      * {@link TechDef.produce} tech. The sim releases them on that tech's timer
      * while the parent lives — packs are created here so ids/meshes stay
      * deterministic across peers (no mid-battle spawn injection). Offspring
-     * inherit the parent's level.
+     * come at the parent's level unless the tech sets one (SpawnSpec.level).
      */
     private prepareProductionReserves(): void {
         const parents = this.placement
@@ -12238,7 +12241,7 @@ export class Game {
                     child.productionTechId = tech.id;
                     child.marchIn = parent.marchIn;
                     child.deployedRound = this.round;
-                    child.level = parent.level;
+                    child.level = spawnLevel(produce, parent.level);
                     child.applyLevelLook(child.level);
                     child.setDeployment(false);
                     for (const m of child.members) m.mesh.visible = false;

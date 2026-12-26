@@ -28,6 +28,27 @@ const FODDER: readonly { id: string; from: number }[] = [
 const SPIDER = { id: 'hordeSpinne', from: 6 }; // Black Spider
 const KOMTUR = { id: 'hordeKomtur', from: 12 }; // Hans von Stoffeln
 
+/**
+ * The talents the Komtur has bought for his packs when he comes as the third party (the horde,
+ * seat < 0): a horde pack owns these and no others. On a player's side the same packs buy
+ * them like any talent.
+ */
+const KOMTUR_TALENTS: Readonly<Record<string, readonly string[]>> = {
+    hordeSpinne: ['spiderMother', 'broodBurst'],
+    hordeFarmer: ['darkHarvest'],
+};
+const komturSets = new Map<string, ReadonlySet<string>>();
+
+/** the talents a horde pack of `typeId` owns (see KOMTUR_TALENTS) */
+export function komturTalents(typeId: string): ReadonlySet<string> {
+    let set = komturSets.get(typeId);
+    if (!set) {
+        set = new Set(KOMTUR_TALENTS[typeId] ?? []);
+        komturSets.set(typeId, set);
+    }
+    return set;
+}
+
 /** packs per fodder type — past it, the money levels the packs up instead */
 const FODDER_CAP = 6;
 /** packs per boss type — likewise */

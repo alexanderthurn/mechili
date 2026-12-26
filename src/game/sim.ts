@@ -77,6 +77,9 @@ import {
     walkRateAtFullSpeed,
     strongholdArcherSlotWorld,
     isMarkable,
+    spawnLevel,
+    type SpawnSpec,
+    type TechProduce,
 } from './units';
 import { getUnitInstanceRenderer } from './unitInstances';
 import type { TypeRegistry } from './content/typeRegistry';
@@ -229,7 +232,7 @@ const STRUCTURE_ACID_DPS_PERCENT = 0.4;
 const FROZEN_BIG_MULT = 0.5;
 /** a frozen flyer falls (stepIceFalls): its pull (world/s²), how near the ground counts as down, its share of max HP lost as it hits, and how fast it climbs back once thawed (world/s) */
 const ICE_FALL_GRAVITY = 40;
-/** a bursting body's brood (UnitType.deathSpawn): how fast it flies out (min, max), up, and falls */
+/** a pack flung out of a body (SpawnSpec.burst): how fast it flies out (min, max), up, and falls */
 const DEATH_BURST_SPEED = [1.5, 5] as const;
 const DEATH_BURST_LIFT = [6, 12] as const;
 const DEATH_BURST_GRAVITY = 30;
@@ -1270,6 +1273,8 @@ export class BattleSim {
             techId: string;
             interval: number;
             max: number;
+            /** what it raises (count, level, burst) */
+            spec: TechProduce;
             /** length of the current cycle (delay for the first, then interval) */
             cycleLen: number;
             nextAt: number;
@@ -1288,7 +1293,9 @@ export class BattleSim {
         typeId: string;
         x: number;
         z: number;
-        /** a deathSpawn: flung out of the body (see Actor.burst) */
+        /** its level (default: the parent's) */
+        level?: number;
+        /** flung out of the body (see Actor.burst) */
         burst?: { vx: number; vz: number; vy: number; y: number };
     }[] =
         [];
@@ -2036,6 +2043,7 @@ export class BattleSim {
                 // talent radius (already talentMod-scaled) × body size
                 acidRadius = Math.max(acidRadius, od.acid.radius * target.radius);
             }
+            if (od.spawn) this.queueDeathSpawn(target, od.spawn);
         }
         if (hasExplode && explodeSplash > 0) {
             const damage = target.maxHp * explodeMult;
@@ -3523,6 +3531,7 @@ export class BattleSim {
                 techId: string;
                 interval: number;
                 max: number;
+                spec: TechProduce;
                 cycleLen: number;
                 nextAt: number;
                 released: number;
@@ -3535,6 +3544,7 @@ export class BattleSim {
                     techId: tech.id,
                     interval: produce.interval,
                     max: produce.max,
+                    spec: produce,
                     cycleLen: delay,
                     nextAt: BATTLE_START_FREEZE + delay,
                     released: 0,
@@ -3556,6 +3566,7 @@ export class BattleSim {
                         techId: tech.id,
                         interval: produce.interval,
                         max: produce.max,
+                        spec: produce,
                         cycleLen: delay,
                         nextAt: BATTLE_START_FREEZE + delay,
                         released: 0,
@@ -3626,41 +3637,57 @@ export class BattleSim {
             const child = spawn(q.parent, q.typeId, q.x, q.z);
             if (!child) continue;
             const first = this.actors.length;
-            this.adoptOnKillChild(child, q.parent, q.x, q.z);
+            this.adoptOnKillChild(child, q.parent, q.x, q.z, q.level);
             if (q.burst) for (let i = first; i < this.actors.length; i++) this.actors[i]!.burst = { ...q.burst, prevY: q.burst.y };
         }
     }
 
     /**
-     * A body that bursts (UnitType.deathSpawn): its brood starts inside it — spread over its
-     * width and the middle of its height — and flies out, each on its own arc away from its
-     * middle. Spots and speeds from the body's id: the same on every peer.
+     * A dying body's onDeath spawn ({@link SpawnSpec}): `count` packs beside it, or — `burst` —
+     * flung out of it. Raised after combat (flushOnKillSpawns), like on-kill children.
      */
-    private queueDeathSpawn(body: Actor, spec: { typeId: string; count: number }): void {
+    private queueDeathSpawn(body: Actor, spec: SpawnSpec): void {
+        const count = Math.max(0, Math.round(spec.count ?? 1));
+        const level = spawnLevel(spec, body.unit.level);
+        for (let i = 0; i < count; i++) {
+            if (spec.burst) {
+                const fling = this.burstFrom(body, body.unit.id * 977 + body.index, i);
+                this.pendingOnKillSpawns.push({ parent: body.unit, typeId: spec.typeId, x: fling.x, z: fling.z, level, burst: fling.burst });
+            } else {
+                const n = this.onKillSpawnSeq++;
+                const ang = n * 2.399963229728653;
+                const r = body.radius + 0.6 + (i % 4) * 0.5;
+                this.pendingOnKillSpawns.push({ parent: body.unit, typeId: spec.typeId, x: body.x + detCos(ang) * r, z: body.z + detSin(ang) * r, level });
+            }
+        }
+    }
+
+    /**
+     * Where a pack flung out of `body` starts — inside it, anywhere in its width and the middle
+     * of its height — and its flight, out and away from its middle (see Actor.burst). The `i`-th
+     * of a burst seeded by `key`: the same on every peer.
+     */
+    private burstFrom(body: Actor, key: number, i: number): { x: number; z: number; burst: { vx: number; vz: number; vy: number; y: number } } {
         const width = body.unit.type.collisionRadius * 0.8;
         const height = Math.max(1, body.unit.type.height ?? 2);
-        let seed = (body.unit.id * 2654435761) >>> 0;
+        let seed = (Math.imul(key, 2654435761) + Math.imul(i + 1, 0x85ebca6b)) >>> 0;
         const rand = () => {
             seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0;
             return seed / 4294967296;
         };
-        for (let i = 0; i < spec.count; i++) {
-            const ang = i * 2.399963229728653 + rand() * 0.5;
-            const r = width * Math.sqrt(rand());
-            const out = DEATH_BURST_SPEED[0] + rand() * (DEATH_BURST_SPEED[1] - DEATH_BURST_SPEED[0]);
-            this.pendingOnKillSpawns.push({
-                parent: body.unit,
-                typeId: spec.typeId,
-                x: body.x + detCos(ang) * r,
-                z: body.z + detSin(ang) * r,
-                burst: {
-                    vx: detCos(ang) * out,
-                    vz: detSin(ang) * out,
-                    vy: DEATH_BURST_LIFT[0] + rand() * (DEATH_BURST_LIFT[1] - DEATH_BURST_LIFT[0]),
-                    y: height * (0.3 + rand() * 0.4),
-                },
-            });
-        }
+        const ang = i * 2.399963229728653 + rand() * 0.5;
+        const r = width * Math.sqrt(rand());
+        const out = DEATH_BURST_SPEED[0] + rand() * (DEATH_BURST_SPEED[1] - DEATH_BURST_SPEED[0]);
+        return {
+            x: body.x + detCos(ang) * r,
+            z: body.z + detSin(ang) * r,
+            burst: {
+                vx: detCos(ang) * out,
+                vz: detSin(ang) * out,
+                vy: DEATH_BURST_LIFT[0] + rand() * (DEATH_BURST_LIFT[1] - DEATH_BURST_LIFT[0]),
+                y: height * (0.3 + rand() * 0.4),
+            },
+        };
     }
 
     /** one step of a flung brood's flight (Actor.burst); it lands when it reaches the ground */
@@ -3695,9 +3722,9 @@ export class BattleSim {
     }
 
     /** Wire a mid-battle pack into the sim as living actors (summon VFX). */
-    private adoptOnKillChild(child: Unit, parent: Unit, x: number, z: number): void {
-        if (child.level !== parent.level) {
-            child.level = parent.level;
+    private adoptOnKillChild(child: Unit, parent: Unit, x: number, z: number, level = parent.level): void {
+        if (child.level !== level) {
+            child.level = level;
             child.applyLevelLook(child.level);
         }
         child.world.set(x, 0, z);
@@ -3813,33 +3840,35 @@ export class BattleSim {
             for (const lane of lanes) {
                 if (lane.released >= lane.max) continue;
                 if (this.elapsed < lane.nextAt) continue;
-                const child = lane.children[lane.released];
-                if (!child || !child.productionHeld) {
+                // `count` at once, as many as are left
+                const batch = Math.max(1, Math.round(lane.spec.count ?? 1));
+                for (let k = 0; k < batch && lane.released < lane.max; k++) {
+                    const child = lane.children[lane.released];
                     lane.released++;
-                    lane.cycleLen = lane.interval;
-                    lane.nextAt += lane.interval;
-                    continue;
+                    if (!child || !child.productionHeld) continue;
+                    // keep level in sync if parent somehow changed
+                    const level = spawnLevel(lane.spec, parent.level);
+                    if (child.level !== level) {
+                        child.level = level;
+                        child.applyLevelLook(child.level);
+                    }
+                    this.releaseProductionChild(parent, child, !!lane.spec.burst);
                 }
-                // keep level in sync if parent somehow changed
-                if (child.level !== parent.level) {
-                    child.level = parent.level;
-                    child.applyLevelLook(child.level);
-                }
-                this.releaseProductionChild(parent, child);
-                lane.released++;
                 lane.cycleLen = lane.interval;
                 lane.nextAt += lane.interval;
             }
         }
     }
 
-    private releaseProductionChild(parent: Unit, child: Unit): void {
+    private releaseProductionChild(parent: Unit, child: Unit, burst = false): void {
         const parentActor = this.actors.find((a) => a.unit === parent && a.alive);
         if (!parentActor) return;
         const ang = (((child.id * 2654435761) >>> 0) * (Math.PI * 2)) / 4294967296;
         const radius = 3.2 + (child.id % 5) * 0.55;
-        const cx = parentActor.x + detCos(ang) * radius;
-        const cz = parentActor.z + detSin(ang) * radius;
+        // flung out of its body (SpawnSpec.burst), or set down beside it
+        const fling = burst ? this.burstFrom(parentActor, child.id, 0) : null;
+        const cx = fling ? fling.x : parentActor.x + detCos(ang) * radius;
+        const cz = fling ? fling.z : parentActor.z + detSin(ang) * radius;
         child.productionHeld = false;
         child.marchIn = parent.marchIn;
         child.world.set(cx, 0, cz);
@@ -3869,6 +3898,7 @@ export class BattleSim {
             a.appeared = true;
             a.alive = true;
             a.mesh.visible = true;
+            if (fling) a.burst = { ...fling.burst, prevY: fling.burst.y };
             this.faceFoeOnArrival(a);
             a.footY = this.feetY(a);
             this.events.push({
@@ -5551,7 +5581,6 @@ export class BattleSim {
         razed = false,
     ): void {
         if (killer) killer.kills++;
-        if (target.unit.type.deathSpawn && !razed) this.queueDeathSpawn(target, target.unit.type.deathSpawn);
         // no XP for executing a still-spawning pack — it never fully arrived
         if (killer && !target.unit.type.structure && !this.isSpawning(target)) {
             this.grantXp(killer, target);

@@ -33,8 +33,6 @@
     "projectileSpeed": 70,
     "projectileStyle": "orb",
     "corrodeOnHit": { "seconds": 6 },
-    "innateTechs": ["spiderMother"],
-    "deathSpawn": { "typeId": "hordeBrutSpawn", "count": 210 }, // she bursts: 210 brood fly out of her body
     "hp": 4500, // 5× prior
     "elementTaken": { "acid": 0.5 }, // it spits acid itself (× that element's hits; see UnitType.elementTaken)
     "damage": 200,
@@ -46,8 +44,8 @@
     "proceduralModel": "dwarf",
     "walkCadence": 1.5,
     "walkLean": 1.5,
-    // standard talents for The Komtur's side (Spider Mother stays innate)
-    "talents": ["barrel", "armor"],
+    // as the horde, the Komtur has bought Mother of Spiders and Brood Burst for her (hordeRoster.ts)
+    "talents": ["spiderMother", "broodBurst", "barrel", "armor"],
     "talentSlots": 4,
     "voice": {
         "externalIds": [

@@ -3,7 +3,7 @@
 {
     "id": "darkHarvest",
     "name": "Dark Harvest",
-    "cost": 0,
+    "cost": 100,
     "mods": {},
     "onKill": { "typeId": "hordeFarmerSpawn" },
     "icon": "tech-dark-harvest",
