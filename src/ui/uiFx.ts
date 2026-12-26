@@ -119,6 +119,11 @@ function frame(now: number): void {
             if (!stepPath(p)) continue;
         } else {
             if (p.age >= p.life) continue;
+            if (p.age < 0) {
+                // not born yet (a staggered start): wait, unseen, unmoved
+                keep.push(p);
+                continue;
+            }
             p.px = p.x;
             p.py = p.y;
             const k = Math.pow(p.drag, dt);
@@ -128,7 +133,11 @@ function frame(now: number): void {
             p.y += p.vy * dt;
         }
         p.rot += p.spin * dt;
-        draw(c, p);
+        try {
+            draw(c, p);
+        } catch {
+            continue; // one bad particle must not stop the loop (it would never restart)
+        }
         keep.push(p);
     }
     particles = keep;
@@ -166,7 +175,7 @@ function stepPath(p: Particle): boolean {
 }
 
 function draw(c: CanvasRenderingContext2D, p: Particle): void {
-    const t = p.path ? 0 : p.age / p.life;
+    const t = p.path ? 0 : Math.min(1, Math.max(0, p.age / p.life));
     const [r, g, b] = p.color;
     switch (p.kind) {
         case 'spark': {
@@ -188,13 +197,13 @@ function draw(c: CanvasRenderingContext2D, p: Particle): void {
             const cool = 1 - t * 0.6;
             c.globalCompositeOperation = 'lighter';
             const rad = p.size * (1.8 - t);
-            const grad = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad * 2.2);
+            const grad = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, Math.max(0.01, rad * 2.2));
             grad.addColorStop(0, `rgba(255,${Math.round(g * cool + 60)},${Math.round(b * cool)},${a})`);
             grad.addColorStop(0.35, `rgba(${r},${Math.round(g * cool)},${Math.round(b * cool * 0.5)},${a * 0.6})`);
             grad.addColorStop(1, `rgba(${r},40,0,0)`);
             c.fillStyle = grad;
             c.beginPath();
-            c.arc(p.x, p.y, rad * 2.2, 0, Math.PI * 2);
+            c.arc(p.x, p.y, Math.max(0, rad * 2.2), 0, Math.PI * 2);
             c.fill();
             break;
         }
@@ -203,7 +212,7 @@ function draw(c: CanvasRenderingContext2D, p: Particle): void {
             c.globalCompositeOperation = 'lighter';
             c.fillStyle = `rgba(${r},${g},${b},${a})`;
             c.beginPath();
-            c.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            c.arc(p.x, p.y, Math.max(0, p.size), 0, Math.PI * 2);
             c.fill();
             break;
         }
@@ -236,12 +245,12 @@ function draw(c: CanvasRenderingContext2D, p: Particle): void {
             }
             c.closePath();
             c.fill();
-            const halo = c.createRadialGradient(0, 0, 0, 0, 0, s * 0.7);
+            const halo = c.createRadialGradient(0, 0, 0, 0, 0, Math.max(0.01, s * 0.7));
             halo.addColorStop(0, `rgba(255,255,240,${0.8 * (1 - t)})`);
             halo.addColorStop(1, 'rgba(255,230,160,0)');
             c.fillStyle = halo;
             c.beginPath();
-            c.arc(0, 0, s * 0.7, 0, Math.PI * 2);
+            c.arc(0, 0, Math.max(0, s * 0.7), 0, Math.PI * 2);
             c.fill();
             c.restore();
             break;
@@ -252,7 +261,7 @@ function draw(c: CanvasRenderingContext2D, p: Particle): void {
             c.strokeStyle = `rgba(${r},${g},${b},${(1 - t) * 0.9})`;
             c.lineWidth = Math.max(0.5, p.size * 0.12 * (1 - t));
             c.beginPath();
-            c.arc(p.x, p.y, p.size * e, 0, Math.PI * 2);
+            c.arc(p.x, p.y, Math.max(0, p.size * e), 0, Math.PI * 2);
             c.stroke();
             break;
         }
@@ -278,13 +287,13 @@ function draw(c: CanvasRenderingContext2D, p: Particle): void {
             const a = Math.sin(Math.PI * t) * 0.42;
             const rad = p.size * (0.6 + t * 1.4);
             c.globalCompositeOperation = 'lighter';
-            const grad = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+            const grad = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, Math.max(0.01, rad));
             grad.addColorStop(0, `rgba(${r},${g},${b},${a})`);
             grad.addColorStop(0.5, `rgba(${Math.round(r * 0.7)},${Math.round(g * 0.6)},${b},${a * 0.45})`);
             grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
             c.fillStyle = grad;
             c.beginPath();
-            c.arc(p.x, p.y, rad, 0, Math.PI * 2);
+            c.arc(p.x, p.y, Math.max(0, rad), 0, Math.PI * 2);
             c.fill();
             break;
         }
@@ -341,7 +350,7 @@ function draw(c: CanvasRenderingContext2D, p: Particle): void {
             c.translate(p.x, p.y);
             c.fillStyle = 'rgba(60, 32, 6, 0.35)';
             c.beginPath();
-            c.ellipse(1, 2, w + 0.8, h + 0.8, 0, 0, Math.PI * 2);
+            c.ellipse(1, 2, Math.max(0, w + 0.8), Math.max(0, h + 0.8), 0, 0, Math.PI * 2);
             c.fill();
             const grad = c.createLinearGradient(-w, -h, w, h);
             grad.addColorStop(0, '#fff2b0');
@@ -349,7 +358,7 @@ function draw(c: CanvasRenderingContext2D, p: Particle): void {
             grad.addColorStop(1, '#9a6416');
             c.fillStyle = grad;
             c.beginPath();
-            c.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+            c.ellipse(0, 0, Math.max(0, w), Math.max(0, h), 0, 0, Math.PI * 2);
             c.fill();
             c.strokeStyle = 'rgba(110, 66, 10, 0.9)';
             c.lineWidth = Math.max(0.6, h * 0.14);
@@ -745,4 +754,48 @@ export function menuAmbient(on: boolean): void {
         add({ kind: 'ember', x: rand(0, W), y: H + 8, vx: rand(-25, 35), vy: rand(-110, -50), gravity: -10, drag: 0.85, life: rand(3.5, 6.5), size: rand(1.1, 2.4), color: EMBER, rot: rand(0, 10) });
         if (Math.random() < 0.3) add({ kind: 'dust', x: rand(0, W), y: rand(H * 0.3, H), vx: rand(-8, 8), vy: rand(-12, -4), gravity: 0, drag: 0.9, life: rand(3, 5), size: rand(0.8, 1.6), color: [255, 230, 180] });
     }, 140);
+}
+
+/**
+ * A banner losing health: sparks and torn red cloth flung off its end at `at`, more the bigger
+ * the loss (`lost`: a share of the full bar); `dir` the way the bar empties (+1 right, −1 left).
+ */
+export function bannerHit(at: Point, lost: number, dir: 1 | -1): void {
+    const n = Math.max(6, Math.min(40, Math.round(lost * 220)));
+    for (let i = 0; i < n; i++) {
+        add({ kind: 'ash', x: at.x, y: at.y + rand(-6, 6), vx: dir * rand(20, 160), vy: rand(-120, 20), gravity: 260, drag: 0.4, life: rand(0.6, 1.3), size: rand(1.6, 3.6), color: [rand(140, 190), 30, 24], rot: rand(0, 6), spin: rand(-10, 10) });
+    }
+    sparks(at, Math.round(n * 0.7), [255, 170, 80], 200);
+}
+
+/** the call to battle (End deployment): a blast of sparks and embers, a fiery ring */
+export function warCry(rect: DOMRect): void {
+    const c = centerOf(rect);
+    ring(c, rect.width * 0.75, FIRE);
+    ring(c, rect.width * 0.45, GOLD);
+    sparks(c, 40, [255, 180, 80], 340);
+    embers(c, 18, rect.width * 0.35);
+    glints(rect, 3, 16);
+}
+
+/** a rune's element colour, by its id (fire, water, earth, wind; others gold) */
+function runeColor(id: string): [number, number, number] {
+    if (id.includes('fire') || id.includes('wrath')) return [255, 120, 40];
+    if (id.includes('water')) return [90, 170, 255];
+    if (id.includes('earth')) return [110, 220, 90];
+    if (id.includes('wind')) return [190, 240, 255];
+    return GOLD;
+}
+
+/** a rune raised (`fresh`: new in the bag): a flare in its element's colour */
+export function runeFlare(rect: DOMRect, runeId: string, fresh: boolean): void {
+    const col = runeColor(runeId);
+    const c = centerOf(rect);
+    ring(c, rect.width * (fresh ? 1.1 : 0.85), col);
+    sparks(c, fresh ? 26 : 16, col, fresh ? 240 : 170);
+    glints(rect, fresh ? 3 : 2, rect.width * 0.35);
+    for (let i = 0; i < (fresh ? 14 : 8); i++) {
+        const a = rand(0, Math.PI * 2);
+        add({ kind: 'dust', x: c.x + Math.cos(a) * rect.width * 0.5, y: c.y + Math.sin(a) * rect.height * 0.5, vx: Math.cos(a) * -30, vy: Math.sin(a) * -30 - 20, gravity: -10, drag: 0.5, life: rand(0.5, 0.9), size: rand(1, 2), color: col });
+    }
 }

@@ -1531,7 +1531,12 @@ export class Hud {
             this.endButtonIdleTitle = t('editor:testTip', { defaultValue: 'Both sides fight as placed' });
             endButton.title = this.endButtonIdleTitle;
         }
-        endButton.addEventListener('click', () => this.onEndDeployment?.());
+        endButton.addEventListener('click', () => {
+            // the call to battle: a blast of sparks and embers off the button, a fiery ring
+            const r = endButton.getBoundingClientRect();
+            if (r.width > 0) uiFx.warCry(r);
+            this.onEndDeployment?.();
+        });
         // on a controller: hold Y (shown only while the controller is in use)
         const yGlyph = document.createElement('span');
         yGlyph.className = 'gp-glyph';
@@ -2294,6 +2299,15 @@ export class Hud {
         return mount;
     }
 
+    /** a side lost health: sparks and torn cloth fly off its banner's new end */
+    private fxBannerHit(fill: HTMLElement, side: 'player' | 'enemy', ratio: number, lost: number): void {
+        const track = fill.closest('.fighter')?.querySelector<HTMLElement>('.hp-track');
+        const r = track?.getBoundingClientRect();
+        if (!r || r.width <= 0) return;
+        const x = side === 'player' ? r.left + r.width * ratio : r.right - r.width * ratio;
+        uiFx.bannerHit({ x, y: r.top + r.height / 2 }, lost, side === 'player' ? 1 : -1);
+    }
+
     /** a side lost health: a jolt runs through its banner */
     private joltBanner(fill: HTMLElement): void {
         const track = fill.closest('.fighter')?.querySelector<HTMLElement>('.hp-track');
@@ -2493,6 +2507,7 @@ export class Hud {
                   .join('')
             : '';
         this.inventoryEl.innerHTML = itemHtml + tacticHtml;
+        if (news?.startedAt != null && news.startedAt !== this.fxRuneNewsAt) this.fxRuneNews(news.startedAt);
         this.inventoryEl.classList.toggle('folded', this.inventoryCollapsed);
         this.scheduleSidebarCollapseUi(this.inventoryEl, 'player');
         // the picked-up item's ghost rides the cursor until placed or cancelled
@@ -4694,8 +4709,14 @@ export class Hud {
             return;
         }
         // a side that lost health jolts its banner (the first fill compares to NaN: no jolt)
-        if (pRound < this.lastHpValP) this.joltBanner(this.playerHpFill);
-        if (eRound < this.lastHpValE) this.joltBanner(this.enemyHpFill);
+        if (pRound < this.lastHpValP) {
+            this.joltBanner(this.playerHpFill);
+            this.fxBannerHit(this.playerHpFill, 'player', p, (this.lastHpValP - pRound) / Math.max(1, this.playerMaxHp));
+        }
+        if (eRound < this.lastHpValE) {
+            this.joltBanner(this.enemyHpFill);
+            this.fxBannerHit(this.enemyHpFill, 'enemy', e, (this.lastHpValE - eRound) / Math.max(1, this.enemyMaxHp));
+        }
         this.lastHpFillP = p;
         this.lastHpFillE = e;
         this.lastHpValP = pRound;
@@ -6045,6 +6066,25 @@ export class Hud {
     }
 
     private fxHoverSpell: HTMLElement | null = null;
+    private fxRuneNewsAt: number | null = null;
+
+    /**
+     * The bag's news at a round's start: a raised rune flares in its element's colour as its
+     * level goes up, a new one bursts into its slot as it pops in (hudStyles' rune-raised /
+     * rune-new timings).
+     */
+    private fxRuneNews(startedAt: number): void {
+        this.fxRuneNewsAt = startedAt;
+        const at = (ms: number, sel: string) =>
+            window.setTimeout(() => {
+                for (const el of this.inventoryEl.querySelectorAll<HTMLElement>(sel)) {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0) uiFx.runeFlare(r, el.dataset.item ?? '', sel.includes('new'));
+                }
+            }, Math.max(0, startedAt + ms - performance.now()));
+        at(250, '.inv-item.rune-raised');
+        at(1150, '.inv-item.rune-new');
+    }
     private fxTimerSecond = -1;
 
     private stopSpellHoverFx(): void {
