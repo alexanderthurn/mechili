@@ -229,6 +229,10 @@ const STRUCTURE_ACID_DPS_PERCENT = 0.4;
 const FROZEN_BIG_MULT = 0.5;
 /** a frozen flyer falls (stepIceFalls): its pull (world/s²), how near the ground counts as down, its share of max HP lost as it hits, and how fast it climbs back once thawed (world/s) */
 const ICE_FALL_GRAVITY = 40;
+/** a bursting body's brood (UnitType.deathSpawn): how fast it flies out (min, max), up, and falls */
+const DEATH_BURST_SPEED = [1.5, 5] as const;
+const DEATH_BURST_LIFT = [6, 12] as const;
+const DEATH_BURST_GRAVITY = 30;
 const ICE_FALL_LAND = 0.3;
 const ICE_FALL_DAMAGE = 0.1;
 const ICE_RISE_SPEED = 8;
@@ -1279,7 +1283,14 @@ export class BattleSim {
     /** × how far a kill throws the body (a crash's kills fly less: CRASH_KNOCK_SCALE) */
     private knockScale = 1;
     private readonly crashes: { at: number; x: number; z: number; source: Unit; damage: number; radius: number }[] = [];
-    private readonly pendingOnKillSpawns: { parent: Unit; typeId: string; x: number; z: number }[] =
+    private readonly pendingOnKillSpawns: {
+        parent: Unit;
+        typeId: string;
+        x: number;
+        z: number;
+        /** a deathSpawn: flung out of the body (see Actor.burst) */
+        burst?: { vx: number; vz: number; vy: number; y: number };
+    }[] =
         [];
     /** golden-angle counter so stacked corpses don't occupy the same xz */
     private onKillSpawnSeq = 0;
@@ -3614,8 +3625,53 @@ export class BattleSim {
         for (const q of queued) {
             const child = spawn(q.parent, q.typeId, q.x, q.z);
             if (!child) continue;
+            const first = this.actors.length;
             this.adoptOnKillChild(child, q.parent, q.x, q.z);
+            if (q.burst) for (let i = first; i < this.actors.length; i++) this.actors[i]!.burst = { ...q.burst, prevY: q.burst.y };
         }
+    }
+
+    /**
+     * A body that bursts (UnitType.deathSpawn): its brood starts inside it — spread over its
+     * width and the middle of its height — and flies out, each on its own arc away from its
+     * middle. Spots and speeds from the body's id: the same on every peer.
+     */
+    private queueDeathSpawn(body: Actor, spec: { typeId: string; count: number }): void {
+        const width = body.unit.type.collisionRadius * 0.8;
+        const height = Math.max(1, body.unit.type.height ?? 2);
+        let seed = (body.unit.id * 2654435761) >>> 0;
+        const rand = () => {
+            seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0;
+            return seed / 4294967296;
+        };
+        for (let i = 0; i < spec.count; i++) {
+            const ang = i * 2.399963229728653 + rand() * 0.5;
+            const r = width * Math.sqrt(rand());
+            const out = DEATH_BURST_SPEED[0] + rand() * (DEATH_BURST_SPEED[1] - DEATH_BURST_SPEED[0]);
+            this.pendingOnKillSpawns.push({
+                parent: body.unit,
+                typeId: spec.typeId,
+                x: body.x + detCos(ang) * r,
+                z: body.z + detSin(ang) * r,
+                burst: {
+                    vx: detCos(ang) * out,
+                    vz: detSin(ang) * out,
+                    vy: DEATH_BURST_LIFT[0] + rand() * (DEATH_BURST_LIFT[1] - DEATH_BURST_LIFT[0]),
+                    y: height * (0.3 + rand() * 0.4),
+                },
+            });
+        }
+    }
+
+    /** one step of a flung brood's flight (Actor.burst); it lands when it reaches the ground */
+    private stepBurst(a: Actor, dt: number): void {
+        const b = a.burst!;
+        b.prevY = b.y;
+        a.x += b.vx * dt;
+        a.z += b.vz * dt;
+        b.vy -= DEATH_BURST_GRAVITY * dt;
+        b.y += b.vy * dt;
+        if (b.y <= 0) a.burst = undefined;
     }
 
     /**
@@ -4987,16 +5043,19 @@ export class BattleSim {
             // cosmetic (mesh.position.y only): the sim itself walks the flat
             // plane (see feetY), so this can't affect determinism.
             let groundY = worldHeightAt(a.rx, a.rz) + GROUND_UNIT_Y;
+            // flung out of a bursting body: on its arc over the ground
+            const burst = a.burst && a.alive ? a.burst : null;
+            if (burst) groundY += Math.max(0, burst.prevY + (burst.y - burst.prevY) * this.alpha);
             // a living boat floats on the water (a sunk one goes down to the bed)
             if (a.unit.type.boat && a.alive) groundY = Math.max(groundY, BOAT_KEEL_Y + Math.sin(timeSeconds * 1.3 + a.index) * 0.03);
             // a wall crawler up a wall or a building: on its face or its top, nose to the slope
-            const crawl = a.unit.type.wallCrawler && a.alive ? this.crawlPose(a, groundY, Math.max(0, Math.min(0.1, timeSeconds - (a.fallClock ?? timeSeconds)))) : null;
+            const crawl = a.unit.type.wallCrawler && a.alive && !burst ? this.crawlPose(a, groundY, Math.max(0, Math.min(0.1, timeSeconds - (a.fallClock ?? timeSeconds)))) : null;
             if (crawl) groundY = crawl.y;
             // the ground dropped away under it (the ice melted): it falls in, it doesn't snap down
             // (a wall crawler climbs down: it doesn't drop)
             const shown = a.shownGroundY;
             const fallDt = Math.max(0, Math.min(0.1, timeSeconds - (a.fallClock ?? timeSeconds)));
-            if (!crawl && shown !== undefined && (groundY < shown - FALL_FROM || (a.fallSpeed ?? 0) > 0) && groundY < shown) {
+            if (!crawl && !burst && shown !== undefined && (groundY < shown - FALL_FROM || (a.fallSpeed ?? 0) > 0) && groundY < shown) {
                 a.fallSpeed = (a.fallSpeed ?? 0) + FALL_GRAVITY * fallDt;
                 groundY = Math.max(groundY, shown - a.fallSpeed * fallDt);
                 if (groundY <= worldHeightAt(a.rx, a.rz) + GROUND_UNIT_Y) a.fallSpeed = 0;
@@ -5492,6 +5551,7 @@ export class BattleSim {
         razed = false,
     ): void {
         if (killer) killer.kills++;
+        if (target.unit.type.deathSpawn && !razed) this.queueDeathSpawn(target, target.unit.type.deathSpawn);
         // no XP for executing a still-spawning pack — it never fully arrived
         if (killer && !target.unit.type.structure && !this.isSpawning(target)) {
             this.grantXp(killer, target);
@@ -5964,6 +6024,10 @@ export class BattleSim {
             if (!a.alive || a.unit.type.structure) continue;
             if (a.unit.marchIn) {
                 this.stepMarchIn(a, dt);
+                continue;
+            }
+            if (a.burst) {
+                this.stepBurst(a, dt);
                 continue;
             }
             if (this.isSpawning(a)) continue;
@@ -8712,13 +8776,13 @@ export class BattleSim {
         // soft mech-vs-mech is staggered across steps — one pass per involved mech
         for (const a of this.actors) {
             if (!a.alive || a.unit.type.structure || a.unit.marchIn) continue;
-            if (a.climb) continue; // on a ladder or a bridge
+            if (a.climb || a.burst) continue; // on a ladder or a bridge, or flung through the air
             // an archer posted on a wall or keep stands at a flyer's height but is fixed to its
             // post: the crowd (crow riders overhead, the next archer on the walkway) must not
             // shove it off into the field
             if (a.unit.pinnedY == null && this.softCrowdActive(a)) {
                 for (const b of this.nearby(a)) {
-                    if (b.index <= a.index || !b.alive || b.climb || b.unit.type.structure || b.unit.pinnedY != null) continue;
+                    if (b.index <= a.index || !b.alive || b.climb || b.burst || b.unit.type.structure || b.unit.pinnedY != null) continue;
                     if (a.unit.type.freeFlight || b.unit.type.freeFlight) continue; // ghost pierce
                     // dragons (strafing flyers) fly through one another: their runs cross, no shove
                     if (a.unit.type.strafe && b.unit.type.strafe && a.altitude > 0 && b.altitude > 0) continue;

@@ -588,6 +588,12 @@ export interface UnitType {
      * simply be worth a fixed amount.
      */
     xpValue?: number;
+    /**
+     * Bursts on death into `count` packs of `typeId` (summons of its side, at its level): they
+     * start inside its body — anywhere in its width and the middle of its height — and fly
+     * out in an arc, fighting once they land (the Black Spider's brood).
+     */
+    deathSpawn?: { typeId: string; count: number };
     /** tiles this unit occupies on the grid (width x depth) */
     footprint: GridExtent;
     /** how many individual mechs stand inside the footprint (width x depth) */

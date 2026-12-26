@@ -34,6 +34,7 @@
     "projectileStyle": "orb",
     "corrodeOnHit": { "seconds": 6 },
     "innateTechs": ["spiderMother"],
+    "deathSpawn": { "typeId": "hordeBrutSpawn", "count": 210 }, // she bursts: 210 brood fly out of her body
     "hp": 4500, // 5× prior
     "elementTaken": { "acid": 0.5 }, // it spits acid itself (× that element's hits; see UnitType.elementTaken)
     "damage": 200,

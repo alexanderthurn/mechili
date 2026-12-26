@@ -30,6 +30,23 @@
           "type": "number",
           "description": "XP granted to the killer per member of this pack killed. Defaults to `cost / memberCount`, which is 0 for spawn-only (free) units and scales oddly for very large or very small packs — set it when the kill should simply be worth a fixed amount."
         },
+        "deathSpawn": {
+          "type": "object",
+          "properties": {
+            "typeId": {
+              "type": "string"
+            },
+            "count": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "typeId",
+            "count"
+          ],
+          "additionalProperties": false,
+          "description": "Bursts on death into `count` packs of `typeId` (summons of its side, at its level): they start inside its body — anywhere in its width and the lower half of its height — and fly out in an arc, fighting once they land (the Black Spider's brood)."
+        },
         "footprint": {
           "$ref": "#/definitions/GridExtent",
           "description": "tiles this unit occupies on the grid (width x depth)"

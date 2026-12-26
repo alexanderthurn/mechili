@@ -230,6 +230,11 @@ export interface Actor {
     /** a flyer frozen solid (applyFrost): the height it flew at (it climbs back to it once thawed), and how fast it is falling now */
     iceFallAlt?: number;
     iceFallVel?: number;
+    /**
+     * Flung out of a bursting body (UnitType.deathSpawn): flying, height `y` over the ground
+     * (`prevY` the step before, for the render), until it lands it does nothing else
+     */
+    burst?: { vx: number; vz: number; vy: number; y: number; prevY: number };
     /** a rolling tower standing at a wall */
     docked?: boolean;
     /** drowned (sim time): died in water deeper than half its height; its body sinks, then floats up */
