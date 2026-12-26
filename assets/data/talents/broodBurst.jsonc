@@ -6,5 +6,5 @@
     "cost": 100,
     "mods": {},
     "onDeath": { "spawn": { "typeId": "hordeBrutSpawn", "count": 210, "burst": true } },
-    "icon": "tech-spider-mother",
+    "icon": "tech-brood-burst",
 }
