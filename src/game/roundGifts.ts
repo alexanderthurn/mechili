@@ -33,7 +33,7 @@ const SPELLS_AROUND = 100;
 /** the one stronger card of an offer of runes only */
 const RUNES_ABOVE = 100;
 /** useless without enemy walls or water: never a present */
-const NOT_A_GIFT: ReadonlySet<string> = new Set(['ram', 'siegeTower', 'boat']);
+const NOT_A_GIFT: ReadonlySet<string> = new Set(['ram', 'siegeTower']);
 
 /** the match's prices a card's value is made of */
 export type GiftPrices = Pick<GameSettings, 'leveling' | 'sell' | 'rallyRoute' | 'movePack' | 'deploy'>;

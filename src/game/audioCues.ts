@@ -638,7 +638,7 @@ export const CUES: Record<string, CueDef> = {
         rolloff: 2.4,
         gain: 0.7,
     },
-    // the living Farmer draft — spoken for the ram, siege tower and boat crews (audio.ts UNIT_VOICE_ALIAS)
+    // the living Farmer draft — spoken for the ram and siege tower crews (audio.ts UNIT_VOICE_ALIAS)
     unit_hordeFarmerAlive: {
         paths: [
             'audio/unit_hordeFarmerAlive_1.ogg',

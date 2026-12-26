@@ -22,8 +22,6 @@ export interface ProfileEditorDeps {
     usernameTextEl: HTMLSpanElement;
     /** a match is running or a connection is pending — the dialog stays shut */
     isMenuBusy: () => boolean;
-    /** the loadout screen takes over the whole viewport (the menu chrome steps aside) */
-    openLoadout: () => void;
     watchReplay: (id: string, side: 'a' | 'b') => Promise<void> | void;
 }
 
@@ -87,7 +85,6 @@ export function showNameEditor(): void {
         `<input class="name-input" maxlength="${PLAYER_NAME_MAX}" spellcheck="false" value="${escapeHtml(getPlayerName())}" ${steamLocked ? 'readonly' : ''} />` +
         `<div class="hint">${syncHint}</div>` +
         `<div class="error" hidden></div>` +
-        `<button type="button" class="profile-loadout" data-act="loadout">${t('menu:unitLoadout')}</button>` +
         `<button type="button" class="profile-loadout" data-act="replays">${t('menu:replays', { defaultValue: 'Replays' })}</button>` +
         `<div class="actions">` +
         `<button type="button" data-act="cancel">${t('menu:cancel')}</button>` +
@@ -194,21 +191,9 @@ export function showNameEditor(): void {
             showPreview(null);
             return;
         }
-        if (act === 'loadout') {
-            // save first, then navigate — leaving through this button must not
-            // silently discard a name/avatar edit the player already made
-            void save().then((saved) => {
-                // a rejected name leaves the dialog open — navigating anyway
-                // would strand the overlay on top of the loadout screen
-                if (!saved) return;
-                // the loadout screen takes over the whole viewport, so the
-                // whole menu chrome steps aside until it closes
-                deps.openLoadout();
-            });
-            return;
-        }
         if (act === 'replays') {
-            // same as the loadout: an edit already made is saved on the way out
+            // save first, then navigate — leaving through this button must not silently discard
+            // a name/avatar edit the player already made (a rejected name keeps the dialog open)
             void save().then((saved) => {
                 if (!saved) return;
                 showReplayList(deps.wrapper, {

@@ -582,6 +582,22 @@ ${chatFloatStyles(u, pc, ec)}
     color: ${u.text};
     user-select: none;
 }
+/* the room behind the stage (ui/loadoutPanel.ts): the painted hall, dimmed at the edges toward
+   the panels; for a big unit the castle yard fades in over it */
+.mechili-loadout .lo-room {
+    position: absolute;
+    inset: 0;
+    background: center / cover no-repeat;
+    transition: opacity 0.5s ease;
+}
+.mechili-loadout .lo-room::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 50%, rgba(10, 8, 6, 0) 35%, rgba(10, 8, 6, 0.55) 100%);
+}
+.mechili-loadout .lo-yard { opacity: 0; }
+.mechili-loadout .lo-yard.is-on { opacity: 1; }
 .mechili-loadout .lo-stage {
     position: absolute;
     inset: 0;
@@ -1674,9 +1690,6 @@ button.m-seat-invite:disabled { opacity: 0.7; cursor: default; }
 .mechili-loadout-btn {
     display: flex;
     justify-content: center;
-}
-@media (max-width: 720px) {
-    .mechili-loadout-btn { display: none; }
 }
 .mechili-username:hover { border-color: ${u.hover}; color: ${u.brassLight}; transform: translateY(-1px); }
 .mechili-username:focus-visible { outline: none; border-color: ${u.brassLight}; box-shadow: 0 0 0 3px rgba(184, 146, 74, 0.3); }

@@ -23,7 +23,6 @@
         "ballista",
         "siegeTower", // new: small units cross enemy walls over it; no model yet (procedural)
         "ram", // new: breaks walls and buildings, still being tuned
-        "boat", // new: an archer boat, water only, still being tried
         "monk", // new: converts like the wizard, Healing Prayer as a talent; still being tuned
         "knight", // mounted knights, melee cavalry
         "oliphant", // a war elephant that tramples on; archers bought into its basket

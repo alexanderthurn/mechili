@@ -25,7 +25,8 @@ import { hasUnitModel } from '../game/unitModels';
 import { BASE_TYPES, techDescription, techIcon, type UnitType } from '../game/units';
 import { t, techName, unitName as localizedUnitName } from '../i18n';
 import { CardSpellTips } from './cardSpellTip';
-import { iconHtml } from './iconAtlas';
+import { cssUrl, iconHtml } from './iconAtlas';
+import { assetUrl } from '../game/assets';
 import { unitStatRows } from './unitStats';
 import { createShowcaseViewer, type ShowcaseViewer } from './modelViewer';
 import { audio } from '../game/audio';
@@ -52,6 +53,9 @@ export interface LoadoutPanel {
  * model into a backdrop, which is what it is at that size. `meshScale` is
  * the viewer's own size lever (see its STAGE_REF_MESH_SCALE note).
  */
+/** a unit this big against a soldier (the viewer's stage reference) dwarfs the armory hall:
+ *  it stands in the castle yard instead */
+const BIG_FROM = 1.6;
 const NARROW_MODEL_SCALE = 0.55;
 const NARROW_QUERY = '(max-width: 860px)';
 
@@ -59,6 +63,19 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
     const el = document.createElement('div');
     el.className = 'mechili-loadout';
     el.style.display = 'none';
+    // its room behind the stage: the armory hall — a big unit (a dragon, a war machine) would
+    // dwarf it, so that one stands in the castle yard (fading over the hall)
+    const hall = document.createElement('div');
+    hall.className = 'lo-room';
+    // (the paths spelled out in assetUrl: the asset manifest collects them from there)
+    hall.style.backgroundImage = cssUrl(assetUrl('ui/loadout-bg.webp'));
+    const yard = document.createElement('div');
+    yard.className = 'lo-room lo-yard';
+    yard.style.backgroundImage = cssUrl(assetUrl('ui/loadout-yard.webp'));
+    /** how big the shown unit is (1 a soldier): the room follows */
+    const stageRoom = (size: number) => {
+        yard.classList.toggle('is-on', size >= BIG_FROM);
+    };
 
     // The stage fills the whole overlay; everything else floats above it.
     const stage = document.createElement('canvas');
@@ -130,7 +147,7 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
     corner.className = 'lo-corner';
     corner.append(resetBtn, backBtn);
 
-    el.append(stage, left, right, corner);
+    el.append(hall, yard, stage, left, right, corner);
 
     const types = loadoutUnitTypes();
     let current: Loadout = defaultLoadout();
@@ -321,7 +338,8 @@ export function createLoadoutPanel(onClose: () => void): LoadoutPanel {
         if (shownUnitId === key) return;
         if (!hasUnitModel(type.id) && !hasAnimatedModel(type.id)) return;
         if (!viewer) {
-            viewer = createShowcaseViewer(stage);
+            viewer = createShowcaseViewer(stage, { pedestal: true });
+            viewer.onStaged = stageRoom;
             viewer.onClick = () => {
                 const type = selected();
                 if (type) audio.playUnitSelect(type.id);

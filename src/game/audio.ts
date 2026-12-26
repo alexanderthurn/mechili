@@ -55,7 +55,6 @@ const UNIT_VOICE_ALIAS: Record<string, string> = {
     // the living Farmer draft, pressed into service — pushing and rowing the siege gear
     ram: 'hordeFarmerAlive',
     siegeTower: 'hordeFarmerAlive',
-    boat: 'hordeFarmerAlive',
 };
 
 /**

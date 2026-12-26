@@ -1207,10 +1207,8 @@ const usernameTextEl = document.createElement('span');
 usernameTextEl.className = 'u-name';
 usernameEl.append(usernameAvatarEl, usernameTextEl);
 
-// Wide screens only (CSS decides — see .mechili-loadout-btn): a direct route
-// to the loadout screen, sitting above the username chip and wearing the
-// same chip styling. Under the breakpoint the corner is already crowded, so
-// the profile dialog's "Unit loadout" button remains the route there.
+// The route to the loadout screen (the only one): above the username chip in the
+// menu's corner, wearing the same chip styling.
 const loadoutCornerEl = document.createElement('button');
 loadoutCornerEl.className = 'mechili-username mechili-loadout-btn';
 loadoutCornerEl.type = 'button';
@@ -1398,8 +1396,6 @@ const MENU_PAGE_MODES = new Set([
 function opensMenuOverlay(hit: HTMLElement): boolean {
     if (hit === settingsCornerEl || hit === suggestCornerEl) return true;
     if (hit === loadoutCornerEl || hit === usernameEl) return true;
-    // Profile → Unit loadout
-    if (hit.getAttribute('data-act') === 'loadout' && hit.closest('.mechili-name-edit')) return true;
     // Settings tabs (General / Audio / Graphics)
     if (hit.classList.contains('s-tab') && hit.closest('.mechili-settings')) return true;
     return false;
@@ -1945,10 +1941,6 @@ initProfileEditor({
     usernameAvatarEl,
     usernameTextEl,
     isMenuBusy: () => started || !!pending,
-    openLoadout: () => {
-        menuChromeEl.style.display = 'none';
-        loadoutPanel.open();
-    },
     watchReplay: startReplayWatch,
 });
 refreshUsernameLabel();

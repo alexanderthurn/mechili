@@ -1747,34 +1747,6 @@ function buildRam(parts: PartFactory): void {
     head.rotation.x = Math.PI / 2;
 }
 
-/**
- * A rowing boat with an archer aboard (the fallback; the GLB: models/boat.jsonc): a flat timber hull, pointed at the bow (−z),
- * a short mast with a sail in the team's colour. The keel is at y 0 — it floats with about half a
- * metre under the water (water.ts BOAT_KEEL_Y).
- */
-function buildBoat(parts: PartFactory): void {
-    parts.box(1.3, 0.3, 3.2, 0, 0.15, 0.1, 'wood'); // bottom
-    for (const side of [-1, 1]) {
-        const plank = parts.box(0.14, 0.62, 3.3, side * 0.72, 0.5, 0.1, 'wood'); // sides
-        plank.rotation.z = side * 0.12;
-        parts.box(0.18, 0.1, 3.3, side * 0.78, 0.84, 0.1, 'dark'); // gunwale
-        // the bow's two sides, meeting in a point
-        const bow = parts.box(0.14, 0.62, 1.25, side * 0.36, 0.55, -1.95, 'wood');
-        bow.rotation.y = -side * 0.55;
-    }
-    parts.box(1.5, 0.66, 0.14, 0, 0.52, 1.78, 'wood'); // stern
-    parts.box(0.16, 0.9, 0.16, 0, 0.75, -2.4, 'dark'); // stem post
-    parts.box(1.3, 0.08, 0.35, 0, 0.62, 0.95, 'wood'); // thwart
-    parts.cylinder(0.07, 0.08, 3.0, 0, 1.8, -0.55, 'wood'); // mast
-    parts.box(0.06, 0.06, 1.7, 0, 2.85, -0.55, 'wood').rotation.y = Math.PI / 2; // yard
-    parts.box(1.6, 1.5, 0.05, 0, 2.05, -0.5, 'accent'); // sail
-    // the archer, standing aft
-    parts.box(0.6, 0.65, 0.5, 0, 1.0, 0.95, 'hull'); // torso
-    parts.sphere(0.2, 0, 1.5, 0.9, 'accent'); // hooded head
-    const bow = parts.cylinder(0.05, 0.05, 1.3, 0.35, 1.15, 0.45, 'dark');
-    bow.rotation.x = Math.PI / 2; // aim down −z
-}
-
 /** a rolling siege tower: wheels, a tall timber box, its top open toward the wall (no GLB yet) */
 function buildSiegeTower(parts: PartFactory): void {
     for (const side of [-1, 1]) {
@@ -1853,7 +1825,6 @@ const PROCEDURAL_MODELS: Record<ProceduralModelId, (parts: PartFactory) => void>
     wizard: buildWizard,
     ballista: buildBallista,
     ram: buildRam,
-    boat: buildBoat,
     siegeTower: buildSiegeTower,
     crowRider: buildCrowRider,
     bat: buildBat,
@@ -1873,7 +1844,6 @@ export type ProceduralModelId =
     | 'wizard'
     | 'ballista'
     | 'ram'
-    | 'boat'
     | 'siegeTower'
     | 'crowRider'
     | 'bat'

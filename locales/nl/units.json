@@ -107,9 +107,6 @@
   "ram": {
     "name": "Stormram"
   },
-  "boat": {
-    "name": "Boogschuttersboot"
-  },
   "tower": {
     "name": "Toren"
   },
