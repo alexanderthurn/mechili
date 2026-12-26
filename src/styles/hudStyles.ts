@@ -2670,19 +2670,11 @@ html .mechili-sidebar .inv-item.fuses { box-shadow: 0 0 0 2px ${u.brassLight}, 0
 }
 /* ── UI effects (uiFx.ts draws the particles; these are the elements' own moves) ── */
 /* UI effects off (setting, or the system's reduce motion): the elements keep still —
-   no stamps, flares, sheens or unrolling; a card not picked just fades as before */
+   no stamps, flares, sheens or unrolling */
 html[data-ui-fx='off'] :is(.fx-stamp, .fx-level, .fx-round, .fx-tick, .fx-pulse),
 html[data-ui-fx='off'] .mechili-cards .card.fx-chosen,
 html[data-ui-fx='off'] .mechili-cards.unlock-dialog .unlock-picker {
     animation: none !important;
-}
-/* (doubled classes: outranks the burn rules' own !important opacity) */
-html[data-ui-fx='off'] .mechili-cards.mechili-cards .card.fx-burn.fx-burn.fx-burn {
-    animation: none !important;
-    -webkit-mask-image: none !important;
-    mask-image: none !important;
-    opacity: 0 !important;
-    transition: opacity 0.2s ease-out !important;
 }
 html[data-ui-fx='off'] :is(.mechili-shop-col, .mechili-cards .unlock-picker) .shop-tile::after { display: none; }
 /* a number counting to its new value glows gold while it runs */
@@ -2729,25 +2721,6 @@ html[data-ui-fx='off'] :is(.mechili-shop-col, .mechili-cards .unlock-picker) .sh
 @keyframes fx-sheen {
     0% { opacity: 1; background-position: 130% 0; }
     100% { opacity: 1; background-position: -40% 0; }
-}
-/* a card that wasn't picked burns away from its edges inward, scorching as it goes */
-@property --burn {
-    syntax: '<percentage>';
-    inherits: false;
-    initial-value: 0%;
-}
-.mechili-cards .card.fx-burn:not(.chosen):not(.locked-card),
-.mechili-cards.picking .card.fx-burn:not(.chosen) {
-    opacity: 1 !important;
-    transition: none;
-    -webkit-mask-image: radial-gradient(ellipse farthest-corner at 50% 50%, #000 calc(100% - var(--burn)), transparent calc(108% - var(--burn)));
-    mask-image: radial-gradient(ellipse farthest-corner at 50% 50%, #000 calc(100% - var(--burn)), transparent calc(108% - var(--burn)));
-    animation: fx-burn 0.8s ease-in forwards;
-}
-@keyframes fx-burn {
-    0% { --burn: 0%; filter: none; }
-    25% { filter: sepia(0.5) brightness(0.95) drop-shadow(0 0 6px rgba(255, 120, 30, 0.9)); }
-    100% { --burn: 112%; filter: sepia(1) brightness(0.3) contrast(1.4) drop-shadow(0 0 10px rgba(255, 90, 20, 0.9)); }
 }
 /* the pick flares up in gold and rises */
 .mechili-cards.picking .card.chosen.fx-chosen {

@@ -1,5 +1,5 @@
 import { cssUrl } from './iconAtlas';
-import { embers, menuAmbient, stopEndWeather } from './uiFx';
+import { menuAmbient, stopEndWeather } from './uiFx';
 
 /**
  * Main-menu motion: the panel and its buttons arriving, the parchment
@@ -115,28 +115,7 @@ export function playMenuArrival(chrome: HTMLElement, view: HTMLElement): void {
  * painting and back out (theme `m-backdrop-zoom`). Runs only while the menu
  * shows (`setLive`), so a match never pays for it.
  */
-let torchFxInstalled = false;
-
-/** a menu button the pointer comes onto throws a few embers off its edge, like a torch */
-function installMenuTorchFx(): void {
-    if (torchFxInstalled || typeof document === 'undefined') return;
-    torchFxInstalled = true;
-    let last: Element | null = null;
-    document.addEventListener('pointerover', (e) => {
-        const btn = (e.target as Element | null)?.closest?.('.mechili-menu .m-btn');
-        if (!btn || btn === last) {
-            if (!btn) last = null;
-            return;
-        }
-        last = btn;
-        const r = btn.getBoundingClientRect();
-        if (r.width <= 0) return;
-        embers({ x: r.left + r.width * 0.12, y: r.top + r.height * 0.5 }, 4, 10);
-    });
-}
-
 export function createMenuBackdrop(url: string): { el: HTMLElement; setLive(live: boolean): void } {
-    installMenuTorchFx();
     const el = document.createElement('div');
     el.className = 'mechili-menu-backdrop';
     const img = document.createElement('div');

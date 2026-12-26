@@ -511,34 +511,6 @@ export function coinFlight(from: Point, to: Point, count: number, opts: { spread
 }
 
 /**
- * A card (or any rect) burning away from its edges inward over `seconds`: embers along the
- * shrinking front, ash flakes drifting off. The element's own look (mask, scorch) is CSS:
- * `.fx-burn` in hudStyles.
- */
-export function burnRect(rect: DOMRect, seconds = 0.8): void {
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const steps = 14;
-    for (let s = 0; s < steps; s++) {
-        const k = s / steps; // how far the front has eaten in
-        const delay = k * seconds;
-        window.setTimeout(() => {
-            const rx = (rect.width / 2) * (1.15 - k);
-            const ry = (rect.height / 2) * (1.15 - k);
-            for (let i = 0; i < 9; i++) {
-                const a = rand(0, Math.PI * 2);
-                const x = cx + Math.cos(a) * rx;
-                const y = cy + Math.sin(a) * ry;
-                add({ kind: 'ember', x, y, vx: rand(-25, 25), vy: rand(-110, -40), gravity: -60, drag: 0.5, life: rand(0.5, 1.2), size: rand(1.2, 2.6), color: EMBER, rot: rand(0, 10) });
-                if (i % 3 === 0) {
-                    add({ kind: 'ash', x, y, vx: rand(-30, 30), vy: rand(-70, -20), gravity: -15, drag: 0.6, life: rand(1, 1.8), size: rand(1.5, 3.2), color: ASH, rot: rand(0, 6), spin: rand(-6, 6) });
-                }
-            }
-        }, delay * 1000);
-    }
-}
-
-/**
  * Fly a copy of `source` (as it looks now, at its place now) to wherever `to()` says once
  * it's there, then call `onLand`. The copy is a fixed DOM clone moved by transform.
  */

@@ -4948,14 +4948,7 @@ export class Hud {
         overlay.style.pointerEvents = 'none';
         overlay.classList.add('picking');
         chosen.classList.add('chosen');
-        // the commanders not chosen burn away; the chosen one flares
-        for (const card of overlay.querySelectorAll<HTMLElement>('.card')) {
-            if (card === chosen) continue;
-            const r = card.getBoundingClientRect();
-            if (r.width <= 0) continue;
-            card.classList.add('fx-burn');
-            uiFx.burnRect(r, 0.8);
-        }
+        // the chosen one flares
         const pickRect = chosen.getBoundingClientRect();
         if (pickRect.width > 0) {
             uiFx.landing(pickRect);
@@ -5055,15 +5048,7 @@ export class Hud {
         if (style === 'lift' && chosen) {
             overlay.classList.add('picking');
             chosen.classList.add('chosen');
-            // the others burn away from their edges; the pick flares up in gold
-            const BURN_S = 0.8;
-            for (const card of overlay.querySelectorAll<HTMLElement>('.card')) {
-                if (card === chosen) continue;
-                const r = card.getBoundingClientRect();
-                if (r.width <= 0) continue;
-                card.classList.add('fx-burn');
-                uiFx.burnRect(r, BURN_S);
-            }
+            // the pick flares up in gold
             const cr = chosen.getBoundingClientRect();
             if (cr.width > 0) {
                 chosen.classList.add('fx-chosen');
@@ -5076,7 +5061,7 @@ export class Hud {
                     this.removeCardOverlayElement(overlay);
                     onDone();
                 }, 280);
-            }, BURN_S * 1000 + 80);
+            }, 380);
             return;
         }
 
