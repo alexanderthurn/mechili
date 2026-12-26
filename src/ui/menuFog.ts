@@ -20,7 +20,8 @@
  *   treed ridge in front it snows there and the snow settles on it (and melts), on the sky lightning
  *   strikes behind the mountains, on the castle three clicks light all its windows, three more
  *   set fires on all its towers (flames, sparks, smoke, their light; fire melts snow), in the top-left quarter the air
- *   is poisoned (the sky and distance turn sickly green, veils, glowing spores)
+ *   turns golden (a summer evening: warm light, sun rays, golden dust), in the valley below
+ *   it's poisoned (the sky and distance turn sickly green, veils, glowing spores)
  *
  * - parallax: the painting itself is drawn here too, through a depth map
  *   (menu-depth.png): a slowly drifting camera shifts near land more than far, fake 3D;
@@ -45,12 +46,17 @@ const ACID_SRC = `
 const vec3 ACID_MIST = vec3(0.38, 0.72, 0.12);
 const vec3 ACID_HOT = vec3(0.75, 1.0, 0.35);
 const vec3 ACID_GLOW = vec3(0.35, 0.95, 0.1);
+const vec2 SUN_AT = vec2(0.1, 0.35);      // the sun in the painting (as SUN)
 const float ACID_EACH = 0.3;              // one click's share of the full poison
+const float ACID_UP = 0.35;               // the poison hugs the valley: less far upward
 // how poisoned the air is at uv (a: xy painting uv where clicked, z age s, w its strength
 // now — clicks added up, fading as it clears): spreading out with a ragged edge
-float acidAir(vec2 uv, vec4 a, float n) {
+// up: how far it reaches upward compared to sideways (1: round)
+float acidAir(vec2 uv, vec4 a, float n, float up) {
     if (a.z < 0.0 || a.w <= 0.0) return 0.0;
-    float d = length((uv - a.xy) * vec2(uImgAspect, 1.0));
+    vec2 dv = (uv - a.xy) * vec2(uImgAspect, 1.0);
+    if (dv.y < 0.0) dv.y /= up;
+    float d = length(dv);
     float reach = 0.5 * (1.0 - exp(-a.z * 0.7)) * (0.55 + 0.45 * min(a.w, 1.0));
     float edge = d / max(reach, 0.001) + (n - 0.5) * 0.7;
     return smoothstep(1.0, 0.45, edge) * smoothstep(0.0, 0.8, a.z) * a.w;
@@ -85,7 +91,8 @@ uniform vec4 uSnow[8];     // snow from clicks on the ridge: xy painting uv, z a
 uniform float uSnowMelt[8]; // …and the time since it was last fed (melting runs on this)
 uniform float uTime;
 uniform sampler2D uData;   // B: the castle (lit by the beacon)
-uniform vec4 uAcid[6];     // as the fog pass: the acid breaths
+uniform vec4 uAcid[6];     // as the fog pass: poisoned air
+uniform vec4 uGold[6];     // …and golden air (the same spreading, its own look)
 uniform vec4 uFire[6];     // fires on the towers: xy painting uv, z strength (0 … 1), w size
 uniform vec3 uWin[14];     // the castle's windows: xy painting uv, z how lit (0 … 1)
 float hash1(vec2 p) {
@@ -224,6 +231,37 @@ void main() {
     }
     col += vec3(0.95, 0.97, 1.0) * clamp(flakes, 0.0, 1.0) * 0.8;
 
+    // golden air: a summer evening — warm golden light in the air, the sun stronger, rays
+    // fanning from it through the air, golden dust drifting and glinting
+    {
+        vec2 asp3 = vec2(uImgAspect, 1.0);
+        float n = fbm4(s * asp3 * 5.0 + vec2(uTime * 0.025, 0.0));
+        float gold = 0.0;
+        for (int i = 0; i < 6; i++) gold += acidAir(s, uGold[i], n, 1.0) * ACID_EACH;
+        gold = min(gold, 1.0);
+        if (gold > 0.002) {
+            float dep = texture2D(uDepth, s).r;
+            float air = 1.0 - 0.6 * smoothstep(0.2, 0.9, dep);
+            col = mix(col, col * vec3(1.2, 1.03, 0.72) + vec3(0.07, 0.04, 0.0), gold * 0.75);
+            vec2 sd = (s - SUN_AT) * asp3;
+            float dist = length(sd);
+            col += vec3(1.0, 0.78, 0.4) * exp(-dist * 4.0) * gold * air * 0.35;
+            // rays from the sun, slowly shifting
+            float ang = atan(sd.y, sd.x);
+            // (soft: broad, blurred shafts, gently fading)
+            float r = vnoise(vec2(ang * 11.0, uTime * 0.08)) * (0.6 + 0.4 * vnoise(vec2(ang * 23.0 + 3.0, uTime * 0.05 + 7.0)));
+            float rays = smoothstep(0.05, 0.75, r) * exp(-dist * 1.8) * smoothstep(0.02, 0.15, dist);
+            col += vec3(1.0, 0.84, 0.52) * rays * gold * air * 0.22;
+            // golden dust
+            vec2 gp = s * asp3 * 70.0 + vec2(-uTime * 0.25, uTime * 0.12);
+            vec2 cell = floor(gp);
+            vec2 fp = fract(gp) - 0.5 - (vec2(hash1(cell), hash1(cell + 4.2)) - 0.5) * 0.6;
+            float on = step(0.92, hash1(cell + 8.1));
+            float tw = pow(0.5 + 0.5 * sin(uTime * 2.2 + hash1(cell) * 30.0), 3.0);
+            col += vec3(1.0, 0.86, 0.5) * smoothstep(0.09, 0.0, length(fp)) * on * tw * gold * air * 0.9;
+        }
+    }
+
     // poisoned air: the sky and the distance turn a sickly green (less toward us: less air
     // between), thin veils wavering in it, a few glowing spores drifting
     {
@@ -231,7 +269,7 @@ void main() {
         float n = fbm4(s * asp3 * 6.0 + vec2(uTime * 0.03, 0.0));
         float poison = 0.0;
         // (each click adds a little: it takes several to turn it fully green)
-        for (int i = 0; i < 6; i++) poison += acidAir(s, uAcid[i], n) * ACID_EACH;
+        for (int i = 0; i < 6; i++) poison += acidAir(s, uAcid[i], n, ACID_UP) * ACID_EACH;
         poison = min(poison, 1.0);
         if (poison > 0.002) {
             float dep = texture2D(uDepth, s).r;
@@ -317,7 +355,8 @@ uniform vec2 uRes;         // canvas px
 uniform float uImgAspect;
 uniform float uTime;
 uniform vec2 uSun;         // the sun, in image uv (y down)
-uniform vec4 uAcid[6];     // acid breaths: xy target (painting uv), z age s (< 0: none), w the depth there
+uniform vec4 uAcid[6];     // poisoned air: xy painting uv, z age s (< 0: none), w its strength now
+uniform vec4 uGold[6];     // golden air, the same
 uniform vec4 uPuff[12];    // fog made by a click: xy painting uv, z age s (< 0: none), w the depth there
 uniform vec4 uFire[6];     // fires on the towers: xy painting uv, z strength (0 … 1), w size
 uniform vec3 uLamp;        // the pointer's lantern: xy canvas uv, z strength
@@ -484,8 +523,13 @@ void main() {
     }
     // poisoned air stains the fog in it
     float poison = 0.0;
-    for (int i = 0; i < 6; i++) poison += acidAir(uv, uAcid[i], noise(uv * 7.0 + uTime * 0.05)) * ACID_EACH;
+    for (int i = 0; i < 6; i++) poison += acidAir(uv, uAcid[i], noise(uv * 7.0 + uTime * 0.05), ACID_UP) * ACID_EACH;
     poison = min(poison, 1.0);
+    // golden air warms and brightens the fog in it
+    float goldF = 0.0;
+    for (int i = 0; i < 6; i++) goldF += acidAir(uv, uGold[i], noise(uv * 6.0 + uTime * 0.04), 1.0) * ACID_EACH;
+    goldF = min(goldF, 1.0);
+    if (goldF > 0.002) acc.rgb = mix(acc.rgb, acc.rgb * vec3(1.25, 1.03, 0.7) + vec3(0.07, 0.04, 0.0) * acc.a, goldF * 0.8);
     if (poison > 0.002) {
         float fl = dot(acc.rgb, vec3(0.3, 0.59, 0.11));
         acc.rgb = mix(acc.rgb, fl * vec3(0.78, 1.12, 0.42) + ACID_MIST * 0.08 * acc.a, poison * 0.75);
@@ -616,7 +660,7 @@ export function createMenuFog(
     gl.uniform1i(U(fogProg, 'uData'), 1);
     gl.uniform1i(U(fogProg, 'uFront'), 2);
     gl.uniform1i(U(fogProg, 'uDepth'), 3);
-    const fogU = { res: U(fogProg, 'uRes'), time: U(fogProg, 'uTime'), acid: U(fogProg, 'uAcid'), fire: U(fogProg, 'uFire'), puff: U(fogProg, 'uPuff'), cam: U(fogProg, 'uCam'), fade: U(fogProg, 'uFade'), lamp: U(fogProg, 'uLamp') };
+    const fogU = { res: U(fogProg, 'uRes'), time: U(fogProg, 'uTime'), acid: U(fogProg, 'uAcid'), gold: U(fogProg, 'uGold'), fire: U(fogProg, 'uFire'), puff: U(fogProg, 'uPuff'), cam: U(fogProg, 'uCam'), fade: U(fogProg, 'uFade'), lamp: U(fogProg, 'uLamp') };
     gl.useProgram(compProg);
     gl.uniform1f(U(compProg, 'uImgAspect'), IMG_ASPECT);
     gl.uniform1i(U(compProg, 'uBase'), 0);
@@ -624,7 +668,7 @@ export function createMenuFog(
     gl.uniform1i(U(compProg, 'uFog'), 4);
     gl.uniform1i(U(compProg, 'uFront'), 2);
     gl.uniform1i(U(compProg, 'uData'), 1);
-    const compU = { res: U(compProg, 'uRes'), cam: U(compProg, 'uCam'), flash: U(compProg, 'uFlash'), flashTo: U(compProg, 'uFlashTo'), snow: U(compProg, 'uSnow'), snowMelt: U(compProg, 'uSnowMelt'), time: U(compProg, 'uTime'), acid: U(compProg, 'uAcid'), fire: U(compProg, 'uFire'), win: U(compProg, 'uWin') };
+    const compU = { res: U(compProg, 'uRes'), cam: U(compProg, 'uCam'), flash: U(compProg, 'uFlash'), flashTo: U(compProg, 'uFlashTo'), snow: U(compProg, 'uSnow'), snowMelt: U(compProg, 'uSnowMelt'), time: U(compProg, 'uTime'), acid: U(compProg, 'uAcid'), gold: U(compProg, 'uGold'), fire: U(compProg, 'uFire'), win: U(compProg, 'uWin') };
 
     const params = (filter: number) => {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
@@ -721,6 +765,28 @@ export function createMenuFog(
         return 1 - k * k * (3 - 2 * k);
     };
     const acidData = new Float32Array(ACIDS * 4);
+    /** golden air from clicks in the top-left quarter: the same as the poison */
+    const golds: [number, number, number, number, number][] = [];
+    const goldData = new Float32Array(ACIDS * 4);
+    /** a click spreads air of a kind there — or thickens it, if into it (and makes it last) */
+    const feedAir = (list: [number, number, number, number, number][], ax: number, ay: number, t: number) => {
+        const near = list.find((a) => Math.hypot((ax - a[0]) * IMG_ASPECT, ay - a[1]) < 0.3 && acidLeft(a, t) > 0.1);
+        if (near) {
+            near[4] = Math.min(ACID_MAX, near[4] * acidLeft(near, t) + 1);
+            near[3] = t;
+            return;
+        }
+        if (list.length >= ACIDS) list.shift();
+        list.push([ax, ay, t, t, 1]);
+    };
+    /** (speed: how fast it spreads — its age runs that much faster for the shader) */
+    const airData = (list: [number, number, number, number, number][], out: Float32Array, t: number, speed = 1) => {
+        for (let i = list.length - 1; i >= 0; i--) if (acidLeft(list[i]!, t) <= 0) list.splice(i, 1);
+        for (let i = 0; i < ACIDS; i++) {
+            const a = list[i];
+            out.set(a ? [a[0], a[1], (t - a[2]) * speed, a[4] * acidLeft(a, t)] : [0, 0, -1, 0], i * 4);
+        }
+    };
     /** fog made by clicks: x, y (painting uv), start (s), depth there */
     const puffs: [number, number, number, number][] = [];
     const PUFFS = 12;
@@ -822,21 +888,10 @@ export function createMenuFog(
                 snows.push([sx, sy, t, Math.random() * 50, t]);
                 return;
             }
-            // the top-left quarter: the air there is poisoned
-            if (c[0] < 0.5 && c[1] < 0.5) {
-                // (where the camera has the land now: back out of its shift)
-                const t = now();
-                const ax = ix - lastCam[0] * (dpt - 0.5);
-                const ay = iy - lastCam[1] * (dpt - 0.5);
-                // into poisoned air: it thickens there (and lasts longer), it doesn't start over
-                const near = acids.find((a) => Math.hypot((ax - a[0]) * IMG_ASPECT, ay - a[1]) < 0.3 && acidLeft(a, t) > 0.1);
-                if (near) {
-                    near[4] = Math.min(ACID_MAX, near[4] * acidLeft(near, t) + 1);
-                    near[3] = t;
-                    return;
-                }
-                if (acids.length >= ACIDS) acids.shift();
-                acids.push([ax, ay, t, t, 1]);
+            // the left half: golden summer air up top, poisoned air in the valley below
+            // (where the camera has the land now: back out of its shift)
+            if (c[0] < 0.5) {
+                feedAir(c[1] < 0.5 ? golds : acids, ix - lastCam[0] * (dpt - 0.5), iy - lastCam[1] * (dpt - 0.5), now());
                 return;
             }
             if (iy < 0.42 && dpt < 0.16) {
@@ -923,12 +978,10 @@ export function createMenuFog(
         const k = Math.min(1, Math.max(0, (t - shownAt) / FADE_S));
         gl!.uniform1f(fogU.fade, 0.2 + 0.8 * k * k * (3 - 2 * k));
         lastCam = cam;
-        for (let i = acids.length - 1; i >= 0; i--) if (acidLeft(acids[i]!, t) <= 0) acids.splice(i, 1);
-        for (let i = 0; i < ACIDS; i++) {
-            const a = acids[i];
-            acidData.set(a ? [a[0], a[1], t - a[2], a[4] * acidLeft(a, t)] : [0, 0, -1, 0], i * 4);
-        }
+        airData(acids, acidData, t);
+        airData(golds, goldData, t, 2.5); // (light spreads quicker)
         gl!.uniform4fv(fogU.acid, acidData);
+        gl!.uniform4fv(fogU.gold, goldData);
         while (puffs.length && t - puffs[0]![2] > 11) puffs.shift();
         for (let i = 0; i < PUFFS; i++) {
             const p = puffs[i];
@@ -982,6 +1035,7 @@ export function createMenuFog(
         gl!.uniform1fv(compU.snowMelt, snowMelt);
         gl!.uniform1f(compU.time, t);
         gl!.uniform4fv(compU.acid, acidData);
+        gl!.uniform4fv(compU.gold, goldData);
         gl!.uniform4fv(compU.fire, fireData);
         gl!.uniform3fv(compU.win, winData);
         gl!.drawArrays(gl!.TRIANGLES, 0, 3);
