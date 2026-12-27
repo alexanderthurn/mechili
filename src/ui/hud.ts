@@ -94,6 +94,11 @@ export function ensureHudStyleSheet(): void {
     sharedHudStyle.textContent = hudStyles();
 }
 
+/** For texts set every frame: writing the same one again still costs a style and layout pass. */
+function setText(el: Element, text: string): void {
+    if (el.textContent !== text) el.textContent = text;
+}
+
 function picksEqual(
     a: { round: number; title: string; body: string }[],
     b: { round: number; title: string; body: string }[],
@@ -3059,7 +3064,7 @@ export class Hud {
         this.shopRuneBalance = balance;
         for (const { el, itemId } of this.shopRuneButtons) {
             const costEl = el.querySelector('.cost');
-            if (costEl) costEl.textContent = label;
+            if (costEl) setText(costEl, label);
             // "4×50": a square tile, so the price fits (the round one cuts it off)
             el.classList.toggle('is-group', label !== String(cost));
             this.writeRuneTip(el, itemId);
@@ -3402,7 +3407,7 @@ export class Hud {
     /** re-reads unit prices (they change while the recruit switch is active) */
     refreshCosts(): void {
         for (const { el, type } of this.buttons) {
-            el.querySelector('.cost')!.textContent = String(this.costOf(type));
+            setText(el.querySelector('.cost')!, String(this.costOf(type)));
             if (type.extra) continue;
             const cost = this.costOf(type);
             const blocked = this.deploysLeft <= 0;
@@ -4686,12 +4691,13 @@ export class Hud {
         /** a replay: the seat's shop, money and items show, but nothing takes a click */
         replayView = false,
     ): void {
-        this.roundEl.textContent =
+        const roundText =
             waitingForPeer && !watching
                 ? t('hud:waitingOpponent')
                 : round === 0
                   ? DISPLAY.commanders
                   : t('hud:round', { n: round });
+        setText(this.roundEl, roundText);
         // a new round: its name flares
         if (round > 0 && round !== this.fxRound && this.fxRound >= 0) {
             const r = this.roundEl.getBoundingClientRect();
@@ -4703,7 +4709,8 @@ export class Hud {
         this.fxRound = round;
         const s = Math.max(0, Math.ceil(remainingSeconds));
         // the scenario editor's deployment has no clock
-        this.timerEl.textContent = Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '∞';
+        const timerText = Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '∞';
+        setText(this.timerEl, timerText);
         this.topBar.classList.toggle('battle', phase === 'battle' || phase === 'hpDraw');
         // a replay: the speed button stays for the deployments too
         this.topBar.classList.toggle('watching', watching);

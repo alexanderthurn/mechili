@@ -30,6 +30,7 @@ import { EffectToggles } from './effectToggles';
 import { t, techName, term, unitName } from '../i18n';
 import { THEME } from '../theme';
 import { CameraRig, type RigState } from '../engine/cameraRig';
+import { FramePacer } from '../engine/framePacer';
 import { CAMERA_SMOOTHING_TUNING, CameraControls } from '../engine/cameraControls';
 import { BattleCamera } from './battleCamera';
 import { CameraPathRecorder, type CameraPathPlayer } from './cameraPath';
@@ -1250,6 +1251,7 @@ export class Game {
      *  trueGameDt); null until the first tick has a prior sample to diff
      *  against */
     private lastSimRealTimeMs: number | null = null;
+    private readonly framePacer: FramePacer;
     private readonly boundTick = (ticker: { deltaMS: number }) => this.tick(ticker.deltaMS / 1000);
     private readonly onEscapeKey = (e: KeyboardEvent) => {
         const t = e.target as HTMLElement | null;
@@ -2868,6 +2870,25 @@ export class Game {
                 if (!this.disposed) this.warmedUp = true;
             });
         pixiApp.ticker.add(this.boundTick);
+        this.framePacer = new FramePacer(
+            pixiApp.ticker,
+            () => this.boardMayRest(),
+            () => `${this.rig.camera.position.toArray()} ${this.rig.camera.quaternion.toArray()}`,
+        );
+    }
+
+    /** Deployment with nothing playing by itself: see {@link FramePacer}. A pad's sticks send no input event. */
+    private boardMayRest(): boolean {
+        return (
+            this.phase === 'build' &&
+            this.warmedUp &&
+            !this.introActive &&
+            !this.outroActive &&
+            !this.watching &&
+            this.filmDt === null &&
+            !videoRecorder.recording &&
+            inputMode() !== 'gamepad'
+        );
     }
 
     /**
@@ -4209,6 +4230,7 @@ export class Game {
         this.spectateRegistration = null;
         this.spectateSession?.close();
         this.spectateSession = null;
+        this.framePacer.dispose();
         this.pixiApp.ticker.remove(this.boundTick);
         window.removeEventListener('keydown', this.onEscapeKey);
         window.removeEventListener('pagehide', this.onPageHide);
