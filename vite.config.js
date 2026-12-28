@@ -58,10 +58,13 @@ function copyBackend() {
             cpSync(backendDir, resolve('dist/backend'), { recursive: true });
             // which build the game next to it is — replays.html flags replays of other builds
             const [major = 0, minor = 0, patch = 0] = appVersion.split('-')[0].split('.').map(Number);
+            const gameVersion = major * 1_000_000 + minor * 1_000 + patch;
             writeFileSync(
                 resolve('dist/backend/build.json'),
-                JSON.stringify({ version: appVersion, gameVersion: major * 1_000_000 + minor * 1_000 + patch, contentHash: buildContentHash }),
+                JSON.stringify({ version: appVersion, gameVersion, contentHash: buildContentHash }),
             );
+            // this build's own page: the deploy keeps it, so a match started with it can be finished with it (src/game/builds.ts)
+            cpSync(resolve('dist/index.html'), resolve(`dist/play-${gameVersion}-${buildContentHash.slice(0, 8)}.html`));
         },
     };
 }

@@ -5,6 +5,11 @@ on:
     branches: ['**']
   delete:
   workflow_dispatch:
+    inputs:
+      drop_old_builds:
+        description: 'Also remove older builds (matches still running on them cannot be finished)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -129,11 +134,19 @@ jobs:
       # --checksum: content decides, not the build's fresh timestamps.
       # --delete keeps the folder exactly the build, but never touches the
       # excluded data folders (rsync leaves excluded files alone).
+      # On main, older builds stay online: their page (play-<version>-<content>.html) and the
+      # assets it names, so an update never ends a running match. Asset names carry a content
+      # hash: builds share what did not change, and nothing is ever overwritten. To make room,
+      # run this workflow by hand with "drop_old_builds".
       - name: Deploy with rsync
         run: |
           folder="${{ github.ref_name }}"
           echo "Deploying to https://dev.melodan.com/$folder/"
-          rsync -rlz --checksum --delete --mkpath \
+          keep=()
+          if [ "$folder" = main ] && [ "${{ inputs.drop_old_builds }}" != true ]; then
+            keep=(--filter 'protect /assets/**' --filter 'protect /play-*.html')
+          fi
+          rsync -rlz --checksum --delete --mkpath "${keep[@]}" \
             --chmod=D755,F644 \
             --exclude '.htaccess' \
             --exclude '.htpasswd' \
