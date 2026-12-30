@@ -122,3 +122,23 @@ export function attachWindSway(material: Material, height: number): void {
     };
     material.needsUpdate = true;
 }
+
+/** canvas ripples in the wind (a tent): waves run over it, the higher the cloth the more it gives */
+export function attachCanvasRipple(material: Material): void {
+    const prevCompile = material.onBeforeCompile;
+    const prevKey = material.customProgramCacheKey.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+        prevCompile?.call(material, shader, renderer);
+        shader.uniforms.uCanvasTime = windTimeUniform;
+        shader.uniforms.uCanvasWind = windStrengthUniform;
+        shader.vertexShader =
+            'uniform float uCanvasTime;\nuniform float uCanvasWind;\n' +
+            shader.vertexShader.replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+	float canvasWave = sin( uCanvasTime * 2.3 - position.x * 5.0 + position.y * 3.0 ) + 0.6 * sin( uCanvasTime * 3.7 + position.z * 7.0 );
+	transformed += normal * canvasWave * 0.012 * smoothstep( 0.05, 0.5, position.y ) * ( 0.35 + min( uCanvasWind, 2.0 ) );`,
+            );
+    };
+    material.customProgramCacheKey = () => `${prevKey()}|canvas`;
+}

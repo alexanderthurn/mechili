@@ -146,6 +146,7 @@ import { hasFlagNode, StrongholdFlags } from './strongholdFlags';
 import { StrongholdCommanders } from './strongholdCommander';
 import { HordeMarkers, type HordeMarkerSpot } from './hordeMarkers';
 import { compileFor, takePrewarmedRenderer } from './gpuWarmup';
+import { MapLife } from './mapLife';
 import { audio, playMatchMusic, setUnitTypes as setAudioUnitTypes } from './audio';
 import { saveScreenshot, videoRecorder } from './videoRecorder';
 import { saveReloadCamera, takeCameraHandOff, takeReloadCamera } from './reloadCamera';
@@ -690,6 +691,8 @@ export class Game {
     private readonly forgeFx = new ForgeFx();
     private readonly garrisonFx = new GarrisonFx();
     private readonly strongholdFlags = new StrongholdFlags();
+    /** birds, butterflies, fireflies… (null: scenery off) */
+    private mapLife: MapLife | null = null;
     private readonly strongholdCommanders: StrongholdCommanders;
     private readonly hordeMarkers: HordeMarkers;
     private readonly towerDebuffFx: TowerDebuffFx;
@@ -2322,6 +2325,7 @@ export class Game {
         this.seed = settings.seed ?? (Math.random() * 0x7fffffff) | 0;
         this.scenery = new Scenery(this.map, this.seed, this.landscape);
         this.scene.add(this.scenery.group);
+        this.createMapLife();
         this.inputDisposers.push(onPrefsChange(() => this.applyPrefs()));
         this.rallyVisuals = new RallyVisuals(this.scene, this.map);
         this.spellVisuals = new SpellVisuals(this.scene, this.types);
@@ -3958,6 +3962,13 @@ export class Game {
         }
     }
 
+    private createMapLife(): void {
+        this.mapLife?.dispose();
+        this.mapLife = null;
+        const scenery = prefs().scenery;
+        if (scenery !== 'off') this.mapLife = new MapLife(this.scene, this.map.halfW, this.map.halfH, scenery === 'low');
+    }
+
     /**
      * Live-applies prefs from the settings menu: scenery rebuild, DPR cap,
      * and unit shadow casting. Re-warms GPU programs when graphics tiers change
@@ -4226,6 +4237,7 @@ export class Game {
         this.scenery.setWaterMirror(this.effectToggles.isEnabled('waterMirror'));
         this.scenery.setLakeBed(this.effectToggles.isEnabled('lakeBed'));
         this.scene.add(this.scenery.group);
+        this.createMapLife();
         if (sceneryWeatherFx(scenery)) {
             if (!this.scene.fog) this.scene.fog = new Fog(THEME.sky, THEME.fogNear, THEME.fogFar);
             this.weather = this.scenery.createWeather(
@@ -4402,6 +4414,7 @@ export class Game {
         this.acidFx.dispose();
         this.hordeMarkers.dispose();
         this.strongholdFlags.dispose();
+        this.mapLife?.dispose();
         this.strongholdCommanders.dispose();
         this.towerDebuffFx.dispose();
         this.collapseFx.dispose();
@@ -12216,6 +12229,7 @@ export class Game {
         this.collapseEndedRound = false;
         this.clashDone = false;
         this.birdsStartled = false;
+        this.mapLife?.calm();
         this.placement.beginBattle();
         this.phase = 'battle';
         // the editor's 🎥: the test battle is on (its deployment in the log) — over to the replay view
@@ -14166,6 +14180,7 @@ export class Game {
                     const noise = battleEvents.find((e) => e.kind === 'muzzle' || e.kind === 'meleeSwing');
                     if (noise && (noise.kind === 'muzzle' || noise.kind === 'meleeSwing')) {
                         this.birdsStartled = true;
+                        this.mapLife?.startle();
                         if (!this.hydrating) this.birds.startle(noise.x, noise.z, this.scenery.birdPerches);
                     }
                 }
@@ -14340,6 +14355,7 @@ export class Game {
             this.reseatRiders();
         }
         this.updateStrongholdFlags();
+        this.mapLife?.update(gameDt, this.placement.allUnits(), this.weather?.snapshot.atmosphere ?? null, this.renderer.domElement.height / (2 * Math.tan((this.rig.camera.fov * Math.PI) / 360)));
         this.updateHordeMarkers();
 
         // the editor's side-switch swing owns the camera while it runs
