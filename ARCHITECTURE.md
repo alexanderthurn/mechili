@@ -57,6 +57,15 @@ other mutation channel exists. Consequences:
 3. Decide undoability; store revert data on the `LogEntry`.
 4. Bump `GAME_VERSION` in `net.ts` (it changes game logic).
 
+## Landscapes of the generated terrain
+
+`GameSettings.biome` (`biome.ts`; unset = the green valley) dresses the generated
+terrain: snow pass, dry steppe, marsh. The board's relief, zones and rules never
+change. The outer heights and lakes do, and the horde camps read them, so they
+come only from the match seed and the biome — never from a graphics preset. A
+biome's soil textures, puddles (`boardPoolsGlsl.ts`, `marshPools.ts`) and props
+(`biomeProps.ts`) are loaded and drawn only in a match on it.
+
 ## Determinism rules (lockstep multiplayer)
 
 Both peers hold the IDENTICAL board — the guest owns the far half and its

@@ -34,6 +34,8 @@ import {
     loadWearGroundTextures,
     loadWorldTexture,
 } from './worldTextures';
+import { BOARD_POOL_FNS_GLSL, BOARD_POOL_GLSL, withBoardPoolSurface } from './boardPoolsGlsl';
+import type { BiomeSoil } from './biome';
 
 export { grassAlbedoUrl, grassNormalUrl, sandAlbedoUrl };
 
@@ -41,6 +43,13 @@ export { grassAlbedoUrl, grassNormalUrl, sandAlbedoUrl };
  * Shared 0–1 summer-dry grass amount (board + outer meadow + tufts).
  * Driven by scenery season changes; shaders bind this same object.
  */
+/** what a biome changes on the board's ground */
+export interface BiomeGround {
+    tint: readonly [number, number, number];
+    soil: BiomeSoil | null;
+    pools: boolean;
+}
+
 export const summerDryUniform = { value: 0 };
 
 /**
@@ -1267,6 +1276,20 @@ export class BattleMap {
         this.bloodTintMask?.dispose();
     }
 
+    private biomeGround: BiomeGround = { tint: [1, 1, 1], soil: null, pools: false };
+
+    /** the biome's ground over the board; must come before createMesh */
+    setBiomeGround(ground: BiomeGround): void {
+        this.biomeGround = ground;
+    }
+
+    private defineBiomeGround(material: MeshStandardMaterial): void {
+        const { pools, soil } = this.biomeGround;
+        if (!pools && !soil) return;
+        material.defines = { ...material.defines, ...(pools ? { BIOME_POOLS: '' } : {}), ...(soil ? { BIOME_SOIL: '' } : {}) };
+        material.needsUpdate = true;
+    }
+
     /** The ground plane: a code-generated texture on a real 3D plane mesh. */
     createMesh(seed = 1337): Mesh {
         const geometry = new PlaneGeometry(this.width, this.height, this.cols * 2, this.rows * 2);
@@ -1279,11 +1302,13 @@ export class BattleMap {
         // the cosmetic ground-effects pref (sand/blood/scorch).
         const hazardMask = this.ensureHazardMask();
         const material = new MeshStandardMaterial({
+            color: new Color(...this.biomeGround.tint),
             map: macro,
             roughness: THEME.terrain.groundRoughness,
             metalness: 0,
         });
         this.attachGroundShader(material, macro, { hazardMask });
+        this.defineBiomeGround(material);
         const mesh = new Mesh(geometry, material);
         mesh.renderOrder = GROUND_ORDER;
         mesh.receiveShadow = true;
@@ -2654,7 +2679,8 @@ void main() {`,
                 // Summer drought: keep lawn texture, pull chroma toward straw (before mud/snow).
                 '\tfloat dryPatch = 0.52 + 0.48 * fract( sin( dot( vBoardXZ * 0.072, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );\n' +
                 '\tvec3 dryCol = mix( diffuseColor.rgb * vec3( 1.18, 1.05, 0.55 ), vec3( 0.72, 0.64, 0.28 ), 0.16 );\n' +
-                '\tdiffuseColor.rgb = mix( diffuseColor.rgb, dryCol, uDryGrass * dryPatch );\n';
+                // a biome's soil is already the colour it should be
+                '#ifndef BIOME_SOIL\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, dryCol, uDryGrass * dryPatch );\n#endif\n';
             // Hillsides: drier, browner grass the steeper it gets, then earth, then rock (before mud and snow)
             extraUniforms +=
                 'varying vec3 vGroundWorld;\n' +
@@ -2794,12 +2820,13 @@ void main() {`,
             let frag =
                 'uniform sampler2D uMacro;\nuniform vec3 uMacroBase;\nvarying vec2 vMacroUv;\n' +
                 extraUniforms +
+                BOARD_POOL_FNS_GLSL +
                 (photo ? SOFT_BLOB_MASK_GLSL : '') +
                 shader.fragmentShader.replace(
                     '#include <map_fragment>',
                     // the plain tiled grass (not the low tier's board-wide macro canvas): the picture style
                     // may hide its repeat (lookFx.ts, off unless asked)
-                    `${variants ? GRASS_VARIANTS_MAP_FRAGMENT_GLSL : hex ? HEX_MAP_FRAGMENT_GLSL : material.map && material.map !== macro ? LOOK_UNTILED_MAP_FRAGMENT : '#include <map_fragment>'}\n${inject}`,
+                    `${variants ? GRASS_VARIANTS_MAP_FRAGMENT_GLSL : hex ? HEX_MAP_FRAGMENT_GLSL : material.map && material.map !== macro ? LOOK_UNTILED_MAP_FRAGMENT : '#include <map_fragment>'}\n${BOARD_POOL_GLSL}\n${inject}`,
                 );
             // the variant lawn read needs `map`, so it goes in after map_pars declares it
             if (variants) frag = frag.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${grassVariantsGlsl()}`);
@@ -2852,10 +2879,10 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
                 '#include <emissivemap_fragment>',
                 '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += firePatchEmit;',
             );
-            shader.fragmentShader = frag;
+            shader.fragmentShader = withBoardPoolSurface(frag);
         };
         material.customProgramCacheKey = () =>
-            `ground-hazard-v101${slopeNoiseUniform.value ? '-bn' : ''}${richHazards ? '-dyn' : ''}${sea ? '-sea' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
+            `ground-hazard-v103${slopeNoiseUniform.value ? '-bn' : ''}${richHazards ? '-dyn' : ''}${sea ? '-sea' : ''}${sand && sandMask ? '-wear-rgb' : ''}${bloodTintMask ? '-gore' : ''}${baseSandMask ? '-base' : ''}${photo ? '-pginner' : ''}${useCloseTile ? '-closey' : ''}${hex ? '-hex2' : ''}${variants ? `-gv${JSON.stringify(GRASS_VARIANTS).replace(/[^0-9.]/g, '')}` : ''}-gs${
                 WEAR_BLEND.grassStampShow.toFixed(2)
             }-${useDetail ? groundDetailCacheKey(profile) : 'plain'}-fcg-slope${slopeEarth ? (earthOwn ? 'e' : 'es') : ''}${slopeRock ? 'r2' : ''}${slopeRock && slopeRockNormal ? `n${SLOPE_ROCK_NORMAL}` : ''}${detail ? '-zones7' : ''}${off.size ? `-bench-${[...off].sort().join('.')}` : ''}`;
     }
@@ -2984,7 +3011,8 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
      * files are missing) the ground keeps the plain macro look.
      */
     private async upgradeGroundMaterial(mesh: Mesh, macro: CanvasTexture, seed: number): Promise<void> {
-        const grass = await loadGrassTextures();
+        const soil = this.biomeGround.soil;
+        const grass = await loadGrassTextures(soil);
         if (!grass?.albedo) return;
         const { albedo, normal } = grass;
         const profile = groundMaterialProfile();
@@ -2993,7 +3021,7 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
         const sand = wear?.albedo ?? (await loadWorldTexture(sandAlbedoUrl()));
         // hillside dirt + cliff rock (Low keeps the slope tint only)
         const rockPack = profile.tier === 'low' ? null : await loadRockTextures();
-        const grassVariants = await loadGrassVariantTextures();
+        const grassVariants = await loadGrassVariantTextures(soil);
         const slopeRock = rockPack?.albedo ?? null;
         const slopeRockNormal = slopeRock && profile.slopeRockNormal ? (rockPack?.normal ?? null) : null;
         if (slopeRockNormal) {
@@ -3070,6 +3098,9 @@ ${richHazards ? HAZARD_ROUGHNESS_GLSL : ''}`,
             grassVariants,
         });
 
+        // a soil brings its own colours; the lawn takes the biome's tint
+        material.color.setRGB(...(soil ? soil.tint : this.biomeGround.tint));
+        this.defineBiomeGround(material);
         const previous = mesh.material as MeshStandardMaterial;
         mesh.material = material;
         previous.dispose(); // keeps `macro` alive — dispose() frees the program, not textures

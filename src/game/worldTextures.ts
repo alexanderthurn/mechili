@@ -3,6 +3,19 @@ import { loadTextureDecoded } from '../engine/bitmapTextures';
 
 import { groundMaterialProfile } from './groundQuality';
 import { assetUrl } from './assets';
+import type { BiomeSoil, SoilTexture } from './biome';
+
+/** fetched only by a match on that biome: none of these is warmed at boot */
+const SOIL_URLS: Record<SoilTexture, () => string> = {
+    steppe: () => assetUrl('textures/steppe-ground.webp'),
+    sand: () => assetUrl('textures/sand-albedo.webp'),
+    sandNormal: () => assetUrl('textures/sand-normal.webp'),
+    dirt: () => assetUrl('textures/dirt-albedo-hq.webp'),
+    straw: () => assetUrl('textures/steppe-straw.webp'),
+    mud: () => assetUrl('textures/marsh-mud.webp'),
+    moss: () => assetUrl('textures/marsh-moss.webp'),
+};
+const loadSoil = (name: SoilTexture) => loadWorldTexture(SOIL_URLS[name]());
 
 /** Enable Three's URL cache so map/scenery/weather reloads are free after boot. */
 Cache.enabled = true;
@@ -201,18 +214,34 @@ let preloadPromise: Promise<void> | null = null;
 
 export type TextureProgress = (done: number, total: number, label: string) => void;
 
+/**
+ * One fetch per picture, shared by everyone asking while it is on its way: three's ImageBitmapLoader
+ * (with its cache on) hands a second caller `undefined` instead of the picture, and the texture
+ * then crashes the renderer at upload.
+ */
+const fetching = new Map<string, Promise<Texture | null>>();
+
+function fetchBaseTexture(texUrl: string): Promise<Texture | null> {
+    let pending = fetching.get(texUrl);
+    if (!pending) {
+        pending = loadTextureDecoded(texUrl).then(
+            (texture) => {
+                if (SRGB_URLS.has(texUrl)) texture.colorSpace = SRGBColorSpace;
+                textures.set(texUrl, texture);
+                return texture;
+            },
+            () => null,
+        );
+        fetching.set(texUrl, pending);
+        void pending.then(() => fetching.delete(texUrl));
+    }
+    return pending;
+}
+
 /** Load a texture (warmed at boot). Returns a clone so wrap/repeat stay independent. */
 export async function loadWorldTexture(texUrl: string): Promise<Texture | null> {
-    let base = textures.get(texUrl);
-    if (!base) {
-        try {
-            base = await loadTextureDecoded(texUrl);
-            if (SRGB_URLS.has(texUrl)) base.colorSpace = SRGBColorSpace;
-            textures.set(texUrl, base);
-        } catch {
-            return null;
-        }
-    }
+    const base = textures.get(texUrl) ?? (await fetchBaseTexture(texUrl));
+    if (!base) return null;
     const copy = base.clone();
     issued.add(copy);
     return copy;
@@ -241,7 +270,11 @@ export function releaseWorldTextures(): void {
  * Grass base is the authored HQ lawn. Field grass photos are soft, sparse
  * accents to break tiling — not a full replacement (they're too close-up).
  */
-export async function loadGrassTextures(): Promise<PhotoTextureSet | null> {
+export async function loadGrassTextures(soil?: BiomeSoil | null): Promise<PhotoTextureSet | null> {
+    if (soil) {
+        const [albedo, normal] = await Promise.all([loadSoil(soil.albedo), loadSoil(soil.normal)]);
+        return albedo ? { albedo, normal, variants: [] } : null;
+    }
     if (groundMaterialProfile().useHqTextures) {
         const [albedo, normal, grassVars] = await Promise.all([
             loadWorldTexture(grassAlbedoHqUrl()),
@@ -289,9 +322,13 @@ export interface GrassVariantTextures {
 }
 
 /** Board grass variants (high/ultra — the HQ tiers); null when the tier skips them or one fails. */
-export async function loadGrassVariantTextures(): Promise<GrassVariantTextures | null> {
+export async function loadGrassVariantTextures(soil?: BiomeSoil | null): Promise<GrassVariantTextures | null> {
     const profile = groundMaterialProfile();
     if (!profile.useHqTextures || !profile.hexTile) return null;
+    if (soil) {
+        const [lush, dry, sparse] = await Promise.all([loadSoil(soil.patch), loadSoil(soil.albedo), loadSoil(soil.other)]);
+        return lush && dry && sparse ? { lush, dry, sparse } : null;
+    }
     const [lush, dry, sparse] = await Promise.all([
         loadWorldTexture(grassLushUrl()),
         loadWorldTexture(grassDryUrl()),

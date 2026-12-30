@@ -6,6 +6,7 @@
 import type { CustomGameConfig, CustomGameMode } from '../game/net';
 import { boardSizeOption, generatedBoard, mapOption } from './mapChoice';
 import { DEFAULT_TERRAIN_SHAPE, terrainShapeOption } from '../game/terrainShapes';
+import { biomeOption } from '../game/biome';
 import {
     DEFAULT_STRONGHOLD_MODE,
     strongholdModeOption,
@@ -202,6 +203,7 @@ export function loadCustomGameConfig(): CustomGameConfig {
             map: mapOption(parsed.map),
             boardSize: boardSizeOption(parsed.boardSize),
             terrainShape: terrainShapeOption(parsed.terrainShape),
+            biome: biomeOption(parsed.biome),
             siege: parsed.siege === true,
             victory: parsed.victory === 'rounds' ? 'rounds' : 'hp',
             fog: parsed.fog !== false,
@@ -238,6 +240,8 @@ export function applyCustomGameConfig(settings: GameSettings, cfg: CustomGameCon
     settings.seasons = seasonsModeOption(cfg.seasons);
     settings.strongholdMode = strongholdModeOption(cfg.strongholdMode);
     settings.terrainShape = terrainShapeOption(cfg.terrainShape);
+    // unset keeps what ?biome= asked for
+    if (biomeOption(cfg.biome)) settings.biome = cfg.biome;
     // the generated terrain's board size (a saved map replaces it with its own, see lobbyMatchSettings)
     settings.map = generatedBoard(cfg.boardSize);
     // Custom Game rooms play the base game (scenarios are single player: Single Player → Editor)
@@ -267,6 +271,9 @@ export function settingsFromUrl(): GameSettings {
     // ?terrain=hills|highlands|wall: the generated board relief
     const terrain = params.get('terrain');
     if (terrain) settings.terrainShape = terrainShapeOption(terrain);
+    // ?biome=snowPass|steppe|marsh: the generated landscape
+    const biome = biomeOption(params.get('biome'));
+    if (biome) settings.biome = biome;
 
     const parseTimer = (raw: string | null): number | number[] | null => {
         if (!raw) return null;
@@ -334,7 +341,7 @@ export function localMatchSettings(opts: LocalMatchOpts = {}): GameSettings {
 
 export function defaultLobbySettings(): Pick<
     CustomGameConfig,
-    'pace' | 'hordePreset' | 'roundCardPreset' | 'commanderHpFactor' | 'fixedSideHp' | 'moneyFactor' | 'startMoney' | 'buysPerRound' | 'walls' | 'postedUnits' | 'seasons' | 'strongholdMode' | 'terrainShape' | 'map' | 'boardSize'
+    'pace' | 'hordePreset' | 'roundCardPreset' | 'commanderHpFactor' | 'fixedSideHp' | 'moneyFactor' | 'startMoney' | 'buysPerRound' | 'walls' | 'postedUnits' | 'seasons' | 'strongholdMode' | 'terrainShape' | 'biome' | 'map' | 'boardSize'
 > {
     return {
         map: undefined,
@@ -352,6 +359,7 @@ export function defaultLobbySettings(): Pick<
         seasons: DEFAULT_ROOM_PRESET.values.seasons,
         strongholdMode: DEFAULT_STRONGHOLD_MODE,
         terrainShape: DEFAULT_TERRAIN_SHAPE,
+        biome: undefined,
     };
 }
 
@@ -370,6 +378,7 @@ export function isNonDefaultLobbySettings(cfg: CustomGameConfig, defaults = defa
         seasonsModeOption(cfg.seasons) !== defaults.seasons ||
         cfg.strongholdMode !== defaults.strongholdMode ||
         terrainShapeOption(cfg.terrainShape) !== defaults.terrainShape ||
+        biomeOption(cfg.biome) !== defaults.biome ||
         mapValue(cfg.map) !== mapValue(defaults.map) ||
         (!cfg.map && boardSizeOption(cfg.boardSize) !== defaults.boardSize)
     );
@@ -452,6 +461,7 @@ export function loadPracticeConfig(): CustomGameConfig {
             map: mapOption(parsed.map),
             boardSize: boardSizeOption(parsed.boardSize ?? defaults.boardSize),
             terrainShape: terrainShapeOption(parsed.terrainShape ?? defaults.terrainShape),
+            biome: biomeOption(parsed.biome),
         });
     } catch {
         return { mode: '1v1', ...defaultPracticeSettings() };

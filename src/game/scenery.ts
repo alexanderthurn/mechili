@@ -68,6 +68,10 @@ import {
     type BattleMap,
 } from './map';
 import { isSeaShape } from './terrainShapes';
+import { createBackdrop } from './backdrop';
+import { biomeDistance, biomeLook, biomeMountain, pondRadii, type Biome, type BiomeLook } from './biome';
+import { createBiomeProps } from './biomeProps';
+import { createPoolMesh, inPool, placePools, type Pool } from './marshPools';
 import { injectSeaSwell, SEA_DEPTH_SNIPPET, SEA_FRAGMENT_DECLS, SEA_REACH, SEA_SWELL_SNIPPET, SeaWorld, seaWaterGeometry } from './seaWorld';
 import { SLOPE_GROUND_FNS_BAKED, slopeNoiseUniform } from './slopeNoiseTexture';
 import { GROUND_ORDER, groundDetailCacheKey, groundMaterialProfile, PHOTO_BLEND, bindCloseTileUniforms, closeTileInjectGlsl, closeTileSampleGlsl, closeTileUniformDecls, closeTileVertexShader, closeTileWeightFallbackGlsl, HEX_MAP_FRAGMENT_GLSL, HEX_TILE_FNS, HEX_TILE_UNIFORM_DECL, hexNormalFragmentMapsGlsl, texRGBWhere, GRASS_VARIANTS, grassVariantsGlsl, grassVariantsMapFragment, grassVariantsMeadowEdge, LAWN_SNOW_COLOR_GLSL, OUTER_LAWN_EDGE, OUTER_LAWN_FADE, OUTER_LAWN_TINT_GLSL, SLOPE_GROUND_FNS, slopeGroundGlsl, SNOW_SLOPE_HOLD_GLSL, SOFT_BLOB_MASK_GLSL, textureBombGlsl, WINTER_BARE_GROUND_GLSL, slopeNoiseJs } from './groundQuality';
@@ -887,6 +891,9 @@ export class Scenery {
     // weather hooks, wired up by the create* builders below
     private repaintSky!: (zenith: string, mid: string, horizon: string) => void;
     private sunGlow!: Sprite;
+    /** what stands on the horizon of a landscape (see backdrop.ts) */
+    private backdrop: Mesh | null = null;
+    private readonly sunSide = { value: new Vector3(0, 1, 0) };
     private cloudMaterial!: MeshBasicMaterial;
     private volumetricCloudMaterial: VolumetricCloudMaterial | null = null;
     /** the unit box every volumetric cloud is drawn in */
@@ -916,7 +923,14 @@ export class Scenery {
     /** bumps whenever authored plant meshes are rebuilt — an older, still-loading rebuild then gives up */
     private authoredRebuildGen = 0;
 
-    constructor(map: BattleMap, seed = 20260709, landscape: LandscapeData | null = null) {
+    private readonly look: BiomeLook;
+    /** marsh only: the shallow pools near the board */
+    private pools: Pool[] = [];
+
+    constructor(map: BattleMap, seed = 20260709, landscape: LandscapeData | null = null, biome?: Biome) {
+        // a static map brings its own world
+        this.look = biomeLook(landscape ? undefined : biome);
+        summerDryUniform.value = this.look.dryFloor;
         const rng = mulberry32(seed);
         this.seed = seed;
         this.landscape = landscape;
@@ -953,7 +967,9 @@ export class Scenery {
             const radii: number[] = [];
             const layout = lakeRng();
             const big = (lo: number, hi: number) => radii.push((lo + lakeRng() * (hi - lo)) * S);
-            if (layout < 0.25) {
+            if (this.look.lakes === 'ponds') {
+                for (const r of pondRadii(lakeRng)) radii.push(r * S);
+            } else if (layout < 0.25) {
                 big(95, 125);
                 if (lakeRng() < 0.5) big(22, 34);
             } else if (layout < 0.55) {
@@ -969,7 +985,8 @@ export class Scenery {
                 for (let i = 0; i < n; i++) big(28, 46);
             }
             const placed: { x: number; z: number; reach: number }[] = [];
-            for (const r of radii) {
+            const gap = this.look.lakes === 'ponds' ? 6 * S : 25 * S;
+            for (const r of this.look.lakes === 'none' ? [] : radii) {
                 // the lobes: the main one, and on bigger lakes up to two more set off to a side
                 const lobes: { dx: number; dz: number; r: number }[] = [{ dx: 0, dz: 0, r }];
                 const extra = r > 50 * S ? Math.floor(lakeRng() * 3) : lakeRng() < 0.45 ? 1 : 0;
@@ -1000,7 +1017,7 @@ export class Scenery {
                     }
                     if (!ok) continue;
                     // (sqrt, not hypot: this height is gameplay-visible and must match on every machine)
-                    if (placed.some((o) => Math.sqrt((o.x - x) * (o.x - x) + (o.z - z) * (o.z - z)) - o.reach - reach < 25 * S)) continue;
+                    if (placed.some((o) => Math.sqrt((o.x - x) * (o.x - x) + (o.z - z) * (o.z - z)) - o.reach - reach < gap)) continue;
                     placed.push({ x, z, reach });
                     const phase = lakeRng() * 100;
                     for (const l of lobes) lakeSites.push({ x: x + l.dx, z: z + l.dz, r: l.r, phase });
@@ -1049,7 +1066,7 @@ export class Scenery {
             let d = detHypot(ox, oz) / S;
             d += (noise(x / 95 + 2.4, z / 95 + 6.1) - 0.5) * 28;
             d += (noise(x / 40 + 9.0, z / 40 + 1.7) - 0.5) * 12;
-            d = Math.max(0, d);
+            d = biomeDistance(this.look, Math.max(0, d), ox, oz);
 
             // ~6 tiles stay nearly flat; then hills ease in (some spots earlier
             // via the noise on d, but never the old "wall at 5 tiles")
@@ -1089,11 +1106,11 @@ export class Scenery {
             // range still stands at ~40% of its height instead of sinking to the foothills.
             const massif = 0.4 + 0.6 * ridge;
             const rawMountain = rise * (55 + 217 * massif * (0.72 + 0.43 * sharp * sharpZone) + 65 * hero * ridge);
-            const mountain = rawMountain;
+            const mountain = biomeMountain(this.look, rawMountain);
             // Foothills die as the high range takes over — don't resume a
             // second meadow behind the mountain ring.
             const foothill = 1 - smooth01((dClimb - 400) / 280);
-            const rolling = (1.2 + 18 * hN + 14 * knoll) * edgeIn * foothill;
+            const rolling = (1.2 + 18 * hN + 14 * knoll) * edgeIn * foothill * this.look.relief.rolling;
             const base = rolling + mountain;
             // Surface wrinkles on the original big shapes — stronger the higher
             // you climb, not extra summits. ~15wu / ~8wu so the mesh can hold them.
@@ -1114,7 +1131,7 @@ export class Scenery {
         // rest of the range (which stays as it is). It is added on top of the ordinary height, so
         // the seed only decides where it stands: on the highest ground it finds there, off any lake.
         // Only this peak wears the big summit cloud (see createSnowPlumes).
-        if (!landscape && !sea) {
+        if (!landscape && !sea && this.look.relief.peaks) {
             const superRng = mulberry32((seed ^ 0x77ab13) >>> 0);
             let bestH = -Infinity;
             for (let i = 0; i < 400; i++) {
@@ -1230,10 +1247,15 @@ export class Scenery {
         // without decoration on 'low'/'off'.
         // the camera rig uses this to stay above the mountains
         registerOuterHeight((x, z) => this.terrainHeight(x, z));
+        if (this.look.lakes === 'ponds' && this.quality !== 'off') this.createPools(map, seed);
 
         this.skyDome = this.createSkyDome();
         this.skyGroup.add(this.skyDome, this.createSunGlow());
         this.group.add(this.skyGroup);
+        if (biome && !landscape && !sea) {
+            this.backdrop = createBackdrop(biome, (seed % 997) / 997, this.quality === 'low' || this.quality === 'off', this.waterSky.horizon, this.sunSide);
+            this.skyGroup.add(this.backdrop);
+        }
         this.group.add(this.createOuterGround(map));
         if (sea) {
             this.group.add(sea.createFloor(this.waterSize));
@@ -1248,6 +1270,7 @@ export class Scenery {
             this.createLakeDetails(rng);
             this.createForest(map, rng);
             this.createMeadowDetails(map, rng);
+            this.createProps(map, seed);
             const lawn = LAWN[this.quality];
             if (lawn) this.createGrassField(map, seed, lawn);
         } else if (this.quality === 'low') {
@@ -1760,6 +1783,7 @@ export class Scenery {
                 worldGroup: this.group,
                 map: this.map,
                 onSeasonChange: (season, immediate) => this.setSeason(season, immediate),
+                haze: this.look.haze,
                 effectToggles,
                 suppressVisualWeatherFx: !this.detailed,
                 volumetricClouds: sceneryVolumetricClouds(this.quality),
@@ -1862,7 +1886,7 @@ export class Scenery {
 
     /** 0..1 how much snow currently lies on the ground (drives the board's own snow blend too) */
     get groundSnowCover(): number {
-        return this.weather?.groundSnow ?? 0;
+        return Math.max(this.look.snowFloor, this.weather?.groundSnow ?? 0);
     }
 
     /**
@@ -1874,10 +1898,10 @@ export class Scenery {
         if (immediate) snapVegetationSeason(season);
         else setVegetationSeason(season);
         this.flowerOpacityTarget =
-            season === 'spring' ? 1 : season === 'summer' ? 0.85 : season === 'autumn' ? 0.45 : 0.15;
-        this.litterOpacityTarget = season === 'autumn' ? 1 : 0;
+            (season === 'spring' ? 1 : season === 'summer' ? 0.85 : season === 'autumn' ? 0.45 : 0.15) * this.look.plants.flowers;
+        this.litterOpacityTarget = season === 'autumn' ? Math.min(1, this.look.plants.oak) : 0;
         this.alpineCapTarget = season === 'summer' ? 0 : 1;
-        this.summerDryTarget = season === 'summer' ? 0.72 : 0;
+        this.summerDryTarget = Math.max(this.look.dryFloor, season === 'summer' ? 0.72 : 0);
         if (immediate) {
             this.outerGroundAlpineUniform.value = this.alpineCapTarget;
             summerDryUniform.value = this.summerDryTarget;
@@ -1908,6 +1932,11 @@ export class Scenery {
             const stars = this.weather?.starsShown ?? false;
             this.skyDome.renderOrder = stars ? -2 : SKY_LAST_ORDER;
             this.seaWorld?.orderMainland(this.skyDome.renderOrder, stars);
+        }
+        if (this.backdrop) {
+            // right over the sky, and over the stars at night
+            this.backdrop.renderOrder = this.weather?.starsShown ? -0.5 : SKY_LAST_ORDER + 0.01;
+            this.sunSide.value.copy(this.sunGlow.position);
         }
         updateVegetationSeason(dtSeconds);
         windTimeUniform.value = this.time;
@@ -2159,7 +2188,8 @@ export class Scenery {
         // Medium: still matte and still, but it knows its depth — the colour and
         // the soft shore, for one texture read
         const lite = this.quality === 'medium';
-        const reflection = this.quality === 'ultra' ? new WaterReflection(WATER_LEVEL_Y) : null;
+        // the marsh's many lakes would keep the mirrored view running: it goes without
+        const reflection = this.quality === 'ultra' && this.look.lakes !== 'ponds' ? new WaterReflection(WATER_LEVEL_Y) : null;
         this.waterReflection = reflection;
         this.lakeDepthUsed = rich || lite;
         const timeUniform = { value: 0 };
@@ -2649,6 +2679,39 @@ export class Scenery {
         this.grassField?.setClearRects(rects);
     }
 
+    private createProps(map: BattleMap, seed: number): void {
+        const props = this.look.props;
+        if (!props) return;
+        const rng = mulberry32((seed ^ 0x5b0a) >>> 0);
+        const spot = () => {
+            for (let attempt = 0; attempt < 40; attempt++) {
+                const x = (rng() * 2 - 1) * (map.halfW + 150 * this.os);
+                const z = (rng() * 2 - 1) * (map.halfH + 150 * this.os);
+                if (Math.max(Math.abs(x) - map.halfW, Math.abs(z) - map.halfH) < 6) continue;
+                if (this.plantClearedAt(x, z)) continue;
+                return { x, z, h: this.terrainHeight(x, z) };
+            }
+            return null;
+        };
+        this.group.add(createBiomeProps(props.kind, scaleCount(props.count, this.density.meadow), rng, spot));
+    }
+
+    private createPools(map: BattleMap, seed: number): void {
+        const rng = mulberry32((seed ^ 0x9001) >>> 0);
+        this.pools = placePools(rng, map.halfW, map.halfH, (x, z) => this.terrainHeight(x, z), 90);
+        this.group.add(createPoolMesh(rng, this.pools));
+    }
+
+    /** a reed's place on the edge of one of the marsh's pools */
+    private poolEdgeSpot(rng: () => number): { x: number; z: number; h: number } {
+        const pool = this.pools[Math.floor(rng() * this.pools.length)]!;
+        const a = rng() * Math.PI * 2;
+        const r = pool.radius * (0.65 + rng() * 0.3);
+        const x = pool.x + Math.cos(a) * r;
+        const z = pool.z + Math.sin(a) * r;
+        return { x, z, h: pool.y };
+    }
+
     /** Real grass blades on the board and in a band around it, by quality (see LAWN, grassField.ts). */
     private createGrassField(map: BattleMap, seed: number, lawn: Lawn): void {
         const anchors = map.baseAnchors();
@@ -2663,7 +2726,7 @@ export class Scenery {
                 // amount near the camera)
                 band: Math.min(this.reach - 20 * this.os, lawn.band * this.os),
                 // (dense: only the chunks near the camera are drawn in full — see GrassField.updateView)
-                density: lawn.density,
+                density: lawn.density * this.look.plants.grass,
                 size: lawn.size,
                 reach: lawn.reach,
                 segments: lawn.segments,
@@ -2690,6 +2753,7 @@ export class Scenery {
             },
             summerDryUniform,
         );
+        field.tint.value.setRGB(...this.look.bladeTint);
         const t = map.terrain;
         field.bindBoard({
             halfW: map.halfW,
@@ -2739,7 +2803,7 @@ export class Scenery {
 
         // --- grass tufts: crossed alpha-tested quads, swaying in the wind
         // grass tufts: ultra only (below it the meadow is the ground texture alone)
-        const TUFTS = this.quality === 'ultra' ? scaleCount(4200, this.density.meadow) : 0;
+        const TUFTS = this.quality === 'ultra' ? scaleCount(4200, this.density.meadow * this.look.plants.grass) : 0;
         // Painted grass clumps (a 2x2 atlas, one clump picked per instance), lit from above like
         // the ground: three cards crossed at 60° on ultra and high, two crossed cards on medium
         // (low places no tufts at all). The procedural blade texture only shows if the atlas
@@ -2878,7 +2942,7 @@ export class Scenery {
 
         // --- small stones / logs / mushrooms: GLB floor pieces own these on high/ultra
         if (!floorPiecesEnabled(this.quality)) {
-            const STONES = scaleCount(240, this.density.meadow);
+            const STONES = scaleCount(240, this.density.meadow * this.look.plants.stones);
             const stones = new InstancedMesh(
                 new IcosahedronGeometry(0.3, 0),
                 new MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }),
@@ -3018,7 +3082,7 @@ export class Scenery {
             return null;
         };
 
-        const REEDS = scaleCount(160, this.density.lake);
+        const REEDS = scaleCount(160, this.density.lake * this.look.plants.reeds);
         const reeds = new InstancedMesh(
             makeReedClumpGeometry(),
             new MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, vertexColors: true }),
@@ -3028,9 +3092,10 @@ export class Scenery {
         attachVegetationSnow(reeds.material as MeshStandardMaterial, { strength: 0.6 });
         let reedI = 0;
         for (let i = 0; i < REEDS; i++) {
-            const spot = lakeSpot(0.2, -1.5, -0.1); // shoreline band
+            // shoreline band; in the marsh most clumps stand round the pools
+            const spot = this.pools.length > 0 && rng() < 0.7 ? this.poolEdgeSpot(rng) : lakeSpot(0.2, -1.5, -0.1);
             if (!spot) break;
-            const sc = 0.7 + rng() * 0.6;
+            const sc = (0.7 + rng() * 0.6) * (this.pools.length > 0 ? 1.5 : 1);
             dummy.position.set(spot.x, spot.h - 0.05, spot.z);
             dummy.scale.setScalar(sc);
             dummy.rotation.set((rng() - 0.5) * 0.15, rng() * Math.PI * 2, (rng() - 0.5) * 0.15);
@@ -3043,7 +3108,7 @@ export class Scenery {
         reeds.count = reedI;
         this.reeds = reeds;
         // ~180 triangles a clump, hundreds of clumps: their shadows only where the shadows are best
-        reeds.castShadow = this.quality === 'ultra';
+        reeds.castShadow = this.quality === 'ultra' && this.look.lakes !== 'ponds';
 
         const PADS = scaleCount(70, this.density.lake);
         const padGeo = makeLilyPadGeometry();
@@ -3387,8 +3452,9 @@ export class Scenery {
         const meadow = new Color(0xffffff); // grass texture shows as-is
         // near-white: the tiled rock texture carries the stone color, the
         // vertex tint only adds large-scale light/dark variation
-        const rock = new Color(0xf2efe9);
-        const rockDark = new Color(0xf2efe9).multiplyScalar(0.75);
+        const rockTint = new Color(this.look.rockTint);
+        const rock = new Color(0xf2efe9).multiply(rockTint);
+        const rockDark = rock.clone().multiplyScalar(0.75);
         const c = new Color();
         const rockVar = new Color();
         for (let i = 0; i < pos.count; i++) {
@@ -3403,7 +3469,7 @@ export class Scenery {
 
             // gravel shore around (and under) the lakes: a solid basin is needed.
             // The cut-off uphill (1 - smooth01((h - 0.1) / 1.1)) is per pixel.
-            const shoreW = smooth01((this.lakeAt(x, z) - 0.12) / 0.45);
+            const shoreW = smooth01((this.lakeAt(x, z) - 0.12) / 0.45) * this.look.shore;
             // …plus rare small dry patches scattered over the meadow
             // (see dryPatchWeight for the noise: smaller and fainter than they were, since
             // on high and ultra they read as sand against the forest floor)
@@ -3474,7 +3540,9 @@ export class Scenery {
             flatShading: false,
         });
         // the deployment focus shades all of it, also where it pokes up at the board's edge
-        material.defines = { ...material.defines, DEPLOY_SHADE_ALL: '' };
+        material.defines = { ...material.defines, DEPLOY_SHADE_ALL: '', ...(this.look.soil ? { BIOME_SOIL: '' } : {}) };
+        // (a soil's own colour is painted into the vertices)
+        if (!this.look.soil) material.color.multiply(new Color(...this.look.groundTint));
         noLookRim(material);
         const mesh = new Mesh(geometry, material);
         mesh.position.y = -0.05;
@@ -3495,19 +3563,24 @@ export class Scenery {
     private paintBareLand(pos: BufferGeometry['attributes'][string], normal: BufferGeometry['attributes'][string], colors: Float32Array): void {
         const c = new Color();
         const other = new Color();
+        const rockTint = new Color(this.look.rockTint);
+        // a treeless biome has no dark patches of wood, and its mesas are bare rock from low down
+        const wooded = Math.min(1, this.look.plants.oak + this.look.plants.pine);
+        const [rockFrom, rockSpan] = this.look.relief.terrace > 0 ? [4, 14] : [55, 50];
+        const soil = this.look.soil ? new Color(this.look.soil.bare) : null;
         for (let i = 0; i < pos.count; i++) {
             const x = pos.getX(i);
             const z = pos.getZ(i);
             const h = pos.getY(i);
             const broad = this.noise(x / 70 + 3, z / 70 + 9);
             const fine = this.noise(x / 19 + 41, z / 19 + 17);
-            c.copy(BARE_LAND.grass).lerp(other.copy(BARE_LAND.dryGrass), broad * 0.7);
+            c.copy(soil ?? BARE_LAND.grass).lerp(other.copy(soil ?? BARE_LAND.dryGrass), broad * 0.7).multiplyScalar(soil ? 0.85 + broad * 0.3 : 1);
             const outside = Math.max(Math.abs(x) - this.map.halfW, Math.abs(z) - this.map.halfH);
             const wood = smooth01((outside - 18) / 30) * (1 - smooth01((h - 70) / 45)) * smooth01((h - 0.5) / 2) * smooth01((broad * 0.5 + fine * 0.5 - 0.3) / 0.2);
-            c.lerp(other.copy(BARE_LAND.wood).multiplyScalar(0.75 + fine * 0.5), wood * 0.9);
+            c.lerp(other.copy(BARE_LAND.wood).multiplyScalar(0.75 + fine * 0.5), wood * 0.9 * wooded);
             const steep = 1 - smooth01((normal.getY(i) - 0.55) / 0.27);
-            const rock = Math.max(steep, smooth01((h - 55 - 30 * broad) / 50));
-            c.lerp(other.copy(BARE_LAND.rock).multiplyScalar(0.65 + 0.7 * fine), rock);
+            const rock = Math.max(steep, smooth01((h - rockFrom - 30 * broad * (rockFrom / 55)) / rockSpan));
+            c.lerp(other.copy(BARE_LAND.rock).multiply(rockTint).multiplyScalar(0.65 + 0.7 * fine), rock);
             c.lerp(other.copy(BARE_LAND.snow), smooth01((h - 135 - 30 * fine) / 35) * (1 - 0.6 * steep));
             colors[i * 3] = c.r;
             colors[i * 3 + 1] = c.g;
@@ -3582,7 +3655,7 @@ export class Scenery {
     }
 
     private plantClearedAt(x: number, z: number): boolean {
-        return pointInPlantClear(this.plantClears, x, z) || this.underWater(x, z);
+        return pointInPlantClear(this.plantClears, x, z) || this.underWater(x, z) || inPool(this.pools, x, z);
     }
 
     /** the ground here lies in water (or right at its edge) — the real ground, under any ice */
@@ -3627,7 +3700,8 @@ export class Scenery {
         // a second, finer noise eats into the blobs, so the big ones break up into
         // smaller pieces instead of one broad patch
         const breakUp = smooth01((this.noise(x / 9 + 71.3, z / 9 + 12.9) - 0.34) / 0.26);
-        return smooth01((patchN - 0.77) / 0.08) * 0.45 * breakUp * (h < 10 ? 1 : 0);
+        const amount = 0.45 * this.look.plants.patches;
+        return Math.min(1, smooth01((patchN - 0.77) / 0.08) * amount * breakUp * (h < 10 ? 1 : 0));
     }
 
     /** true on a visible dry patch — nothing grows there (a static map paints its own beach) */
@@ -4026,12 +4100,12 @@ ${OUTER_MOUNTAIN_LIGHTING_GLSL}
         // Medium: the same floor and bank shading with no texture and no noise
         const lakeLite = this.quality === 'medium';
         const [grass, rockPack, shore, sand, grassVariants] = await Promise.all([
-            loadGrassTextures(),
+            loadGrassTextures(this.look.soil),
             loadRockTextures(),
             loadWorldTexture(shoreAlbedoUrl()),
             lakeBedLayers ? loadWorldTexture(sandAlbedoUrl()) : Promise.resolve(null),
             // the board's grass variants continue out here (high/ultra)
-            loadGrassVariantTextures(),
+            loadGrassVariantTextures(this.look.soil),
         ]);
         if (!grass?.albedo) return;
         const { albedo, normal } = grass;
@@ -4100,7 +4174,7 @@ ${OUTER_MOUNTAIN_LIGHTING_GLSL}
             v.repeat.set(size / tileSize, size / tileSize);
             v.offset.set(frac(map.halfW / tileSize), frac(map.halfH / tileSize));
         }
-        material.color.set(0xffffff);
+        material.color.setRGB(...(this.look.soil ? this.look.soil.tint : this.look.groundTint));
         const useDetail = profile.detailStrength > 0;
         const hex = profile.hexTile;
         const hexDetail = hex && profile.hexDetail;
@@ -4562,12 +4636,12 @@ ${OUTER_MOUNTAIN_LIGHTING_GLSL}`;
         // High: Tripo on the board, billboards outside (with blob shadows).
         // Medium: billboards everywhere (no low-poly cones, no blob shadows).
         const billboardMix = this.quality === 'high' || this.quality === 'medium';
-        const PINES = hq ? 0 : scaleCount(200, dens.outer * FOREST_TREES);
-        const LEAFY = hq ? 0 : scaleCount(120, dens.outer * FOREST_TREES);
-        const FIELD_PINES = hq ? 0 : scaleCount(3, dens.field);
-        const FIELD_LEAFY = hq ? 0 : scaleCount(3, dens.field);
-        const BUSHES = hq ? 0 : scaleCount(90, dens.outer * FOREST_TREES);
-        const FIELD_BUSHES = hq ? 0 : scaleCount(22, dens.field);
+        const PINES = hq ? 0 : scaleCount(200, dens.outer * FOREST_TREES * this.look.plants.pine);
+        const LEAFY = hq ? 0 : scaleCount(120, dens.outer * FOREST_TREES * this.look.plants.oak);
+        const FIELD_PINES = hq ? 0 : scaleCount(3, dens.field * this.look.plants.pine);
+        const FIELD_LEAFY = hq ? 0 : scaleCount(3, dens.field * this.look.plants.oak);
+        const BUSHES = hq ? 0 : scaleCount(90, dens.outer * FOREST_TREES * this.look.plants.bush);
+        const FIELD_BUSHES = hq ? 0 : scaleCount(22, dens.field * this.look.plants.bush);
         // horde mode widens the neutral strip into a real belt — grow a
         // forest in it so the horde has somewhere to live (pure scenery, no
         // collision; packs standing between trunks is the point). Treated
@@ -4575,9 +4649,9 @@ ${OUTER_MOUNTAIN_LIGHTING_GLSL}`;
         // billboard/Tripo-routed on High/Medium.
         const beltHalf = (map.size.neutralRows * CELL) / 2;
         const beltWide = map.size.neutralRows > 8;
-        const BELT_PINES = hq || !beltWide ? 0 : scaleCount(26, dens.field);
-        const BELT_LEAFY = hq || !beltWide ? 0 : scaleCount(30, dens.field);
-        const BELT_BUSHES = hq || !beltWide ? 0 : scaleCount(28, dens.field);
+        const BELT_PINES = hq || !beltWide ? 0 : scaleCount(26, dens.field * this.look.plants.pine);
+        const BELT_LEAFY = hq || !beltWide ? 0 : scaleCount(30, dens.field * this.look.plants.oak);
+        const BELT_BUSHES = hq || !beltWide ? 0 : scaleCount(28, dens.field * this.look.plants.bush);
         const beltSpot = (): { x: number; z: number } => ({
             x: (rng() * 2 - 1) * (map.halfW - 8),
             z: (rng() * 2 - 1) * Math.max(0, beltHalf - 4),
@@ -5130,13 +5204,14 @@ ${OUTER_MOUNTAIN_LIGHTING_GLSL}`;
         const trees = dens.outer * FOREST_TREES;
         // one round tree to three pines
         const pines = pinesOnly(this.quality);
-        const OAK = pines ? 0 : scaleCount(80, trees);
-        const PINE = scaleCount(pines ? 410 : 240, trees);
-        const BUSH_R = pines ? 0 : scaleCount(50, trees);
-        const BUSH_T = pines ? 0 : scaleCount(40, trees);
-        const FIELD_OAK = scaleCount(3, dens.field);
-        const FIELD_PINE = scaleCount(3, dens.field);
-        const FIELD_BUSH = pines ? 0 : scaleCount(22, dens.field);
+        const { oak, pine, bush } = this.look.plants;
+        const OAK = pines ? 0 : scaleCount(80, trees * oak);
+        const PINE = scaleCount(pines ? 410 : 240, trees * pine);
+        const BUSH_R = pines ? 0 : scaleCount(50, trees * bush);
+        const BUSH_T = pines ? 0 : scaleCount(40, trees * bush);
+        const FIELD_OAK = scaleCount(3, dens.field * oak);
+        const FIELD_PINE = scaleCount(3, dens.field * pine);
+        const FIELD_BUSH = pines ? 0 : scaleCount(22, dens.field * bush);
 
         type Plant = { kind: VegetationKind; x: number; z: number; sc: number; near: boolean };
         const plants: Plant[] = [];
@@ -5565,7 +5640,9 @@ const OUTER_MOUNTAIN_SNOW_GLSL = `
     float mountainZone = smoothstep(16.0, 55.0, vTerrainH);
     float dryPatch = 0.52 + 0.48 * fract(sin(dot(vWorldXZ * 0.068, vec2(12.9898, 78.233))) * 43758.5453);
     vec3 dryCol = mix(diffuseColor.rgb * vec3(1.18, 1.05, 0.55), vec3(0.72, 0.64, 0.28), 0.16);
+#ifndef BIOME_SOIL
     diffuseColor.rgb = mix(diffuseColor.rgb, dryCol, uDryGrass * (1.0 - mountainZone) * (1.0 - vBeach) * dryPatch);
+#endif
     // Snow settles on shelves and crests and slides off steep faces, so the rock strata read
     // against white instead of drowning in it. Altitude only wins some of that back, and never
     // on a near-vertical wall.

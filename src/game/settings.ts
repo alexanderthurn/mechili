@@ -1,5 +1,6 @@
 import { BASE_TYPES } from './units';
 import { terrainShapeOption, type TerrainShape } from './terrainShapes';
+import { biomeOption, type Biome } from './biome';
 import type { LevelRef } from './level';
 import type { ScenarioDef } from './scenario/scenarioDef';
 import { STANDARD_MAP, type MapSize } from './map';
@@ -298,6 +299,8 @@ export interface GameSettings {
     terrainOf?: string;
     /** the generated board relief ({@link TerrainShape}); unset = standard. A static landscape replaces it. */
     terrainShape?: TerrainShape;
+    /** the generated landscape around the board ({@link Biome}); unset = the valley */
+    biome?: Biome;
     /**
      * A scenario match (plan §2.2): 'play' reads the board and rules from the
      * level's `scenario.jsonc`; 'author' / 'test' carry the editor draft here
@@ -992,6 +995,7 @@ export function normalizeGameSettings(settings: GameSettings): GameSettings {
         ...(typeof rest.landscape === 'string' && rest.landscape ? {} : { landscape: undefined }),
         ...(typeof rest.terrainOf === 'string' && rest.terrainOf ? {} : { terrainOf: undefined }),
         terrainShape: rest.terrainShape == null ? undefined : terrainShapeOption(rest.terrainShape),
+        biome: biomeOption(rest.biome),
         economy: {
             ...DEFAULT_SETTINGS.economy,
             ...settings.economy,

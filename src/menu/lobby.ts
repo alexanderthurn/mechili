@@ -23,6 +23,7 @@ import { registerHoverTipClearer } from '../ui/hoverTips';
 import { iconHtml } from '../ui/iconAtlas';
 import { OPEN_SEAT_NAME } from './lobbyRoster';
 import { boardSizeOption, MapChoice, mapValue } from './mapChoice';
+import { biomeOption } from '../game/biome';
 import { defaultLobbySettings, defaultPracticeSettings, isNonDefaultLobbySettings, saveCustomGameConfig } from './matchSettings';
 import { DEFAULT_ROOM_PRESET, matchingRoomPreset, ROOM_PRESETS } from './roomPresets';
 
@@ -61,6 +62,7 @@ let cgSeasonsEl!: HTMLSelectElement;
 let cgStrongholdEl!: HTMLSelectElement;
 let cgLandscapeEl!: HTMLSelectElement;
 let cgTerrainEl!: HTMLSelectElement;
+let cgBiomeEl!: HTMLSelectElement;
 let cgSiegeEl!: HTMLSelectElement;
 let cgVictoryEl!: HTMLSelectElement;
 export let cgPlayersEl!: HTMLSelectElement;
@@ -258,6 +260,19 @@ const TERRAIN_SHAPE_TEXT: Record<TerrainShape, { name: [string, string]; desc: [
 };
 
 /** the lobby's terrain choice — labels follow the language */
+const BIOME_NAMES: [string, string, string][] = [
+    ['', 'biomeValley', 'Green valley'],
+    ['snowPass', 'biomeSnowPass', 'Snow pass'],
+    ['steppe', 'biomeSteppe', 'Dry steppe'],
+    ['marsh', 'biomeMarsh', 'Misty marsh'],
+];
+
+function refreshBiomeOptions(): void {
+    const value = cgBiomeEl.value;
+    cgBiomeEl.replaceChildren(...BIOME_NAMES.map(([id, key, name]) => new Option(t(`menu:${key}`, { defaultValue: name }), id)));
+    cgBiomeEl.value = value;
+}
+
 function refreshTerrainOptions(): void {
     const value = cgTerrainEl.value;
     cgTerrainEl.replaceChildren(
@@ -298,6 +313,8 @@ function populateLobbySettingsForm(cfg: CustomGameConfig): void {
     refreshTerrainOptions();
     cgTerrainEl.value = terrainShapeOption(cfg.terrainShape);
     syncSelectOptionLabels(cgTerrainEl, false);
+    refreshBiomeOptions();
+    cgBiomeEl.value = biomeOption(cfg.biome) ?? '';
     // Always short in the closed box — hosts open the list for details;
     // guests get a hover/tap tip (see wireLobbySettingTips).
     for (const sel of LOBBY_BLURB_SELECTS) syncSelectOptionLabels(sel, false);
@@ -313,6 +330,7 @@ function populateLobbySettingsForm(cfg: CustomGameConfig): void {
 function syncSilentLobbySettings(cfg: CustomGameConfig): void {
     cgCommanderHpEl.closest('label')!.hidden = cfg.victory === 'rounds';
     cgTerrainEl.closest('label')!.hidden = mapValue(cfg.map) !== '';
+    cgBiomeEl.closest('label')!.hidden = mapValue(cfg.map) !== '';
 }
 
 /**
@@ -344,6 +362,7 @@ function changedLobbySettings(cfg: CustomGameConfig): [HTMLSelectElement, boolea
         [cgSeasonsEl, seasonsModeOption(cfg.seasons) !== d.seasons],
         [cgStrongholdEl, cfg.strongholdMode !== d.strongholdMode],
         [cgTerrainEl, terrainShapeOption(cfg.terrainShape) !== d.terrainShape],
+        [cgBiomeEl, biomeOption(cfg.biome) !== d.biome],
         [cgLandscapeEl, mapValue(cfg.map) !== mapValue(d.map) || (!cfg.map && boardSizeOption(cfg.boardSize) !== d.boardSize)],
     ];
 }
@@ -449,7 +468,7 @@ function wireLobbySettingTips(): void {
 function readLobbySettingsForm(): Pick<
     CustomGameConfig,
     | 'pace' | 'hordePreset' | 'roundCardPreset' | 'commanderHpFactor' | 'fixedSideHp' | 'moneyFactor' | 'startMoney' | 'buysPerRound' | 'walls' | 'postedUnits' | 'seasons' | 'strongholdMode'
-    | 'map' | 'boardSize' | 'terrainShape' | 'siege' | 'victory' | 'fog'
+    | 'map' | 'boardSize' | 'terrainShape' | 'biome' | 'siege' | 'victory' | 'fog'
 > {
     const hpOpt = commanderHpOptionById(cgCommanderHpEl.value);
     return {
@@ -460,6 +479,7 @@ function readLobbySettingsForm(): Pick<
         map: mapChoice.value,
         boardSize: mapChoice.boardSize,
         terrainShape: terrainShapeOption(cgTerrainEl.value),
+        biome: biomeOption(cgBiomeEl.value),
         pace: customGamePaceById(cgPaceEl.value).id,
         hordePreset: hordeAlgorithmById(cgHordeEl.value).id,
         roundCardPreset: roundCardAlgorithmById(cgRoundCardsEl.value).id,
@@ -608,7 +628,7 @@ let activeLobbyHost: {
 function setLobbyControlsDisabled(disabled: boolean): void {
     for (const el of [
         cgSiegeEl, cgVictoryEl, cgPlayersEl, cgFogEl, cgPaceEl, cgHordeEl, cgRoundCardsEl, cgCommanderHpEl, cgMoneyEl,
-        cgStartMoneyEl, cgBuysEl, cgWallsEl, cgPostedEl, cgSeasonsEl, cgStrongholdEl, cgLandscapeEl, cgTerrainEl, cgResetEl,
+        cgStartMoneyEl, cgBuysEl, cgWallsEl, cgPostedEl, cgSeasonsEl, cgStrongholdEl, cgLandscapeEl, cgTerrainEl, cgBiomeEl, cgResetEl,
         ...cgPresetButtons,
     ]) {
         el.disabled = disabled;
@@ -1027,6 +1047,7 @@ export function initLobby(menuEl: HTMLElement, lobbyDeps: LobbyDeps): void {
     cgStrongholdEl = menu.querySelector<HTMLSelectElement>('.cg-stronghold')!;
     cgLandscapeEl = menu.querySelector<HTMLSelectElement>('.cg-landscape')!;
     cgTerrainEl = menu.querySelector<HTMLSelectElement>('.cg-terrain')!;
+    cgBiomeEl = menu.querySelector<HTMLSelectElement>('.cg-biome')!;
     cgSiegeEl = menu.querySelector<HTMLSelectElement>('.cg-siege')!;
     cgVictoryEl = menu.querySelector<HTMLSelectElement>('.cg-victory')!;
     cgPlayersEl = menu.querySelector<HTMLSelectElement>('.cg-players')!;
@@ -1048,6 +1069,7 @@ export function initLobby(menuEl: HTMLElement, lobbyDeps: LobbyDeps): void {
     fillPresetButtons();
     onLanguageChange(fillPresetButtons);
     for (const sel of LOBBY_BLURB_SELECTS) wireSelectShortLabels(sel);
+    refreshBiomeOptions();
     refreshTerrainOptions();
     wireSelectShortLabels(cgTerrainEl);
     mapChoice = new MapChoice(cgLandscapeEl);
@@ -1087,6 +1109,7 @@ export function initLobby(menuEl: HTMLElement, lobbyDeps: LobbyDeps): void {
         cgStrongholdEl.addEventListener('change', onChange);
         cgLandscapeEl.addEventListener('change', onChange);
         cgTerrainEl.addEventListener('change', onChange);
+        cgBiomeEl.addEventListener('change', onChange);
         // Mode / Victory / Fog are settings like the rest (a Siege's role chips redraw with the roster)
         cgSiegeEl.addEventListener('change', onChange);
         cgVictoryEl.addEventListener('change', onChange);

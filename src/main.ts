@@ -1193,6 +1193,9 @@ menu.innerHTML = `
                     <label class="m-field m-landscape-field"><span class="m-field-label" data-i18n="menu:mapSetting"></span>
                         <select class="cg-landscape"></select>
                     </label>
+                    <label class="m-field"><span class="m-field-label" data-i18n="menu:landscapeSetting"></span>
+                        <select class="cg-biome"></select>
+                    </label>
                     <label class="m-field"><span class="m-field-label" data-i18n="menu:terrainSetting"></span>
                         <select class="cg-terrain"></select>
                     </label>

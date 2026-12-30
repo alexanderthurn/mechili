@@ -13,6 +13,7 @@ import { LAKE_WATER_Y } from './lakeGlsl';
 import {
     Box3,
     BufferGeometry,
+    Color,
     DoubleSide,
     Float32BufferAttribute,
     Group,
@@ -191,6 +192,8 @@ export class GrassField {
     readonly material: MeshLambertMaterial;
     readonly snowCover = { value: 0 };
     readonly dryGrass: { value: number };
+    /** multiplied onto the blades: the biome's ground colour */
+    readonly tint = { value: new Color(0xffffff) };
     /**
      * The board the blades read from: its live height grid (so blades sink into craters and
      * ride up ridges) and the ground's masks — live fire, and the wear layer's scorch — so the
@@ -232,6 +235,7 @@ export class GrassField {
         mat.onBeforeCompile = (shader) => {
             shader.uniforms.uSnowCover = this.snowCover;
             shader.uniforms.uDryGrass = this.dryGrass;
+            shader.uniforms.uGrassTint = this.tint;
             Object.assign(shader.uniforms, this.board);
             shader.uniforms.uWindStrength = windStrengthUniform;
             const bakedNoise = slopeNoiseUniform.value !== null;
@@ -388,6 +392,7 @@ float boardHeight(vec2 p) {
             shader.fragmentShader =
                 `uniform float uSnowCover;
 uniform float uDryGrass;
+uniform vec3 uGrassTint;
 varying float vBladeSide;
 varying float vBladeT;
 varying float vBladeTint;
@@ -426,7 +431,7 @@ varying float vSnow;
     // far away a blade takes the colour of the ground under it, neither a dark speck nor a light one
     grass = mix(grass, mix(vec3(0.084, 0.124, 0.037), vec3(0.152, 0.14, 0.054), vZone.y), vAfar);
     vec3 dry = mix(grass * vec3(1.35, 1.15, 0.55), vec3(0.42, 0.36, 0.14), 0.3);
-    grass = mix(grass, dry, uDryGrass * (0.6 + 0.4 * vBladeTint));
+    grass = mix(grass, dry, uDryGrass * (0.6 + 0.4 * vBladeTint)) * uGrassTint;
     // under snow the grass is white, the whole blade
     grass = mix(grass, vec3(1.0), vSnow * (1.0 - vBurn));
     // soaked: heaviest at the root, where it pooled, and only a tinge toward the tip
