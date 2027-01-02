@@ -344,5 +344,8 @@
   "elAcid": "Asam",
   "elFrost": "Es",
   "elHex": "Kutukan",
-  "escortNone": "Mati"
+  "escortNone": "Mati",
+  "sealOn": "Terlindungi: host tidak dapat melihat penempatanmu sebelum mengunci penempatannya sendiri.",
+  "sealOff": "Tidak terlindungi: game yang dimodifikasi bisa memperlihatkan penempatanmu kepada host.",
+  "sealBroken": "Peringatan: di putaran {{n}}, unit host tidak cocok dengan penempatan yang telah dikuncinya."
 }

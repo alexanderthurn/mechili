@@ -344,5 +344,8 @@
   "elAcid": "Asid",
   "elFrost": "Ais",
   "elHex": "Sumpahan",
-  "escortNone": "Mati"
+  "escortNone": "Mati",
+  "sealOn": "Dilindungi: hos tidak dapat melihat penempatan anda sebelum mengunci penempatannya sendiri.",
+  "sealOff": "Tidak dilindungi: permainan yang diubah suai boleh menunjukkan penempatan anda kepada hos.",
+  "sealBroken": "Amaran: dalam pusingan {{n}}, unit hos tidak sepadan dengan penempatan yang telah dikuncinya."
 }

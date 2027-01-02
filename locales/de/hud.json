@@ -344,5 +344,8 @@
   "aimDefaultDesc": "Normal: Es wählt seine Ziele wie alle anderen. Klick: Belagerung (Mauern und Gebäude in Reichweite zuerst).",
   "aimSiegeDesc": "Belagerung: Mauern und Gebäude in Reichweite zuerst – markierte vorneweg, dann besetzte, dann der Rest; sonst wie normal. Klick: Normal.",
   "wallTooNear": "Zu nah an einer parallelen Mauer: {{n}} Felder Abstand",
-  "noticeOutOfSync": "{{name}} ist nicht mehr synchron – das Spiel läuft weiter, kann auf diesem Rechner aber anders aussehen."
+  "noticeOutOfSync": "{{name}} ist nicht mehr synchron – das Spiel läuft weiter, kann auf diesem Rechner aber anders aussehen.",
+  "sealOn": "Geschützt: Der Host sieht deine Aufstellung erst, wenn er seine abgeschlossen hat.",
+  "sealOff": "Nicht geschützt: Ein verändertes Spiel könnte dem Host deine Aufstellung zeigen.",
+  "sealBroken": "Achtung: In Runde {{n}} passten die Einheiten des Hosts nicht zu seiner abgeschlossenen Aufstellung."
 }

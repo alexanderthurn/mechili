@@ -1203,6 +1203,12 @@ export class ActionDispatcher {
         return action.seat ?? primarySeatOf(this.ctx.seats, action.team);
     }
 
+    /** when a seat really made its moves of a round, in order: they arrived later, all at once */
+    retime(round: number, seat: SeatId, times: readonly number[]): void {
+        const own = this.log.filter((e) => e.round === round && e.action.seat === seat);
+        if (own.length === times.length) own.forEach((entry, i) => (entry.t = times[i]!));
+    }
+
     /** the match as pure data — with the settings and seed this reproduces everything */
     serializable(): LoggedAction[] {
         return this.log.map((e) => ({

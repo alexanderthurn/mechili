@@ -44,6 +44,9 @@
     "start:playtest:win": "set \"SteamAppId=5115110\" && steam-electron-build dev"
   },
   "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
     "i18next": "^26.4.2",
     "mediabunny": "1.62.1",
     "peerjs": "^1.5.5",

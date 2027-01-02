@@ -344,5 +344,8 @@
   "aimDefaultDesc": "Normal: it picks its targets as everyone does. Click: Siege (walls and buildings in its reach first).",
   "aimSiegeDesc": "Siege: walls and buildings in its reach first — marked ones first, then manned ones, then the rest; else as normal. Click: Normal.",
   "wallTooNear": "Too near a parallel wall: keep {{n}} tiles between",
-  "noticeOutOfSync": "{{name}} is out of sync — the match goes on, but what they see may differ."
+  "noticeOutOfSync": "{{name}} is out of sync — the match goes on, but what they see may differ.",
+  "sealOn": "Protected: the host cannot see what you deploy before it has locked in.",
+  "sealOff": "Not protected: a modified game could show the host what you deploy.",
+  "sealBroken": "Warning: in round {{n}} the host's units did not match what it had locked in."
 }

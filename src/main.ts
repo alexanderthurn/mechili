@@ -2019,6 +2019,8 @@ type MatchResume = {
     speedMultiplier?: number;
     /** star guest: the host's seq counters (see the matchCatchUp message) */
     seqs?: number[];
+    seal?: Extract<NetMessage, { type: 'matchCatchUp' }>['seal'];
+    sealReveal?: { round: number; salt: string };
     /** The Year: round winners so far, for the loading card */
     yearRounds?: YearRoundWinner[];
 };
@@ -3848,6 +3850,8 @@ function rebuildStarGuestGame(
                 phaseRemaining: msg.phaseRemaining,
                 speedMultiplier: msg.speedMultiplier,
                 seqs: msg.seqs,
+                seal: msg.seal,
+                sealReveal: msg.sealReveal,
                 local: false,
             },
             { role: 'guest', session, mySeat },
@@ -5234,6 +5238,8 @@ function bindGuestSession(session: GuestSession, first?: NetMessage): void {
                     phaseRemaining: msg.phaseRemaining,
                     speedMultiplier: msg.speedMultiplier,
                     seqs: msg.seqs,
+                    seal: msg.seal,
+                    sealReveal: msg.sealReveal,
                     local: false,
                 },
                 { role: 'guest', session, mySeat },

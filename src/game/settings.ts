@@ -216,6 +216,9 @@ export type RoundTimer = number | number[];
  * entity / algorithm — this object only picks modes and match-wide knobs.
  */
 export interface GameSettings {
+    /** star match: the players facing the host send their deployment sealed (sealedDeploy.ts);
+     *  on unless the host asks for ?sealed=0; absent = off */
+    sealedDeploy?: boolean;
     map: MapSize;
     /** deployment / build-phase length */
     buildTimeSeconds: RoundTimer;

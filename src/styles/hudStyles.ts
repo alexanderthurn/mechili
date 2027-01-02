@@ -3900,6 +3900,48 @@ html[data-ui-fx='off'] :is(.mechili-shop-col, .mechili-cards .unlock-picker) .sh
 .mechili-topbar .spectator-badge:hover {
     border-color: ${u.hover};
 }
+.mechili-topbar .seal-sign {
+    position: relative;
+    display: flex;
+    padding: 2px 5px;
+    ${WOOD_BUTTON}
+    border-width: 1px;
+    border-radius: 999px;
+    cursor: pointer;
+    pointer-events: auto;
+}
+/* a finger needs more than the small badge */
+.mechili-topbar .seal-sign::after { content: ''; position: absolute; inset: -10px -8px; }
+.mechili-topbar .seal-sign svg { display: block; width: 16px; height: 16px; }
+.mechili-topbar .seal-sign.sealed { color: ${u.techOwned}; }
+.mechili-topbar .seal-sign.open { color: ${u.undoText}; }
+.mechili-topbar .seal-sign.broken { color: #fff; background: #a8281c; border-color: #ff9a8a; }
+.mechili-topbar .seal-note {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    box-sizing: border-box;
+    width: min(280px, calc(100vw - 24px));
+    margin-top: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: center;
+    background: ${PARCHMENT_FILL};
+    color: ${INK};
+    box-shadow:
+        0 4px 16px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(70, 40, 15, 0.55);
+    pointer-events: none;
+}
+.mechili-topbar .seal-note.open { pointer-events: auto; cursor: pointer; }
+.mechili-topbar .seal-note.open,
+.mechili-topbar .top-meta:has(.seal-sign:focus-visible) ~ .seal-note { display: block; }
+@media (hover: hover) {
+    .mechili-topbar .top-meta:has(.seal-sign:hover) ~ .seal-note { display: block; }
+}
 .mechili-topbar .spectator-list {
     position: absolute;
     top: 100%;

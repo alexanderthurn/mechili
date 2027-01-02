@@ -45,6 +45,10 @@ import { isUnlimitedBuys, yearWinner } from '../game/settings';
 import { audio } from '../game/audio';
 import { escapeAttr, escapeHtml } from './escapeHtml';
 import * as uiFx from './uiFx';
+import { lineIcon } from './lineIcons';
+
+/** what a guest is told about the host reading its deployment (sealedDeploy.ts) */
+export type SealSign = 'sealed' | 'open' | 'broken';
 
 export type Phase = 'build' | 'battle' | 'hpDraw';
 
@@ -555,6 +559,9 @@ export class Hud {
      *  badge list below renders plain names with no checkboxes. */
     onGrantSpectatorLive: ((name: string, grant: boolean) => void) | null = null;
     private readonly spectatorBadgeEl: HTMLButtonElement;
+    private readonly sealSignEl: HTMLButtonElement;
+    private readonly sealNoteEl: HTMLDivElement;
+    private lastSealKey = '';
     private spectatorListEl: HTMLDivElement | null = null;
     private lastSpectatorNames: string[] = [];
     private pauseMenu: HTMLDivElement | null = null;
@@ -1574,7 +1581,14 @@ export class Hud {
         this.spectatorBadgeEl.style.display = 'none';
         this.spectatorBadgeEl.title = t('hud:spectatorsTitle');
         this.spectatorBadgeEl.addEventListener('click', () => this.toggleSpectatorList());
-        topMeta.append(this.roundEl, this.spectatorBadgeEl);
+        this.sealSignEl = document.createElement('button');
+        this.sealSignEl.type = 'button';
+        this.sealSignEl.style.display = 'none';
+        this.sealNoteEl = document.createElement('div');
+        this.sealNoteEl.className = 'seal-note';
+        this.sealSignEl.addEventListener('click', () => this.openSealNote(!this.sealNoteEl.classList.contains('open')));
+        this.sealNoteEl.addEventListener('click', () => this.openSealNote(false));
+        topMeta.append(this.roundEl, this.sealSignEl, this.spectatorBadgeEl);
         this.timerEl = document.createElement('span');
         this.timerEl.className = 'timer';
         const endButton = document.createElement('button');
@@ -1631,7 +1645,7 @@ export class Hud {
         const controlsRow = document.createElement('div');
         controlsRow.className = 'top-controls';
         controlsRow.append(endRow, this.editorSideEl, this.speedEl);
-        this.topBar.append(topMeta, this.timerEl, controlsRow);
+        this.topBar.append(topMeta, this.timerEl, controlsRow, this.sealNoteEl);
 
         this.fightBar.append(this.playerStackEl, this.topBar, this.enemyStackEl);
 
@@ -5430,6 +5444,31 @@ export class Hud {
             return;
         }
         if (this.spectatorListEl) this.renderSpectatorList();
+    }
+
+    /** a guest's padlock beside the round; called every frame, `round` = where the host broke its word */
+    setSealSign(sign: SealSign | null, round = 0): void {
+        const key = sign ? `${sign}|${round}|${getLanguage()}` : '';
+        if (key === this.lastSealKey) return;
+        const broke = sign === 'broken' && !this.lastSealKey.startsWith('broken');
+        this.lastSealKey = key;
+        this.sealSignEl.style.display = sign ? '' : 'none';
+        if (!sign) {
+            this.openSealNote(false);
+            return;
+        }
+        const text = sign === 'sealed' ? t('hud:sealOn') : sign === 'open' ? t('hud:sealOff') : t('hud:sealBroken', { n: round });
+        this.sealSignEl.className = `seal-sign ${sign}`;
+        this.sealSignEl.replaceChildren(lineIcon(sign === 'sealed' ? 'lock' : sign === 'open' ? 'lockOpen' : 'lockBroken'));
+        this.sealSignEl.setAttribute('aria-label', text);
+        this.sealNoteEl.textContent = text;
+        // the warning opens by itself, and stays until it is clicked
+        if (broke) this.openSealNote(true);
+    }
+
+    private openSealNote(open: boolean): void {
+        this.sealNoteEl.classList.toggle('open', open);
+        this.sealSignEl.setAttribute('aria-expanded', String(open));
     }
 
     private toggleSpectatorList(): void {

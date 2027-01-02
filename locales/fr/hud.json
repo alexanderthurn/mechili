@@ -344,5 +344,8 @@
   "elAcid": "Acide",
   "elFrost": "Glace",
   "elHex": "Maléfice",
-  "escortNone": "Désactivée"
+  "escortNone": "Désactivée",
+  "sealOn": "Protégé : l’hôte ne voit pas votre déploiement avant d’avoir verrouillé le sien.",
+  "sealOff": "Non protégé : un jeu modifié pourrait montrer votre déploiement à l’hôte.",
+  "sealBroken": "Attention : à la manche {{n}}, les unités de l’hôte ne correspondaient pas à ce qu’il avait verrouillé."
 }

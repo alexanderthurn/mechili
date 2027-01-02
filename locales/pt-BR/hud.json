@@ -344,5 +344,8 @@
   "elAcid": "Ácido",
   "elFrost": "Gelo",
   "elHex": "Feitiço",
-  "escortNone": "Desligado"
+  "escortNone": "Desligado",
+  "sealOn": "Protegido: o host não consegue ver o que você mobiliza antes de confirmar a mobilização dele.",
+  "sealOff": "Sem proteção: um jogo modificado poderia mostrar ao host o que você mobiliza.",
+  "sealBroken": "Atenção: na rodada {{n}}, as unidades do host não correspondiam à mobilização que ele havia confirmado."
 }

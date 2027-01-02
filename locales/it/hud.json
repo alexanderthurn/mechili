@@ -344,5 +344,8 @@
   "elAcid": "Acido",
   "elFrost": "Ghiaccio",
   "elHex": "Maledizione",
-  "escortNone": "Spento"
+  "escortNone": "Spento",
+  "sealOn": "Protetto: l'host non può vedere ciò che schieri prima di aver confermato il suo schieramento.",
+  "sealOff": "Non protetto: un gioco modificato potrebbe mostrare all'host ciò che schieri.",
+  "sealBroken": "Attenzione: nel round {{n}} le unità dell'host non corrispondevano allo schieramento confermato."
 }

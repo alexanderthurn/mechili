@@ -344,5 +344,8 @@
   "elAcid": "Kyselina",
   "elFrost": "Led",
   "elHex": "Zaklínání",
-  "escortNone": "Vypnuto"
+  "escortNone": "Vypnuto",
+  "sealOn": "Chráněno: hostitel nevidí tvé rozmístění, dokud nepotvrdí své.",
+  "sealOff": "Nechráněno: upravená hra by mohla hostiteli ukázat tvé rozmístění.",
+  "sealBroken": "Pozor: v kole {{n}} jednotky hostitele neodpovídaly rozmístění, které potvrdil."
 }

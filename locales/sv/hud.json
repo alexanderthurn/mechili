@@ -344,5 +344,8 @@
   "elAcid": "Syra",
   "elFrost": "Is",
   "elHex": "Förhäxning",
-  "escortNone": "Av"
+  "escortNone": "Av",
+  "sealOn": "Skyddad: värden kan inte se din uppställning förrän värden har låst sin egen.",
+  "sealOff": "Inte skyddad: ett ändrat spel skulle kunna visa värden din uppställning.",
+  "sealBroken": "Varning: i runda {{n}} stämde värdens enheter inte med den låsta uppställningen."
 }

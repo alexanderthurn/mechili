@@ -344,5 +344,8 @@
   "elAcid": "Sav",
   "elFrost": "Jég",
   "elHex": "Átok",
-  "escortNone": "Le"
+  "escortNone": "Le",
+  "sealOn": "Védett: a házigazda nem látja a felállásodat, amíg a sajátját nem véglegesítette.",
+  "sealOff": "Nem védett: egy módosított játék megmutathatná a házigazdának a felállásodat.",
+  "sealBroken": "Figyelem: a(z) {{n}}. körben a házigazda egységei nem egyeztek a véglegesített felállásával."
 }

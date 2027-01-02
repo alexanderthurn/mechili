@@ -344,5 +344,8 @@
   "elAcid": "Axit",
   "elFrost": "Băng",
   "elHex": "Nguyền rủa",
-  "escortNone": "Tắt"
+  "escortNone": "Tắt",
+  "sealOn": "Được bảo vệ: chủ phòng không thể thấy đội hình của bạn trước khi chốt đội hình của họ.",
+  "sealOff": "Không được bảo vệ: một bản trò chơi bị sửa đổi có thể cho chủ phòng thấy đội hình của bạn.",
+  "sealBroken": "Cảnh báo: ở vòng {{n}}, quân của chủ phòng không khớp với đội hình đã chốt."
 }

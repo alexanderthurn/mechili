@@ -344,5 +344,8 @@
   "elAcid": "Syre",
   "elFrost": "Is",
   "elHex": "Forheksning",
-  "escortNone": "Slukket"
+  "escortNone": "Slukket",
+  "sealOn": "Beskyttet: værten kan ikke se din opstilling, før værten har låst sin egen.",
+  "sealOff": "Ikke beskyttet: et ændret spil kunne vise værten din opstilling.",
+  "sealBroken": "Advarsel: i runde {{n}} passede værtens enheder ikke til den låste opstilling."
 }

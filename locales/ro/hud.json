@@ -344,5 +344,8 @@
   "elAcid": "Acid",
   "elFrost": "Gheață",
   "elHex": "Blestem",
-  "escortNone": "Dezactivat"
+  "escortNone": "Dezactivat",
+  "sealOn": "Protejat: gazda nu poate vedea desfășurarea ta înainte să o confirme pe a sa.",
+  "sealOff": "Neprotejat: un joc modificat i-ar putea arăta gazdei desfășurarea ta.",
+  "sealBroken": "Atenție: în runda {{n}}, unitățile gazdei nu corespundeau cu desfășurarea confirmată."
 }

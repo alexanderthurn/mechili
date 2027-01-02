@@ -344,5 +344,8 @@
   "elAcid": "Ácido",
   "elFrost": "Hielo",
   "elHex": "Hechizo",
-  "escortNone": "Apagado"
+  "escortNone": "Apagado",
+  "sealOn": "Protegido: el host no puede ver lo que despliegas antes de confirmar su despliegue.",
+  "sealOff": "Sin protección: un juego modificado podría mostrarle al host lo que despliegas.",
+  "sealBroken": "Atención: en la ronda {{n}}, las unidades del host no coincidían con el despliegue que había confirmado."
 }

@@ -344,5 +344,8 @@
   "elAcid": "Zuur",
   "elFrost": "IJs",
   "elHex": "Vervloeking",
-  "escortNone": "Uit"
+  "escortNone": "Uit",
+  "sealOn": "Beschermd: de host ziet jouw opstelling pas als hij de zijne heeft vastgezet.",
+  "sealOff": "Niet beschermd: een aangepast spel zou de host jouw opstelling kunnen tonen.",
+  "sealBroken": "Let op: in ronde {{n}} kwamen de eenheden van de host niet overeen met zijn vastgezette opstelling."
 }
